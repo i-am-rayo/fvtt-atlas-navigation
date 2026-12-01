@@ -308,7 +308,8 @@ function wireGroupOwnedTransport(root,profiles) {
     const surface=get("groupCustomSurface");
     if(surface){
       surface.disabled=!method?.partyCustom;
-      surface.closest("[data-atlas-custom-surface]").style.display=surface.disabled?"none":"grid";
+      const field=root.querySelector("[data-atlas-custom-surface]");
+      if(field)field.style.display=surface.disabled?"none":"grid";
     }
     if(!method)return;
     if(!get("groupSpeedCustom")?.checked)
@@ -567,6 +568,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
       const surfaceField=field("Travel surface",customSurface);
       surfaceField.setAttribute("data-atlas-custom-surface","");
       groupFields.append(surfaceField);
+      panels.general.appendChild(groupFields);
       if(groupKind==="mount"){
         const selected=new Set(baseline.preferredRiders??(baseline.assignedTo?[baseline.assignedTo]:[]));
         const labels=new Map(groupRiderOptions(groupRiders));
@@ -598,7 +600,6 @@ export class AtlasTransportationSettings extends ApplicationBase {
         }
         panels.general.append(element("h4","Mount riders"),board);
       }
-      panels.general.appendChild(groupFields);
       panels.general.appendChild(element("p",
         "Changing a value creates a Party-only override. Reset to inherit World defaults."));
     }
