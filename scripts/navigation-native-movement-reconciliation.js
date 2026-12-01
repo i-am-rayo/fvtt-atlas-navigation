@@ -197,6 +197,8 @@ export function assessBoundedNativeArrival(raw,{movement,...context}={}){
   // disjoint so a completed pixel step cannot be mistaken for its origin.
   const separation=Math.hypot(pending.to.x-pending.from.x,pending.to.y-pending.from.y);
   const tolerancePixels=Math.min(1,separation/3);
+  if(!near(context.tokenPoint,pending.to,tolerancePixels))
+    return {status:"review",reason:"Token is outside the unambiguous native endpoint tolerance."};
   return assessPendingNativeMove(pending,{...context,
     recordedMovementIds:[pending.operationId],tolerancePixels});
 }
