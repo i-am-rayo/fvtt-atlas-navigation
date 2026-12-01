@@ -145,3 +145,16 @@ test("mount keyboard controls have stable focus keys across boarding columns",()
     }
   }finally{restore();}
 });
+
+test("an undecided mount can be left behind with one explicit action",()=>{
+  const restore=dom();
+  try{
+    const changes=[];
+    const options={resources,decisions:{warhorse:1},onChange:(id,n)=>changes.push([id,n])};
+    const button=all(renderJourneyLivestockBoarding(options)).find(n=>n["aria-label"]==="Leave Riding Horse behind");
+    assert.ok(button);
+    button.listeners.click();
+    assert.deepEqual(changes,[["riding",0]]);
+    assert.equal(all(renderJourneyLivestockBoarding({...options,disabled:true})).some(n=>n["aria-label"]==="Leave Riding Horse behind"),false);
+  }finally{restore();}
+});

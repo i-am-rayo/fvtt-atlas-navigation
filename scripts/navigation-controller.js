@@ -770,7 +770,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       ownedSummary:selectedOwned?(ownedDraft?
         ownedDraft.units.length+" operated unit(s) · "+ownedDraft.passengerSeats+"/"+
         ownedDraft.passengerCapacity+" passenger seats · "+descriptions[0].speedLabel:
-        "Selected-unit estimate unavailable. Review operating units and traveler selection."):null,
+        ownedLeg.errors?.[0]??"Review the selected operating units and travelers."):null,
       methods:descriptions,assignments,
       units:this.mixedUnits,disabled,previewOnly:party.partial,
       transferColumns,mountBoard,onInclude:setIncluded,
@@ -5519,7 +5519,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       const draft=currentLeg.ownedDraft;
       return {...choice,insufficient:false,secondary:draft?
         draft.units.length+" operated unit(s) · "+draft.passengerSeats+"/"+draft.passengerCapacity+" passenger seats":
-        "Selected-unit estimate unavailable. Review operating units."};
+        currentLeg.errors?.[0]??"Review the selected operating units."};
     };
     const annotatedChoices=choices.map(choice=>{
       if(!choice.value?.includes("|"))return choice;
