@@ -65,7 +65,7 @@ const action=(label,callback,{icon=null,danger=false,size="compact"}={})=>{
   return control;
 };
 /** A modal edits one unit at a time. Apply returns a draft, not a World write. */
-async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere}){
+async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,capacity}){
   const content=node("div"),body=node("div");
   body.style.cssText="display:grid;gap:.65rem;max-height:min(54vh,500px);overflow:auto;padding:.5rem;";
   body.append(node("h3","Unit "+unitIndex+" — Crew roster"),
@@ -75,6 +75,15 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere})
   const people=new Map(candidates.map(member=>[member.actorId,member]));
   for(const assignment of prior.named)if(!people.has(assignment.actorId))
     people.set(assignment.actorId,{actorId:assignment.actorId,actorName:"Unavailable member: "+assignment.actorId});
+  const board=node("div");
+  board.setAttribute("data-atlas-crew-board","");
+  board.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.6rem;";
+  const assigned=node("fieldset"),free=node("fieldset");
+  assigned.setAttribute("data-atlas-crew-assigned","");
+  free.setAttribute("data-atlas-crew-free","");
+  assigned.append(node("legend","Crew"));
+  free.append(node("legend","Free"));
+  board.append(assigned,free);body.append(board);
   for(const member of people.values()){
     const previous=prior.named.find(item=>item.actorId===member.actorId);
     const check=node("input");check.type="checkbox";check.name="crew-"+member.actorId;
@@ -85,12 +94,56 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere})
       (check.disabled?" (assigned elsewhere)":"")));
     const duty=node("input");duty.type="text";duty.name="duty-"+member.actorId;
     duty.maxLength=80;duty.value=previous?.duty??"";duty.defaultValue=duty.value;
-    body.append(label,field("Duty — "+member.actorName,duty,"Optional."));
+    const card=node("div");
+    card.setAttribute("data-atlas-crew-card","");
+    card.draggable=!check.disabled;
+    card.append(label,field("Duty — "+member.actorName,duty));
+    (previous?assigned:free).append(card);
   }
   content.append(body);
   const response=await foundry.applications.api.DialogV2.input({
     window:{title:"Edit "+name+" crew"},position:{width:560},content,
-    modal:true,rejectClose:false,ok:{label:"Apply to Party draft"}});
+    modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
+    render:(_event,dialog)=>{
+      const board=dialog?.element?.querySelector("[data-atlas-crew-board]");
+      if(!board||board.dataset.wired)return;
+      board.dataset.wired="true";
+      const crew=board.querySelector("[data-atlas-crew-assigned]");
+      const free=board.querySelector("[data-atlas-crew-free]");
+      const hired=dialog.element.querySelector('[name="hiredCrew"]');
+      let dragged=null;
+      const update=()=>{
+        const named=crew.querySelectorAll('input[type="checkbox"]:checked').length;
+        crew.querySelector("legend").textContent="Crew "+(named+(Number(hired.value)||0))+" / "+capacity;
+      };
+      for(const card of board.querySelectorAll("[data-atlas-crew-card]")){
+        const check=card.querySelector('input[type="checkbox"]');
+        const move=()=>{
+          (check.checked?crew:free).append(card);
+          check.focus();
+          update();
+        };
+        check.addEventListener("change",move);
+        card.addEventListener("dragstart",event=>{
+          if(check.disabled||event.target!==card){event.preventDefault();return;}
+          dragged=check;
+          event.dataTransfer?.setData("text/plain",check.name);
+        });
+        card.addEventListener("dragend",()=>{dragged=null;});
+      }
+      for(const column of [crew,free]){
+        column.addEventListener("dragover",event=>{if(dragged)event.preventDefault();});
+        column.addEventListener("drop",event=>{
+          if(!dragged)return;
+          event.preventDefault();
+          dragged.checked=column===crew;
+          dragged.dispatchEvent(new Event("change",{bubbles:true}));
+          dragged=null;
+        });
+      }
+      hired.addEventListener("input",update);
+      update();
+    }});
   if(!response)return null;
   const hiredCount=response.hiredCrew;
   if(hiredCount==null||String(hiredCount).trim()===""||
@@ -105,6 +158,9 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere})
     if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
     named.push({actorId:member.actorId,...(duty?{duty}:{})});
   }
+  if(named.length+Number(hiredCount)>capacity)
+    throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
+      " crew positions. Increase Full crew in Crew policy or remove assignments.");
   return {unitIndex,named,hired:Number(hiredCount)};
 }
 
@@ -188,8 +244,12 @@ async function editCrewPolicy({name,resource,method}){
       throw Error("Enter whole-number crew thresholds.");
     return Number(raw);
   };
-  return validateOwnedCrewPolicy({crewCount:readCount("policyFull"),
-    crewThresholds:{minimum:readCount("policyMinimum"),optimal:readCount("policyOptimal"),excellent:readCount("policyExcellent")},
+  const [minimum,optimal,excellent,full]=["Minimum","Optimal","Excellent","Full"]
+    .map(label=>readCount("policy"+label));
+  if(minimum>optimal||optimal>excellent||excellent>full)
+    throw Error("Crew thresholds must be ordered Minimum ≤ Optimal ≤ Excellent ≤ Full.");
+  return validateOwnedCrewPolicy({crewCount:full,
+    crewThresholds:{minimum,optimal,excellent},
     crewWageCpPerDay:transportCurrencyAmount(response,"policyWage"),crewWageBasis:response.policyBasis,
     includeCrewWages:[true,"on","true"].includes(response.policyPaid)});
 }
@@ -883,7 +943,8 @@ export class AtlasGroupTransportationSettings extends base {
               (person.actorType==="character"||person.actorType==="npc"&&
                 ["crew","passenger","unassigned"].includes(person.role)));
             const before=JSON.stringify({roster:draft.crewRoster,profile:profile.value,quantity:quantity.value});
-            const next=await editUnitCrew({name:member.actorName,unitIndex:index,prior,candidates,assignedElsewhere});
+            const next=await editUnitCrew({name:member.actorName,unitIndex:index,prior,candidates,assignedElsewhere,
+              capacity:resolveCrewThresholds(effectiveGroupResourceMethod(resource(),method)).full});
             if(!next)return;
             if(!game.user?.isGM||before!==JSON.stringify({roster:draft.crewRoster,profile:profile.value,quantity:quantity.value}))
               throw Error("Vehicle draft changed. Reopen crew editor.");

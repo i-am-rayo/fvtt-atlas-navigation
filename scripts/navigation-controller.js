@@ -1008,6 +1008,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   /** Only owned Group resources or explicit offers at departure appear in Travel by. */
+  ownedTransportLabel(roster,method){
+    if(!roster||method.id==="walking")return method.name;
+    const names=[...new Set(groupMethodResourceInventory(roster,method)
+      .map(resource=>resource.actorName))];
+    return names.length?names.join(", "):method.name;
+  }
+
   transportAvailability(){
     const all=availableNavigationTravelMethods(game.settings,game.system?.id);
     const offered=this.scene&&this.start?offersAtOrigin(
@@ -1022,11 +1029,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       }catch(error){atlasWarn("navigation","Invalid checkpoint transportation offer",error);}
     }
     const owned=new Set();
+    let ownedRoster=null;
     try{
       const group=this.getPartyToken()?.actor;
       if(game.system?.id==="dnd5e"&&group?.type==="group"){
         const roster=projectGroupTransportation(group,
           readGroupTransportation(game.settings),all);
+        ownedRoster=roster;
         for(const method of all)if(method.id!=="walking"&&
           groupMethodCapacityStatus(roster,method).matched>0)owned.add(method.id);
       }
@@ -1065,7 +1074,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       (!compatible||compatible.has(method.id)||
         Boolean(this.travelSession&&method.id===this.travelMethod)||
         preservingApprovedMethod(method)));
-    return {methods,all,owned,offers};
+    return {methods,all,owned,offers,ownedRoster};
   }
   effectiveTransportMethod(method,availability=null){
     const offer=this.transportArrangement==="hire"?
@@ -1174,7 +1183,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       for(const method of catalog.filter(m=>m.id!=="walking"&&
           (allSurfaces||m.surface===leg.surface))){
         if(owned.has(method.id))options.push({
-          value:"owned|"+method.id,label:method.name,group:"Party",
+          value:"owned|"+method.id,label:this.ownedTransportLabel(roster,method),group:"Party",
           arrangement:"owned",method,world:method
         });
         const offer=offers.find(item=>item.methodId===method.id);
@@ -5492,7 +5501,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         .map(method=>approvedRecoveryTransport?.methodId===method.id?{
           value:approvedRecoveryTransport.arrangement+"|"+method.id,
           label:approvedRecoveryTransport.methodName,group:"Approved saved Journey"
-        }:{value:"owned|"+method.id,label:method.name,group:"Party"}),
+        }:{value:"owned|"+method.id,label:this.ownedTransportLabel(availability.ownedRoster,method),group:"Party"}),
       ...methods.flatMap(method=>{
         if(approvedRecoveryTransport?.methodId===method.id)return [];
         const offer=availability.offers.get(method.id);

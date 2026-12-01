@@ -117,6 +117,18 @@ try{
   await openTransportationMethodEditor({method:{...cart,hireEnabled:true,hireUnlimited:true,hireQuantity:1},
     scope:"checkpoint",inheritedMethod:cart,onSave:()=>{throw Error("Cancelled offer saved");}});
   equal(writes.length,2,"Cancelled offer does not write");
+  let partyDraft;
+  exercise=form=>{
+    change(name(form,"capacity"),4);
+    change(name(form,"speedDisplay"),5);
+    return Object.fromEntries(new FormData(form));
+  };
+  await openTransportationMethodEditor({method:cart,scope:"group",profiles:[cart],
+    groupActorName:"Tormentor",groupKind:"vehicle",
+    groupAssignment:{profileId:"cart",quantity:1},onSave:next=>{partyDraft=next;}});
+  equal(partyDraft.capacity,4,"Party seat override survives native dialog serialization");
+  equal(partyDraft.speedMphOverride,5,"Party speed override survives native dialog serialization");
+  equal(writes.length,2,"Apply changes only the Party draft");
   const worldEditor=new AtlasTransportationSettings();
   worldEditor.render=async()=>{};
   globalThis.foundry.utils={randomID:()=>"b4fixture123"};

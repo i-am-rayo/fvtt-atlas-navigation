@@ -215,3 +215,11 @@ Viewed the existing **Sandbox (Copy)** (`WvKvocIkxgiWHOsh`) without activating i
 | Separate reload and non-GM permissions | Not run | No separately authorized fixture or authenticated non-GM session was used in this pass. |
 
 B4 and the earlier daily-hours Journal agreement pass remain recorded above.
+
+### Tormentor transportation follow-up — 2026-12-01 (JST)
+
+Party editor overrides now wire to the native DialogV2 form. Owned choices in Navigation use the resource names while keeping stable method IDs. The crew roster offers Crew and Free columns with drag or checkbox assignment, plus a crew count that includes hired hands. Thresholds and over-capacity errors show what to correct. The duplicate-start guard remains authoritative. The supplied log also recorded a server disconnect and a suspended-travel warning, so successful vehicle departure remains a separate live check.
+
+After CI passes, update the authorized test World once using the RC.3.2 branch manifest. In Party-owned Transportation, edit Tormentor with Cart linked, change speed and passenger seats, Apply to Party draft, save the Party, and reopen. Verify the overrides persist and the World Cart stays unchanged. Verify Navigation lists Tormentor under Party Owned and the hired Cart still appears as Cart. Open the crew roster and exercise dragging and keyboard checkbox toggling, then verify the count, duty and hired-hands values after Save and reopen. Correct any invalid policy so Minimum ≤ Optimal ≤ Excellent ≤ Full. Run ride approval from a fresh disposable Journey with no active or suspended run. Capture the first error and its stack if approval is still blocked. Leave older recovery records intact.
+
+A standalone Party-only Custom transportation profile remains open. A custom World preset linked only to Tormentor can provide a distinct reference in the current build. Vehicle-specific duty roles remain future work.

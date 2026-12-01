@@ -903,7 +903,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
         })
       }]:[],rejectClose:false,modal:true,
       render:(app,html)=>{
-        const root=html??app?.element;
+        const root=html?.element??(html?.querySelector?html:app?.element);
         wireSliders(root);wirePresetDialog(root);
         if(group)wireGroupOwnedTransport(root,profiles);
         const reset=root?.querySelector?.("[data-atlas-scope-reset]");
