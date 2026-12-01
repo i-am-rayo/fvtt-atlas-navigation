@@ -2230,7 +2230,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       const position=this.atlasPoint(view,atlas,partyTokenCanvasCenter(token,scene.grid.size));
       const route=assessApprovedRoutePosition({approvedPath:leg.approvedPath,anchor,
         tokenPosition:position,gridSize:scene.grid.size});
-      if(!route.safe||route.kind!=="ahead")
+      // A durable native receipt can distinguish a short endpoint that the
+      // generic route projection still groups with the previous anchor.
+      const verifiedShortArrival=!partial&&intent.arrivalEvidence&&
+        intent.worldAdvanceSeconds===0&&route.kind==="at-anchor"&&route.forwardPixels>0&&
+        Math.hypot(intent.to.x-intent.from.x,intent.to.y-intent.from.y)<=1&&
+        token.x===intent.to.x&&token.y===intent.to.y;
+      if(!route.safe||(route.kind!=="ahead"&&!verifiedShortArrival))
         return reject("Approved route position is not unambiguous forward progress: "+(route.reason??route.kind??"unknown")+".");
       // Verify the pending origin is the same confirmed image-local anchor.
       const origin=this.atlasPoint(view,atlas,partyTokenCanvasCenter(

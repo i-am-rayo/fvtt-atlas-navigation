@@ -1480,6 +1480,19 @@ test("bounded vessel recovery credits only its verified delta and retries a fail
     await assert.rejects(nav.recoverSavedJourneyWithNativeReview(),/Journal temporarily unavailable/);
     assert.equal(advances,1);assert.ok(record.pendingNativeMove?.arrivalEvidence);
     assert.equal(game.time.worldTime,8200);
+    const short=structuredClone(record);
+    const receipt=short.pendingNativeMove.arrivalEvidence;
+    Object.assign(short.pendingNativeMove,{to:point(1,0),path:[point(0,0),point(1,0)],
+      completedPercent:1,nativeDistance:1,movingHours:.04,worldTimeBefore:8200,worldAdvanceSeconds:0});
+    receipt.destination=point(1,0);
+    receipt.passed.waypoints=[{...receipt.passed.waypoints.at(-1),...point(1,0)}];
+    const movement=token.movement;
+    token.x=1;token.movement={id:"",state:"completed"};
+    assert.equal(nav.boundedNativeArrival(short)?.record.legs[0].completedPercent,1,
+      "a durable one-pixel, zero-clock arrival advances along the saved road");
+    token.x=0;
+    assert.equal(nav.boundedNativeArrival(short),null,"the original anchor cannot be credited");
+    token.x=50;token.movement=movement;
     // Simulate the browser reload that removes the public last-movement ID.
     token.movement={id:"",state:"completed"};
     failWrite=false;
