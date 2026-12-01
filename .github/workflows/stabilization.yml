@@ -78,5 +78,8 @@ jobs:
           root="${roots[0]}"
           cmp module.json "$root/module.json"
           cmp package.json "$root/package.json"
+          for directory in scripts styles lang; do
+            diff -qr "$directory" "$root/$directory"
+          done
           node -e 'const fs=require("node:fs"),path=require("node:path"),m=require("./module.json");for(const file of [...m.esmodules,...m.styles,...m.languages.map(x=>x.path),m.readme]){if(!fs.statSync(path.join(process.argv[1],file)).isFile())throw Error("Missing candidate asset: "+file);}' "$root"
-          echo "Verified candidate manifest, archive, package version and declared runtime assets."
+          echo "Verified candidate manifest, archive, package version and runtime asset contents."
