@@ -78,20 +78,19 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     people.set(assignment.actorId,{actorId:assignment.actorId,actorName:"Unavailable member: "+assignment.actorId});
   const board=node("div");
   board.setAttribute("data-atlas-crew-board","");
-  board.classList.add("atlas-navigation-traveler-deck");
+  board.className="atlas-navigation-traveler-deck";
   board.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.6rem;";
   const assigned=node("fieldset"),free=node("fieldset");
   assigned.setAttribute("data-atlas-crew-assigned","");
   free.setAttribute("data-atlas-crew-free","");
-  for(const column of [assigned,free])column.classList.add("atlas-navigation-travel-column");
+  for(const column of [assigned,free])column.className="atlas-navigation-travel-column";
   assigned.append(node("legend","Crew"));
   free.append(node("legend","Free"));
   for(const [column,destination] of [[assigned,"Free"],[free,"Crew"]]){
     const card=node("div");
-    card.dataset.atlasHiredDestination=destination;
+    card.setAttribute("data-atlas-hired-destination",destination);
     card.draggable=true;
     const amount=number("",null,1,1000,{placeholder:"1"});
-    amount.removeAttribute("name");
     amount.setAttribute("aria-label","Number of hired hands to move to "+destination);
     const move=createAtlasIconButton({icon:"right-left",label:"Move hired hands to "+destination,size:"compact"});
     move.type="button";
@@ -116,12 +115,12 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     const card=node("div");
     card.setAttribute("data-atlas-crew-card","");
     card.draggable=!check.disabled;
-    card.classList.add("atlas-navigation-traveler-card");
+    card.className="atlas-navigation-traveler-card";
     card.style.cssText="display:grid;gap:.35rem;margin-top:.35rem;padding:.45rem;border:1px solid var(--color-border-light-2,#777);border-radius:.4rem;";
     const dutyField=field("Crew role (optional)",duty);
     duty.placeholder="e.g. Driver or navigator";
     dutyField.style.display=previous?"grid":"none";
-    dutyField.dataset.atlasDuty="";
+    dutyField.setAttribute("data-atlas-duty","");
     card.append(check,label,dutyField);
     (previous?assigned:free).append(card);
   }

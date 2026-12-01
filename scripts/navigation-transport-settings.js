@@ -565,23 +565,24 @@ export class AtlasTransportationSettings extends ApplicationBase {
         selectedId:options.find(item=>item.partyCustom)?.surface??"land",
         name:"groupCustomSurface",ariaLabel:"Travel surface"});
       const surfaceField=field("Travel surface",customSurface);
-      surfaceField.dataset.atlasCustomSurface="";
+      surfaceField.setAttribute("data-atlas-custom-surface","");
       groupFields.append(surfaceField);
       if(groupKind==="mount"){
         const selected=new Set(baseline.preferredRiders??(baseline.assignedTo?[baseline.assignedTo]:[]));
+        const labels=new Map(groupRiderOptions(groupRiders));
         const board=element("div");
-        board.dataset.atlasMountRiders="";
+        board.setAttribute("data-atlas-mount-riders","");
         board.className="atlas-navigation-traveler-deck";
         board.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;";
         for(const assigned of [true,false]){
           const column=element("div");
           column.className="atlas-navigation-travel-column";
           column.style.cssText="border:1px solid var(--color-border-light-2,#777);border-radius:.45rem;padding:.5rem;min-width:0;";
-          column.dataset.atlasRiderColumn=String(assigned);
+          column.setAttribute("data-atlas-rider-column",String(assigned));
           column.append(element("strong",assigned?"Assigned":"Unassigned"));
           for(const rider of groupRiders.filter(item=>selected.has(item.id)===assigned)){
             const card=element("div");
-            card.dataset.atlasRiderCard="";
+            card.setAttribute("data-atlas-rider-card","");
             card.className="atlas-navigation-traveler-card";
             card.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.35rem;";
             card.draggable=true;
@@ -589,8 +590,8 @@ export class AtlasTransportationSettings extends ApplicationBase {
             input.type="checkbox";input.name="mount-rider-"+rider.id;
             input.checked=assigned;input.defaultChecked=assigned;input.hidden=true;
             const move=element("button","↔");
-            move.type="button";move.setAttribute("aria-label","Move "+rider.name);
-            card.append(input,element("span",rider.name),move);
+            move.type="button";move.setAttribute("aria-label","Move "+labels.get(rider.id));
+            card.append(input,element("span",labels.get(rider.id)),move);
             column.append(card);
           }
           board.append(column);

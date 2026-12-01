@@ -1419,7 +1419,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       this.routeRevision===routeRevision;
     const field=el("fieldset");
     field.append(el("legend",leg.legend??"Vehicles used on this leg"));
-    field.append(el("p","Choose the vehicle units that travel on this leg. Their saved crew, seats, and costs are used for the estimate."));
     const selected=leg.operatedUnits??leg.ownedUnitChoices;
     const keys=new Set(selected.map(u=>u.actorId+":"+u.unitIndex));
     for(const unit of leg.ownedUnitChoices){
@@ -1458,6 +1457,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       field.append(message);
     }
     if(leg.ownedDraft?.belowMinimum)field.append(el("p","Below-minimum staffing. GM acknowledgement will be required before travel."));
+    field.append(el("p","Choose the vehicle units that travel on this leg. Their saved crew, seats, and costs are used for the estimate."));
     return field;
   }
 

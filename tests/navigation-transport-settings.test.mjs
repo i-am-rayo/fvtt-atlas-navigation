@@ -496,7 +496,7 @@ test("Party World profiles group Land/Water/Air alphabetically and quantity uses
   }finally{globalThis.foundry=prior;ctx.restore();}
 });
 
-test("shared Party Transportation General tab lists eligible Assigned To rider IDs",async()=>{
+test("shared Party Transportation General tab assigns eligible riders to personal mounts and pools",async()=>{
   const ctx=setup(),previous=globalThis.foundry;
   const profile={id:"riding-horse",name:"Riding Horse",kind:"mount",surface:"land",
     speedMph:3,capacity:1,costCp:0,costBasis:"none",costApplies:"unit",
@@ -506,13 +506,10 @@ test("shared Party Transportation General tab lists eligible Assigned To rider I
   try{
     globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
       const elements=flatten(content);
-      const field=elements.find(e=>e.name==="groupAssignedTo");
-      assert.ok(field,"Assigned To belongs inside the shared General tab");
-      assert.deepEqual(field.children.map(child=>child.value),["","pc1","pc2"]);
-      assert.notEqual(field.children[1].textContent,field.children[2].textContent,
-        "identical display names require distinct Actor-ID labels");
-      assert.equal(field.value,"pc1");
-      return {groupProfileId:"riding-horse",groupQuantity:"1",groupAssignedTo:"pc2"};
+      const riders=elements.filter(e=>e.name?.startsWith("mount-rider-"));
+      assert.deepEqual(riders.map(e=>e.name),["mount-rider-pc1","mount-rider-pc2"]);
+      assert.deepEqual(riders.map(e=>e.checked),[true,false]);
+      return {groupProfileId:"riding-horse",groupQuantity:"1","mount-rider-pc2":true};
     }}}}};
     const result=await openTransportationMethodEditor({scope:"group",method:profile,
       groupKind:"mount",groupActorName:"Horse",profiles:[profile],groupRiders,
@@ -523,17 +520,19 @@ test("shared Party Transportation General tab lists eligible Assigned To rider I
     assert.deepEqual(saved,[result]);
     assert.deepEqual(ctx.changes,[],"child Apply makes no authoritative writes");
     globalThis.foundry.applications.api.DialogV2.input=async()=>({
-      groupProfileId:profile.id,groupQuantity:"2",groupAssignedTo:"pc1"
+      groupProfileId:profile.id,groupQuantity:"2","mount-rider-pc1":true,"mount-rider-pc2":true
     });
-    await assert.rejects(()=>openTransportationMethodEditor({scope:"group",
+    const pool=await openTransportationMethodEditor({scope:"group",
       method:profile,groupKind:"mount",profiles:[profile],groupRiders,
-      groupAssignment:{quantity:1},onSave:()=>{}}),/Choose None before increasing/);
+      groupAssignment:{quantity:2},onSave:()=>{}});
+    assert.deepEqual(pool.preferredRiders,["pc1","pc2"]);
+    assert.equal(pool.assignedTo,null);
     globalThis.foundry.applications.api.DialogV2.input=async()=>({
-      groupProfileId:profile.id,groupQuantity:"1",groupAssignedTo:"deletedId"
+      groupProfileId:profile.id,groupQuantity:"1","mount-rider-pc1":true,"mount-rider-pc2":true
     });
     await assert.rejects(()=>openTransportationMethodEditor({scope:"group",
       method:profile,groupKind:"mount",profiles:[profile],groupRiders,
-      groupAssignment:{quantity:1},onSave:()=>{}}),/current eligible Party member/);
+      groupAssignment:{quantity:1},onSave:()=>{}}),/at most one rider per available mount/);
   }finally{globalThis.foundry=previous;ctx.restore();}
 });
 

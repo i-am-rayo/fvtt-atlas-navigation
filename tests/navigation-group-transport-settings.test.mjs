@@ -483,7 +483,7 @@ test("unique mount Assigned To uses current native Group IDs and stages until Gr
       "raw Actor IDs are not displayed as rider labels");
     const edit=elements.find(e=>e.attributes.get("aria-label")==="Edit Camel transportation");
     globalThis.foundry={applications:{api:{DialogV2:{input:async()=>({
-      groupProfileId:"camel",groupQuantity:"1",groupAssignedTo:"pc2",
+      groupProfileId:"camel",groupQuantity:"1","mount-rider-pc2":true,
       capacity:"",purchaseEnabled:false
     })}}}};
     await edit.events.click[0]();
