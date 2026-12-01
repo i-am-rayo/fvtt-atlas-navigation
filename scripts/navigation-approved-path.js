@@ -49,7 +49,7 @@ function segments(path){
   for(const [legIndex,leg] of path.legs.entries()){
     for(let i=1;i<leg.points.length;i++){
       const a=leg.points[i-1],b=leg.points[i],length=distance(a,b);
-      if(length>.000001)result.push({a,b,length,offset,legIndex});
+      if(length>.000001)result.push({a,b,length,offset,legIndex,pointIndex:i});
       offset+=length;
     }
   }
@@ -64,7 +64,7 @@ function projection(point,parts){
       ((point.x-part.a.x)*dx+(point.y-part.a.y)*dy)/(part.length**2)));
     const match={x:part.a.x+fraction*dx,y:part.a.y+fraction*dy};
     const hit={distance:distance(point,match),offset:part.offset+fraction*part.length,
-      legIndex:part.legIndex};
+      legIndex:part.legIndex,segment:part,match};
     if(!closest||hit.distance<closest.distance-.000001||
         Math.abs(hit.distance-closest.distance)<=.000001&&hit.offset<closest.offset)
       closest=hit;
@@ -176,4 +176,25 @@ export function assessApprovedRoutePosition({approvedPath,anchor,tokenPosition,
   if(to.offset+1<from.offset)return {safe:false,reason:"behind-confirmed-position"};
   return {safe:true,kind:to.offset>from.offset+1?"ahead":"at-anchor",
     forwardPixels:Math.max(0,to.offset-from.offset),lateralCells:to.distance/gridSize};
+}
+
+/** Recover the remaining geometry from a verified Journal anchor. */
+export function sliceApprovedJourneyPath({approvedPath,anchor,tokenPosition,end,atlas,gridSize}){
+  const saved=validateApprovedJourneyPath(approvedPath);
+  if(!finite(anchor?.point)||!finite(tokenPosition)||!finite(end)||
+      !Number.isFinite(gridSize)||gridSize<=0||
+      distance(saved.legs.at(-1).points.at(-1),end)>.01)return null;
+  const hit=projection(anchor.point,segments(saved));
+  if(!hit||hit.ambiguous||Math.max(hit.distance,distance(tokenPosition,hit.match))>
+      Math.max(2,gridSize*.05))return null;
+  const remaining=saved.legs.slice(hit.legIndex);
+  remaining[0]={...remaining[0],points:[hit.match,...remaining[0].points.slice(hit.segment.pointIndex)]};
+  if(distance(remaining[0].points[0],remaining[0].points[1])<=.000001)
+    remaining[0].points.shift();
+  if(remaining[0].points.length<2)remaining.shift();
+  if(!remaining.length)return null;
+  const live=new Map((atlas.segments??[]).map(segment=>[segment.id,segment]));
+  if(remaining.some(leg=>leg.kind==="road"&&live.get(leg.segmentId)?.roadId!==leg.roadId))return null;
+  remaining[0].points[0]=copy(tokenPosition);
+  return remaining;
 }

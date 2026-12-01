@@ -112,8 +112,18 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
     toCanvasPoint:point=>toCanvasPoint(view,atlas,point),
     measurePath:points=>view.grid.measurePath(points).distance
   }) : null;
-  const route = calculateRoadRoute(atlas, start, end,
-    { ...options, attachmentTolerancePixels, measurePath, measureCost });
+  const saved=options.approvedRemainingLegs;
+  let route;
+  if(saved){
+    const legs=saved.map(leg=>{
+      const distance=measurePath(leg.points);
+      return {...leg,distance,cost:measureCost?measureCost(leg.points,leg):distance};
+    });
+    route={status:"ok",start:{...start},end:{...end},legs,terrainAware:!!measureCost,
+      distance:legs.reduce((sum,leg)=>sum+leg.distance,0),
+      cost:legs.reduce((sum,leg)=>sum+leg.cost,0)};
+  }else route=calculateRoadRoute(atlas,start,end,
+    {...options,attachmentTolerancePixels,measurePath,measureCost});
   if(route.status==="ok"){
     route.legs=route.legs.map(leg=>{
       const slices=(measureCost ? getCostMeasure(leg) : measureSurface)?.describe(leg.points).slices ??
