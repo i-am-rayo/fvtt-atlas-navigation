@@ -5894,3 +5894,28 @@ test("stale planner controls cannot edit the draft after GM authority or Journey
     assert.equal(writes,0);
   }finally{Object.assign(globalThis,previous);}
 });
+
+
+test("Foundry pause holds a Journey at the boundary and preserves Atlas manual pause",async()=>{
+  const {AtlasNavigationController}=await import("../scripts/navigation-controller.js");
+  const previous=globalThis.game;
+  globalThis.game={paused:true};
+  try{
+    const nav=new AtlasNavigationController();
+    const session={phase:"paused"};
+    nav.travelSession=session;
+    let advanced=false;
+    const wait=nav.waitForFoundryUnpause(session).then(()=>{advanced=true;});
+    await Promise.resolve();
+    assert.equal(advanced,false);
+    assert.equal(nav.chooseDailyTravelBreak("long"),false);
+    await assert.rejects(nav.startGuidedTravel(),/Paused by Foundry/);
+    nav.onFoundryPause(true);
+    assert.equal(advanced,false);
+    game.paused=false;
+    nav.onFoundryPause(false);
+    await wait;
+    assert.equal(advanced,true);
+    assert.equal(session.phase,"paused");
+  }finally{globalThis.game=previous;}
+});
