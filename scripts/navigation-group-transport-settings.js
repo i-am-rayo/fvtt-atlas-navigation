@@ -250,9 +250,9 @@ async function editCrewPolicy({name,resource,method}){
   fields.style.cssText="display:grid;gap:.6rem;";
   const counts=node("div");
   counts.style.cssText="display:grid;gap:.4rem;";
-  const full=number("policyFull",thresholds.full,0,1000);
-  const controls=[full];
-  counts.append(field("Maximum crew",full));
+  const maximum=number("policyFull",thresholds.full,0,1000);
+  const controls=[maximum];
+  counts.append(field("Maximum crew",maximum));
   const track=node("div");
   track.setAttribute("data-atlas-crew-track","");
   track.style.cssText="position:relative;height:36px;border-radius:6px;";
