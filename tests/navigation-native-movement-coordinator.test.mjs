@@ -567,6 +567,6 @@ test("a verified one-pixel arrival is recovered without replaying World time",()
   assert.deepEqual(assessBoundedNativeArrival(intent,context),
     {status:"at-end",confirmed:true,worldClockAction:"already-advanced"});
   assert.equal(assessBoundedNativeArrival(intent,{...context,worldTime:100}).worldClockAction,"advance");
-  assert.equal(assessBoundedNativeArrival(intent,{...context,tokenPoint:from,worldTime:100}).confirmed,false);
+  assert.equal(assessBoundedNativeArrival(intent,{...context,tokenPoint:from,worldTime:100}).status,"review");
   assert.equal(assessBoundedNativeArrival(intent,{...context,movement:{...movement,id:"foreign"}}).status,"review");
 });
