@@ -95,6 +95,10 @@ export function validateGroupTransportation(input){
           !validPurchaseOverride(entry.purchaseGpOverride??null)||
           !validNoteOverride(entry.noteOverride??null))
         throw new Error("Invalid Atlas Group member transportation assignment.");
+      if(entry.preferredRiders!==undefined&&(!Array.isArray(entry.preferredRiders)||
+          entry.preferredRiders.length>entry.quantity||new Set(entry.preferredRiders).size!==entry.preferredRiders.length||
+          entry.preferredRiders.some(id=>!safeId(id))||entry.role!=="mount"||entry.enabled===false))
+        throw Error("Invalid preferred mount riders.");
       if(entry.assignedTo!=null){
         if(assignedRiders.has(entry.assignedTo))
           throw new Error("One Party member cannot be assigned more than one personal mount.");
@@ -103,6 +107,7 @@ export function validateGroupTransportation(input){
       members[actorId]={role:entry.role,quantity:entry.quantity,
         capacity:entry.capacity,surface:entry.surface,enabled:entry.enabled??true,
         needsSeat:entry.needsSeat??true,assignedTo:entry.assignedTo??null,
+        ...(entry.preferredRiders?.length?{preferredRiders:[...entry.preferredRiders]}:{}),
         profileId:entry.profileId??null,
         speedMphOverride:entry.speedMphOverride??null,
         costCpOverride:entry.costCpOverride??null,
@@ -213,6 +218,7 @@ export function projectGroupTransportation(group,settings=defaultGroupTransporta
     members.push({actorId:actor.id,actorName:actor.name??"Unnamed Actor",
       actorType:actor.type,role,quantity,capacity,surface,profileId,
       enabled:saved?.enabled??true,needsSeat,assignedTo:saved?.assignedTo??null,
+      ...(saved?.preferredRiders?.length?{preferredRiders:saved.preferredRiders}:{}),
       profileSpeedMph,speedMphOverride,costCpOverride,costBasisOverride,costAppliesOverride,
       purchaseGpOverride,noteOverride,
       primaryVehicle:Boolean(vehicle&&group.system?.primaryVehicle?.id===actor.id),
@@ -388,7 +394,8 @@ export function groupMethodResourceInventory(projection,method){
     const effective=effectiveGroupResourceMethod(resource,method);
     return {actorId:resource.actorId,actorName:resource.actorName,
       quantity:resource.quantity,capacity:effective.capacity,
-      assignedTo:resource.assignedTo??null,speedMph:effective.speedMph,
+      assignedTo:resource.assignedTo??null,
+      ...(resource.preferredRiders?.length?{preferredRiders:resource.preferredRiders}:{}),speedMph:effective.speedMph,
       method:effective};
   });
 }

@@ -71,33 +71,58 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
   body.append(node("h3","Unit "+unitIndex+" — Crew roster"),
     node("p","Named PCs and NPCs each occupy one crew position. Hired hands are a quantity, not native Actors."));
   const hired=number("hiredCrew",prior.hired,0,1000);
-  body.append(field("Hired hands",hired));
+  hired.type="hidden";
+  body.append(hired);
   const people=new Map(candidates.map(member=>[member.actorId,member]));
   for(const assignment of prior.named)if(!people.has(assignment.actorId))
     people.set(assignment.actorId,{actorId:assignment.actorId,actorName:"Unavailable member: "+assignment.actorId});
   const board=node("div");
   board.setAttribute("data-atlas-crew-board","");
+  board.classList.add("atlas-navigation-traveler-deck");
   board.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.6rem;";
   const assigned=node("fieldset"),free=node("fieldset");
   assigned.setAttribute("data-atlas-crew-assigned","");
   free.setAttribute("data-atlas-crew-free","");
+  for(const column of [assigned,free])column.classList.add("atlas-navigation-travel-column");
   assigned.append(node("legend","Crew"));
   free.append(node("legend","Free"));
+  for(const [column,destination] of [[assigned,"Free"],[free,"Crew"]]){
+    const card=node("div");
+    card.dataset.atlasHiredDestination=destination;
+    card.draggable=true;
+    const amount=number("",null,1,1000,{placeholder:"1"});
+    amount.removeAttribute("name");
+    amount.setAttribute("aria-label","Number of hired hands to move to "+destination);
+    const move=createAtlasIconButton({icon:"right-left",label:"Move hired hands to "+destination,size:"compact"});
+    move.type="button";
+    card.style.cssText="display:grid;grid-template-columns:1fr 4rem auto;align-items:center;gap:.4rem;";
+    card.append(node("span","Hired hands"),amount,move);
+    column.append(card);
+  }
   board.append(assigned,free);body.append(board);
   for(const member of people.values()){
     const previous=prior.named.find(item=>item.actorId===member.actorId);
     const check=node("input");check.type="checkbox";check.name="crew-"+member.actorId;
     check.checked=Boolean(previous);check.defaultChecked=check.checked;
     check.disabled=!previous&&assignedElsewhere.has(member.actorId);
-    const label=node("label");
-    label.append(check,node("span",member.actorName+" · "+(member.actorType??"Unavailable")+
-      (check.disabled?" (assigned elsewhere)":"")));
+    check.hidden=true;
+    const move=createAtlasIconButton({icon:"right-left",label:"Move "+member.actorName,size:"compact"});
+    move.type="button";move.disabled=check.disabled;
+    const label=node("div");
+    label.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:.4rem;";
+    label.append(node("span",member.actorName+(check.disabled?" (assigned elsewhere)":"")),move);
     const duty=node("input");duty.type="text";duty.name="duty-"+member.actorId;
     duty.maxLength=80;duty.value=previous?.duty??"";duty.defaultValue=duty.value;
     const card=node("div");
     card.setAttribute("data-atlas-crew-card","");
     card.draggable=!check.disabled;
-    card.append(label,field("Duty — "+member.actorName,duty));
+    card.classList.add("atlas-navigation-traveler-card");
+    card.style.cssText="display:grid;gap:.35rem;margin-top:.35rem;padding:.45rem;border:1px solid var(--color-border-light-2,#777);border-radius:.4rem;";
+    const dutyField=field("Crew role (optional)",duty);
+    duty.placeholder="e.g. Driver or navigator";
+    dutyField.style.display=previous?"grid":"none";
+    dutyField.dataset.atlasDuty="";
+    card.append(check,label,dutyField);
     (previous?assigned:free).append(card);
   }
   content.append(body);
@@ -114,20 +139,55 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
       let dragged=null;
       const update=()=>{
         const named=crew.querySelectorAll('input[type="checkbox"]:checked').length;
-        crew.querySelector("legend").textContent="Crew "+(named+(Number(hired.value)||0))+" / "+capacity;
+        const count=Number(hired.value)||0;
+        crew.querySelector("legend").textContent="Crew "+(named+count)+" / "+capacity;
+        const hiredCard=crew.querySelector("[data-atlas-hired-destination]");
+        hiredCard.firstElementChild.textContent="Hired hands ×"+count;
+        hiredCard.hidden=count===0;
+        hiredCard.style.display=count===0?"none":"grid";
       };
       for(const card of board.querySelectorAll("[data-atlas-crew-card]")){
         const check=card.querySelector('input[type="checkbox"]');
         const move=()=>{
           (check.checked?crew:free).append(card);
-          check.focus();
+          card.querySelector("[data-atlas-duty]").style.display=check.checked?"grid":"none";
+          card.querySelector("button").focus();
           update();
         };
         check.addEventListener("change",move);
+        card.querySelector("button").addEventListener("click",()=>{
+          check.checked=!check.checked;
+          move();
+        });
         card.addEventListener("dragstart",event=>{
           if(check.disabled||event.target!==card){event.preventDefault();return;}
           dragged=check;
           event.dataTransfer?.setData("text/plain",check.name);
+        });
+        card.addEventListener("dragend",()=>{dragged=null;});
+      }
+      const moveHired=card=>{
+        const toCrew=card.dataset.atlasHiredDestination==="Crew";
+        const amount=card.querySelector("input");
+        const step=Number(amount.value||1);
+        if(amount.validity.badInput||!Number.isInteger(step)||step<1||step>1000)return;
+        const total=Number(hired.value)+(toCrew?step:-step);
+        const named=crew.querySelectorAll('input[type="checkbox"]:checked').length;
+        if(total<0||total>1000||(toCrew&&total+named>capacity)){
+          ui.notifications.warn("Choose a quantity within the available crew positions or hired hands.");
+          return;
+        }
+        hired.value=String(total);
+        amount.value="";
+        update();
+        (total===0?free:toCrew?crew:free).querySelector("[data-atlas-hired-destination] button").focus();
+      };
+      for(const card of board.querySelectorAll("[data-atlas-hired-destination]")){
+        card.querySelector("button").addEventListener("click",()=>moveHired(card));
+        card.addEventListener("dragstart",event=>{
+          if(event.target!==card){event.preventDefault();return;}
+          dragged=card;
+          event.dataTransfer?.setData("text/plain","hired hands");
         });
         card.addEventListener("dragend",()=>{dragged=null;});
       }
@@ -136,8 +196,12 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
         column.addEventListener("drop",event=>{
           if(!dragged)return;
           event.preventDefault();
-          dragged.checked=column===crew;
-          dragged.dispatchEvent(new Event("change",{bubbles:true}));
+          if(dragged.dataset.atlasHiredDestination){
+            if(dragged.parentElement!==column)moveHired(dragged);
+          }else if(dragged.closest("[data-atlas-crew-card]").parentElement!==column){
+            dragged.checked=column===crew;
+            dragged.dispatchEvent(new Event("change",{bubbles:true}));
+          }
           dragged=null;
         });
       }
@@ -171,10 +235,12 @@ async function editCrewPolicy({name,resource,method}){
   const content=node("div"),body=node("div");
   body.style.cssText="display:grid;gap:.6rem;max-height:min(54vh,500px);overflow:auto;padding:.5rem;";
   body.append(node("h3","Crew and wages"),node("p",
-    "Applies to all physical units of this owned vehicle. Resetting to World settings preserves every crew roster."));
+    method.partyCustom?"Applies to every unit of this Party-only vehicle.":
+      "Applies to all physical units of this owned vehicle. Resetting to World settings preserves every crew roster."));
   const mode=select("policyMode",[["inherit","Inherit World policy"],["custom","Customize owned vehicle policy"]],
     resource.crewPolicyOverride?"custom":"inherit");
-  body.append(field("Policy source",mode));
+  if(method.partyCustom){mode.value="custom";mode.hidden=true;body.append(mode);}
+  else body.append(field("Policy source",mode));
   const fields=node("div");
   fields.setAttribute("data-atlas-crew-policy-fields","");
   fields.style.cssText="display:grid;gap:.6rem;";
@@ -236,7 +302,7 @@ async function editCrewPolicy({name,resource,method}){
       }
     }});
   if(!response)return undefined;
-  if(response.policyMode==="inherit")return null;
+  if(!method.partyCustom&&response.policyMode==="inherit")return null;
   if(response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
   const readCount=key=>{
     const raw=response[key];
@@ -381,7 +447,7 @@ export class AtlasGroupTransportationSettings extends base {
       for(const entry of editable){
         const {member,role,quantity,capacity,profile,speedOverride,
           costOverride,costBasisOverride,costAppliesOverride,
-          purchaseMode,purchaseOverride,noteOverride,enabled,assignedTo,needsSeat}=entry;
+          purchaseMode,purchaseOverride,noteOverride,enabled,assignedTo,needsSeat,preferredRiders}=entry;
         const isTransport=member.actorType==="vehicle"||role.value==="mount";
         const profileId=isTransport?(profile.value||null):null;
         const method=profileId?lookup.get(profileId):null;
@@ -419,6 +485,7 @@ export class AtlasGroupTransportationSettings extends base {
           capacity:capacity.value===""?null:Number(capacity.value),
           surface:method?.surface??member.surface,profileId,
           enabled:enabled.value==="true",assignedTo:riderId,
+          ...(isTransport&&role.value==="mount"&&enabled.value==="true"&&preferredRiders?.length?{preferredRiders}:{}),
           needsSeat:member.actorType==="npc"?needsSeat.checked:true,
           speedMphOverride:isTransport?override:null,
           costCpOverride:readMoney(costOverride),
@@ -435,7 +502,7 @@ export class AtlasGroupTransportationSettings extends base {
     const validateRiders=reviewed=>{
       const eligible=new Set(eligibleGroupRiders(reviewed).map(rider=>rider.id));
       for(const member of reviewed.members)
-        if(member.assignedTo&&!eligible.has(member.assignedTo))
+        if((member.assignedTo&&!eligible.has(member.assignedTo))||member.preferredRiders?.some(id=>!eligible.has(id)))
           throw Error("Assigned To for "+member.actorName+
             " is no longer an eligible traveling Party member. Clear the assignment.");
     };
@@ -616,7 +683,7 @@ export class AtlasGroupTransportationSettings extends base {
         const compatible=[...(custom?[custom]:[]),...methods.filter(method=>
           method.kind===(type==="vehicle"?"vehicle":"mount"))];
         const suggested=compatible.find(method=>
-          method.name.toLowerCase()===member.actorName.toLowerCase()&&
+          !method.partyCustom&&method.name.toLowerCase()===member.actorName.toLowerCase()&&
           method.surface===member.surface);
         const initial=member.profileId??"";
         const options=[["","No linked profile"],...compatible.map(method=>
@@ -724,7 +791,7 @@ export class AtlasGroupTransportationSettings extends base {
           const method=lookup.get(projected.profileId);
           const effective=method?effectiveGroupResourceMethod(projected,method):null;
           const seatSource=capacity.value!==""?"Group override":
-            method?.capacity!=null?"World profile":
+            method?.capacity!=null?(method.partyCustom?"Party default":"World profile"):
             projected.capacity==null?"Unknown":type==="vehicle"?"Native vehicle":"Mount default";
           const availability=projected.enabled?(projected.assignedTo?
             (rider&&projected.capacity>=1?" · 1 reserved seat":" · No eligible reserved seat"):
@@ -736,9 +803,9 @@ export class AtlasGroupTransportationSettings extends base {
           const speed=effective?atlasDisplayPresetSpeed(effective.speedMph,game.settings,game.system.id):null;
           const speedLabel=speed&&Number.isFinite(speed.value)?
             Number(speed.value.toFixed(2))+" "+speed.unit+" ("+
-            (projected.speedMphOverride!=null?"Group override":"World profile")+")":"Not configured";
+            (projected.speedMphOverride!=null?"Group override":method?.partyCustom?"Party default":"World profile")+")":"Not configured";
           const upkeepSource=projected.costCpOverride!=null||projected.costBasisOverride!=null||
-            projected.costAppliesOverride!=null?"Group override":"World profile";
+            projected.costAppliesOverride!=null?"Group override":method?.partyCustom?"Party default":"World profile";
           const upkeep=effective?(effective.costBasis==="none"?"No recurring cost":
             effective.costCp+" CP / "+(effective.costBasis==="day"?"travel day":"mile")+
             " per "+(effective.costApplies==="passenger"?"passenger":"unit"))+
@@ -809,7 +876,7 @@ export class AtlasGroupTransportationSettings extends base {
             groupRiders:stagedRiders(),
             groupAssignment:{
               profileId:profile.value||null,quantity:Number(quantity.value),
-              assignedTo:assignedTo.value||null,capacity:readNumber(capacity),
+              assignedTo:assignedTo.value||null,preferredRiders:draft.preferredRiders,capacity:readNumber(capacity),
               speedMphOverride:readNumber(speedOverride),
               costCpOverride:readNumber(costOverride),
               costBasisOverride:costBasisOverride.value||null,
@@ -817,12 +884,14 @@ export class AtlasGroupTransportationSettings extends base {
               purchaseGpOverride:purchase,noteOverride:noteOverride.value||null
             },
             onSave:async next=>{
+              if(custom&&next.profileId===custom.id&&next.surface)custom.surface=next.surface;
               profile.value=next.profileId??"";
               quantity.value=String(next.quantity);
               const riderId=next.assignedTo??"";
               const options=select(assignedTo.name,groupRiderOptions(stagedRiders(),riderId),riderId);
               assignedTo.replaceChildren(...Array.from(options.children));
               assignedTo.value=riderId;
+              draft.preferredRiders=next.preferredRiders;
               capacity.value=next.capacity===null?"":String(next.capacity);
               speedOverride.value=next.speedMphOverride===null?"":
                 String(next.speedMphOverride);
@@ -895,6 +964,7 @@ export class AtlasGroupTransportationSettings extends base {
         const draft={member,role,quantity,capacity,profile,speedOverride,
           costOverride,costBasisOverride,costAppliesOverride,
           purchaseMode,purchaseOverride,noteOverride,enabled,assignedTo,needsSeat,
+          preferredRiders:member.preferredRiders,
           crewRoster:member.crewRoster,crewPolicyOverride:member.crewPolicyOverride,updateDetails};
         editable.push(draft);
         if(type==="vehicle"){
@@ -919,7 +989,7 @@ export class AtlasGroupTransportationSettings extends base {
             unit.replaceChildren(...select(unit.name,options,value).children);
             unit.value=value;
             const result=assess();
-            policySource.textContent=draft.crewPolicyOverride?"Owned crew policy":"World crew policy";
+            policySource.textContent=draft.crewPolicyOverride||lookup.get(profile.value)?.partyCustom?"Owned crew policy":"World crew policy";
             const current=result?.units.find(item=>item.unitIndex===Number(value));
             summary.textContent=!result?"Link a World profile to configure crew.":
               !result.configured?"Crew roster not configured — reference estimate":
@@ -1056,8 +1126,7 @@ export class AtlasGroupTransportationSettings extends base {
     footer.append(leftActions,rightActions);
     root.appendChild(footer);
     root.appendChild(node("small","Atlas saves Group-only quantities, capacities, profile links, "+
-      "speed, upkeep, purchase and note overrides. Transport surface and kind come from the "+
-      "World profile. Remove members in the native Group Actor sheet. "+
+      "speed, upkeep, purchase and note overrides. Linked profiles supply the travel surface. Custom resources use the Party travel surface. Remove members in the native Group Actor sheet. "+
       "No native Actor edits, boarding, movement or currency deductions."));
     return root;
   }

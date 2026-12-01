@@ -6,11 +6,17 @@ export function suggestedTravelAssignments(travelers,methods,overrides={},resour
   if(!keys.length)return {};
   const fallback=keys.includes("owned|walking")?"owned|walking":keys[0];
   const defaults=Object.fromEntries(travelers.map(t=>[t.id,fallback]));
+  const personal=new Set();
   for(const method of methods){
     if(!method.key.startsWith("owned|")||method.key==="owned|walking")continue;
     for(const resource of resources[method.key]??[]){
-      if(resource.assignedTo&&Object.hasOwn(defaults,resource.assignedTo))
+      for(const rider of resource.preferredRiders??[]){
+        if(Object.hasOwn(defaults,rider)&&!personal.has(rider))defaults[rider]=method.key;
+      }
+      if(resource.assignedTo&&Object.hasOwn(defaults,resource.assignedTo)){
+        personal.add(resource.assignedTo);
         defaults[resource.assignedTo]=method.key;
+      }
     }
   }
   for(const [id,key] of Object.entries(overrides)){

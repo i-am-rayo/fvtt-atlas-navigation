@@ -251,6 +251,36 @@ const wirePresetDialog=container=>{
 function wireGroupOwnedTransport(root,profiles) {
   if(!root?.querySelector)return;
   const get=name=>root.querySelector('[name="'+name+'"]');
+  const riderBoard=root.querySelector("[data-atlas-mount-riders]");
+  if(riderBoard&&!riderBoard.dataset.wired){
+    riderBoard.dataset.wired="true";
+    let dragged;
+    const move=(card,column)=>{
+      card.querySelector("input").checked=column.dataset.atlasRiderColumn==="true";
+      column.append(card);
+      card.querySelector("button").focus();
+    };
+    for(const card of riderBoard.querySelectorAll("[data-atlas-rider-card]")){
+      card.querySelector("button").addEventListener("click",()=>{
+        const assigned=card.querySelector("input").checked;
+        move(card,riderBoard.querySelector('[data-atlas-rider-column="'+!assigned+'"]'));
+      });
+      card.addEventListener("dragstart",event=>{
+        dragged=card;
+        event.dataTransfer?.setData("text/plain",card.querySelector("input").name);
+      });
+      card.addEventListener("dragend",()=>{dragged=null;});
+    }
+    for(const column of riderBoard.querySelectorAll("[data-atlas-rider-column]")){
+      column.addEventListener("dragover",event=>{if(dragged)event.preventDefault();});
+      column.addEventListener("drop",event=>{
+        if(!dragged)return;
+        event.preventDefault();
+        move(dragged,column);
+        dragged=null;
+      });
+    }
+  }
   const custom=["groupSpeedCustom","groupCapacityCustom","groupCostCustom",
     "groupBasisCustom","groupAppliesCustom","groupNoteCustom"];
   for(const input of root.querySelectorAll?.(
@@ -275,6 +305,11 @@ function wireGroupOwnedTransport(root,profiles) {
   const populate=()=>{
     const method=profiles.find(p=>p.id===get("groupProfileId")?.value);
     updateCrew();
+    const surface=get("groupCustomSurface");
+    if(surface){
+      surface.disabled=!method?.partyCustom;
+      surface.closest("[data-atlas-custom-surface]").style.display=surface.disabled?"none":"grid";
+    }
     if(!method)return;
     if(!get("groupSpeedCustom")?.checked)
       put("speedDisplay",Number(atlasDisplayPresetSpeed(method.speedMph).value.toFixed(2)));
@@ -526,14 +561,41 @@ export class AtlasTransportationSettings extends ApplicationBase {
           {min:1,max:100,step:1,numericStep:1,label:"Quantity Available"}),
           "Number of owned mounts or vehicles represented by this Actor.")
       );
+      const customSurface=createSettingsSelect(TRANSPORT_SURFACES.map(surface=>[surface,names[surface]]),{
+        selectedId:options.find(item=>item.partyCustom)?.surface??"land",
+        name:"groupCustomSurface",ariaLabel:"Travel surface"});
+      const surfaceField=field("Travel surface",customSurface);
+      surfaceField.dataset.atlasCustomSurface="";
+      groupFields.append(surfaceField);
       if(groupKind==="mount"){
-        const assignedId=String(baseline.assignedTo??"");
-        const riders=groupRiderOptions(groupRiders,assignedId);
-        const assigned=createSettingsSelect(riders,{selectedId:assignedId,
-          name:"groupAssignedTo",ariaLabel:"Assigned To"});
-        groupFields.append(field("Assigned To",assigned,
-          "Optional exclusive personal mount for one current party member. "+
-          "A shared pool must have no assignee. Does not board an Actor."));
+        const selected=new Set(baseline.preferredRiders??(baseline.assignedTo?[baseline.assignedTo]:[]));
+        const board=element("div");
+        board.dataset.atlasMountRiders="";
+        board.className="atlas-navigation-traveler-deck";
+        board.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;";
+        for(const assigned of [true,false]){
+          const column=element("div");
+          column.className="atlas-navigation-travel-column";
+          column.style.cssText="border:1px solid var(--color-border-light-2,#777);border-radius:.45rem;padding:.5rem;min-width:0;";
+          column.dataset.atlasRiderColumn=String(assigned);
+          column.append(element("strong",assigned?"Assigned":"Unassigned"));
+          for(const rider of groupRiders.filter(item=>selected.has(item.id)===assigned)){
+            const card=element("div");
+            card.dataset.atlasRiderCard="";
+            card.className="atlas-navigation-traveler-card";
+            card.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.35rem;";
+            card.draggable=true;
+            const input=element("input");
+            input.type="checkbox";input.name="mount-rider-"+rider.id;
+            input.checked=assigned;input.defaultChecked=assigned;input.hidden=true;
+            const move=element("button","↔");
+            move.type="button";move.setAttribute("aria-label","Move "+rider.name);
+            card.append(input,element("span",rider.name),move);
+            column.append(card);
+          }
+          board.append(column);
+        }
+        panels.general.append(element("h4","Mount riders"),board);
       }
       panels.general.appendChild(groupFields);
       panels.general.appendChild(element("p",
@@ -632,7 +694,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
         profiles.find(p=>p.id===baseline.profileId),baseline.quantity??1));
       count.setAttribute("data-atlas-group-crew","");count.setAttribute("aria-live","polite");
       staffing.append(element("strong","Required crew per unit"),count,
-        element("small","Crew are separate from passenger seats. Edit staffing and wages in the World profile."));
+        element("small","Crew are separate from passenger seats. Edit staffing and wages in Crew policy."));
       operations.append(staffing);
     }
     if(!checkpoint)panels.general.append(operations);
@@ -964,14 +1026,16 @@ export class AtlasTransportationSettings extends ApplicationBase {
         purchase<0||purchase>100000000))
         throw Error("Invalid Party purchase price.");
       const quantity=integer("Quantity Available",response.groupQuantity,1,100);
-      const assignedTo=group&&groupKind==="mount"?
-        String(response.groupAssignedTo??"")||null:null;
-      if(assignedTo&&(quantity!==1||
-          !groupRiders.some(rider=>rider.id===assignedTo)))
-        throw Error("Assigned To requires one mount and a current eligible Party member. "+
-          "Choose None before increasing Quantity Available.");
+      const preferredRiders=groupKind==="mount"?groupRiders.filter(rider=>
+        active("mount-rider-"+rider.id)).map(rider=>rider.id):[];
+      if(preferredRiders.length>quantity)
+        throw Error("Assign at most one rider per available mount.");
+      const assignedTo=quantity===1?preferredRiders[0]??null:null;
+      const customProfile=profiles.find(item=>item.id===chosen&&item.partyCustom);
+      const surface=customProfile?String(response.groupCustomSurface??"") : null;
+      if(customProfile&&!TRANSPORT_SURFACES.includes(surface))throw Error("Choose a travel surface.");
       const next={
-        profileId:chosen||null,quantity,assignedTo,
+        profileId:chosen||null,quantity,assignedTo,preferredRiders,surface,
         capacity:active("groupCapacityCustom")?
           integer("Passenger seats",response.capacity,1,1000,true):null,
         speedMphOverride:speed,
