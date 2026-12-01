@@ -27,7 +27,8 @@ test("preflight absorbs terminal subpixel tail but live day split never merges b
  assert.equal(coalesceSubpixelTravelChunks(chunks)[0].distance,20.3);
  assert.equal(coalesceSubpixelTravelChunks(chunks,{allowTailMerge:false}),null);
  assert.equal(hasNativePixelDisplacement([pt(20.1),pt(20.4)]),false);
- assert.equal(hasNativePixelDisplacement([pt(20.1),pt(21.1)]),true);
+ assert.equal(hasNativePixelDisplacement([pt(20.1),pt(21.1)]),false);
+ assert.equal(hasNativePixelDisplacement([pt(20.1),pt(22.1)]),true);
  assert.equal(coalesceSubpixelTravelChunks([chunk(pt(0.1),pt(.3),.2)]),null,
    "an entire subpixel route cannot claim a trip without native movement");
 });
@@ -69,4 +70,12 @@ test("travel-day split near the final authored bend keeps the endpoint",()=>{
  assert.equal(second.waypoints.length,2);
  assert.ok(Math.abs(first.distance+second.distance-authored.distance)<1e-8);
  assert.equal(coalesceSubpixelTravelChunks([second],{allowTailMerge:false}),null);
+});
+
+
+test("one-pixel road intervals join the next checkpoint",()=>{
+ const start=pt(3467,2281),tiny=pt(3467,2280),end=pt(3476,2219);
+ const chunks=[chunk(start,tiny,1),chunk(tiny,end,61)];
+ assert.deepEqual(coalesceSubpixelTravelChunks(chunks),[{waypoints:[start,tiny,end],distance:62}]);
+ assert.equal(coalesceSubpixelTravelChunks(chunks.slice(0,1)),null);
 });
