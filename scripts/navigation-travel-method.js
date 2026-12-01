@@ -6,6 +6,7 @@
  */
 import { validateNavigationSpeed } from "./navigation-time.js";
 import { convertGroupSpeed } from "./navigation-party-speed.js";
+import { readGroupTransportation,projectGroupTransportation,partyCustomTransportMethod } from "./navigation-group-transport.js";
 import { findTransportationPreset,listTransportationPresets }
   from "./navigation-transport-catalog.js";
 
@@ -21,13 +22,32 @@ export const NAVIGATION_TRAVEL_METHODS=Object.freeze({
   sailing:Object.freeze({label:"Sailing Ship",kind:"vehicle",surface:"water",guided:false})
 });
 export function availableNavigationTravelMethods(settings,systemId){
-  return listTransportationPresets(settings,systemId);
+  const world=listTransportationPresets(settings,systemId);
+  const game=globalThis.game;
+  if(systemId!=="dnd5e"||!game?.user?.isGM||!game.actors?.get)return world;
+  const assignments=readGroupTransportation(settings);
+  const custom=Object.keys(assignments.groups).flatMap(groupId=>{
+    const group=game.actors.get(groupId);
+    if(group?.type!=="group")return [];
+    const roster=projectGroupTransportation(group,assignments,world);
+    return roster.members.flatMap(member=>{
+      if(!member.enabled||!member.profileId?.startsWith("party-")||
+          !["vehicle","mount"].includes(member.role))return [];
+      const method=partyCustomTransportMethod(groupId,member);
+      return method?.id===member.profileId?[method]:[];
+    });
+  });
+  return [...world,...custom];
 }
+
+const navigationMethod=(id,settings,systemId)=>id?.startsWith("party-")?
+  availableNavigationTravelMethods(settings,systemId).find(method=>method.id===id):
+  findTransportationPreset(id,settings,systemId);
 
 /** New custom and built-in methods use the same World catalog projection. */
 export function resolveNavigationMethodTravel(method,walkingTravel,settings,sceneUnits,
   {systemId=globalThis.game?.system?.id}={}){
-  const selected=findTransportationPreset(method,settings,systemId);
+  const selected=navigationMethod(method,settings,systemId);
   if(!selected)throw Error("Unknown Atlas travel method.");
   if(method==="walking")return {...walkingTravel,methodId:method,methodLabel:selected.name};
   const speed=convertGroupSpeed(selected.speedMph,"mph",sceneUnits);
@@ -42,7 +62,7 @@ export function resolveNavigationMethodTravel(method,walkingTravel,settings,scen
 /** Surface constraints fail closed. No implicit boarding or flying allowed. */
 export function assessNavigationMethodRoute(method,route,atlas,presets=[],
   {settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id}={}){
-  const selected=findTransportationPreset(method,settings,systemId);
+  const selected=navigationMethod(method,settings,systemId);
   if(!selected)throw Error("Unknown Atlas travel method.");
   if(method==="walking")return {compatible:true,guided:true,reason:null};
   if(route?.status!=="ok")return {compatible:false,guided:false,
