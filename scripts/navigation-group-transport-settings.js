@@ -306,7 +306,7 @@ async function editCrewPolicy({name,resource,method}){
       const source=root?.querySelector('[name="policyMode"]');
       const section=root?.querySelector("[data-atlas-crew-policy-fields]");
       if(!source||!section)return;
-      const inputs=[...section.querySelectorAll("input[name],select[name]")];
+      const inputs=[...section.querySelectorAll("input,select")].filter(input=>input.name);
       if(source.dataset.atlasPolicyWired!=="true"){
         source.dataset.atlasPolicyWired="true";
         const read=()=>inputs.map(input=>input.type==="checkbox"?input.checked:input.value);
@@ -330,10 +330,11 @@ async function editCrewPolicy({name,resource,method}){
         const excellent=section.querySelector('[name="policyExcellent"]');
         const track=section.querySelector("[data-atlas-crew-track]");
         const ranges=section.querySelector("[data-atlas-crew-ranges]");
-        const [left,right]=track.querySelectorAll("input");
+        const [left,right]=track?.querySelectorAll("input")??[];
         let ratios;
         const readTotal=()=>Math.max(0,Math.min(1000,Math.trunc(Number(fullInput.value)||0)));
         const paint=()=>{
+          if(!left||!right||!ranges)return;
           const total=readTotal();
           const first=Number(minimum.value);
           const last=Math.max(first,Number(excellent.value)-1);
@@ -349,6 +350,7 @@ async function editCrewPolicy({name,resource,method}){
             " · Excellent "+band(Number(excellent.value),total):"No crew required";
         };
         const remember=()=>{
+          if(!left||!right)return;
           const total=readTotal();
           ratios=total?[Number(minimum.value)/total,
             Math.max(Number(minimum.value),Number(excellent.value)-1)/total]:[.5,.7];
@@ -360,16 +362,16 @@ async function editCrewPolicy({name,resource,method}){
           excellent.value=String(Math.min(total,last+1));
           paint();
         };
-        fullInput.addEventListener("input",()=>{
+        if(left&&right)fullInput.addEventListener("input",()=>{
           const total=readTotal();
           apply(Math.round(total*ratios[0]),Math.round(total*ratios[1]));
         });
-        left.addEventListener("input",()=>{
+        left?.addEventListener("input",()=>{
           const first=Number(left.value);
           apply(first,Math.max(first,Number(right.value)));
           remember();
         });
-        right.addEventListener("input",()=>{
+        right?.addEventListener("input",()=>{
           const last=Number(right.value);
           apply(Math.min(last,Number(left.value)),last);
           remember();
