@@ -66,8 +66,16 @@ try{
     check(full.disabled&&wage.disabled,"Inherited fields must be read-only");
     change(mode,"custom");
     check(!full.disabled&&!wage.disabled,"Customize enables thresholds and wages");
-    change(name(form,"policyMinimum"),10);change(name(form,"policyOptimal"),20);
-    change(name(form,"policyExcellent"),30);change(full,40);change(wage,3);
+    change(full,10);
+    change(form.querySelector('[data-atlas-crew-boundary="Minimum"]'),5);
+    change(form.querySelector('[data-atlas-crew-boundary="Excellent"]'),7);
+    equal(name(form,"policyOptimal").value,"6","Optimal starts above minimum");
+    equal(name(form,"policyExcellent").value,"8","Excellent starts above the second divider");
+    change(full,20);
+    equal(name(form,"policyMinimum").value,"10","Minimum scales proportionally");
+    equal(name(form,"policyOptimal").value,"11","Optimal starts above the scaled minimum");
+    equal(name(form,"policyExcellent").value,"15","Excellent starts above the scaled optimal range");
+    change(full,40);change(wage,3);
     change(name(form,"policyBasis"),"trip");name(form,"policyPaid").checked=true;
     change(mode,"inherit");
     check(full.disabled&&wage.disabled,"Switching back disables inherited fields");
@@ -85,7 +93,7 @@ try{
   await click(root,"Save Party Transportation Assignments");
   equal(writes.length,1,"Explicit Party Save");
   equal(saved.groups.group1.members.ship1.crewPolicyOverride,
-    {crewCount:40,crewThresholds:{minimum:10,optimal:20,excellent:30},crewWageCpPerDay:300,
+    {crewCount:40,crewThresholds:{minimum:20,optimal:21,excellent:29},crewWageCpPerDay:300,
       crewWageBasis:"trip",includeCrewWages:true},"Saved custom policy");
   equal(saved.groups.group1.members.ship1.crewRoster,roster,"Roster preserved");
   root.remove();root=await open();

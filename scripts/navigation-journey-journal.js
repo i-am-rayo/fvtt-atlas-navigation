@@ -650,7 +650,8 @@ export function formatJourneyJournalHTML(raw,{settings=globalThis.game?.settings
         `<div class="atlas-journey-leg-group"><h4>Confirmed Directions and Stops</h4>`+
         `<p class="atlas-journey-caption">The full planned route remains in this Journey's saved metadata. `+
         `Only confirmed travel and approved stops appear below.</p>`+
-        `<ol>${rows}</ol></div>`+"</section>";
+        (rows?`<ol>${rows}</ol>`:`<p>No confirmed directions or stops yet.</p>`)+
+        "</div></section>";
     }).join("");
     return group.length===1?segments:
       `<section class="atlas-journey-leg" aria-label="${label}"><h3>${label}</h3>`+

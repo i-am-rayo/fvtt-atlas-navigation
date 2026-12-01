@@ -249,18 +249,47 @@ async function editCrewPolicy({name,resource,method}){
   fields.setAttribute("data-atlas-crew-policy-fields","");
   fields.style.cssText="display:grid;gap:.6rem;";
   const counts=node("div");
-  counts.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;";
-  const controls=[];
-  for(const [key,label] of [["minimum","Minimum"],["optimal","Optimal"],["excellent","Excellent"],["full","Full"]]){
+  counts.style.cssText="display:grid;gap:.4rem;";
+  const full=number("policyFull",thresholds.full,0,1000);
+  const controls=[full];
+  counts.append(field("Maximum crew",full));
+  const track=node("div");
+  track.setAttribute("data-atlas-crew-track","");
+  track.style.cssText="position:relative;height:36px;border-radius:6px;";
+  const caption=node("small");
+  caption.setAttribute("data-atlas-crew-ranges","");
+  caption.setAttribute("aria-live","polite");
+  for(const [key,label] of [["Minimum","Minimum crew"],["Excellent","Last optimal crew"]]){
+    const slider=node("input");
+    slider.type="range";slider.min="0";slider.max=String(thresholds.full);slider.step="1";
+    slider.setAttribute("aria-label",label);
+    slider.setAttribute("data-atlas-crew-boundary",key);
+    track.append(slider);
+  }
+  counts.append(track,caption);
+  for(const [key,label] of [["minimum","Minimum"],["optimal","Optimal"],["excellent","Excellent"]]){
     const input=number("policy"+label,thresholds[key],0,1000);
-    controls.push(input);counts.append(field(label+" crew",input));
+    input.type="hidden";
+    controls.push(input);
+    counts.append(input);
   }
   const wages=createTransportCurrencyPool("policyWage",effective.crewWageCpPerDay??200);
   const basis=select("policyBasis",[["day","Per operating day"],["trip","Per trip"],["mile","Per mile"]],effective.crewWageBasis??"day");
   const paid=node("input");paid.type="checkbox";paid.name="policyPaid";paid.checked=Boolean(effective.includeCrewWages);
   paid.defaultChecked=paid.checked;
   const paidLabel=node("label");paidLabel.append(paid,node("span","Include crew wages in estimates"));
-  fields.append(counts,paidLabel,field("Wage per paid crew member",wages.element),field("Wage basis",basis),
+  const sliderStyle=node("style",`[data-atlas-crew-track] input[type=range] {
+    position:absolute;left:0;width:100%;height:18px;margin:0;appearance:none;
+    background:transparent;pointer-events:none;box-shadow:none;
+  }
+  [data-atlas-crew-boundary=Minimum] {top:0;}
+  [data-atlas-crew-boundary=Excellent] {bottom:0;}
+  [data-atlas-crew-track] input[type=range]::-webkit-slider-runnable-track {background:transparent;border:0;}
+  [data-atlas-crew-track] input[type=range]::-webkit-slider-thumb {
+    appearance:none;width:16px;height:16px;margin-top:-5px;background:#f4e6cf;
+    border:2px solid #29232e;border-radius:5px;pointer-events:auto;cursor:ew-resize;
+  }`);
+  fields.append(sliderStyle,counts,paidLabel,field("Wage per paid crew member",wages.element),field("Wage basis",basis),
     node("small","PC crew are unpaid. Eligible NPC crew and hired hands are paid when wages are enabled."));
   body.append(fields);content.append(body);
   const update=(source,section,inputs)=>{
@@ -277,7 +306,7 @@ async function editCrewPolicy({name,resource,method}){
       const source=root?.querySelector('[name="policyMode"]');
       const section=root?.querySelector("[data-atlas-crew-policy-fields]");
       if(!source||!section)return;
-      const inputs=[...section.querySelectorAll("input,select")];
+      const inputs=[...section.querySelectorAll("input[name],select[name]")];
       if(source.dataset.atlasPolicyWired!=="true"){
         source.dataset.atlasPolicyWired="true";
         const read=()=>inputs.map(input=>input.type==="checkbox"?input.checked:input.value);
@@ -295,11 +324,62 @@ async function editCrewPolicy({name,resource,method}){
         inherited.set("policyPaid",Boolean(method.includeCrewWages));
         const world=inputs.map(input=>inherited.get(input.name));
         let custom=read(),previous=source.value;
+        const fullInput=section.querySelector('[name="policyFull"]');
+        const minimum=section.querySelector('[name="policyMinimum"]');
+        const optimal=section.querySelector('[name="policyOptimal"]');
+        const excellent=section.querySelector('[name="policyExcellent"]');
+        const track=section.querySelector("[data-atlas-crew-track]");
+        const ranges=section.querySelector("[data-atlas-crew-ranges]");
+        const [left,right]=track.querySelectorAll("input");
+        let ratios;
+        const readTotal=()=>Math.max(0,Math.min(1000,Math.trunc(Number(fullInput.value)||0)));
+        const paint=()=>{
+          const total=readTotal();
+          const first=Number(minimum.value);
+          const last=Math.max(first,Number(excellent.value)-1);
+          left.max=right.max=String(total);
+          left.value=String(first);right.value=String(last);
+          left.disabled=right.disabled=total===0||fullInput.disabled;
+          const firstPct=total?100*first/total:0;
+          const lastPct=total?100*last/total:0;
+          track.style.background="linear-gradient(to right,#a65d33 0 "+firstPct+
+            "%,#317691 "+firstPct+"% "+lastPct+"%,#368260 "+lastPct+"% 100%)";
+          const band=(start,end)=>start>end?"—":start===end?String(start):start+"–"+end;
+          ranges.textContent=total?"Minimum "+first+" · Optimal "+band(Number(optimal.value),last)+
+            " · Excellent "+band(Number(excellent.value),total):"No crew required";
+        };
+        const remember=()=>{
+          const total=readTotal();
+          ratios=total?[Number(minimum.value)/total,
+            Math.max(Number(minimum.value),Number(excellent.value)-1)/total]:[.5,.7];
+        };
+        const apply=(first,last)=>{
+          const total=readTotal();
+          minimum.value=String(first);
+          optimal.value=String(Math.min(total,first+1));
+          excellent.value=String(Math.min(total,last+1));
+          paint();
+        };
+        fullInput.addEventListener("input",()=>{
+          const total=readTotal();
+          apply(Math.round(total*ratios[0]),Math.round(total*ratios[1]));
+        });
+        left.addEventListener("input",()=>{
+          const first=Number(left.value);
+          apply(first,Math.max(first,Number(right.value)));
+          remember();
+        });
+        right.addEventListener("input",()=>{
+          const last=Number(right.value);
+          apply(Math.min(last,Number(left.value)),last);
+          remember();
+        });
         const sync=()=>{
           if(previous==="custom"&&source.value==="inherit")custom=read();
           write(!method.partyCustom&&source.value==="inherit"?world:custom);
           previous=source.value;
           update(source,section,inputs);
+          remember();paint();
         };
         source.addEventListener("change",sync);
         sync();
