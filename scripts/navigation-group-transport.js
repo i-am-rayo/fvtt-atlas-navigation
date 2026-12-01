@@ -97,7 +97,8 @@ export function validateGroupTransportation(input){
         throw new Error("Invalid Atlas Group member transportation assignment.");
       if(entry.preferredRiders!==undefined&&(!Array.isArray(entry.preferredRiders)||
           entry.preferredRiders.length>entry.quantity||new Set(entry.preferredRiders).size!==entry.preferredRiders.length||
-          entry.preferredRiders.some(id=>!safeId(id))||entry.role!=="mount"||entry.enabled===false))
+          entry.preferredRiders.some(id=>!safeId(id))||
+          (entry.preferredRiders.length>0&&(entry.role!=="mount"||entry.enabled===false))))
         throw Error("Invalid preferred mount riders.");
       if(entry.assignedTo!=null){
         if(assignedRiders.has(entry.assignedTo))
