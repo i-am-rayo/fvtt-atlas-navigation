@@ -2801,6 +2801,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const prepareCheckpoint=async(checkpoint,intervalId,path,nativePath)=>{
       if(shouldStop())throw Error("The approved native journey was interrupted.");
       await this.waitForGuidedTravelResume(session);
+      await this.waitForFoundryUnpause(session);
       if(shouldStop())throw Error("The approved native journey was stopped.");
       const worldTimeBefore=game.time?.worldTime;
       if(!Number.isSafeInteger(worldTimeBefore))
@@ -2832,6 +2833,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       // at-start intent. A crash after update leaves an unresolved intent,
       // never falsely credited Journey progress.
       await this.saveJourneyCheckpoint(session,"moving",{updatePage:false});
+      await this.waitForFoundryUnpause(session);
+      if(shouldStop())throw Error("The approved native journey was stopped.");
       atlasDebug("movement","Native checkpoint intent saved",{
         operationId:intervalId,nativeCheckpointKey:`${intervalId}:${checkpoint.index}`,
         atlasCheckpointId:checkpoint.atlasCheckpointId??null,
@@ -3093,6 +3096,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   /** A passenger can rest aboard a continuously operating vessel without
    * stopping its native movement or adding duplicate World-clock hours. */
   async choosePassengerRest(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="moving"||
         session.transportLeg?.transport?.operation!=="continuous"||
@@ -3119,6 +3123,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** The GM's choice is explicit; it cannot originate in a background timer. */
   chooseDailyTravelBreak(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="rest-choice"||!session.restWaiter)return false;
     session.phase="rest-applying";
@@ -3135,6 +3140,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** A deliberate GM pause is a safe stop even before the day's travel limit. */
   async choosePausedTravelRest(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="paused"||session.pendingPassengerRest||
         !["short","long","overnight"].includes(action))return false;
@@ -3177,6 +3183,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   /** The existing daily-limit and manual-pause paths share one clock/write order. */
   async commitGuidedTravelBreak(session,choice,status){
     await this.commitGuidedWorldTime(session,{force:true});
+    await this.waitForFoundryUnpause(session);
+    if(this.travelSession!==session||session.phase==="ending")return;
     const restStart=journeyWorldStamp(game.time);
     if(choice.hours>0){
       if(session.clock)await session.clock.commitBreak(Math.round(choice.hours*3600));
@@ -3276,6 +3284,18 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     return session.phase!=="ending";
   }
 
+  onFoundryPause(paused){
+    if(!paused)this.travelSession?.foundryResumeWaiter?.();
+    if(this.active)void this.render(true);
+  }
+
+  async waitForFoundryUnpause(session){
+    while(game.paused&&this.travelSession===session&&session.phase!=="ending"){
+      await new Promise(resolve=>{session.foundryResumeWaiter=resolve;});
+      session.foundryResumeWaiter=null;
+    }
+  }
+
   /** Hold the next native move while the GM decides whether to resume or end. */
   async waitForGuidedTravelResume(session){
     if(session.phase==="pausing"){
@@ -3295,6 +3315,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
   async startGuidedTravel(){
+    if(game.paused)throw Error("Paused by Foundry. Unpause the game before starting travel.");
     const view=this.canvasProvider();
     if(this.travelSession||this.journalStarting||this.suspendedNativeSession)
       throw Error("Guided travel is already in progress, suspended, or being prepared.");
@@ -4289,6 +4310,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       if(session.timer!==null)clearInterval(session.timer);
       session.visualRestHold?.cancel();
       session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
       session.restWaiter?.(null);
       if(this.travelSession===session){
         this.travelSession=null;
@@ -4635,6 +4657,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     session.visualRestHold?.cancel();
     atlasDebug("journey","End journey requested",{sceneId:session.sceneId});
     session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
     session.restWaiter?.(null);
     // A single native v14 movement can span many checkpoints. Stopping Atlas
     // must stop that public TokenDocument operation, not merely its UI loop.
@@ -4742,6 +4765,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         this.suspendedNativeSession=session;
         session.nativeSuspension.abort();
         session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
         session.visualRestHold?.cancel();
         if(session.timer!==null)clearInterval(session.timer);
         // Let the old operation settle before any further Journal writes.
@@ -4937,6 +4961,10 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       }
       atlasDebug("journey","Automatically continuing after canvas rebuild",{
         sceneId:pending.sceneId,journalId:pending.journalId});
+      if(game.paused){
+        this.travelNotice="Paused by Foundry. Unpause and resume the recovered Journey.";
+        return true;
+      }
       const notice=this.canvasRecoveryNotice;
       this.canvasRecoveryContinuing=notice;
       void this.startGuidedTravel().then(success=>{
@@ -5252,7 +5280,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         this.travelNotice??"");
     body.append(...renderNavigationStageIntro({
       title:"Journey in progress to "+(destination??"selected destination"),
-      notice:urgent?this.travelNotice:null
+      notice:game.paused?"Paused by Foundry. Travel holds at the next confirmed checkpoint.":
+        urgent?this.travelNotice:null
     }));
     const context=this.approvedRouteContext(session.journeyRecord);
     if(context)body.append(renderNavigationRouteContext(context));
@@ -5722,8 +5751,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       statusLabel.style.cssText="margin:0;font-weight:600;flex:1;min-width:0;";
       body.appendChild(statusLabel);
     }
-    if(this.travelNotice){
-      const message=el("p",this.travelNotice);
+    if(game.paused||this.travelNotice){
+      const message=el("p",game.paused?"Paused by Foundry.":this.travelNotice);
       message.style.cssText="margin:0;font-size:.85em;opacity:.85;";
       body.appendChild(message);
     }
