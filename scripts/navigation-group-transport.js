@@ -162,6 +162,17 @@ const actorSurface=actor=>{
     return actor.system.details.type;
   return "land";
 };
+/** A Party-only method uses ordinary resource overrides and stays outside the World catalog. */
+export function partyCustomTransportMethod(groupId,member){
+  const id=("party-"+groupId+"-"+member.actorId).toLowerCase();
+  if(!validProfileId(id))return null;
+  const kind=member.actorType==="vehicle"?"vehicle":"mount";
+  return {id,name:member.actorName,kind,surface:member.surface,partyCustom:true,
+    groupId,actorId:member.actorId,speedMph:3,capacity:kind==="mount"?1:null,
+    costCp:0,costBasis:"none",costApplies:"unit",purchaseGp:null,
+    crewCount:0,crewWageCpPerDay:0,crewWageBasis:"day",includeCrewWages:false};
+}
+
 /** The same Actor may represent multiple physical units; never group by name. */
 export function projectGroupTransportation(group,settings=defaultGroupTransportation(),methods=[]){
   const data=validateGroupTransportation(settings);
@@ -315,6 +326,8 @@ const matchingResources=(projection,method)=>{
     throw new Error("A valid transport method is required.");
   return projection.members.filter(m=>{
     if(!m.enabled)return false;
+    if(method.partyCustom)return method.groupId===projection.groupId&&
+      method.actorId===m.actorId&&m.profileId===method.id&&m.role===method.kind;
     if(method.id==="mounted")return m.role==="mount"&&m.surface===method.surface;
     if(m.profileId!==null)return (m.role==="mount"||m.role==="vehicle")&&
       m.profileId===method.id;

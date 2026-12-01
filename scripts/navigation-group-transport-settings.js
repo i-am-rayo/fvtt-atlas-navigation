@@ -4,7 +4,7 @@
  * and never modifies native Actors, currencies, or boarding state.
  */
 import { GROUP_TRANSPORT_SETTING,readGroupTransportation,
-  projectGroupTransportation,setGroupTransportationMembers,eligibleGroupRiders,
+  projectGroupTransportation,setGroupTransportationMembers,eligibleGroupRiders,partyCustomTransportMethod,
   groupTravelCapacityStatus,assessGroupCrewRoster,validateOwnedCrewPolicy,effectiveGroupResourceMethod }
   from "./navigation-group-transport.js";
 import { listTransportationPresets,resolveCrewThresholds } from "./navigation-transport-catalog.js";
@@ -442,7 +442,7 @@ export class AtlasGroupTransportationSettings extends base {
     const refreshDraftPreview=()=>{
       try{
         const next=setGroupTransportationMembers(assignments,this.groupId,readDraftChanges());
-        const reviewed=projectGroupTransportation(group,next,methods);
+        const reviewed=projectGroupTransportation(group,next,[...lookup.values()]);
         validateRiders(reviewed);
         renderCapacity(reviewed,"Draft");
         const byActor=new Map(reviewed.members.map(member=>[member.actorId,member]));
@@ -611,14 +611,16 @@ export class AtlasGroupTransportationSettings extends base {
         const quantity=number("quantity-"+member.actorId,member.quantity,1,100);
         const savedCapacity=assignments.groups[this.groupId]?.members?.[member.actorId]?.capacity;
         const capacity=number("capacity-"+member.actorId,savedCapacity??null,1,1000);
-        const compatible=methods.filter(method=>
-          method.kind===(type==="vehicle"?"vehicle":"mount"));
+        const custom=partyCustomTransportMethod(this.groupId,member);
+        if(custom)lookup.set(custom.id,custom);
+        const compatible=[...(custom?[custom]:[]),...methods.filter(method=>
+          method.kind===(type==="vehicle"?"vehicle":"mount"))];
         const suggested=compatible.find(method=>
           method.name.toLowerCase()===member.actorName.toLowerCase()&&
           method.surface===member.surface);
         const initial=member.profileId??"";
         const options=[["","No linked profile"],...compatible.map(method=>
-          [method.id,method.name+" ("+displaySurface(method.surface)+")"])];
+          [method.id,(method.partyCustom?"Custom (Party only)":method.name)+" ("+displaySurface(method.surface)+")"])];
         if(member.profileId&&!compatible.some(method=>method.id===member.profileId))
           options.push([member.profileId,"Unavailable World profile: "+member.profileId]);
         const profile=select("profile-"+member.actorId,options,initial);
@@ -1011,11 +1013,11 @@ export class AtlasGroupTransportationSettings extends base {
       for(const [id,entry] of unavailableCrew)if(clearedCrew.has(id))
         changes[id]={...entry,crewRoster:[]};
       const next=setGroupTransportationMembers(currentAssignments,this.groupId,changes);
-      const reviewed=projectGroupTransportation(currentGroup,next,now);
+      const reviewed=projectGroupTransportation(currentGroup,next,[...lookup.values()]);
       validateRiders(reviewed);
       for(const member of reviewed.members){
         if(member.crewRoster===undefined&&!member.crewPolicyOverride)continue;
-        const method=now.find(item=>item.id===member.profileId);
+        const method=lookup.get(member.profileId);
         if(!method)throw Error("Link a valid World profile for "+member.actorName+" crew.");
         const assessment=assessGroupCrewRoster(reviewed,member,method);
         if(assessment.issues.length)

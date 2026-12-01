@@ -3,6 +3,8 @@
 <head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title></head>
 <body><output id="result">PENDING</output>
 <script type="module">
+import {partyCustomTransportMethod} from "../../scripts/navigation-group-transport.js";
+import {availableNavigationTravelMethods} from "../../scripts/navigation-travel-method.js";
 import {AtlasGroupTransportationSettings} from "../../scripts/navigation-group-transport-settings.js";
 import {AtlasTransportationSettings,openTransportationMethodEditor} from "../../scripts/navigation-transport-settings.js";
 import {deleteCustomTransportationPreset,findTransportationPreset,TRANSPORT_CATALOG_SETTING} from "../../scripts/navigation-transport-catalog.js";
@@ -129,6 +131,31 @@ try{
   equal(partyDraft.capacity,4,"Party seat override survives native dialog serialization");
   equal(partyDraft.speedMphOverride,5,"Party speed override survives native dialog serialization");
   equal(writes.length,2,"Apply changes only the Party draft");
+  const custom=partyCustomTransportMethod(group.id,{
+    actorId:ship.id,actorName:ship.name,actorType:"vehicle",surface:"water"
+  });
+  exercise=form=>{
+    const profile=name(form,"groupProfileId");
+    check([...profile.options].some(option=>option.textContent==="Custom (Party only)"),
+      "Party editor exposes a local Custom choice");
+    change(profile,custom.id);
+    change(name(form,"capacity"),4);
+    change(name(form,"speedDisplay"),5);
+    return Object.fromEntries(new FormData(form));
+  };
+  await openTransportationMethodEditor({method:cart,scope:"group",profiles:[cart,custom],
+    groupActorName:ship.name,groupKind:"vehicle",
+    groupAssignment:{profileId:"cart",quantity:1},onSave:next=>{partyDraft=next;}});
+  equal(partyDraft.profileId,custom.id,"Custom selection is part of the Party draft");
+  equal(partyDraft.capacity,4,"Custom seats are retained");
+  equal(partyDraft.speedMphOverride,5,"Custom speed is retained");
+  equal(writes.length,2,"Custom Apply leaves all settings alone");
+  const savedBeforeCustom=structuredClone(saved);
+  Object.assign(saved.groups.group1.members.ship1,partyDraft);
+  check(availableNavigationTravelMethods(game.settings,"dnd5e").some(method=>method.id===custom.id),
+    "Saved Party custom profile resolves for Navigation");
+  check(!findTransportationPreset(custom.id,game.settings,"dnd5e"),"Custom profile stays out of the World catalog");
+  saved=savedBeforeCustom;
   const worldEditor=new AtlasTransportationSettings();
   worldEditor.render=async()=>{};
   globalThis.foundry.utils={randomID:()=>"b4fixture123"};

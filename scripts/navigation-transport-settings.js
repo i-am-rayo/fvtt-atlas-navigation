@@ -502,9 +502,10 @@ export class AtlasTransportationSettings extends ApplicationBase {
       panels.services.setAttribute("aria-disabled","true");
       const options=profiles.filter(item=>item.kind===groupKind);
       const selectedId=String(baseline.profileId??"");
-      const groups=[{label:null,options:[["","No linked World profile"]]}];
+      const groups=[{label:null,options:[["","No linked World profile"],
+        ...options.filter(item=>item.partyCustom).map(item=>[item.id,"Custom (Party only)"])]}];
       for(const surface of TRANSPORT_SURFACES){
-        const members=options.filter(item=>item.surface===surface)
+        const members=options.filter(item=>!item.partyCustom&&item.surface===surface)
           .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||
             a.id.localeCompare(b.id));
         if(members.length)groups.push({label:names[surface],
@@ -520,7 +521,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
       groupFields.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.75rem;";
       groupFields.append(
         field("Transportation profile",profileSelect,
-          "Choose a World profile by ID; changing the profile never modifies the catalog."),
+          "Use Custom for this Party resource, or link an existing World profile."),
         field("Quantity Available",slider("groupQuantity",baseline.quantity??1,
           {min:1,max:100,step:1,numericStep:1,label:"Quantity Available"}),
           "Number of owned mounts or vehicles represented by this Actor.")
@@ -924,7 +925,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
         throw Error("World transportation presets changed. Reopen the Party editor.");
       const chosen=String(response.groupProfileId??"");
       if(chosen&&!profiles.some(item=>item.id===chosen&&item.kind===groupKind))
-        throw Error("Choose an available compatible World transportation profile.");
+        throw Error("Choose a compatible transportation profile.");
       const integer=(label,value,min,max,optional=false)=>{
         if(optional&&(value===null||value===undefined||value===""))return null;
         const n=Number(value);
