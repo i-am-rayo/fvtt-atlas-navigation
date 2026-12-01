@@ -106,6 +106,7 @@ async function moveNativeInterval({
   let inFlight=Promise.resolve(),evidenceWrite=null,observedMovement=null;
   let ended=false;
   let nativeStarted=false;
+  let retryBoundaryPath=false;
   let abortListener=null;
   let abortPromise=null,suspendListener=null;
   const suspended=()=>suspensionSignal?.aborted&&!signal?.aborted;
@@ -148,11 +149,18 @@ async function moveNativeInterval({
     if(suspended())return false;
     const checkpoint=plan.checkpoints[0];
     const passed=movement.passed?.waypoints,pending=movement.pending?.waypoints;
-    const valid=!signal?.aborted&&!shouldStop()&&movement.constrained!==true&&
-      Array.isArray(passed)&&Array.isArray(pending)&&
-      matchesNativeIntervalPath(plan.path,{id:movement.id,origin:movement.origin,
-        destination:movement.destination,passed:{waypoints:[...passed,...pending]}},tolerancePixels,plan.nativePath);
-    if(valid)return;
+    const canMove=!signal?.aborted&&!shouldStop()&&movement.constrained!==true&&
+      Array.isArray(passed)&&Array.isArray(pending);
+    if(canMove){
+      const finalized={id:movement.id,origin:movement.origin,
+        destination:movement.destination,passed:{waypoints:[...passed,...pending]}};
+      if(matchesNativeIntervalPath(plan.path,finalized,tolerancePixels,plan.nativePath))return;
+      if(plan.alternateNativePath&&near(token,checkpoint.from,.25)&&
+          matchesNativeIntervalPath(plan.path,finalized,tolerancePixels,plan.alternateNativePath)){
+        retryBoundaryPath=true;
+        return false;
+      }
+    }
     const error=Error("Foundry movement does not match the approved native checkpoint.");
     if(!failure)failure=error;
     report(true,checkpointDetails({token,movement,operationId,checkpoint,index:0,
@@ -263,6 +271,9 @@ async function moveNativeInterval({
     if(completed||suspended())await persistEvidence();
     await inFlight;
     if(failure)throw failure;
+    if(retryBoundaryPath&&!completed&&!checkpointIndex&&!observedMovement&&
+        !evidenceWrite&&!suspended()&&!signal?.aborted&&!shouldStop()&&
+        near(token,plan.checkpoints[0].from,.25))return {retryBoundaryPath:true};
     if(suspended()){
       // Do not release an unsent successor. A settled native operation
       // can prove an endpoint or a genuine partial prefix even if PIXI's
@@ -348,22 +359,26 @@ export async function coordinateNativeTokenMovement({plan,operationId,
       throw Error("Invalid bounded native checkpoint path.");
     const path=plan.path.slice(start,end+1);
     // Foundry requires a unique native ID, not an Atlas checkpoint key.
-    const id=confirmed===0?operationId:createOperationId();
-    if(typeof id!=="string"||!/^[A-Za-z0-9]{16}$/.test(id)||usedIds.has(id)||
-        id===options.token?.movement?.id)
-      throw Error("Invalid or repeated native movement ID before checkpoint preparation.");
-    usedIds.add(id);
+    const reserveId=id=>{
+      if(typeof id!=="string"||!/^[A-Za-z0-9]{16}$/.test(id)||usedIds.has(id)||
+          id===options.token?.movement?.id)
+        throw Error("Invalid or repeated native movement ID before checkpoint preparation.");
+      usedIds.add(id);
+      return id;
+    };
+    const id=reserveId(confirmed===0?operationId:createOperationId());
     // Use the public native direct-path calculator, not a larger pixel
     // corridor. Keep the original submitted waypoints unchanged.
     const token=options.token;
-    let nativePath;
+    let nativePath,alternateNativePath;
     if(typeof token?.getCompleteMovementPath==="function"){
       const defaults={};
       for(const key of ["elevation","width","height","depth","shape","level"])
         if(token[key]!==undefined)defaults[key]=token[key];
-      const expanded=token.getCompleteMovementPath(path.map((p,i)=>({
+      const authored=path.map((p,i)=>({
         ...defaults,x:p.x,y:p.y,snapped:false,explicit:false,checkpoint:i===path.length-1
-      })));
+      }));
+      const expanded=token.getCompleteMovementPath(authored);
       // Region Behaviors insert their own native terrain-boundary waypoints.
       // Expand through Foundry's public terrain API before persisting the
       // independently predicted path; never trust a new point from the hook.
@@ -372,14 +387,27 @@ export async function coordinateNativeTokenMovement({plan,operationId,
       nativePath=Array.isArray(terrain)?terrain.map(point):null;
       if(!preservesAuthoredNativePath(path,nativePath))
         throw Error("Foundry native direct-path preview does not preserve the approved Atlas waypoints.");
+      if(typeof token.object?.createTerrainMovementPath==="function"){
+        // Foundry can locate Region boundaries on the authored segments
+        // before expanding the grid steps. Predict that order independently.
+        const regional=token.object.createTerrainMovementPath(authored);
+        if(Array.isArray(regional)){
+          const candidate=token.getCompleteMovementPath(regional)?.map(point);
+          if(preservesAuthoredNativePath(path,candidate)&&JSON.stringify(candidate)!==JSON.stringify(nativePath))
+            alternateNativePath=candidate;
+        }
+      }
     }
-    const interval={path,nativePath,checkpoints:[{...checkpoint,pathStartIndex:0,
-      pathEndIndex:path.length-1}]};
-    const result=await moveNativeInterval({...options,plan:interval,operationId:id,
+    const submit=(id,nativePath,alternateNativePath)=>moveNativeInterval({
+      ...options,plan:{path,nativePath,alternateNativePath,checkpoints:[{
+        ...checkpoint,pathStartIndex:0,pathEndIndex:path.length-1}]},operationId:id,
       shouldStop,signal,suspensionSignal,prepareCheckpoint:()=>prepareCheckpoint(checkpoint,id,path,nativePath),
       recordSuspendedEvidence:(_point,movement)=>recordSuspendedEvidence?.(checkpoint,movement,id),
       recordCheckpointEvidence:(_point,movement)=>recordCheckpointEvidence?.(checkpoint,movement,id),
       confirmCheckpoint:(_point,movement)=>confirmCheckpoint(checkpoint,movement,id)});
+    let result=await submit(id,nativePath,alternateNativePath);
+    if(result.retryBoundaryPath)
+      result=await submit(reserveId(createOperationId()),alternateNativePath);
     if(!result.completed)return {completed:false,confirmed,error:null};
     confirmed++;start=end;
   }
