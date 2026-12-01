@@ -2219,7 +2219,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       let result=assessBoundedNativeArrival(intent,context);
       if(result.status!=="at-end"){
         const partial=assessBoundedNativePartial(intent,context);
-        if(partial.status!=="partial")return reject(result.reason+" "+partial.reason);
+        if(partial.status!=="partial")return reject((result.reason??"Native terminal evidence resolved to "+result.status+".")+" "+partial.reason);
         result=partial;
       }
       const partial=result.status==="partial";

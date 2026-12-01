@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {assessBoundedNativeArrival} from "../scripts/navigation-native-movement-reconciliation.js";
 import {coordinateNativeTokenMovement}
   from "../scripts/navigation-native-movement-coordinator.js";
 
@@ -551,4 +552,21 @@ test("canvas suspension preserves a settled partial operation for review, not fu
     confirmCheckpoint:async()=>assert.fail("partial move is not a full checkpoint")});
   assert.equal(result.completed,false);assert.deepEqual(events,["intent","partial"]);
   assert.equal(stops,0);assert.equal(token.x,4);assert.equal(listeners.size,0);
+});
+
+
+test("a verified one-pixel arrival is recovered without replaying World time",()=>{
+  const from={x:10,y:10},to={x:11,y:10};
+  const intent={schemaVersion:1,operationId:"operation",tokenId:"party",bounded:true,
+    previousMovementId:null,completedPercent:1,path:[from,to],nativePath:[from,to],
+    checkpointIndex:0,from,to,nativeDistance:1,movingHours:1/3600,
+    worldTimeBefore:100,worldAdvanceSeconds:1,atlasRevision:0};
+  const movement={id:intent.operationId,state:"completed",origin:from,destination:to,
+    constrained:false,pending:{waypoints:[]},passed:{waypoints:[{...to,movementId:intent.operationId}]}};
+  const context={tokenId:"party",atlasRevision:0,tokenPoint:to,movement,worldTime:101};
+  assert.deepEqual(assessBoundedNativeArrival(intent,context),
+    {status:"at-end",confirmed:true,worldClockAction:"already-advanced"});
+  assert.equal(assessBoundedNativeArrival(intent,{...context,worldTime:100}).worldClockAction,"advance");
+  assert.equal(assessBoundedNativeArrival(intent,{...context,tokenPoint:from,worldTime:100}).confirmed,false);
+  assert.equal(assessBoundedNativeArrival(intent,{...context,movement:{...movement,id:"foreign"}}).status,"review");
 });
