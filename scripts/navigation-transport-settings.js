@@ -255,9 +255,18 @@ function wireGroupOwnedTransport(root,profiles) {
   if(riderBoard&&!riderBoard.dataset.wired){
     riderBoard.dataset.wired="true";
     let dragged;
+    const updateCount=()=>{
+      const heading=riderBoard.querySelector("[data-atlas-rider-count]");
+      const count=riderBoard.querySelectorAll("input:checked").length;
+      if(heading)heading.textContent="Available "+get("groupQuantity").value+" / Assigned "+count;
+    };
+    get("groupQuantity")?.addEventListener("input",updateCount);
+    get("groupQuantity")?.addEventListener("change",updateCount);
+    updateCount();
     const move=(card,column)=>{
       card.querySelector("input").checked=column.dataset.atlasRiderColumn==="true";
       column.append(card);
+      updateCount();
       card.querySelector("button").focus();
     };
     for(const card of riderBoard.querySelectorAll("[data-atlas-rider-card]")){
@@ -311,6 +320,8 @@ function wireGroupOwnedTransport(root,profiles) {
       const field=root.querySelector("[data-atlas-custom-surface]");
       if(field)field.style.display=surface.disabled?"none":"grid";
     }
+    const presetFields=root.querySelector("[data-atlas-party-preset]");
+    if(presetFields)presetFields.hidden=!method?.partyCustom;
     if(!method)return;
     if(!get("groupSpeedCustom")?.checked)
       put("speedDisplay",Number(atlasDisplayPresetSpeed(method.speedMph).value.toFixed(2)));
@@ -569,6 +580,19 @@ export class AtlasTransportationSettings extends ApplicationBase {
       surfaceField.setAttribute("data-atlas-custom-surface","");
       groupFields.append(surfaceField);
       panels.general.appendChild(groupFields);
+      if(groupKind==="vehicle"&&options.some(item=>item.partyCustom)){
+        const targets=options.filter(item=>!item.builtIn&&item.id.startsWith("custom-"));
+        const presetFields=element("details");
+        presetFields.setAttribute("data-atlas-party-preset","");
+        const presetName=element("input");
+        presetName.type="text";presetName.name="partyPresetName";
+        presetName.value=groupActorName||value.name;presetName.defaultValue=presetName.value;
+        presetFields.append(element("summary","Publish as a World preset"),field("World preset destination",createSettingsSelect([
+          ["","Create a new preset"],...targets.map(item=>[item.id,item.name])],{
+          name:"partyPresetTarget",selectedId:"",ariaLabel:"World preset destination"})),
+          field("New preset name",presetName));
+        panels.general.append(presetFields);
+      }
       if(groupKind==="mount"){
         const selected=new Set(baseline.preferredRiders??(baseline.assignedTo?[baseline.assignedTo]:[]));
         const labels=new Map(groupRiderOptions(groupRiders));
@@ -581,7 +605,9 @@ export class AtlasTransportationSettings extends ApplicationBase {
           column.className="atlas-navigation-travel-column";
           column.style.cssText="border:1px solid var(--color-border-light-2,#777);border-radius:.45rem;padding:.5rem;min-width:0;";
           column.setAttribute("data-atlas-rider-column",String(assigned));
-          column.append(element("strong",assigned?"Assigned":"Unassigned"));
+          const heading=element("strong",assigned?"Assigned":"Unassigned");
+          if(assigned)heading.setAttribute("data-atlas-rider-count","");
+          column.append(heading);
           for(const rider of groupRiders.filter(item=>selected.has(item.id)===assigned)){
             const card=element("div");
             card.setAttribute("data-atlas-rider-card","");
@@ -598,7 +624,8 @@ export class AtlasTransportationSettings extends ApplicationBase {
           }
           board.append(column);
         }
-        panels.general.append(element("h4","Mount riders"),board);
+        const heading=element("strong","Mount riders");
+        panels.general.append(heading,board);
       }
       panels.general.appendChild(element("p",
         "Changing a value creates a Party-only override. Reset to inherit World defaults."));
@@ -966,6 +993,12 @@ export class AtlasTransportationSettings extends ApplicationBase {
           ...new foundry.applications.ux.FormDataExtended(button.form).object,
           __atlasSaveScope:"checkpoint"
         })
+      }]:group&&groupKind==="vehicle"&&profiles.some(item=>item.partyCustom)?[{
+        action:"party-preset",label:"Save custom vehicle as World preset",
+        callback:(_event,button)=>({
+          ...new foundry.applications.ux.FormDataExtended(button.form).object,
+          __atlasSaveScope:"party-preset"
+        })
       }]:[],rejectClose:false,modal:true,
       render:(app,html)=>{
         const root=html?.element??(html?.querySelector?html:app?.element);
@@ -1030,9 +1063,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
       const quantity=integer("Quantity Available",response.groupQuantity,1,100);
       const preferredRiders=groupKind==="mount"?groupRiders.filter(rider=>
         active("mount-rider-"+rider.id)).map(rider=>rider.id):[];
-      if(preferredRiders.length>quantity)
-        throw Error("Assign at most one rider per available mount.");
-      const assignedTo=quantity===1?preferredRiders[0]??null:null;
+      const assignedTo=quantity===1&&preferredRiders.length===1?preferredRiders[0]:null;
       const customProfile=profiles.find(item=>item.id===chosen&&item.partyCustom);
       const surface=customProfile?String(response.groupCustomSurface??"") : null;
       if(customProfile&&!TRANSPORT_SURFACES.includes(surface))throw Error("Choose a travel surface.");
@@ -1045,6 +1076,31 @@ export class AtlasTransportationSettings extends ApplicationBase {
         costBasisOverride:costBasis,costAppliesOverride:costApplies,
         purchaseGpOverride:purchase,noteOverride
       };
+      if(response.__atlasSaveScope==="party-preset"){
+        if(!game.user?.isGM||!customProfile||groupKind!=="vehicle")
+          throw Error("Choose Custom (Party only) before saving a World vehicle preset.");
+        const catalog=readTransportationCatalog(game.settings);
+        const targetId=String(response.partyPresetTarget??"");
+        const target=catalog.customs.find(item=>item.id===targetId&&item.kind==="vehicle");
+        if(targetId&&!target)throw Error("Choose a GM-created vehicle preset.");
+        const name=target?.name??String(response.partyPresetName??"").trim();
+        const id=target?.id??"custom-"+crypto.randomUUID();
+        const policy=baseline.crewPolicyOverride??customProfile;
+        const preset={...target,id,name,kind:"vehicle",surface,
+          crewCount:policy.crewCount,crewThresholds:policy.crewThresholds,
+          crewWageCpPerDay:policy.crewWageCpPerDay,crewWageBasis:policy.crewWageBasis,
+          includeCrewWages:policy.includeCrewWages,
+          speedMph:next.speedMphOverride??customProfile.speedMph,
+          capacity:next.capacity??customProfile.capacity,
+          costCp:next.costCpOverride??customProfile.costCp,
+          costBasis:next.costBasisOverride??customProfile.costBasis,
+          costApplies:next.costAppliesOverride??customProfile.costApplies,
+          purchaseGp:typeof purchase==="number"?purchase:null,note:next.noteOverride??""};
+        const updated=setTransportationPreset(catalog,profile,preset);
+        await game.settings.set(MODULE_ID,TRANSPORT_CATALOG_SETTING,updated);
+        ui.notifications.info("World vehicle preset saved.");
+        return;
+      }
       await onSave(next);
       return next;
     }

@@ -1345,6 +1345,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       const assessment=assessGroupCrewRoster(roster,member,method);
       return Array.from({length:resource.quantity},(_,i)=>({
         actorId:resource.actorId,unitIndex:i+1,name:resource.actorName,
+        ...(resource.method.crewCount>0?{requiredCrew:resource.method.crewCount}:{}),
         staffing:assessment.units.find(u=>u.unitIndex===i+1)??null
       }));
     });
@@ -1437,7 +1438,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       const staffing=unit.staffing;
       label.append(input,el("span",unit.name+" — Unit "+unit.unitIndex+
         (staffing?" · "+staffing.staffedCrew+"/"+staffing.requiredCrew+" crew · "+staffing.tier:
-          " · Roster unconfigured")));
+          unit.requiredCrew>0?" · Configure crew in Party-owned Transportation":"")));
       field.append(label);
     }
     if(selected.some(u=>!leg.ownedUnitChoices.some(v=>v.actorId===u.actorId&&v.unitIndex===u.unitIndex))){

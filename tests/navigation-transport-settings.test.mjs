@@ -530,9 +530,11 @@ test("shared Party Transportation General tab assigns eligible riders to persona
     globalThis.foundry.applications.api.DialogV2.input=async()=>({
       groupProfileId:profile.id,groupQuantity:"1","mount-rider-pc1":true,"mount-rider-pc2":true
     });
-    await assert.rejects(()=>openTransportationMethodEditor({scope:"group",
+    const standby=await openTransportationMethodEditor({scope:"group",
       method:profile,groupKind:"mount",profiles:[profile],groupRiders,
-      groupAssignment:{quantity:1},onSave:()=>{}}),/at most one rider per available mount/);
+      groupAssignment:{quantity:1},onSave:()=>{}});
+    assert.deepEqual(standby.preferredRiders,["pc1","pc2"]);
+    assert.equal(standby.assignedTo,null);
   }finally{globalThis.foundry=previous;ctx.restore();}
 });
 

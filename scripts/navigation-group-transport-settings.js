@@ -68,8 +68,8 @@ const action=(label,callback,{icon=null,danger=false,size="compact"}={})=>{
 async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,capacity}){
   const content=node("div"),body=node("div");
   body.style.cssText="display:grid;gap:.65rem;max-height:min(54vh,500px);overflow:auto;padding:.5rem;";
-  body.append(node("h3","Unit "+unitIndex+" — Crew roster"),
-    node("p","Named PCs and NPCs each occupy one crew position. Hired hands are a quantity, not native Actors."));
+  const heading=node("strong","Unit "+unitIndex+" crew roster");
+  body.append(heading);
   const hired=number("hiredCrew",prior.hired,0,1000);
   hired.type="hidden";
   body.append(hired);
@@ -83,7 +83,10 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
   const assigned=node("fieldset"),free=node("fieldset");
   assigned.setAttribute("data-atlas-crew-assigned","");
   free.setAttribute("data-atlas-crew-free","");
-  for(const column of [assigned,free])column.className="atlas-navigation-travel-column";
+  for(const column of [assigned,free]){
+    column.className="atlas-navigation-travel-column";
+    column.style.cssText="display:grid;align-content:start;gap:.25rem;min-width:0;padding:.35rem;";
+  }
   assigned.append(node("legend","Crew"));
   free.append(node("legend","Free"));
   for(const [column,destination] of [[assigned,"Free"],[free,"Crew"]]){
@@ -116,11 +119,13 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     card.setAttribute("data-atlas-crew-card","");
     card.draggable=!check.disabled;
     card.className="atlas-navigation-traveler-card";
-    card.style.cssText="display:grid;gap:.35rem;margin-top:.35rem;padding:.45rem;border:1px solid var(--color-border-light-2,#777);border-radius:.4rem;";
+    card.style.cssText="display:grid;gap:.35rem;margin:0;padding:.25rem;border:1px solid var(--color-border-light-2,#777);border-radius:.4rem;";
     const dutyField=field("Crew role (optional)",duty);
     duty.placeholder="e.g. Driver or navigator";
     dutyField.style.display=previous?"grid":"none";
     dutyField.setAttribute("data-atlas-duty","");
+    move.style.setProperty?.("min-height","24px");
+    move.style.setProperty?.("height","24px");
     card.append(check,label,dutyField);
     (previous?assigned:free).append(card);
   }
@@ -139,7 +144,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
       const update=()=>{
         const named=crew.querySelectorAll('input[type="checkbox"]:checked').length;
         const count=Number(hired.value)||0;
-        crew.querySelector("legend").textContent="Crew "+(named+count)+" / "+capacity;
+        crew.querySelector("legend").textContent="Crew "+(named+count)+(capacity>0?" / "+capacity:" (optional)");
         const hiredCard=crew.querySelector("[data-atlas-hired-destination]");
         hiredCard.firstElementChild.textContent="Hired hands ×"+count;
         hiredCard.hidden=count===0;
@@ -172,7 +177,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
         if(amount.validity.badInput||!Number.isInteger(step)||step<1||step>1000)return;
         const total=Number(hired.value)+(toCrew?step:-step);
         const named=crew.querySelectorAll('input[type="checkbox"]:checked').length;
-        if(total<0||total>1000||(toCrew&&total+named>capacity)){
+        if(total<0||total>1000||(toCrew&&capacity>0&&total+named>capacity)){
           ui.notifications.warn("Choose a quantity within the available crew positions or hired hands.");
           return;
         }
@@ -221,7 +226,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
     named.push({actorId:member.actorId,...(duty?{duty}:{})});
   }
-  if(named.length+Number(hiredCount)>capacity)
+  if(capacity>0&&named.length+Number(hiredCount)>capacity)
     throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
       " crew positions. Increase Full crew in Crew policy or remove assignments.");
   return {unitIndex,named,hired:Number(hiredCount)};
@@ -237,7 +242,7 @@ async function editCrewPolicy({name,resource,method}){
     method.partyCustom?"Applies to every unit of this Party-only vehicle.":
       "Applies to all physical units of this owned vehicle. Resetting to World settings preserves every crew roster."));
   const mode=select("policyMode",[["inherit","Inherit World policy"],["custom","Customize owned vehicle policy"]],
-    resource.crewPolicyOverride?"custom":"inherit");
+    method.partyCustom||resource.crewPolicyOverride?"custom":"inherit");
   if(method.partyCustom){mode.value="custom";mode.hidden=true;body.append(mode);}
   else body.append(field("Policy source",mode));
   const fields=node("div");
@@ -259,7 +264,7 @@ async function editCrewPolicy({name,resource,method}){
     node("small","PC crew are unpaid. Eligible NPC crew and hired hands are paid when wages are enabled."));
   body.append(fields);content.append(body);
   const update=(source,section,inputs)=>{
-    const inherit=source.value==="inherit";
+    const inherit=!method.partyCustom&&source.value==="inherit";
     section.setAttribute("aria-disabled",String(inherit));
     for(const input of inputs)input.disabled=inherit;
   };
@@ -292,7 +297,7 @@ async function editCrewPolicy({name,resource,method}){
         let custom=read(),previous=source.value;
         const sync=()=>{
           if(previous==="custom"&&source.value==="inherit")custom=read();
-          write(source.value==="inherit"?world:custom);
+          write(!method.partyCustom&&source.value==="inherit"?world:custom);
           previous=source.value;
           update(source,section,inputs);
         };
@@ -302,7 +307,7 @@ async function editCrewPolicy({name,resource,method}){
     }});
   if(!response)return undefined;
   if(!method.partyCustom&&response.policyMode==="inherit")return null;
-  if(response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
+  if(!method.partyCustom&&response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
   const readCount=key=>{
     const raw=response[key];
     if(raw==null||String(raw).trim()===""||!Number.isInteger(Number(raw)))
@@ -875,6 +880,7 @@ export class AtlasGroupTransportationSettings extends base {
             groupRiders:stagedRiders(),
             groupAssignment:{
               profileId:profile.value||null,quantity:Number(quantity.value),
+              crewPolicyOverride:draft.crewPolicyOverride,
               assignedTo:assignedTo.value||null,preferredRiders:draft.preferredRiders,capacity:readNumber(capacity),
               speedMphOverride:readNumber(speedOverride),
               costCpOverride:readNumber(costOverride),

@@ -96,7 +96,7 @@ export function validateGroupTransportation(input){
           !validNoteOverride(entry.noteOverride??null))
         throw new Error("Invalid Atlas Group member transportation assignment.");
       if(entry.preferredRiders!==undefined&&(!Array.isArray(entry.preferredRiders)||
-          entry.preferredRiders.length>entry.quantity||new Set(entry.preferredRiders).size!==entry.preferredRiders.length||
+          new Set(entry.preferredRiders).size!==entry.preferredRiders.length||
           entry.preferredRiders.some(id=>!safeId(id))||
           (entry.preferredRiders.length>0&&(entry.role!=="mount"||entry.enabled===false))))
         throw Error("Invalid preferred mount riders.");
@@ -616,7 +616,7 @@ export function validateOwnedVehicleApproval(raw){
     const staffed=pcs+npcs+unit.hiredCrew;
     if(unit.configured){
       if(!integer(unit.hiredCrew,0,1000)||unit.pcCrew!==pcs||unit.npcCrew!==npcs||
-          unit.staffedCrew!==staffed||staffed>full||unit.tier!==classifyCrewStaffing(policy,staffed)||
+          unit.staffedCrew!==staffed||(full>0&&staffed>full)||unit.tier!==classifyCrewStaffing(policy,staffed)||
           unit.paidCrew!==(unit.wagesEnabled?npcs+unit.hiredCrew:0))approvalError();
     }else if(unit.namedCrew.length||[unit.staffedCrew,unit.pcCrew,unit.npcCrew,unit.hiredCrew,unit.tier]
       .some(v=>v!==null)||unit.paidCrew!==(unit.wagesEnabled?full:0))approvalError();

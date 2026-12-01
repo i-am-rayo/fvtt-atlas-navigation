@@ -202,7 +202,7 @@ export function resolveCrewThresholds(method){
 export function classifyCrewStaffing(method,count){
   if(!Number.isSafeInteger(count)||count<0)throw new Error("Invalid staffed crew count.");
   const {minimum,optimal,excellent,full}=resolveCrewThresholds(method);
-  if(count>full)return "over-capacity";
+  if(full>0&&count>full)return "over-capacity";
   if(full===0)return "not-required";
   if(count>=full)return "full";
   if(count>=excellent)return "excellent";

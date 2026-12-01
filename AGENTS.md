@@ -136,3 +136,8 @@ If a requested change conflicts with these documents, explain the conflict and p
 - Atlas `npm run architecture:check` remains the import/cycle gate; Graphify does not replace it or justify changing its baseline. Run `npm run check` for syntax and regressions.
 - Preserve native Foundry ownership, gameplay code, beta version, branches and draft PRs during tooling integration. OmniRoute remains deferred.
 - See `docs/ENGINEERING_TOOLING.md` for the reviewed installer preview, commands, evidence and limitations.
+
+## Atlas setup menus
+
+- Keep setup dialogs compact. Use content-sized rows, consistent spacing, and headings close to their controls. Keep the primary action visible and avoid blank space caused by stretching short lists.
+- Arrange controls in the order the GM needs them. Put common setup first, keep related settings together, and disclose secondary actions where they apply.
