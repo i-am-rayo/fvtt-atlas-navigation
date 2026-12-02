@@ -1,15 +1,26 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"></head>
+<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"></head>
 <body><output id="result">PENDING</output>
+<script>
+window.addEventListener("error",event=>{
+  const output=document.getElementById("result");
+  if(output&&!output.textContent.startsWith("FAIL:"))
+    output.textContent="FAIL: browser initialization: "+(event.message||event.target?.src||"resource error");
+});
+window.addEventListener("unhandledrejection",event=>{
+  document.getElementById("result").textContent="FAIL: unhandled rejection: "+String(event.reason?.stack??event.reason);
+});
+</script>
 <script type="module">
-import {partyCustomTransportMethod} from "../../scripts/navigation-group-transport.js";
-import {availableNavigationTravelMethods} from "../../scripts/navigation-travel-method.js";
-import {AtlasGroupTransportationSettings} from "../../scripts/navigation-group-transport-settings.js";
-import {AtlasTransportationSettings,openTransportationMethodEditor} from "../../scripts/navigation-transport-settings.js";
-import {deleteCustomTransportationPreset,findTransportationPreset,TRANSPORT_CATALOG_SETTING} from "../../scripts/navigation-transport-catalog.js";
-
 const result=document.querySelector("#result");
+try {
+const {partyCustomTransportMethod}=await import("../../scripts/navigation-group-transport.js");
+const {availableNavigationTravelMethods}=await import("../../scripts/navigation-travel-method.js");
+const {AtlasGroupTransportationSettings}=await import("../../scripts/navigation-group-transport-settings.js");
+const {AtlasTransportationSettings,openTransportationMethodEditor}=await import("../../scripts/navigation-transport-settings.js");
+const {deleteCustomTransportationPreset,findTransportationPreset,TRANSPORT_CATALOG_SETTING}=await import("../../scripts/navigation-transport-catalog.js");
+result.textContent="RUNNING";
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const equal=(a,b,message)=>check(JSON.stringify(a)===JSON.stringify(b),
   message+": "+JSON.stringify(a)+" !== "+JSON.stringify(b));
@@ -56,7 +67,6 @@ const click=async(root,label)=>{
   check(!button.disabled,"Action did not complete: "+label);
   check(!errors.length,errors.join("; "));
 };
-try{
   const original=JSON.stringify(group);
   let root=await open();
   exercise=(form)=>{
@@ -187,10 +197,12 @@ try{
     "Saved custom preset resolves in the marker editor");
   catalog=deleteCustomTransportationPreset(catalog,temporary.id);
   const orphan=openOffers(storedOffers);
-  document.body.append(orphan.element);
+  const shell=document.createElement("div");shell.className="atlas-checkpoint-settings-root";
+  shell.style.width="580px";shell.append(orphan.element);document.body.append(shell);
   const cartCard=()=>orphan.element.querySelector(".atlas-marker-offer-card");
   const disclosure=cartCard().querySelector("details");
   check(disclosure&&!disclosure.open,"Transport offer defaults collapsed");
+  equal(getComputedStyle(shell).backgroundColor,"rgb(16, 28, 44)","Option A surface is self-contained");
   const compact=cartCard().getBoundingClientRect().height;
   const summary=disclosure.querySelector("summary");
   check(summary.textContent.includes("Cart")&&summary.textContent.includes("Hire")&&
@@ -222,6 +234,43 @@ try{
   const reopened=openOffers(structuredClone(orphan.getOffers()));
   equal(reopened.getOffers(),[offer("cart"),offer(replacement)],"Reopen retains Cart and replacement");
   check(!reopened.element.textContent.includes("Missing World preset"),"Warning clears after replacement");
+  const {AtlasCheckpointAppearanceEditor}=await import("../../scripts/checkpoint-appearance-editor.js");
+  const {createEmptyAtlas,upgradeAtlasRoadTextAppearance,upgradeAtlasCheckpointAppearance}=await import("../../scripts/atlas-model.js");
+  const {addRoad}=await import("../../scripts/road-model.js");
+  const {addRoadCheckpoint}=await import("../../scripts/checkpoint-model.js");
+  let id=0;const idFactory=()=>"fixture-"+(++id);
+  let atlas=addRoad(createEmptyAtlas(),{name:"Millstone-Eyrie Road",points:[{x:1,y:2},{x:130,y:110}],idFactory});
+  atlas=addRoadCheckpoint(atlas,{roadId:atlas.roads[0].id,candidate:{kind:"node",nodeId:atlas.segments[0].from},name:"The Eyrie",elevationMeters:426.72,idFactory});
+  atlas=upgradeAtlasCheckpointAppearance(upgradeAtlasRoadTextAppearance(atlas));
+  const scene={id:"fixture-scene",canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:undefined,
+    setFlag:async()=>{throw Error("Visual preview attempted to write Scene flags");}};
+  const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{}});
+  const marker=await editor._renderHTML();
+  const windowShell=document.createElement("div");windowShell.className="application atlas-map-marker-editor";windowShell.style.width="630px";
+  windowShell.append(marker);document.body.append(windowShell);
+  const tab=label=>[...marker.querySelectorAll('[role="tab"]')].find(button=>button.textContent===label);
+  const panel=()=>marker.querySelector('[role="tabpanel"]:not([hidden])');
+  equal(getComputedStyle(marker).backgroundColor,"rgb(16, 28, 44)","Native editor uses approved navy");
+  equal(getComputedStyle(marker.querySelector(".atlas-checkpoint-footer-save")).backgroundColor,"rgb(201, 170, 114)","Primary action uses approved brass");
+  const draftName=marker.querySelector('input[aria-label="Map Marker name"]');
+  change(draftName,"Uncommitted Eyrie");
+  tab("Appearance").click();
+  check(panel().querySelector(".atlas-marker-map-sample"),"Appearance has integrated map preview");
+  const always=[...panel().querySelectorAll(".atlas-marker-display-choices button")].find(button=>button.textContent==="Always");
+  always.click();equal(always.getAttribute("aria-pressed"),"true","Segmented banner selector updates");
+  equal(getComputedStyle(panel().querySelector(".atlas-marker-style-toolbar")).display,"grid","Marker formatting uses native grid");
+  tab("Location").click();
+  check(parseFloat(getComputedStyle(panel()).rowGap)>=16,"Location has explicit section spacing");
+  for(const width of [630,400]){
+    windowShell.style.width=width+"px";
+    for(const label of ["Details","Appearance","Location","Transport"]){
+      tab(label).click();
+      check(panel().scrollWidth<=panel().clientWidth+2,"No horizontal overflow in "+label+" at "+width+"px");
+    }
+  }
+  tab("Details").click();
+  equal(draftName.value,"Uncommitted Eyrie","Tab switching preserves actual draft");
+  equal(writes.length,3,"Visual editor controls do not write World settings");
   result.textContent="PASS: Atlas transport dialog browser regression";
 }catch(error){result.textContent="FAIL: "+error.stack;console.error(error);}
 </script></body></html>
