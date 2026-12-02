@@ -376,7 +376,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       "The selected name may appear to players when this Map Marker is shown. "+
       "Atlas does not publish native Region boundaries or Journal access."));
     fields.appendChild(bannerGroup);
-    const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker banner text color"});
+    const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker label text color"});
     field("Label text color",textColor);
     const labelFontSize=createCheckpointRange(appearance.labelFontSize,
       {min:8,max:40,step:1,label:"Map Marker label size in pixels"});
@@ -428,7 +428,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
-      for(const control of [showRoad,showType,showElevation,textColor])
+      for(const control of [showRoad,showType,showElevation])
         control.disabled=bannerOff;
       bannerTerritory.disabled=bannerOff||Boolean(this.createDraft);
       const marker=type.value==="fa"?createCheckpointIconGlyph(selected):
