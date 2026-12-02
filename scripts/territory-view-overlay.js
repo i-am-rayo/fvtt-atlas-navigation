@@ -1,5 +1,6 @@
 import {readTerritoryAppearance} from "./territory-appearance-store.js";
-import {territoryLabelText} from "./territory-appearance-model.js";
+import {territoryLabelText,playerTerritoryLabel} from "./territory-appearance-model.js";
+import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {readNativeTerritoryTriangles} from "./territory-native-area.js";
 export {readNativeTerritoryTriangles} from "./territory-native-area.js";
@@ -199,6 +200,7 @@ export class TerritoryViewOverlay {
     const labels = [],icons=[],linkedStyles=[],hitLabels=[],labelCheckpointIds=new Set();
     const journalLabelRequests=[];
     try {
+      const authorizedMarkers=playerProjection?new Set(playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene)).checkpoints.map(cp=>cp.id)):null;
       for (const entry of projected) {
         if (shown >= MAX_REGIONS) { skipped++; continue; }
         const region = scene.regions?.get?.(entry.id);
@@ -253,14 +255,16 @@ export class TerritoryViewOverlay {
             let linkedCheckpoint=null;
             try{
               const link=readTerritoryCheckpointLink(region);
-              linkedCheckpoint=link?checkpointsById.get(link.checkpointId)??null:null;
+              linkedCheckpoint=link&&(!playerProjection||authorizedMarkers.has(link.checkpointId))?checkpointsById.get(link.checkpointId)??null:null;
             }catch{/* Malformed association cannot publish a new label or Journal action. */}
             let custom=null;
-            if(!playerProjection){try{custom=readTerritoryAppearance(region);}catch{/* Preserve legacy rendering for unsupported appearance. */}}
+            try{custom=readTerritoryAppearance(region);}catch{/* Preserve legacy rendering for unsupported appearance. */}
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
-            if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:entry.geography?.kind,
+            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint}):null;
+            if(playerLabel)labelName=playerLabel.text;
+            else if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],
               parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
               area:formatTerritoryArea(measureTerritoryArea(region,scene))});
             let appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
@@ -293,7 +297,7 @@ export class TerritoryViewOverlay {
                 if(appearance.type==="fa")sprite.tint=Number.parseInt(appearance.color.slice(1),16);
                 attachIcon(sprite,true);
               };
-              if(custom&&!custom.components.includes("icon")){/* Icon hidden by GM appearance. */}
+              if(custom&&!(playerProjection?playerLabel?.icon:custom.components.includes("icon"))){/* Icon hidden by GM appearance. */}
               else if(path&&pixi.Assets?.cache?.has?.(path)){
                 attachTexture(pixi.Assets.get(path));
               }else if(path&&pixi.Assets?.load){
@@ -309,7 +313,7 @@ export class TerritoryViewOverlay {
               }
               // A player-facing public alias need not be the same as the
               // Checkpoint title; suppress only genuinely duplicate labels.
-              if((!custom||custom.components.includes("name"))&&(!playerProjection||labelName===linkedCheckpoint.name))
+              if((!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
                 labelCheckpointIds.add(linkedCheckpoint.id);
               const hit={at,checkpointId:linkedCheckpoint.id,regionId:region.id,
                 name:labelName,fontSize,label};
@@ -317,7 +321,7 @@ export class TerritoryViewOverlay {
               try{
                 const uuid=journalUuidFor(readAtlasJournalLinks(scene),
                   "checkpoint",linkedCheckpoint.id);
-              if(uuid&&!asPlayer&&(!custom||custom.components.includes("journal")))journalLabelRequests.push({uuid,label,base:labelName,hit,
+              if(uuid&&!asPlayer&&(!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal"))))journalLabelRequests.push({uuid,label,base:labelName,hit,
                   at,regionId:region.id,checkpointId:linkedCheckpoint.id});
               }catch{/* Invalid Journal mapping must not affect existing labels. */}
             }

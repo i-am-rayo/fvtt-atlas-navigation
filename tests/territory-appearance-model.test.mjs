@@ -19,3 +19,11 @@ test("label uses selected components and marker name fallback, without empty sep
  assert.equal(territoryLabelText(a,{name:"Marker",kind:"City",parent:"",area:"12 mi²"}),"Marker · City · 12 mi²");
  assert.equal(territoryLabelText({...a,components:["icon"]},{name:"Marker"}),"");
 });
+
+import {playerTerritoryLabel} from "../scripts/territory-appearance-model.js";
+test("player appearance cannot infer private parent, full area or marker name",()=>{
+ const a={...defaultTerritoryPresets().presets.city,components:["name","icon","kind","parent","journal","area"]};
+ assert.deepEqual(playerTerritoryLabel(a,{publicName:"Public alias",kind:"City",parent:"Secret",area:"100 mi²",name:"Secret marker"}),{text:"Public alias · City",icon:false,journal:false});
+ assert.deepEqual(playerTerritoryLabel(a,{publicName:null,kind:"City",markerAuthorized:true}),{text:"",icon:false,journal:false});
+ assert.deepEqual(playerTerritoryLabel(a,{publicName:"Public alias",markerAuthorized:true}),{text:"Public alias",icon:true,journal:true});
+});

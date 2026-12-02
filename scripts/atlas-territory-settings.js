@@ -350,8 +350,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }else nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,null));
       const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
-      else if(canEdit){
-        const preset=readTerritoryPresets().presets[geo.geography.kind];
+      else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
+        const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let value=this.identityDraft?.appearance??storedAppearance??preset;
         const stage=next=>{
           value=validateTerritoryAppearance(next);
@@ -372,7 +372,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           input.addEventListener("change",()=>stage({...value,components:input.checked?[...value.components,key]:value.components.filter(k=>k!==key)}));
           field.appendChild(input);labels.appendChild(field);
         }
-        const apply=el("button","Apply "+GEOGRAPHY_KINDS[geo.geography.kind]+" preset");apply.type="button";apply.disabled=!editable||this.busy;
+        const apply=el("button","Apply "+GEOGRAPHY_KINDS[geographyDraft().kind]+" preset");apply.type="button";apply.disabled=!editable||this.busy;
         apply.addEventListener("click",async()=>{stage(preset);await this.render(true);});labels.appendChild(apply);
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       action(general,"Native Region settings","Manage native Shapes, elevation and Behaviors in Foundry.",
