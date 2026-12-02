@@ -29,7 +29,7 @@ export function activeRoadDockForSceneConfig(app, dock, controller) {
 export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: "fvtt-atlas-road-editor-dock",
-    classes: ["atlas-road-editor-window"],
+    classes: ["atlas-cartography","atlas-road-editor-window"],
     window: { title: "Atlas — Canvas Editor", frame: true, positioned: true,
       resizable: false, minimizable: false },
     position: { width: 360, height: "auto", left: 24, top: 90 }

@@ -1529,6 +1529,7 @@ export function createAtlasTopologyPanel(scene, refresh) {
 /** Standalone native Region generator; never changes graph or Region Behaviors implicitly. */
 class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
+    classes:["atlas-cartography"],
     id:"fvtt-atlas-region-generator",
     window:{ title:"Atlas — Generate Terrain Region", resizable:true,minimizable:true },
     position:{width:600,height:620,left:24}
