@@ -36,6 +36,7 @@ test("Navigation per-trip single playback speed supports numeric keyboard input"
     numbers[0].listeners.get("change")();
     assert.equal(choices.at(-1),20,"invalid speed is never committed");
     assert.match(errors.at(-1),/between/);
-    assert.ok(descendants(root).some(el=>el.textContent.includes(formatPlaybackDuration(1340))));
+    // 35h movement capped at 600s, plus four 8h rests at 20s/h.
+    assert.equal(descendants(root).find(el=>el.tag==="output").textContent,formatPlaybackDuration(1240));
   }finally{globalThis.document=previous;}
 });
