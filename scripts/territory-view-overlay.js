@@ -1,3 +1,6 @@
+import {readTerritoryAppearance} from "./territory-appearance-store.js";
+import {territoryLabelText} from "./territory-appearance-model.js";
+import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {readNativeTerritoryTriangles} from "./territory-native-area.js";
 export {readNativeTerritoryTriangles} from "./territory-native-area.js";
 /**
@@ -252,11 +255,17 @@ export class TerritoryViewOverlay {
               const link=readTerritoryCheckpointLink(region);
               linkedCheckpoint=link?checkpointsById.get(link.checkpointId)??null:null;
             }catch{/* Malformed association cannot publish a new label or Journal action. */}
-            const labelName=!playerProjection?
+            let custom=null;
+            if(!playerProjection){try{custom=readTerritoryAppearance(region);}catch{/* Preserve legacy rendering for unsupported appearance. */}}
+            let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
-            const appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
-            const fontSize=appearance?.labelFontSize??(broad?17:20);
+            if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:entry.geography?.kind,
+              parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
+              area:formatTerritoryArea(measureTerritoryArea(region,scene))});
+            let appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
+            if(custom&&appearance)appearance={...appearance,size:custom.iconSize,labelFontSize:custom.fontSize};
+            const fontSize=custom?.fontSize??appearance?.labelFontSize??(broad?17:20);
             // Foundry v14's PIXI.Text expects (text, style). Passing a single
             // options object is rendered literally as "[object Object]".
             const label = new pixi.Text(labelName,
@@ -284,7 +293,8 @@ export class TerritoryViewOverlay {
                 if(appearance.type==="fa")sprite.tint=Number.parseInt(appearance.color.slice(1),16);
                 attachIcon(sprite,true);
               };
-              if(path&&pixi.Assets?.cache?.has?.(path)){
+              if(custom&&!custom.components.includes("icon")){/* Icon hidden by GM appearance. */}
+              else if(path&&pixi.Assets?.cache?.has?.(path)){
                 attachTexture(pixi.Assets.get(path));
               }else if(path&&pixi.Assets?.load){
                 void Promise.resolve().then(()=>pixi.Assets.load(path)).then(texture=>{
@@ -299,7 +309,7 @@ export class TerritoryViewOverlay {
               }
               // A player-facing public alias need not be the same as the
               // Checkpoint title; suppress only genuinely duplicate labels.
-              if(!playerProjection||labelName===linkedCheckpoint.name)
+              if((!custom||custom.components.includes("name"))&&(!playerProjection||labelName===linkedCheckpoint.name))
                 labelCheckpointIds.add(linkedCheckpoint.id);
               const hit={at,checkpointId:linkedCheckpoint.id,regionId:region.id,
                 name:labelName,fontSize,label};
@@ -307,7 +317,7 @@ export class TerritoryViewOverlay {
               try{
                 const uuid=journalUuidFor(readAtlasJournalLinks(scene),
                   "checkpoint",linkedCheckpoint.id);
-              if(uuid&&!asPlayer)journalLabelRequests.push({uuid,label,base:labelName,hit,
+              if(uuid&&!asPlayer&&(!custom||custom.components.includes("journal")))journalLabelRequests.push({uuid,label,base:labelName,hit,
                   at,regionId:region.id,checkpointId:linkedCheckpoint.id});
               }catch{/* Invalid Journal mapping must not affect existing labels. */}
             }

@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {defaultTerritoryPresets,validateTerritoryAppearance,validateTerritoryPresets,territoryLabelText} from "../scripts/territory-appearance-model.js";
+test("all six geographic defaults have independent font and icon sizes",()=>{
+ const p=defaultTerritoryPresets();
+ assert.equal(p.presets.city.fontSize,24);
+ assert.equal(p.presets.city.iconSize,32);
+ assert.equal(p.presets.settlement.fontSize,14);
+ assert.equal(p.presets.continent.iconSize,48);
+ assert.deepEqual(validateTerritoryPresets(p),p);
+});
+test("reject invalid sizes, fields and versions",()=>{
+ const a=defaultTerritoryPresets().presets.city;
+ for(const patch of [{fontSize:0},{iconSize:65},{schemaVersion:2},{components:["secret"]},{components:["name","name"]}])
+   assert.throws(()=>validateTerritoryAppearance({...a,...patch}));
+});
+test("label uses selected components and marker name fallback, without empty separators",()=>{
+ const a={...defaultTerritoryPresets().presets.city,components:["name","kind","parent","area"]};
+ assert.equal(territoryLabelText(a,{name:"Marker",kind:"City",parent:"",area:"12 mi²"}),"Marker · City · 12 mi²");
+ assert.equal(territoryLabelText({...a,components:["icon"]},{name:"Marker"}),"");
+});

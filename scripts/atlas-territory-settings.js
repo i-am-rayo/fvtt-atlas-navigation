@@ -1,3 +1,5 @@
+import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
+import {validateTerritoryAppearance,TERRITORY_COMPONENTS} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
@@ -124,7 +126,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
 
     const root=el("section",undefined,"atlas-territory-settings");
     root.setAttribute("data-atlas-territory-settings",this.regionId);
-    const baseline={name:native.name,color:nativeRegionColorHex(native.color)};
+    let storedAppearance=null,appearanceError=null;
+    try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
+    const baseline={name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance};
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
     if(!this.identityDraft)this.identityBaseline=baseline;
     const header=el("header",undefined,"atlas-territory-identity");
@@ -193,7 +197,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const syncDraft=()=>{status.textContent=this.identityDraft?"Unsaved changes":"No unsaved changes";
       save.disabled=!this.identityDraft||!editable||this.busy;cancel.disabled=!this.identityDraft||this.busy;};
     const stageIdentity=(name,color)=>{
-      const next={name,color};
+      const next={...this.identityDraft??this.identityBaseline,name,color};
       this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
       heading.textContent=name||"Unnamed Territory";syncDraft();
     };
@@ -207,7 +211,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
           current!==native||!current.canUserModify?.(game.user,"update")||
           this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
-          current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color)
+          current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color||
+          JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance))
           throw Error("Territory changed or is no longer editable. Cancel and review the current Region.");
         const name=next.name.trim();
         if(!name)throw Error("Enter a Territory name.");
@@ -217,6 +222,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const color=nativeRegionColorHex(next.color);
           if(!color)throw Error("Choose a valid Region color.");
           changes.color=color;
+        }
+        if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){
+          if(!canEdit||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
+          changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=validateTerritoryAppearance(next.appearance);
         }
         if(Object.keys(changes).length)await current.update(changes);
         this.identityDraft=null;this.externalRefresh?.();
@@ -282,6 +291,33 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         colorInput.addEventListener("input",changed);nameInput.addEventListener("input",changed);
         preview();appearance.append(field,sample);
       }else nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,null));
+      const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
+      if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
+      else if(canEdit){
+        const preset=readTerritoryPresets().presets[geo.geography.kind];
+        let value=this.identityDraft?.appearance??storedAppearance??preset;
+        const stage=next=>{
+          value=validateTerritoryAppearance(next);
+          const candidate={...this.identityDraft??this.identityBaseline,appearance:value};
+          this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
+          syncDraft();preview.textContent=(checkpoint?.name??nameInput.value);preview.style.fontSize=value.fontSize+"px";
+        };
+        const preview=el("p",checkpoint?.name??nameInput.value,"atlas-territory-color-preview");
+        preview.style.fontSize=value.fontSize+"px";labels.appendChild(preview);
+        for(const [key,title,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
+          const field=el("label",title),input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(value[key]);input.disabled=!editable||this.busy;
+          input.addEventListener("change",()=>{try{stage({...value,[key]:Number(input.value)});}catch(error){input.value=String(value[key]);ui.notifications.error(error.message);}});
+          field.appendChild(input);labels.appendChild(field);
+        }
+        for(const key of TERRITORY_COMPONENTS){
+          const field=el("label",key==="journal"?"Journal indicator":key==="icon"?"Linked Map Marker icon":key[0].toUpperCase()+key.slice(1));
+          const input=el("input");input.type="checkbox";input.checked=value.components.includes(key);input.disabled=!editable||this.busy;
+          input.addEventListener("change",()=>stage({...value,components:input.checked?[...value.components,key]:value.components.filter(k=>k!==key)}));
+          field.appendChild(input);labels.appendChild(field);
+        }
+        const apply=el("button","Apply "+GEOGRAPHY_KINDS[geo.geography.kind]+" preset");apply.type="button";apply.disabled=!editable||this.busy;
+        apply.addEventListener("click",async()=>{stage(preset);await this.render(true);});labels.appendChild(apply);
+      }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       action(general,"Native Region settings","Manage native Shapes, elevation and Behaviors in Foundry.",
         ()=>this.actions.configureRegion(this.scene,this.regionId));
       action(general,"Geographic classification","Set geographic kind, parent Territory and Road membership.",
