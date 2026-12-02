@@ -21,8 +21,10 @@ test("Map Marker Settings, Territory links and World presets use public-facing n
   assert.match(marker,/Save marker applies your changes to this place/);
   assert.match(source("checkpoint-editor-layout.js"),/Map Marker settings sections/);
   assert.match(preset,/Atlas — Edit Map Marker Preset/);
-  assert.match(territory,/Map Marker & Journal/);
-  assert.match(territory,/Link or unlink Map Marker/);
+  // Option A uses the inline semantic association and its separate Journal section.
+  assert.match(territory,/group\("Map Marker Journal"/);
+  assert.match(territory,/ariaLabel:"Linked Map Marker"/);
+  assert.match(territory,/Edit Map Marker settings/);
   assert.match(transport,/ at this Map Marker/);
   assert.doesNotMatch(marker,/Save Checkpoint applies your changes/);
   assert.doesNotMatch(territory,/Link or unlink Checkpoint/);
