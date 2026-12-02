@@ -202,7 +202,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const footer=el("footer",undefined,"atlas-territory-settings-footer");
     const status=el("small",this.identityDraft?"Unsaved changes":"No unsaved changes");
     const cancel=el("button","Cancel");cancel.type="button";
-    const save=el("button","Save Territory");save.type="button";
+    const save=el("button","Save Territory");save.type="button";save.classList.add("atlas-territory-save");
     const syncDraft=()=>{status.textContent=this.identityDraft?"Unsaved changes":"No unsaved changes";
       save.disabled=!this.identityDraft||!editable||this.busy;cancel.disabled=!this.identityDraft||this.busy;};
     const stageIdentity=(name,color)=>{
