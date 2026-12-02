@@ -1,13 +1,10 @@
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
 import { readManualFog } from "./atlas-fog-readers.js";
-import { nativeFogCells } from "./atlas-manual-fog-geometry.js";
-import { checkpointRevealKeys, clearHiddenForCheckpoint } from "./checkpoint-exploration.js";
-import { validateManualFog } from "./atlas-manual-fog-model.js";
 import { CHECKPOINT_METHOD_FLAG, readCheckpointDiscoveryMethods,
   validateCheckpointDiscoveryMethods, checkpointDiscoveryMethod,
   withCheckpointDiscoveryMethod } from "./checkpoint-discovery-method.js";
 import { PARTY_EXPLORATION_FLAG, validatePartyExploration,
-  setCheckpointKnowledge, setCheckpointRevealRadius } from "./party-exploration-model.js";
+  setCheckpointKnowledge } from "./party-exploration-model.js";
 
 export function readPartyExploration(scene) {
   if (!scene || typeof scene.getFlag !== "function") {
@@ -39,7 +36,7 @@ async function savePartyState(scene, expected, update) {
 }
 
 export async function savePartyExplorationConfig(scene, {
-  enabled, tokenId, radius, defaultRevealRadiusCells, expected
+  enabled, tokenId, radius, expected
 }) {
   if (typeof enabled !== "boolean") throw new Error("Enable exploration explicitly.");
   if (tokenId !== null && !scene?.tokens?.get?.(tokenId)) {
@@ -47,13 +44,12 @@ export async function savePartyExplorationConfig(scene, {
   }
   if (enabled && !tokenId) throw new Error("Choose the party token first.");
   return savePartyState(scene, expected, before => ({
-    ...before, enabled: enabled || (readManualFog(scene).enabled && before.enabled), tokenId, radius,
-    defaultRevealRadiusCells: defaultRevealRadiusCells ?? before.defaultRevealRadiusCells
+    ...before, enabled: enabled || (readManualFog(scene).enabled && before.enabled), tokenId, radius
   }));
 }
 
 export async function saveCheckpointKnowledge(scene, {
-  checkpointId, knowledge, revealRadiusCells, expected,
+  checkpointId, knowledge, expected,
   method, expectedMethods
 }) {
   authorize(scene);
@@ -72,9 +68,7 @@ export async function saveCheckpointKnowledge(scene, {
   }
   const manual = readManualFog(scene);
   const source = manual.enabled ? {...before,enabled:true} : before;
-  const nextKnowledge = setCheckpointKnowledge(source, checkpointId, knowledge);
-  const after = revealRadiusCells === undefined ? nextKnowledge :
-    setCheckpointRevealRadius(nextKnowledge, checkpointId, revealRadiusCells);
+  const after = setCheckpointKnowledge(source, checkpointId, knowledge);
   const updates = {
     ["flags." + MODULE_ID + "." + PARTY_EXPLORATION_FLAG]: after
   };
@@ -84,27 +78,7 @@ export async function saveCheckpointKnowledge(scene, {
       updates["flags." + MODULE_ID + "." + CHECKPOINT_METHOD_FLAG] = nextMethods;
     }
   }
-  // A fresh explicit checkpoint reveal supersedes prior Hide brush strokes only
-  // within its terrain circle. Later GM Hide strokes still take precedence.
-  if (manual.enabled && (knowledge === "visited" || knowledge === "lore") &&
-      manual.hidden.length > 0) {
-    const view = globalThis.canvas;
-    if (!view?.ready || view.scene?.id !== scene.id) {
-      throw new Error("Open this Scene canvas before revealing checkpoint terrain.");
-    }
-    const cells = nativeFogCells(view);
-    const newlyVisible = checkpointRevealKeys(cells,atlas,after,
-      Number(scene.grid?.size),
-      {x:Number(view.dimensions.sceneX),y:Number(view.dimensions.sceneY)},
-      new Set([checkpointId]));
-    const hidden = clearHiddenForCheckpoint(manual.hidden,newlyVisible);
-    if (hidden.length !== manual.hidden.length) {
-      updates["flags." + MODULE_ID + ".manualFog"] =
-        validateManualFog({...manual,hidden});
-    }
-  }
-  // One native Scene update publishes knowledge and cleared overrides together.
-  // Neither token vision nor Foundry FogExploration is changed.
+  // Marker knowledge is independent of terrain and manual Hide overrides.
   await scene.update(updates);
   return after;
 }
@@ -125,16 +99,6 @@ export async function saveAutomaticCheckpointVisits(scene, checkpointIds) {
   const after=validatePartyExploration({...before,
     discoveredCheckpointIds:[...before.discoveredCheckpointIds,...added]});
   const updates={["flags."+MODULE_ID+"."+PARTY_EXPLORATION_FLAG]:after};
-  const manual=readManualFog(scene),view=globalThis.canvas;
-  if(manual.enabled&&manual.hidden.length&&view?.ready&&view.scene?.id===scene.id){
-    const projected=checkpointRevealKeys(nativeFogCells(view),atlas,after,
-      Number(scene.grid?.size),
-      {x:Number(view.dimensions.sceneX),y:Number(view.dimensions.sceneY)},
-      new Set(added));
-    const hidden=clearHiddenForCheckpoint(manual.hidden,projected);
-    if(hidden.length!==manual.hidden.length)
-      updates["flags."+MODULE_ID+".manualFog"]=validateManualFog({...manual,hidden});
-  }
   await scene.update(updates);
   return added;
 }

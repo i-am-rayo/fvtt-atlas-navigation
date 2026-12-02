@@ -1,9 +1,7 @@
 import { readManualFog, applyManualFogBrush } from "./atlas-manual-fog-storage.js";
 import { nativeFogCells, brushCells } from "./atlas-manual-fog-geometry.js";
 import { coveredManualFogCells } from "./atlas-manual-fog-projection.js";
-import { MODULE_ID, readAtlas } from "./atlas-storage.js";
-import { readPartyExploration } from "./party-exploration-storage.js";
-import { checkpointRevealKeys } from "./checkpoint-exploration.js";
+import { MODULE_ID } from "./atlas-storage.js";
 import { resolveManualBrushMode } from "./atlas-manual-fog-shortcuts.js";
 import { BRUSH_REVEAL_SHORTCUT, BRUSH_HIDE_SHORTCUT }
   from "./atlas-manual-fog-panel.js";
@@ -95,14 +93,11 @@ export class AtlasManualFogController {
     try{
       if(invalidState)throw invalidState;
       const all=nativeFogCells(view);
-      const checkpointCells=checkpointRevealKeys(all,readAtlas(view.scene),
-        readPartyExploration(view.scene),Number(view.scene.grid?.size),
-        {x:sceneX,y:sceneY});
-      const covered=coveredManualFogCells(all,state,checkpointCells);
+      const covered=coveredManualFogCells(all,state);
       atlasDebug("fog","Exploration mask rebuilt",{
         sceneId:view.scene.id,totalCells:all.length,
         revealedCells:state.revealed.length,hiddenCells:state.hidden.length,
-        checkpointCells:checkpointCells.size,coveredCells:covered.length
+        coveredCells:covered.length
       },{level:"trace"});
       for(const cell of covered) {
         g.beginFill(0x080b12,game.user.isGM?0.62:1);

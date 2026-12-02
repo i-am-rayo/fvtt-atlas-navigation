@@ -116,7 +116,7 @@ export function validateCheckpointAppearance(value) {
   // Previously saved dot/FA/image marker borders always rendered enabled.
   const normalized = { borderColor: "#000000", borderEnabled: true, labelFontSize: 16, ...value };
   if (KEYS.some(key=>!Object.hasOwn(normalized,key))||
-      Object.keys(normalized).some(key=>!KEYS.includes(key)&&key!=="banner")) {
+      Object.keys(normalized).some(key=>!KEYS.includes(key)&&!["banner","labelBorderEnabled","labelBorderColor"].includes(key))) {
     throw new Error("Checkpoint appearance has missing or unsupported fields.");
   }
   if(Object.hasOwn(normalized,"banner"))
@@ -151,6 +151,8 @@ export function validateCheckpointAppearance(value) {
   if (typeof value.showRoadName !== "boolean") {
     throw new Error("Show Road Name must be true or false.");
   }
+  if(Object.hasOwn(normalized,"labelBorderEnabled")&&typeof normalized.labelBorderEnabled!=="boolean")throw Error("Invalid Map Marker label border setting.");
+  if(Object.hasOwn(normalized,"labelBorderColor")&&(typeof normalized.labelBorderColor!=="string"||!/^#[0-9a-fA-F]{6}$/.test(normalized.labelBorderColor)))throw Error("Invalid Map Marker label border color.");
   return normalized;
 }
 
@@ -187,4 +189,13 @@ export function checkpointMarkerPosition(point, appearance, zoom = 1) {
 
 export function resolveCheckpointAppearance(value) {
   return value ? validateCheckpointAppearance(value) : { ...DEFAULT_CHECKPOINT_APPEARANCE };
+}
+
+/** Legacy labels keep the original black outline without rewriting records. */
+export function checkpointLabelBorder(appearance){
+  return {enabled:appearance?.labelBorderEnabled!==false,color:appearance?.labelBorderColor??"#000000"};
+}
+export function checkpointLabelTextShadow(appearance){
+  const {enabled,color}=checkpointLabelBorder(appearance);
+  return enabled?["-1px 0","1px 0","0 -1px","0 1px","-1px -1px","1px -1px","-1px 1px","1px 1px"].map(offset=>offset+" "+color).join(","):"none";
 }

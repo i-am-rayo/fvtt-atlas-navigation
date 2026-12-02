@@ -497,7 +497,7 @@ export function createAtlasCheckpointPanel(scene, actions, refresh, listState={}
     row.append(description, controls);
 
     const details = node("details", undefined, "atlas-checkpoint-details");
-    details.appendChild(node("summary", "Discovery, reveal radius & removal"));
+    details.appendChild(node("summary", "Discovery & removal"));
     const detailBody = node("div", undefined, "atlas-checkpoint-detail-body");
     if (party.enabled) {
       const discovery = node("label", undefined, "atlas-checkpoint-field");
@@ -512,23 +512,6 @@ export function createAtlasCheckpointPanel(scene, actions, refresh, listState={}
         .catch(error => { ui.notifications.error(error.message ?? String(error)); refresh(); }));
       discovery.appendChild(select);
       detailBody.appendChild(discovery);
-      const radiusField = node("label", undefined, "atlas-checkpoint-field");
-      radiusField.appendChild(node("span", "Reveal radius (native cells)"));
-      const radius = createSettingsInput("number",
-        Object.hasOwn(party.checkpointRevealRadiusCells, cp.id)
-          ? party.checkpointRevealRadiusCells[cp.id]
-          : party.defaultRevealRadiusCells,
-        { min: 0, max: 100, step: 1,
-          ariaLabel: `Checkpoint terrain reveal radius for ${cp.name}` });
-      radius.title = "Terrain reveal radius in native cells (0 = marker only)";
-      radius.addEventListener("change", () => void actions.setCheckpointKnowledge(scene,
-        { checkpointId: cp.id,
-          knowledge: checkpointKnowledge(party, cp.id) === "legacy" ? "unknown" :
-            checkpointKnowledge(party, cp.id),
-          revealRadiusCells: Number(radius.value), expected: party }, refresh)
-        .catch(error => { ui.notifications.error(error.message ?? String(error)); refresh(); }));
-      radiusField.appendChild(radius);
-      detailBody.appendChild(radiusField);
     }
     detailBody.appendChild(button("Delete Map Marker", `Delete ${cp.name}`,
       () => actions.removeCheckpoint(scene, cp, refresh)));
@@ -1127,28 +1110,6 @@ function atlasPanel(scene, atlas, actions, refresh,
           }
         });
         controls.appendChild(knowledgeSelect);
-        if (state.enabled) {
-          const radiusLabel = node("label", "Terrain radius (cells)");
-          radiusLabel.title = "Map Marker reveal radius, 0 = show marker without revealing terrain.";
-          const radiusInput = createSettingsInput("number",
-            Object.hasOwn(party.checkpointRevealRadiusCells,checkpoint.id)
-              ? party.checkpointRevealRadiusCells[checkpoint.id]
-              : party.defaultRevealRadiusCells,
-            {min:0,max:100,step:1,ariaLabel:"Map Marker terrain reveal radius"});
-          radiusInput.style.width = "5em";
-          radiusInput.addEventListener("change", async () => {
-            try {
-              await actions.setCheckpointKnowledge(scene, {
-                checkpointId: checkpoint.id,
-                knowledge: knowledge === "legacy" ? "unknown" : knowledge,
-                revealRadiusCells: Number(radiusInput.value),
-                expected: party
-              }, refresh);
-            } catch(error) { ui.notifications.error(error.message); refresh(); }
-          });
-          radiusLabel.appendChild(radiusInput);
-          controls.appendChild(radiusLabel);
-        }
       }
       row.appendChild(controls);
       checkpointSection.appendChild(row);

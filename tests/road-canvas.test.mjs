@@ -1872,9 +1872,9 @@ test("v0.2.24.2 player checkpoint hover reveals its name but never a hidden road
     m.scene.getFlag=(scope,key)=>key==="checkpointCategories"?
       {[checkpointId]:"port"}:priorGetFlag(scope,key);
     m.controller.refresh();
-    assert.ok(m.controller.labels.some(item => item.text === "Type: Port"),
+    assert.ok(m.controller.labels.some(item => item.text.startsWith("Port · ")),
       "shown Checkpoint may explicitly publish its selected category");
-    assert.ok(m.controller.labels.some(item => item.text.startsWith("Elevation: ")),
+    assert.ok(m.controller.labels.some(item => /^Port · [-\d.]+ (m|ft)$/.test(item.text)),
       "shown Checkpoint may explicitly publish its elevation");
     assert.ok(!m.controller.labels.some(item=>item.text==="Undiscovered Passage"),
       "banner opt-in cannot independently publish a hidden Road");

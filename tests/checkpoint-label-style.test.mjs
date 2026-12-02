@@ -18,3 +18,15 @@ test("checkpoint label and icon scale together without losing custom label color
     assert.equal(checkpointLabelCanvasSize(style,zoom),checkpointCanvasSize(style.size,zoom)/2);
   assert.throws(()=>resolveCheckpointAppearance({...style,labelFontSize:41}),/label size/);
 });
+
+test("label outline is independently validated and legacy records remain unchanged",async()=>{
+  const {checkpointLabelBorder,checkpointLabelTextShadow,validateCheckpointAppearance,DEFAULT_CHECKPOINT_APPEARANCE}=await import("../scripts/checkpoint-appearance.js");
+  const legacy={...DEFAULT_CHECKPOINT_APPEARANCE};
+  assert.deepEqual(checkpointLabelBorder(legacy),{enabled:true,color:"#000000"});
+  assert.deepEqual(validateCheckpointAppearance(legacy),legacy);
+  const next=validateCheckpointAppearance({...legacy,labelBorderEnabled:false,labelBorderColor:"#aa33cc"});
+  assert.deepEqual(checkpointLabelBorder(next),{enabled:false,color:"#aa33cc"});
+  assert.equal(checkpointLabelTextShadow(next),"none");
+  assert.throws(()=>validateCheckpointAppearance({...legacy,labelBorderEnabled:"false"}));
+  assert.throws(()=>validateCheckpointAppearance({...legacy,labelBorderColor:"red"}));
+});

@@ -18,8 +18,6 @@ import { playerAtlasOverlay } from "./player-overlay-model.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
 import { cellKey } from "./atlas-manual-fog-model.js";
 import { readPartyExploration } from "./party-exploration-storage.js";
-import { nativeFogCells } from "./atlas-manual-fog-geometry.js";
-import { checkpointRevealKeys } from "./checkpoint-exploration.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { checkpointKnowledge } from "./party-exploration-model.js";
 import { exploredRoadSpans, atlasPointExplored } from "./road-fog.js";
@@ -1592,13 +1590,13 @@ export class RoadCanvasController {
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const size = checkpointCanvasSize(appearance.size, scale);
     const nameScreenSize = checkpointLabelCanvasSize(appearance,scale)*scale;
-    const roadScreenSize = Math.max(10, Math.min(18, 12 * Math.sqrt(scale)));
+    const roadScreenSize = Math.max(8, nameScreenSize * .75);
     const textScale = 1 / scale;
     const add = (content, y, fontSize, fontWeight, fontStyle) => {
       const style = { fontFamily: "Arial", fontSize, fontWeight, fontStyle,
         fill, align: "left",
-        ...(major >= 8 ? { stroke: { color: 0x000000, width: 2 / scale } }
-          : { stroke: 0x000000, strokeThickness: 2 / scale }) };
+        ...(appearance.labelBorderEnabled===false ? {} : major >= 8 ? { stroke: { color: Number.parseInt((appearance.labelBorderColor??"#000000").slice(1),16), width: 2 / scale } }
+          : { stroke: Number.parseInt((appearance.labelBorderColor??"#000000").slice(1),16), strokeThickness: 2 / scale }) };
       const label = new PIXI.Text(String(content), style);
       sharpenText(label, zoom);
       label.anchor?.set?.(0, 0.5);
@@ -1609,11 +1607,13 @@ export class RoadCanvasController {
       return label;
     };
     const details=bannerRows??checkpointBannerLines({appearance,roadName});
-    const nameLabel=add(checkpointName,
-      point.y-(details.length?details.length*10*textScale:0),
+    const nameHeight=nameScreenSize*1.25*textScale;
+    const detailHeight=roadScreenSize*1.25*textScale;
+    const top=point.y-(nameHeight+details.length*detailHeight)/2;
+    const nameLabel=add(checkpointName,top+nameHeight/2,
       nameScreenSize*textScale,"bold","normal");
     for(const [index,item] of details.entries()){
-      add(item.text,point.y+(2*index-details.length+2)*10*textScale,
+      add(item.text,top+nameHeight+(index+.5)*detailHeight,
         roadScreenSize*textScale,"normal",
         item.kind==="road"?"italic":"normal");
     }
@@ -1785,11 +1785,6 @@ export class RoadCanvasController {
     const journals = readAtlasJournalLinks(canvas.scene);
     const shownCells = new Set(fog.revealed.map(cellKey));
     const hiddenCells = new Set(fog.hidden.map(cellKey));
-    const checkpointCells = manualFog
-      ? checkpointRevealKeys(nativeFogCells(canvas),atlas,exploration,
-        Number(canvas.scene.grid?.size),
-        {x:canvas.dimensions.sceneX,y:canvas.dimensions.sceneY})
-      : new Set();
     const explored = manualFog
       ? point => {
         const offset = canvas.grid?.getOffset?.(point);
@@ -1797,7 +1792,7 @@ export class RoadCanvasController {
         const center = canvas.grid.getCenterPoint(offset);
         const key = cellKey({x:center.x-canvas.dimensions.sceneX,
           y:center.y-canvas.dimensions.sceneY});
-        return (shownCells.has(key)||checkpointCells.has(key)) && !hiddenCells.has(key);
+        return shownCells.has(key) && !hiddenCells.has(key);
       }
       : point => atlasPointExplored(canvas, point);
     const presets = validateTravelPresets(

@@ -72,7 +72,7 @@ test("checkpoint workflow keeps one authoritative graph commit before ordered me
   assert.deepEqual(calls[0][1].candidate, { kind: "node", nodeId: "node-a" });
   assert.deepEqual(calls[1][1], {
     checkpointId: "new-checkpoint", knowledge: "visited",
-    revealRadiusCells: 3, method: "automatic"
+    method: "automatic"
   });
   assert.deepEqual(calls[2][1], {
     checkpointId: "new-checkpoint", journalUuid: "JournalEntry.harbor"
@@ -95,7 +95,7 @@ test("checkpoint metadata error stops later secondary writes without undoing gra
     saveKnowledge: async args => {
       calls.push("knowledge");
       assert.equal(args.method, "gm");
-      assert.equal(args.revealRadiusCells, 7);
+      assert.equal(args.revealRadiusCells, undefined);
     },
     saveJournalLink: async () => { calls.push("journal"); throw failure; },
     saveCategory: async () => calls.push("category")

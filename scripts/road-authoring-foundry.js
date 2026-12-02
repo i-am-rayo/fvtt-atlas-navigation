@@ -26,9 +26,9 @@ function commitFoundryCheckpoint(scene, {
   return commitCheckpointDraft({
     config, candidate, expectedRevision, idFactory,
     createCheckpoint,
-    saveKnowledge: ({ checkpointId, knowledge, revealRadiusCells, method }) =>
+    saveKnowledge: ({ checkpointId, knowledge, method }) =>
       saveCheckpointKnowledge(scene, {
-        checkpointId, knowledge, revealRadiusCells, method,
+        checkpointId, knowledge, method,
         expected: readPartyExploration(scene),
         expectedMethods: readCheckpointDiscoveryMethods(scene)
       }),

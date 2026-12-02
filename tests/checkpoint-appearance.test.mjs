@@ -315,7 +315,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(roadIdentity.children[0].textContent,"Connected road");
     assert.ok(all(roadIdentity).some(node=>node.textContent==="Hidden mountain pass"));
     const customizationTab=all(root).find(node=>node.tag==="button"&&
-      node.textContent==="Customization");
+      node.textContent==="Appearance");
     assert.ok(customizationTab,"Checkpoint appearance tab uses shared terminology");
     const tabBar=all(root).find(node=>node.attributes?.get("role")==="tablist"&&
       node.attributes?.get("aria-label")==="Map Marker settings sections");
@@ -323,7 +323,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const markerTabs=tabBar.children;
     const markerPages=all(root).filter(node=>node.attributes?.get("role")==="tabpanel");
     assert.deepEqual(markerTabs.map(tab=>tab.textContent),
-      ["General","Customization","Terrain Region","Transportation"]);
+      ["Details","Appearance","Location","Transport"]);
     assert.equal(markerPages.length,4);
     for(let index=0;index<4;index++){
       assert.equal(markerTabs[index].attributes.get("aria-controls"),markerPages[index].id);
@@ -500,7 +500,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "selected icon displays its own larger preview and human-readable title");
     const name = all(root).find(node => node.tag === "input" && node.type === "text" &&
       node.value === "Ridge Lookout");
-    const elevation = all(root).find(node => node.tag === "input" && node.type === "number");
+    const elevation = all(root).find(node => node.tag === "input" && node.type === "number" && node.value === "470");
     const footer = all(root).find(node=>node.className==="atlas-checkpoint-form-actions");
     assert.equal(root.className,"atlas-checkpoint-settings-root");
     assert.equal(root.children.at(-1),footer,

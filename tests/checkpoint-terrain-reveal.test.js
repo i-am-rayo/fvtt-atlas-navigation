@@ -30,19 +30,19 @@ test("legacy v1 exploration loads as v2 in memory with no native fog operations"
   assert.equal(JSON.stringify(old), original, "read-only legacy migration");
 });
 
-test("unknown is hidden; visited and lore expose only chosen terrain circles", () => {
+test("unknown, visited and lore all reveal no terrain", () => {
   let party = { ...defaultPartyExploration(), enabled: true, tokenId: "party" };
   assert.deepEqual(project(party), []);
   party = setCheckpointKnowledge(party, "bridge", "lore");
-  assert.deepEqual(project(party), [{ x: 110, y: 220, radius: 100 }]);
+  assert.deepEqual(project(party), []);
   party = setCheckpointRevealRadius(party, "bridge", 1.25);
   assert.equal(checkpointRevealRadiusCells(party, "bridge"), 1.25);
-  assert.deepEqual(project(party), [{ x: 110, y: 220, radius: 62.5 }]);
+  assert.deepEqual(project(party), []);
   party = setCheckpointKnowledge(party, "guild", "visited");
-  assert.equal(project(party).length, 2);
+  assert.equal(project(party).length, 0);
   party = setCheckpointKnowledge(party, "bridge", "unknown");
-  assert.deepEqual(project(party), [{ x: 180, y: 220, radius: 100 }],
-    "undo removes only the Atlas overlay disc; no native fog data touched");
+  assert.deepEqual(project(party), [],
+    "discovery changes never alter terrain");
 });
 
 test("zero per-checkpoint radius keeps marker known without revealing terrain", () => {
