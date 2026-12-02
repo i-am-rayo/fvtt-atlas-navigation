@@ -334,17 +334,17 @@ const click=async(root,label)=>{
   navWindow.append(navContent);document.body.append(navWindow);
   const {root:navShell,body:navBody}=createNavigationStageShell();
   const selectedTabs=[];const tabPanels=()=>document.createElement("div");
-  const tabs=renderNavigationPlannerTabs({travel:navBody,playback:tabPanels(),
+  const tabs=renderNavigationPlannerTabs({travel:navBody,
     directions:tabPanels(),onTabChange:key=>selectedTabs.push(key)});
   let navigationCalls=0;
   const footer=renderNavigationFooter({result:{status:"ok"},startGuidedTravel:async()=>{navigationCalls++;}},
     {methodAssessment:{guided:false,reason:"Insufficient seats"}});
   navShell.append(tabs,footer);navContent.append(navShell);
   const navTabs=[...tabs.querySelectorAll('[role="tab"]')];
-  equal(navTabs.map(node=>node.textContent),["Travel","Playback","Directions"],"Navigation planning tab order");
+  equal(navTabs.map(node=>node.textContent),["Travel","Directions"],"Navigation planning tab order");
   equal(getComputedStyle(navTabs[0]).backgroundColor,"rgb(64, 56, 46)","Selected tab uses shared Cartography token");
   navTabs[0].dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
-  equal(selectedTabs,["playback"],"Keyboard navigation uses the same tab callbacks");
+  equal(selectedTabs,["directions"],"Keyboard navigation uses the same tab callbacks");
   check(navBody.hidden,"Inactive planning panel is hidden");
   const review=footer.querySelector(".atlas-navigation-primary");
   check(review.disabled&&footer.textContent.includes("Insufficient seats"),"Blocked travel has readable reason");

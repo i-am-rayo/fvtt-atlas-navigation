@@ -36,6 +36,7 @@ test("Checkpoint default selects exact Point B; map-pick button leaves approved 
       syncPartyDeparture(){calls.push("party-origin");},
       calculateRoute(){calls.push("calculate");},draw(){calls.push("draw");},
       async render(){calls.push("render");},
+      expandDestinationWindow(){calls.push("expand");},
       beginMapDestinationPick(){calls.push("map-pick");return true;}
     };
     const root=checkpointDestinationControl(planner);
@@ -54,7 +55,7 @@ test("Checkpoint default selects exact Point B; map-pick button leaves approved 
     assert.equal(planner.destinationMode,"checkpoint");
     assert.deepEqual(planner.end,point(50,25));
     assert.equal(planner.selectedCheckpointId,"eyrie");
-    assert.deepEqual(calls,["party-origin","calculate","draw","render"]);
+    assert.deepEqual(calls,["party-origin","calculate","draw","render","expand"]);
     const selectedBefore={...planner.end};
     map.listeners.click();
     assert.deepEqual(planner.end,selectedBefore,

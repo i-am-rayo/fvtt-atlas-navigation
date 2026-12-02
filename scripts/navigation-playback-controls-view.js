@@ -4,7 +4,7 @@
  */
 import {formatPlaybackDuration,NAVIGATION_PLAYBACK_MIN,
   NAVIGATION_PLAYBACK_MAX} from "./navigation-playback.js";
-import {projectNavigationRealPlayback,secondsPerHourForTargetMinutes}
+import {projectNavigationRealPlayback}
   from "./navigation-playback-plan.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 
@@ -13,8 +13,6 @@ const el=(tag,text)=>{
   if(text!==undefined)node.textContent=text;
   return node;
 };
-const asMinutes=seconds=>(seconds/60).toFixed(2);
-const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
 export function renderNavigationPlaybackControls({model,secondsPerHour,
   legScoped=false,disabled=false,onChange,onError}={}){
@@ -38,8 +36,7 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
   const speedControl=createSettingsNumberRange(secondsPerHour,{
     min:NAVIGATION_PLAYBACK_MIN,max:NAVIGATION_PLAYBACK_MAX,step:.01,
     label:"Animation seconds per in-game travel hour",width:"5rem",unit:"s/h",
-    onInput:amount=>{value.textContent=amount.toFixed(2)+
-      " real seconds per in-game hour";}
+    onInput:amount=>updateProjection(amount)
   });
   speedControl.slider.disabled=disabled;
   speedControl.number.disabled=disabled;
@@ -52,57 +49,38 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
   speedControl.number.addEventListener("change",commitSpeed);
   pace.append(value,speedControl.element);root.appendChild(pace);
 
-  const eligible=fastest.fullLongRestSeconds<=360*60;
-  const minMinutes=fastest.fullLongRestSeconds/60;
-  const maxMinutes=Math.min(360,slowest.fullLongRestSeconds/60);
-  const targetSection=el("div");
-  targetSection.style.cssText="display:grid;gap:.3rem;font-size:.86em;";
-  const targetTitle=el("strong",(legScoped?"Target real leg duration":"Target real trip duration")+" (including "+
-    (model.longRestHours??8)+"h Long Rests)");
-  const targetOutput=el("output",formatPlaybackDuration(info.fullLongRestSeconds));
-  const targetControl=createSettingsNumberRange(
-    clamp(info.fullLongRestSeconds/60,minMinutes,Math.max(minMinutes,maxMinutes)),{
-      min:minMinutes,max:Math.max(minMinutes,maxMinutes),step:"any",
-      label:legScoped?"Target real leg duration in minutes":"Target real trip duration in minutes",width:"5rem",unit:"min",
-      onInput:amount=>{targetOutput.textContent=formatPlaybackDuration(amount*60);}
-    });
-  const targetDisabled=disabled||!eligible||maxMinutes<=minMinutes;
-  targetControl.slider.disabled=targetDisabled;
-  targetControl.number.disabled=targetDisabled;
-  const commitTarget=()=>{
-    if(targetDisabled)return;
-    try{
-      const next=secondsPerHourForTargetMinutes(model,targetControl.getValue());
-      onChange?.(next);
-    }catch(error){onError?.(error.message??String(error));}
-  };
-  targetControl.slider.addEventListener("change",commitTarget);
-  targetControl.number.addEventListener("change",commitTarget);
-  targetSection.append(targetTitle,targetOutput,targetControl.element);
-  root.append(targetSection);
-  const range=el("small",eligible?
-    "Available timing: "+formatPlaybackDuration(fastest.fullLongRestSeconds)+
-      " – "+formatPlaybackDuration(maxMinutes*60)+
-      " (30 seconds/hour maximum).":
-    "For this route, even the fastest supported playback exceeds 6 real hours.");
+  const targetTitle=el("strong",(legScoped?"Estimated real leg duration":"Estimated real trip duration")+
+    " (including "+(model.longRestHours??8)+"h Long Rests)");
+  const targetOutput=el("output");
+  targetOutput.setAttribute?.("aria-live","polite");
+  root.append(targetTitle,targetOutput);
+  const range=el("small","Available timing: "+
+    formatPlaybackDuration(fastest.fullLongRestSeconds)+" – "+
+    formatPlaybackDuration(slowest.fullLongRestSeconds)+" (30 seconds/hour maximum).");
   range.style.opacity=".8";root.appendChild(range);
-
   const summary=el("div");
   summary.style.cssText="font-size:.86em;line-height:1.5;";
-  summary.appendChild(el("div","Moving animation: "+
-    formatPlaybackDuration(info.movementSeconds)));
-  summary.appendChild(el("div","Trip with "+info.stops+" planned "+(model.longRestHours??8)+"h Long Rest(s): "+
-    formatPlaybackDuration(info.fullLongRestSeconds)+
-    " · each: "+formatPlaybackDuration(info.eachLongRestSeconds)));
-  summary.appendChild(el("div","With "+(model.overnightHours??16)+"h overnight stops instead: "+
-    formatPlaybackDuration(info.fullOvernightSeconds)+
-    " · each: "+formatPlaybackDuration(info.eachOvernightSeconds)));
-  root.appendChild(summary);
-  if(info.capped){
-    const cap=el("small","Token animation retains the existing 10-minute "+
-      "movement cap. This target is an estimate; extra GM pauses change the total.");
-    cap.style.opacity=".75";root.appendChild(cap);
+  const movement=el("div"),rest=el("div"),overnight=el("div");
+  summary.append(movement,rest,overnight);root.appendChild(summary);
+  const cap=el("small","Token animation retains the existing 10-minute "+
+    "movement cap. This target is an estimate; extra GM pauses change the total.");
+  cap.style.opacity=".75";root.appendChild(cap);
+  function updateProjection(amount){
+    const projected=projectNavigationRealPlayback({...model,secondsPerHour:amount});
+    value.textContent=amount.toFixed(2)+" real seconds per in-game hour";
+    targetOutput.textContent=formatPlaybackDuration(projected.fullLongRestSeconds);
+    movement.textContent="Moving animation: "+formatPlaybackDuration(projected.movementSeconds);
+    rest.textContent="Trip with "+projected.stops+" planned "+(model.longRestHours??8)+
+      "h Long Rest(s): "+formatPlaybackDuration(projected.fullLongRestSeconds)+
+      " · each: "+formatPlaybackDuration(projected.eachLongRestSeconds);
+    overnight.textContent="With "+(model.overnightHours??16)+"h overnight stops instead: "+
+      formatPlaybackDuration(projected.fullOvernightSeconds)+
+      " · each: "+formatPlaybackDuration(projected.eachOvernightSeconds);
+    cap.hidden=!projected.capped;
   }
+  updateProjection(info.secondsPerHour);
+  speedControl.slider.setAttribute?.("data-atlas-travel-focus","playback-speed-slider");
+  speedControl.number.setAttribute?.("data-atlas-travel-focus","playback-speed-number");
   const caveat=el("small","Only actual GM-approved rest choices determine "+
     "World time. The per-trip slider never automatically takes a Long Rest.");
   caveat.style.opacity=".75";root.appendChild(caveat);
