@@ -1,5 +1,5 @@
 import { addRoadCheckpoint, addIndependentCheckpoint, connectIndependentCheckpoint,
-  disconnectIndependentCheckpoint, relocateIndependentCheckpoint, editRoadCheckpoint, removeRoadCheckpoint,
+  detachCheckpointFromRoads, disconnectIndependentCheckpoint, relocateIndependentCheckpoint, editRoadCheckpoint, removeRoadCheckpoint,
   editCheckpointAppearance } from "./checkpoint-model.js";
 import { addRoad, removeRoad, renameRoad, reshapeRoad, mergeRoadGroups, applyRoadGeometryEdit } from "./road-model.js";
 import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
@@ -158,6 +158,11 @@ export function saveConnectedIndependentCheckpoint(scene, {
 }) {
   return saveChange(scene, expectedRevision, previous =>
     connectIndependentCheckpoint(previous, { checkpointId, roadId, roadNodeId, idFactory }));
+}
+
+export function saveDetachedCheckpoint(scene,{checkpointId,expectedRevision,idFactory}){
+  return saveChange(scene,expectedRevision,previous=>
+    detachCheckpointFromRoads(previous,{checkpointId,idFactory}));
 }
 
 export function saveDisconnectedIndependentCheckpoint(scene, {

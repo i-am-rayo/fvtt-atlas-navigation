@@ -33,10 +33,12 @@ const field=(label,control,help)=>{
   if(help){const detail=node("small",help);detail.style.opacity=".75";container.append(detail);}
   return container;
 };
-const select=(name,choices,value)=>{
+const select=(name,choices,value,{alphabetize=true,keepFirst=false}={})=>{
   const control=node("select");control.name=name;
   control.style.cssText="width:100%;min-width:0;";
-  for(const [id,label] of alphabetizeSettingsOptions(choices)){
+  const options=!alphabetize?choices:keepFirst?
+    [choices[0],...alphabetizeSettingsOptions(choices.slice(1))]:alphabetizeSettingsOptions(choices);
+  for(const [id,label] of options){
     const option=node("option",label);
     option.value=id;option.defaultSelected=id===value;option.selected=id===value;
     control.appendChild(option);
@@ -755,7 +757,7 @@ export class AtlasGroupTransportationSettings extends base {
             ["unassigned","Choose NPC role"],["mount","Rideable Mount"],
             ["passenger","Companion / passenger"],["crew","Crew"],
             ["pack","Pack animal"],["ignore","Not traveling"]
-          ],member.role);
+          ],member.role,{keepFirst:true});
         if(type==="vehicle")role.disabled=true;
         else{
           role.setAttribute("aria-label","Role for "+member.actorName);
@@ -1073,7 +1075,7 @@ export class AtlasGroupTransportationSettings extends base {
             const options=[...indices].sort((a,b)=>a-b).map(i=>
               [String(i),"Unit "+i+(i>count?" (removed)":"")]);
             const value=indices.has(Number(unit.value))?unit.value:options[0]?.[0]??"";
-            unit.replaceChildren(...select(unit.name,options,value).children);
+            unit.replaceChildren(...select(unit.name,options,value,{alphabetize:false}).children);
             unit.value=value;
             const result=assess();
             policySource.textContent=draft.crewPolicyOverride||lookup.get(profile.value)?.partyCustom?"Owned crew policy":"World crew policy";

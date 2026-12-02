@@ -26,7 +26,7 @@ import { AtlasManualFogPalette, registerManualBrushSettings }
 import { saveRenamedRoad, saveRemovedRoad, saveAnchoredLegacyRoads,
   saveOrganizedRoads, saveMergedRoads,
   saveEditedCheckpoint, saveNewIndependentCheckpoint, saveRelocatedIndependentCheckpoint, saveConnectedIndependentCheckpoint,
-  saveDisconnectedIndependentCheckpoint, saveRemovedCheckpoint, saveRemovedCheckpoints, saveRoadTravelPreset,
+  saveDetachedCheckpoint, saveRemovedCheckpoint, saveRemovedCheckpoints, saveRoadTravelPreset,
   saveRoadAppearance, saveRoadSettings, saveRoadPlayerVisibility,
   saveCheckpointPlayerVisibility } from "./road-storage.js";
 import { getRoadMergeCandidates, findRoadSnap } from "./road-model.js";
@@ -1470,18 +1470,20 @@ function actions() {
       if (!checkpoint) throw new Error("Map Marker no longer exists in this Scene.");
       const incidents = atlas.segments.filter(segment =>
         segment.from === checkpoint.nodeId || segment.to === checkpoint.nodeId);
-      if (incidents.length === 1 && atlas.schemaVersion >= 10) {
-        const incident = incidents[0];
-        const approved = await DialogV2.confirm({
-          window: { title: `Disconnect ${checkpoint.name}?` },
-          content: `<p>Remove Road section ${incident.id} from this terminal Map Marker? ` +
-            "The Map Marker, its stable Node, Journal and metadata remain. " +
-            "This may affect route availability.</p>",
-          yes: { label: "Disconnect Road section" }, no: { label: "Cancel" }
+      if (incidents.length && atlas.schemaVersion >= 10) {
+        const names=[...new Set(incidents.map(section=>
+          atlas.roads.find(road=>road.id===section.roadId)?.name??section.roadId))];
+        const content=document.createElement("p");
+        content.textContent="Make this Map Marker independent of "+names.join(", ")+
+          ". Its position and Journal stay the same. Road sections and junctions are preserved.";
+        const approved=await DialogV2.confirm({
+          window:{title:`Detach ${checkpoint.name} from Roads?`},content:content.outerHTML,
+          yes:{label:"Detach marker"},no:{label:"Cancel"}
         });
-        if (!approved) return;
-        await saveDisconnectedIndependentCheckpoint(scene, { checkpointId,
-          segmentId: incident.id, expectedRevision: atlas.revision });
+        if(!approved)return;
+        ensureIdle(scene);
+        await saveDetachedCheckpoint(scene,{checkpointId,expectedRevision:atlas.revision,
+          idFactory:()=>foundry.utils.randomID()});
       } else if (incidents.length === 0) {
         const nodes = new Map(atlas.nodes.map(node => [node.id, node]));
         const anchor = nodes.get(checkpoint.nodeId);
@@ -1530,7 +1532,7 @@ function actions() {
         await saveConnectedIndependentCheckpoint(scene, { checkpointId, roadId, roadNodeId,
           expectedRevision: atlas.revision, idFactory: () => foundry.utils.randomID() });
       } else {
-        throw new Error("This Map Marker has multiple Road links. Use reviewed Road editing to change its topology.");
+        throw new Error("This Scene uses older Road topology. Upgrade it before detaching this Map Marker.");
       }
       roadCanvas.refresh(); refresh();
       ui.notifications.info("Checkpoint Road connection updated.");
@@ -1616,7 +1618,7 @@ function actions() {
       }
       new AtlasCheckpointAppearanceEditor({
         scene, checkpointId: checkpoint.id, expectedRevision: atlas.revision,
-        onSaved: () => { roadCanvas.refresh(); refresh(); },
+        onSaved: () => { roadCanvas.refresh(); atlasLayers.refresh(); refresh(); },
         onDelete:()=>actions().deleteCheckpointWithDependents(scene,checkpoint.id,refresh),
         onMove:()=>actions().moveMapMarker(scene,checkpoint.id,refresh),
         onLocate:()=>actions().selectCheckpoint(scene,checkpoint.id),

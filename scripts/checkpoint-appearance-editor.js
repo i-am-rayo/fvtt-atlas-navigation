@@ -1,5 +1,5 @@
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
-import { resolveCheckpointAppearance,checkpointCanvasSize,
+import { resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize,
   validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner } from "./checkpoint-appearance.js";
 import { createCheckpointIconPicker, createCheckpointIconGlyph } from "./checkpoint-icon-control.js";
 import { createCheckpointTransportationEditor } from "./checkpoint-transportation-editor.js";
@@ -376,8 +376,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       "The selected name may appear to players when this Map Marker is shown. "+
       "Atlas does not publish native Region boundaries or Journal access."));
     fields.appendChild(bannerGroup);
-    const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker banner text color"});
-    field("Banner text color",textColor);
+    const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker label text color"});
+    field("Label text color",textColor);
+    const labelFontSize=createCheckpointRange(appearance.labelFontSize,
+      {min:8,max:40,step:1,label:"Map Marker label size in pixels"});
+    field("Label size (px)",labelFontSize.element);
     // One visual row, two independent labeled controls and unchanged draft state.
     const bannerInline=el("div");
     bannerInline.className="atlas-checkpoint-banner-inline";
@@ -425,7 +428,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
-      for(const control of [showRoad,showType,showElevation,textColor])
+      for(const control of [showRoad,showType,showElevation])
         control.disabled=bannerOff;
       bannerTerritory.disabled=bannerOff||Boolean(this.createDraft);
       const marker=type.value==="fa"?createCheckpointIconGlyph(selected):
@@ -480,7 +483,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         (connectedRoadIds.includes(current.roadId)?current.roadId:connectedRoadIds[0]);
       const road=atlas.roads?.find(r=>r.id===preferredRoadId);
       showRoadRow.hidden=!road;
-      const nameScreenSize=Math.max(12,Math.min(22,16*Math.sqrt(scale)));
+      const nameScreenSize=checkpointLabelCanvasSize({size:appearanceSize,
+        labelFontSize:Number(labelFontSize.slider.value)},scale)*scale;
       const roadScreenSize=Math.max(10,Math.min(18,12*Math.sqrt(scale)));
       const checkpointName=el("strong",name.value);
       checkpointName.style.cssText="font-size:"+nameScreenSize+
@@ -531,6 +535,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       color.value=a.color;borderColor.value=a.borderColor;
       borderEnabled.checked=a.borderEnabled!==false;
       mode.value=a.labelMode;showRoad.checked=a.showRoadName;textColor.value=a.textColor;
+      labelFontSize.setValue(a.labelFontSize);
       const portable=resolveCheckpointBanner(a);
       showType.checked=portable.showType;
       showElevation.checked=portable.showElevation;
@@ -745,7 +750,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,borderColor:borderColor.value,
           borderEnabled:borderEnabled.checked,labelMode:mode.value,showRoadName:showRoad.checked,
-          textColor:textColor.value},{
+          textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
           showType:showType.checked,showElevation:showElevation.checked,
           // Portable World template: never capture Scene-specific Region ID.
           territoryRegionId:null,territorySceneId:null});
@@ -831,7 +836,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,
           borderColor:borderColor.value,borderEnabled:borderEnabled.checked,
-          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value},{
+          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
           showType:showType.checked,showElevation:showElevation.checked,
           territoryRegionId:chosenTerritory,territorySceneId:chosenScene});
         const nextJournal=journalUuidFromForm(journalInput.value);
@@ -945,13 +950,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       }else roadIdentity.appendChild(el("small",
         "This Map Marker is currently independent of the Road network."));
       roads.appendChild(roadIdentity);
-      roads.appendChild(el("small",incidents.length>1?
-        "This Map Marker lies on connected Road sections. Use Road point editing to change its position or connections safely.":
-        "Move closer to a Road to snap and connect, or connect an endpoint with a new Road section. No connection is made automatically."));
+      roads.appendChild(el("small",incidents.length?
+        "Detach the marker to make it independent while preserving Road geometry.":
+        "Connect this marker to a saved Road endpoint with a new Road section."));
       if(this.onRoad){
-        const connect=el("button",incidents.length?"Disconnect Road…":"Connect to Road…");connect.type="button";
-        connect.disabled=incidents.length>1;
-        if(connect.disabled)connect.title="Edit the connected Road points to preserve shared topology.";
+        const connect=el("button",incidents.length?"Detach from Roads…":"Connect to Road…");connect.type="button";
+        connect.disabled=incidents.length>0&&atlas.schemaVersion<10;
+        if(connect.disabled)connect.title="Upgrade the Scene Road topology before detaching.";
         connect.addEventListener("click",()=>void leaveForAction(this.onRoad).catch(error=>ui.notifications.error(error.message)));
         roads.appendChild(connect);
       }
