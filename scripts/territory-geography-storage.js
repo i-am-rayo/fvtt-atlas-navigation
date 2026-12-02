@@ -27,7 +27,7 @@ export function listSceneGeography(scene) {
 }
 
 /** Exact-snapshot GM write; does not touch native Region properties. */
-export async function saveRegionGeography(scene, regionId, {
+export function prepareRegionGeography(scene, regionId, {
   next, expected, expectedName, expectedHidden
 }) {
   const user = globalThis.game?.user;
@@ -65,6 +65,11 @@ export async function saveRegionGeography(scene, regionId, {
         throw Error("Road membership references an unknown Road. Refresh the editor.");
     }
   }
+  return {region,prior,target};
+}
+
+export async function saveRegionGeography(scene,regionId,options){
+  const {region,prior,target}=prepareRegionGeography(scene,regionId,options);
   if (JSON.stringify(prior) === JSON.stringify(target)) return false;
   if (target) await region.setFlag(MODULE_ID,GEOGRAPHY_FLAG,target);
   else await region.unsetFlag(MODULE_ID,GEOGRAPHY_FLAG);

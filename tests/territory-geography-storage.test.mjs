@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
-import { GEOGRAPHY_FLAG,readRegionGeography,listSceneGeography,saveRegionGeography }
+import { GEOGRAPHY_FLAG,readRegionGeography,listSceneGeography,saveRegionGeography,prepareRegionGeography }
   from "../scripts/territory-geography-storage.js";
 
 const geography=(kind,parentRegionId=null,roadOverrides={})=>({
@@ -82,4 +82,14 @@ test("invalid future geography flags are preserved, not silently downgraded",asy
   assert.equal(listSceneGeography(scene)[0].invalid,true);
   await assert.rejects(save(scene,broken,geography("city"),null),/Unsupported/);
   assert.equal(broken.writes.length,0);
+});
+
+test("combined editor can validate a geography change without committing it",()=>{
+ globalThis.game={user:{isGM:true}};
+ const root=mockRegion("root","Valecor",{flag:geography("continent")});
+ const city=mockRegion("city","Dirwest");
+ const scene=mockScene([root,city]);
+ const result=prepareRegionGeography(scene,"city",{next:geography("city","root"),expected:null,expectedName:"Dirwest",expectedHidden:false});
+ assert.deepEqual(result.target,geography("city","root"));assert.equal(result.region,city.region);assert.deepEqual(city.writes,[]);
+ assert.throws(()=>prepareRegionGeography(scene,"city",{next:geography("city","missing"),expected:null,expectedName:"Dirwest",expectedHidden:false}),/Select a currently/);
 });

@@ -3,7 +3,8 @@ import {validateTerritoryAppearance,TERRITORY_COMPONENTS} from "./territory-appe
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
-import {listSceneGeography} from "./territory-geography-storage.js";
+import {listSceneGeography,readRegionGeography,prepareRegionGeography,GEOGRAPHY_FLAG} from "./territory-geography-storage.js";
+import {createSettingsSelect} from "./settings-select.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
 import {readPlayerTerritorySharing} from "./player-territory-sharing.js";
@@ -128,7 +129,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     root.setAttribute("data-atlas-territory-settings",this.regionId);
     let storedAppearance=null,appearanceError=null;
     try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
-    const baseline={name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance};
+    const baseline={name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true};
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
     if(!this.identityDraft)this.identityBaseline=baseline;
     const header=el("header",undefined,"atlas-territory-identity");
@@ -212,7 +213,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           current!==native||!current.canUserModify?.(game.user,"update")||
           this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
           current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color||
-          JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance))
+          JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance)||
+          JSON.stringify(readRegionGeography(current))!==JSON.stringify(prior.geography)||(current.hidden===true)!==prior.hidden)
           throw Error("Territory changed or is no longer editable. Cancel and review the current Region.");
         const name=next.name.trim();
         if(!name)throw Error("Enter a Territory name.");
@@ -223,8 +225,18 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           if(!color)throw Error("Choose a valid Region color.");
           changes.color=color;
         }
+        if(JSON.stringify(next.geography)!==JSON.stringify(prior.geography)){
+          const {target}=prepareRegionGeography(this.scene,this.regionId,{next:next.geography,expected:prior.geography,expectedName:prior.name,expectedHidden:prior.hidden});
+          const prefix="flags."+MODULE_ID+".";
+          if(target){
+            changes[prefix+GEOGRAPHY_FLAG]=target;
+            // Foundry recursively merges objects: explicitly remove cleared override keys.
+            for(const id of Object.keys(prior.geography?.roadOverrides??{}))
+              if(!Object.hasOwn(target.roadOverrides,id))changes[prefix+GEOGRAPHY_FLAG+".roadOverrides.-="+id]=null;
+          }else changes[prefix+"-="+GEOGRAPHY_FLAG]=null;
+        }
         if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){
-          if(!canEdit||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
+          if(!summary?.linked||!next.geography||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
           changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=validateTerritoryAppearance(next.appearance);
         }
         if(Object.keys(changes).length)await current.update(changes);
@@ -233,6 +245,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       finally{this.busy=false;await this.render(true);}
     });
     footer.append(status,cancel,save);syncDraft();
+    const stageGeography=next=>{
+      const candidate={...this.identityDraft??this.identityBaseline,geography:next};
+      this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
+      syncDraft();
+    };
+    const geographyDraft=()=>this.identityDraft?this.identityDraft.geography:baseline.geography;
     const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true}={})=>{
       const row=el("div",undefined,"atlas-territory-settings-action");
       const text=el("div");text.appendChild(el("strong",title));
@@ -320,9 +338,23 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       action(general,"Native Region settings","Manage native Shapes, elevation and Behaviors in Foundry.",
         ()=>this.actions.configureRegion(this.scene,this.regionId));
-      action(general,"Geographic classification","Set geographic kind, parent Territory and Road membership.",
-        ()=>this.actions.configureGeography(this.scene,this.externalRefresh,this.regionId),
-        {disabled:!!draft||!canEdit||!!geo?.invalid});
+      const classification=group("Geographic classification","Classification does not publish information or change native boundaries.");
+      if(summary?.linked&&!geo?.invalid&&!summary?.invalidLink){
+        const current=geographyDraft();
+        const kind=createSettingsSelect([["","Unclassified"],...Object.entries(GEOGRAPHY_KINDS)],{selectedId:current?.kind??"",ariaLabel:"Geographic kind"});
+        const parents=listSceneGeography(this.scene).filter(item=>item.id!==this.regionId&&item.linked&&!item.invalid&&["continent","area"].includes(item.geography?.kind));
+        const choices=[["","Automatic / none"],...parents.map(item=>[item.id,item.name])];
+        if(current?.parentRegionId&&!parents.some(item=>item.id===current.parentRegionId))choices.push([current.parentRegionId,"Unavailable parent — review"]);
+        const parent=createSettingsSelect(choices,{selectedId:current?.parentRegionId??"",ariaLabel:"Parent Territory"});
+        kind.disabled=!editable||this.busy;parent.disabled=kind.disabled||!current||current.kind==="continent";
+        kind.addEventListener("change",async()=>{
+          const prior=geographyDraft();
+          stageGeography(kind.value?{schemaVersion:1,kind:kind.value,parentRegionId:kind.value==="continent"?null:prior?.parentRegionId??null,roadOverrides:prior?.roadOverrides??{}}:null);
+          await this.render(true);
+        });
+        parent.addEventListener("change",()=>{const prior=geographyDraft();if(prior)stageGeography({...prior,parentRegionId:parent.value||null});});
+        for(const [label,control] of [["Geographic kind",kind],["Parent Territory",parent]]){const field=el("label",label);field.appendChild(control);classification.appendChild(field);}
+      }else classification.appendChild(el("p","Link this Region to Atlas and resolve invalid metadata before classifying.","hint"));
       action(general,summary?.linked?"Remove Atlas link":"Link to Atlas",
         "Keep the native Region and its Shapes. Existing Map Marker associations are protected.",
         ()=>this.actions.setNativeRegionLink(this.scene,this.regionId,!summary?.linked,this.externalRefresh),
@@ -336,6 +368,23 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         },{refresh:false});
     }
     if(this.activePage==="Connections"){
+      const roadGroup=group("Road membership","Geometry determines membership automatically. Override individual Roads only when needed.");
+      const current=geographyDraft();
+      if(current&&summary?.linked&&!geo?.invalid){
+        const roads=atlas.roads??[];
+        for(const road of roads){
+          const select=createSettingsSelect([["","Automatic"],["include","Always include"],["exclude","Always exclude"]],{selectedId:current.roadOverrides?.[road.id]??"",ariaLabel:"Membership for "+road.name});
+          select.disabled=!editable||this.busy;
+          select.addEventListener("change",()=>{
+            const prior=geographyDraft();if(!prior)return;
+            const overrides={...prior.roadOverrides};
+            if(select.value)overrides[road.id]=select.value;else delete overrides[road.id];
+            stageGeography({...prior,roadOverrides:overrides});
+          });
+          const field=el("label",road.name);field.appendChild(select);roadGroup.appendChild(field);
+        }
+        if(!roads.length)roadGroup.appendChild(el("p","No Roads on this Scene.","hint"));
+      }else roadGroup.appendChild(el("p","Classify this Territory before editing Road membership.","hint"));
       const membership=inspectCheckpointTerritoryMembership(this.scene);
       const spatial=group("Map Marker geographic membership — read-only",
         "Derived from each saved Map Marker node's native Scene grid cell, not from names. " +
