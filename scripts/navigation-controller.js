@@ -1134,7 +1134,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const catalog=availableNavigationTravelMethods(game.settings,game.system?.id);
     const restored=restoreApprovedTransportPlan(this.result,projected,
       this.recoveryRecord,catalog,this.recoveryOperationOverride,{
-        atlas,gridSize:this.scene.grid.size,gridDistance:this.scene.grid.distance});
+        atlas,gridSize:this.scene.grid.size,gridDistance:this.scene.grid.distance,
+        replan:this.isCurrentRecoveryReplan()});
     if(restored){
       if(restored.legs[0]?.ownedApproval||restored.legs[0]?.convoy?.methods?.some(m=>m.ownedApproval)){
         const actor=this.getPartyToken()?.actor;
@@ -2401,6 +2402,29 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     return this.recoverSavedJourney({automatic});
   }
 
+  isCurrentRecoveryReplan(){
+    return Boolean(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&
+      this.recoveryReplan.route===this.result);
+  }
+
+  // Only the active GM can continue without crediting an unverified interval.
+  canReplanUncreditedNativeMove(saved){
+    const intent=saved?.pendingNativeMove, token=this.getPartyToken();
+    const movement=token?.movement, anchor=saved?.lastConfirmedAnchor;
+    return Boolean(intent&&anchor&&saved.status==="interrupted"&&isUnfinishedJourneyLeg(saved)&&
+      game.user?.isGM&&game.users?.activeGM?.id===game.user.id&&
+      this.scene?.canUserModify?.(game.user,"update")&&
+      token?.canUserModify?.(game.user,"update")&&intent.tokenId===token.id&&
+      saved.sceneId===this.scene.id&&saved.tokenId===token.id&&
+      saved.atlasRevision===intent.atlasRevision&&intent.atlasRevision===this.atlasProvider(this.scene).revision&&
+      ["completed","stopped"].includes(movement?.state)&&
+      (movement.id===intent.operationId||movement.chain?.includes(intent.operationId))&&
+      !intent.arrivalEvidence&&!intent.partialEvidence&&
+      Number.isSafeInteger(intent.worldTimeBefore)&&game.time?.worldTime===intent.worldTimeBefore&&
+      (anchor.levelId??null)===(token.level?.id??token.level??null)&&
+      (anchor.elevation??null)===(token.elevation??null));
+  }
+
   /** Load a saved destination, but never start a token movement automatically. */
   recoverSavedJourney({automatic=false,replan=false}={}){
     if(this.travelSession||this.journalStarting||this.suspendedNativeSession||!this.scene)return false;
@@ -2421,7 +2445,9 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(!view?.ready||view.scene?.id!==this.scene.id)
       throw Error("Open the journey's original Scene before resuming.");
     const saved=validateJourneyRecord(record);
-    if(saved.pendingNativeMove){
+    if(saved.pendingNativeMove&&!(replan&&journal.canUserModify?.(game.user,"update")&&
+        this.canReplanUncreditedNativeMove(saved)&&!this.canRecoverUnexecutedNativeMove(saved)&&
+        !this.boundedNativeArrival(saved))){
       const intent=saved.pendingNativeMove;
       throw Error("The saved Journey stopped during native checkpoint "+
         (intent.checkpointIndex+1)+" (movement "+intent.operationId+"). "+
@@ -2429,7 +2455,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         "Do not replay this leg. Ask the GM to review the native Token movement " +
         "history, World time, and the Journal's last confirmed anchor.");
     }
-    if(replan&&(!game.user?.isGM||!isUnfinishedJourneyLeg(saved)||saved.legs.at(-1)?.transport||
+    if(replan&&(!game.user?.isGM||!isUnfinishedJourneyLeg(saved)||
         !saved.lastConfirmedAnchor||
         (saved.lastConfirmedAnchor.levelId??null)!==(token.level?.id??token.level??null)||
         (saved.lastConfirmedAnchor.elevation??null)!==(token.elevation??null)))
@@ -2550,14 +2576,15 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         approvedPath:recent.approvedPath,anchor:saved.lastConfirmedAnchor,
         tokenPosition:this.start,end:this.end,atlas,gridSize:this.scene.grid.size}):null;
     this.calculateRoute(view,atlas,{
-      ...(isMixedLandTransport(recent.transport)||approvedRemainingLegs?{terrainAware:recent.terrainAware}:{}),
+      ...(replan||isMixedLandTransport(recent.transport)||approvedRemainingLegs?{terrainAware:recent.terrainAware}:{}),
       approvedRemainingLegs
     });
     if(this.result?.status!=="ok")
       throw Error("The remaining journey cannot be routed safely. Review the road network.");
     this.recoveryJournal=journal;
     this.recoveryRecord=saved;
-    this.recoveryReplan=replan?{record:saved,route:this.result,approved:false}:null;
+    this.recoveryReplan=replan?{record:saved,route:this.result,approved:false,
+      snapshot:JSON.stringify(record)}:null;
     this.journeyJournal=journal;
     this.travelNotice=isUnfinishedJourneyLeg(saved)&&recent.transport?
       "Saved "+recent.transport.methodName+" voyage loaded toward "+
@@ -2577,30 +2604,57 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const draft=this.recoveryReplan;
     const {scene,routeRevision}=this;
     const journal=this.recoveryJournal,token=this.getPartyToken();
-    const snapshot=JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG));
     const position={x:token.x,y:token.y,level:token.level?.id??token.level,elevation:token.elevation};
+    draft.token=token;
+    draft.position=position;
     const leg=draft.record.legs.at(-1);
     const route=draft.route;
     const sceneUnits=scene.grid?.units??"";
     const summary=el("div");
+    try{
+      if(leg.transport)prepareGuidedTransportLeg(route,this.transportationTransitionPlan()?.legs[0]);
+    }catch(error){
+      this.resetPendingNativeReplan(draft);
+      throw error;
+    }
+    if(draft.record.pendingNativeMove)summary.append(el("p",
+      "This checkpoint will be recorded as unverified when travel resumes. It receives no movement or World-time credit."));
     summary.append(el("p","Replan the remaining Journey from the party token’s current position. Confirmed Journey history and the approved transportation terms are retained."),
       el("p","Remaining distance "+atlasFormatMeasure(atlasDisplayDistance(route.distance,sceneUnits))+
         " · Estimated moving time "+formatNavigationDuration(navigationHours(
           route.terrainAware?route.cost:route.distance,leg.speedPerHour),24)),
       el("p",this.roadNaming(this.atlasProvider(scene),route).roadNames?.join(" → ")||"Review the route preview before resuming."));
     const accepted=await foundry.applications.api.DialogV2.confirm({
-      window:{title:"Approve replanned Journey?"},content:summary,rejectClose:false,modal:true});
-    if(!accepted)return false;
+      window:{title:"Approve replanned Journey?"},content:summary,rejectClose:false,modal:true,
+      yes:{label:"Approve remaining route"},no:{label:"Back"}});
+    if(!accepted){
+      this.resetPendingNativeReplan(draft);
+      return false;
+    }
     if(!game.user?.isGM||this.scene!==scene||this.atlasProvider(scene).revision!==routeRevision||
         this.recoveryReplan!==draft||this.result!==route||this.getPartyToken()!==token||
         position.x!==token.x||position.y!==token.y||position.level!==(token.level?.id??token.level)||
         position.elevation!==token.elevation||
-        snapshot!==JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG)))
-      throw Error("The saved Journey, token, or roads changed during review. Preview again.");
+        draft.snapshot!==JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG))||
+        draft.record.pendingNativeMove&&!this.canReplanUncreditedNativeMove(draft.record)){
+      this.resetPendingNativeReplan(draft);
+      throw Error("The saved Journey, token, clock, or roads changed during review. Preview again.");
+    }
     draft.approved=true;
     this.travelNotice="Remaining route approved. Select Play to continue the saved Journey.";
     if(this.active)void this.render(true);
     return true;
+  }
+
+  resetPendingNativeReplan(draft){
+    if(this.recoveryReplan!==draft||!draft.record.pendingNativeMove)return;
+    this.recoveryReplan=null;
+    this.recoveryRecord=null;
+    this.result=null;
+    this.itinerary=null;
+    this.travelNotice="";
+    this.draw();
+    if(this.active)void this.render(true);
   }
 
   /** Deliberately end an unrecoverable or unwanted saved Journey without
@@ -3372,10 +3426,27 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const view=this.canvasProvider();
     if(this.travelSession||this.journalStarting||this.suspendedNativeSession)
       throw Error("Guided travel is already in progress, suspended, or being prepared.");
-    if(this.recoveryRecord?.pendingNativeMove||
+    const pendingReplan=this.isCurrentRecoveryReplan()&&this.recoveryReplan.approved&&
+      this.recoveryRecord.pendingNativeMove?this.recoveryReplan:null;
+    const verifyPendingReplan=()=>{
+      if(!pendingReplan)return;
+      const {token,position,snapshot}=pendingReplan;
+      const journal=this.recoveryJournal;
+      if(!this.isCurrentRecoveryReplan()||this.recoveryReplan!==pendingReplan||
+          !this.canReplanUncreditedNativeMove(pendingReplan.record)||this.getPartyToken()!==token||
+          this.boundedNativeArrival(pendingReplan.record)||
+          token.x!==position.x||token.y!==position.y||
+          !journal?.canUserModify?.(game.user,"update")||
+          JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG))!==snapshot){
+        this.resetPendingNativeReplan(pendingReplan);
+        throw Error("The token, clock, or saved Journey changed. Review the checkpoint again.");
+      }
+    };
+    if(!pendingReplan&&(this.recoveryRecord?.pendingNativeMove||
         this.recoverableJourney?.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG)?.pendingNativeMove||
-        this.recoverableJourney&&!this.recoveryRecord)
+        this.recoverableJourney&&!this.recoveryRecord))
       throw Error("Recover or deliberately end the saved Journey before starting travel.");
+    verifyPendingReplan();
     if(this.completedRoute)
       throw Error("This Journey is completed. Choose New Route before traveling again.");
     if(this.pendingTransfer)
@@ -4079,8 +4150,12 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         atlas}):null;
       const initialAnchor=this.captureConfirmedJourneyAnchor(session,view,atlas);
       session.lastConfirmedAnchor=initialAnchor;
+      verifyPendingReplan();
       const record=recovered?
-        resumeJourneyRecord(recovered,{itinerary,atlasRevision:atlas.revision,approvedPath,
+        resumeJourneyRecord(this.isCurrentRecoveryReplan()?
+          {...recovered,lastConfirmedAnchor:initialAnchor}:recovered,{
+          itinerary,atlasRevision:atlas.revision,approvedPath,
+          leavePendingMoveUncredited:Boolean(pendingReplan),
           // The recovery target is the current leg checkpoint, not a GM edit
           // to the original Point B. Preserve the final destination on resume.
           journeyDestination:recovered.routeTargets||isUnfinishedJourneyLeg(recovered)?
@@ -5841,8 +5916,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const replanJournal=this.recoveryJournal??this.recoverableJourney;
     const replanRecord=this.recoveryRecord??replanJournal?.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG);
     if(game.user?.isGM&&!this.travelSession&&!this.pendingTransfer&&!pendingNativeReview&&
-        !replanRecord?.pendingNativeMove&&isUnfinishedJourneyLeg(replanRecord)&&
-        !replanRecord.legs.at(-1)?.transport&&replanJournal){
+        (!replanRecord?.pendingNativeMove||this.isCurrentRecoveryReplan())&&
+        isUnfinishedJourneyLeg(replanRecord)&&replanJournal){
       const replan=el("button","Replan from Party Token");
       replan.type="button";
       replan.addEventListener("click",()=>void this.replanSavedJourney().catch(error=>
@@ -5878,6 +5953,15 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       recover.addEventListener("click",()=>void this.recoverSavedJourneyWithNativeReview()
         .catch(error=>ui.notifications.warn(error.message||String(error))));
       recovery.append(description,recover);
+      if(pendingNativeReview&&!canReconcileNative&&
+          this.recoverableJourney.canUserModify?.(game.user,"update")&&
+          this.canReplanUncreditedNativeMove(pendingNativeReview)){
+        const replan=el("button","Replan from Party Token");
+        replan.type="button";
+        replan.addEventListener("click",()=>void this.replanSavedJourney().catch(error=>
+          ui.notifications.warn(error.message??String(error))));
+        recovery.append(replan);
+      }
       if(pendingNativeReview&&game.user?.isGM){
         const intent=pendingNativeReview.pendingNativeMove;
         const document=this.getPartyToken();

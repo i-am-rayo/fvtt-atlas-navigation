@@ -81,3 +81,30 @@ test("interrupted approved land overtime survives recovery without rebooking",()
   assert.equal(recovered.legs[0].costCp,0,"recovery cannot charge a fare twice");
   assert.equal(recovered.legs[0].recovered,true);
 });
+
+for(const surface of ["land","water","air"])test("explicit "+surface+" replan keeps the approved arrival and fare",()=>{
+  const start={x:22,y:0}, end={x:100,y:0};
+  const route={status:"ok",start,end,distance:7.8,cost:7.8,
+    legs:[{kind:"road",points:[start,end],distance:7.8}]};
+  const leg={index:0,firstRouteLeg:0,lastRouteLeg:0,surface,start,end,distance:7.8,
+    weightedDistance:7.8,roadIds:["route"],roadNames:["Route"],
+    arrivalCheckpoint:{id:"arrival",name:"Arrival"},transferValid:true};
+  const transport={methodId:"vehicle",methodName:"Approved vehicle",arrangement:"hire",
+    surface,kind:"vehicle",operation:"continuous",
+    arrivalCheckpointId:"arrival",arrivalCheckpointName:"Arrival"};
+  const record={status:"interrupted",lastConfirmedAnchor:{point:{x:0,y:0}},legs:[{
+    completedPercent:25,destination:end,distance:20,speedPerHour:2,transport
+  }]};
+  const catalog=[{id:"vehicle",surface,kind:"vehicle"}];
+  const context={gridSize:100,gridDistance:1};
+  const restore=(projectedLeg,replan)=>restoreApprovedTransportPlan(route,{legs:[projectedLeg]},
+    record,catalog,null,{...context,replan});
+  assert.throws(()=>restore(leg,false),/inconsistent with that distance/);
+  const restored=restore(leg,true);
+  assert.equal(restored.legs[0].selectedValue,"hire|vehicle");
+  assert.equal(restored.legs[0].operation,"continuous");
+  assert.equal(restored.legs[0].hours,3.9);
+  assert.equal(restored.totalCp,0);
+  assert.throws(()=>restore({...leg,arrivalCheckpoint:{id:"other"}},true),/arrival checkpoint changed/);
+  assert.throws(()=>restore({...leg,surface:"unspecified"},true),/travel surface changed/);
+});

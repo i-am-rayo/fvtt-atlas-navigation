@@ -247,6 +247,8 @@ export function validateJourneyRecord(value){
         throw Error("Approved convoy speed differs from the saved journey leg.");
     }
   }
+  for(const leg of value.legs)
+    if(leg.uncreditedNativeMove!==undefined)validatePendingNativeMove(leg.uncreditedNativeMove);
   if(value.passengerRest!==undefined)validatePassengerRestMetadata(value.passengerRest);
   if(value.pendingNativeMove!==undefined&&value.pendingNativeMove!==null)
     validatePendingNativeMove(value.pendingNativeMove);
@@ -303,12 +305,21 @@ export function checkpointJourneyRecord(record,{schedule,progress,status,
 }
 
 export function resumeJourneyRecord(record,{itinerary,atlasRevision,
-  journeyDestination=null,approvedPath=null,now=new Date().toISOString()}={}){
+  journeyDestination=null,approvedPath=null,leavePendingMoveUncredited=false,
+  now=new Date().toISOString()}={}){
   const next=validateJourneyRecord(record);
   if(!RECOVERABLE.has(next.status)||atlasRevision!==next.atlasRevision||
       next.legs.length>=24)throw Error("This journey cannot safely resume. Plan a new route.");
   const resumed=journeyLegFromItinerary(itinerary);
   const old=next.legs.at(-1);
+  if(next.pendingNativeMove||leavePendingMoveUncredited){
+    const intent=next.pendingNativeMove;
+    if(!leavePendingMoveUncredited||!intent||intent.arrivalEvidence||intent.partialEvidence||
+        next.status!=="interrupted"||!isUnfinishedJourneyLeg(next))
+      throw Error("The native checkpoint requires reconciliation before travel.");
+    old.uncreditedNativeMove=intent;
+    next.pendingNativeMove=null;
+  }
   if(isUnfinishedJourneyLeg(next)&&old?.convoy){
     if(Math.abs(resumed.speedPerHour-old.speedPerHour)>1e-7)
       throw Error("The saved convoy speed must be retained before recovery.");
@@ -643,6 +654,7 @@ export function formatJourneyJournalHTML(raw,{settings=globalThis.game?.settings
         `Moving time: ${escapeHTML(formatNavigationDuration(leg.movingHours,24))}; `+
         `Confirmed progress: ${percent}% `+
         `(${escapeHTML(formatNavigationDuration(leg.completedMovingHours,24))} moving).</p>`+
+        (leg.uncreditedNativeMove?`<p>GM replanned from the party token. Native checkpoint ${leg.uncreditedNativeMove.checkpointIndex+1} remained unverified and received no movement or World-time credit.</p>`:"")+
         participants+livestock+
         (transportLines||landMethod||convoyLines||serviceLines?
           `<div class="atlas-journey-leg-group"><h4>Confirmed Transportation and Transfers</h4>`+
