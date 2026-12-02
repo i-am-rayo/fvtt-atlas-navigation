@@ -23,14 +23,15 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
     secondsPerHour:NAVIGATION_PLAYBACK_MAX});
   const root=el("section");
   root.className="atlas-navigation-playback atlas-navigation-card";
-  root.style.cssText="display:grid;gap:.65rem;min-width:0;";
-  root.appendChild(el("strong",legScoped?"Playback speed · current leg":"Playback speed · this trip only"));
+
+  const heading=el("strong",legScoped?"Playback configuration · current leg":"Playback configuration · this trip only");
+  heading.className="atlas-playback-heading";root.appendChild(heading);
   const note=el("small","This is visual time only. World-time, "+
     "Actor rests and approved travel pace are unchanged.");
-  note.style.opacity=".8";root.appendChild(note);
+
 
   const pace=el("div");
-  pace.style.cssText="display:grid;gap:.3rem;font-size:.86em;";
+  pace.className="atlas-playback-speed";
   const value=el("strong",secondsPerHour.toFixed(2)+
     " real seconds per in-game hour");
   const speedControl=createSettingsNumberRange(secondsPerHour,{
@@ -47,21 +48,26 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
   };
   speedControl.slider.addEventListener("change",commitSpeed);
   speedControl.number.addEventListener("change",commitSpeed);
-  pace.append(value,speedControl.element);root.appendChild(pace);
+  pace.append(value,speedControl.element);
 
   const targetTitle=el("strong",(legScoped?"Estimated real leg duration":"Estimated real trip duration")+
     " (including "+(model.longRestHours??8)+"h Long Rests)");
   const targetOutput=el("output");
   targetOutput.setAttribute?.("aria-live","polite");
-  root.append(targetTitle,targetOutput);
+  const total=el("div");total.className="atlas-playback-total";
+  total.append(targetTitle,targetOutput);root.append(total,pace);
   const range=el("small","Available timing: "+
     formatPlaybackDuration(fastest.fullLongRestSeconds)+" – "+
     formatPlaybackDuration(slowest.fullLongRestSeconds)+" (30 seconds/hour maximum).");
   range.style.opacity=".8";root.appendChild(range);
   const summary=el("div");
-  summary.style.cssText="font-size:.86em;line-height:1.5;";
-  const movement=el("div"),rest=el("div"),overnight=el("div");
-  summary.append(movement,rest,overnight);root.appendChild(summary);
+  summary.className="atlas-playback-breakdown";
+  const metric=(label)=>{const card=el("div");card.className="atlas-playback-metric";
+    const title=el("small",label),amount=el("strong"),detail=el("small");
+    card.append(title,amount,detail);summary.appendChild(card);return {title,amount,detail,card};};
+  const movement=metric("Moving animation"),rest=metric("Planned Long Rests");
+  const overnight=el("div");overnight.className="atlas-playback-alternative";
+  root.append(summary,overnight);
   const cap=el("small","Token animation retains the existing 10-minute "+
     "movement cap. This target is an estimate; extra GM pauses change the total.");
   cap.style.opacity=".75";root.appendChild(cap);
@@ -69,13 +75,15 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
     const projected=projectNavigationRealPlayback({...model,secondsPerHour:amount});
     value.textContent=amount.toFixed(2)+" real seconds per in-game hour";
     targetOutput.textContent=formatPlaybackDuration(projected.fullLongRestSeconds);
-    movement.textContent="Moving animation: "+formatPlaybackDuration(projected.movementSeconds);
-    rest.textContent="Trip with "+projected.stops+" planned "+(model.longRestHours??8)+
-      "h Long Rest(s): "+formatPlaybackDuration(projected.fullLongRestSeconds)+
-      " · each: "+formatPlaybackDuration(projected.eachLongRestSeconds);
-    overnight.textContent="With "+(model.overnightHours??16)+"h overnight stops instead: "+
+    movement.amount.textContent=formatPlaybackDuration(projected.movementSeconds);
+    movement.detail.textContent="Visual movement only";
+    rest.title.textContent=projected.stops+" planned "+(model.longRestHours??8)+"h Long Rest(s)";
+    rest.amount.textContent=formatPlaybackDuration(projected.longRestSeconds);
+    rest.detail.textContent=projected.stops?"Each: "+formatPlaybackDuration(projected.eachLongRestSeconds):"No planned stops";
+    overnight.hidden=!projected.stops;
+    overnight.textContent="Alternative · "+(model.overnightHours??16)+"h Overnight Camp: "+
       formatPlaybackDuration(projected.fullOvernightSeconds)+
-      " · each: "+formatPlaybackDuration(projected.eachOvernightSeconds);
+      " total · "+formatPlaybackDuration(projected.eachOvernightSeconds)+" per stop";
     cap.hidden=!projected.capped;
   }
   updateProjection(info.secondsPerHour);
@@ -83,6 +91,6 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
   speedControl.number.setAttribute?.("data-atlas-travel-focus","playback-speed-number");
   const caveat=el("small","Only actual GM-approved rest choices determine "+
     "World time. The per-trip slider never automatically takes a Long Rest.");
-  caveat.style.opacity=".75";root.appendChild(caveat);
+  caveat.className="atlas-playback-caveat";root.append(note,caveat);
   return root;
 }

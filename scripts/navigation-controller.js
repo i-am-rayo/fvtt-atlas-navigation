@@ -3423,6 +3423,35 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     }
   }
 
+  /** Only the explicit GM footer action can request a World unpause. */
+  async requestGuidedTravel(){
+    if(!game.paused)return this.startGuidedTravel();
+    if(this.pauseReviewPending)return false;
+    const scene=this.scene,route=this.result,revision=this.routeRevision;
+    const valid=()=>game.user?.isGM&&scene?.canUserModify?.(game.user,"update")&&
+      this.scene===scene&&this.result===route&&route?.status==="ok"&&
+      this.routeRevision===revision&&this.canvasProvider()?.ready&&
+      this.canvasProvider()?.scene?.id===scene.id&&
+      this.atlasProvider(scene).revision===revision&&
+      !this.travelSession&&!this.journalStarting&&!this.suspendedNativeSession&&
+      !this.pendingTransfer&&!this.completedRoute;
+    if(!valid())throw Error("A GM must review a valid route on the active Scene before unpausing.");
+    this.pauseReviewPending=true;
+    try{
+      const accepted=await foundry.applications.api.DialogV2.confirm({
+        classes:["atlas-cartography"],window:{title:"Foundry is paused"},
+        content:"<p>Unpause the World for all connected players and continue to journey review?</p><p>Normal travel approval and recovery safeguards still apply.</p>",
+        rejectClose:false,modal:true,
+        yes:{label:"Unpause & Continue"},no:{label:"Cancel"}
+      });
+      if(!accepted)return false;
+      if(!valid())throw Error("The GM, Scene or route changed during pause confirmation. Review again.");
+      if(game.paused)game.togglePause(false,{broadcast:true});
+      if(game.paused)throw Error("Foundry remains paused. Travel was not started.");
+      return await this.startGuidedTravel();
+    }finally{this.pauseReviewPending=false;}
+  }
+
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
   async startGuidedTravel({canvasContinuation=null}={}){
     const continuingAfterRedraw=Boolean(canvasContinuation&&

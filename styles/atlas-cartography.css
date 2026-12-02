@@ -73,3 +73,16 @@
 .atlas-cartography .atlas-transport-approval-metric {background:var(--atlas-marker-field);border-color:var(--atlas-marker-edge);}
 .atlas-cartography .atlas-transport-approval-fares {padding:10px;background:var(--atlas-marker-panel);border-radius:7px;}
 .atlas-cartography .atlas-navigation-footer {max-height:45%;overflow-y:auto;}
+
+/* Playback projection: shared by preparation and active Journey; presentation only. */
+.atlas-cartography .atlas-navigation-playback {gap:10px;background:var(--atlas-marker-panel);border:1px solid var(--atlas-marker-edge);}
+.atlas-cartography .atlas-playback-heading {color:var(--atlas-marker-gold);font-size:1rem;}
+.atlas-cartography .atlas-playback-total,.atlas-cartography .atlas-playback-metric {display:grid;gap:4px;padding:10px;background:var(--atlas-marker-field);border-radius:6px;min-width:0;}
+.atlas-cartography .atlas-playback-total > strong {font-size:.86em;color:var(--atlas-marker-muted);}
+.atlas-cartography .atlas-playback-total > output {font-size:1.65rem;font-weight:700;color:var(--atlas-marker-gold);font-variant-numeric:tabular-nums;}
+.atlas-cartography .atlas-playback-speed {display:grid;gap:6px;font-size:.86em;}
+.atlas-cartography .atlas-playback-breakdown {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;}
+.atlas-cartography .atlas-playback-metric > strong {font-size:1.15rem;font-variant-numeric:tabular-nums;}
+.atlas-cartography .atlas-playback-alternative {padding:8px 0;border-bottom:1px solid var(--atlas-marker-edge);font-size:.86em;}
+.atlas-cartography .atlas-playback-alternative[hidden] {display:none;}
+.atlas-cartography .atlas-playback-caveat {line-height:1.4;}

@@ -5984,3 +5984,35 @@ test("Navigation retains native disclosure state across replacement",()=>{
   nav._replaceHTML({},content);
   assert.deepEqual(after.map(node=>node.open),[false,true,true]);
 });
+
+test("explicit Travel Route confirms World unpause, rejects stale or unauthorized requests and leaves automatic start guarded",async()=>{
+  const previous={game:globalThis.game,foundry:globalThis.foundry};
+  try{
+    const calls=[],scene={id:"pause-review",canUserModify:()=>true},atlas={revision:1};
+    const nav=new AtlasNavigationController({canvasProvider:()=>({ready:true,scene}),atlasProvider:()=>atlas});
+    nav.scene=scene;nav.result={status:"ok"};nav.routeRevision=1;
+    globalThis.game={paused:true,user:{isGM:true},togglePause(value,options){
+      calls.push(["pause",value,options]);this.paused=value;return value;
+    }};
+    let answer=false;
+    globalThis.foundry={applications:{api:{DialogV2:{confirm:async()=>answer}}}};
+    await assert.rejects(nav.startGuidedTravel(),/Paused by Foundry/);
+    const execute=async()=>{calls.push("travel");return true;};
+    nav.startGuidedTravel=execute;
+    assert.equal(await nav.requestGuidedTravel(),false);
+    assert.deepEqual(calls,[]);
+    answer=true;globalThis.game.user.isGM=false;
+    await assert.rejects(nav.requestGuidedTravel(),/GM/);
+    assert.deepEqual(calls,[]);
+    globalThis.game.user.isGM=true;
+    globalThis.foundry.applications.api.DialogV2.confirm=async()=>{nav.result={status:"ok"};return true;};
+    await assert.rejects(nav.requestGuidedTravel(),/changed/);
+    assert.deepEqual(calls,[]);
+    globalThis.foundry.applications.api.DialogV2.confirm=async()=>true;
+    assert.equal(await nav.requestGuidedTravel(),true);
+    assert.deepEqual(calls,[["pause",false,{broadcast:true}],"travel"]);
+    assert.equal(globalThis.game.paused,false);
+    assert.equal(await nav.requestGuidedTravel(),true);
+    assert.deepEqual(calls,[["pause",false,{broadcast:true}],"travel","travel"]);
+  }finally{Object.assign(globalThis,previous);}
+});

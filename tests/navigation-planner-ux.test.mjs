@@ -63,11 +63,14 @@ test("one slider projects seconds/hour and real-trip duration with 8h Long Rests
     assert.equal(sliders[0].max,"30");
     assert.equal(sliders[0].value,"2");
     assert.equal(sliders[0].disabled,false);
-    assert.ok(flat(root).some(n=>n.textContent?.startsWith?.("Moving animation:")));
-    assert.ok(flat(root).some(n=>n.textContent?.startsWith?.("Trip with 4 planned 8h Long Rest")));
+    assert.ok(flat(root).some(n=>n.className==="atlas-playback-total"));
+    assert.ok(flat(root).some(n=>n.textContent==="Moving animation"));
+    assert.ok(flat(root).some(n=>n.textContent==="4 planned 8h Long Rest(s)"));
+    assert.equal(find(root,n=>n.tag==="output").textContent,"2m 14s");
     assert.deepEqual(changed,[]);
     sliders[0].value="3";sliders[0].listeners.input();sliders[0].listeners.change();
     assert.deepEqual(changed,[3]);
+    assert.equal(find(root,n=>n.tag==="output").textContent,"3m 21s");
     assert.ok(flat(root).some(n=>n.textContent?.includes?.("3.00 real seconds per in-game hour")));
     assert.deepEqual(errors,[]);
   }finally{restore();}
