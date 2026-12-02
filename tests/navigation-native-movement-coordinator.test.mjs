@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {assessBoundedNativeArrival} from "../scripts/navigation-native-movement-reconciliation.js";
 import {coordinateNativeTokenMovement}
   from "../scripts/navigation-native-movement-coordinator.js";
 
@@ -551,4 +552,65 @@ test("canvas suspension preserves a settled partial operation for review, not fu
     confirmCheckpoint:async()=>assert.fail("partial move is not a full checkpoint")});
   assert.equal(result.completed,false);assert.deepEqual(events,["intent","partial"]);
   assert.equal(stops,0);assert.equal(token.x,4);assert.equal(listeners.size,0);
+});
+
+
+test("a verified one-pixel arrival is recovered without replaying World time",()=>{
+  const from={x:10,y:10},to={x:11,y:10};
+  const intent={schemaVersion:1,operationId:"operation",tokenId:"party",bounded:true,
+    previousMovementId:null,completedPercent:1,path:[from,to],nativePath:[from,to],
+    checkpointIndex:0,from,to,nativeDistance:1,movingHours:1/3600,
+    worldTimeBefore:100,worldAdvanceSeconds:1,atlasRevision:0};
+  const movement={id:intent.operationId,state:"completed",origin:from,destination:to,
+    constrained:false,pending:{waypoints:[]},passed:{waypoints:[{...to,movementId:intent.operationId}]}};
+  const context={tokenId:"party",atlasRevision:0,tokenPoint:to,movement,worldTime:101};
+  assert.deepEqual(assessBoundedNativeArrival(intent,context),
+    {status:"at-end",confirmed:true,worldClockAction:"already-advanced"});
+  assert.equal(assessBoundedNativeArrival(intent,{...context,worldTime:100}).worldClockAction,"advance");
+  assert.equal(assessBoundedNativeArrival(intent,{...context,tokenPoint:from,worldTime:100}).status,"review");
+  assert.equal(assessBoundedNativeArrival(intent,{...context,movement:{...movement,id:"foreign"}}).status,"review");
+});
+
+test("a verified alternate Region-boundary expansion is saved before a single retry",async()=>{
+  const from={x:3459,y:2337},bend={x:3476,y:2219},to={x:3521,y:2170};
+  const grid={x:3455,y:2292},preview={x:3479,y:2249},boundary={x:3473,y:2241};
+  const authored=[from,bend,to],primary=[from,grid,preview,bend,to];
+  const alternate=[from,grid,boundary,bend,to];
+  for(const detour of [false,true]){
+    const listeners=new Map(),intents=[],credits=[];
+    const hooks={on(name,fn){listeners.set(name,fn);return fn;},
+      off(name){listeners.delete(name);}};
+    const token={...from,stopMovement(){return true;},
+      getCompleteMovementPath(path){
+        return path.length===3?[from,grid,bend,to]:alternate;
+      },
+      object:{createTerrainMovementPath:path=>path.length===3?[from,boundary,bend,to]:primary},
+      async move(path,{id}){
+        assert.deepEqual(path,authored.slice(1));
+        const movement={id,origin:from,destination:to,constrained:false,chain:[],
+          passed:{waypoints:alternate.slice(1).map(p=>({...p,
+            x:detour&&p===boundary?p.x+20:p.x,
+            intermediate:p===grid||p===boundary,checkpoint:p===to,movementId:id}))},
+          pending:{waypoints:[]},animation:{ended:Promise.resolve()}};
+        if(listeners.get("preMoveToken")(this,movement)===false)return false;
+        Object.assign(this,to);
+        listeners.get("moveToken")(this,movement);
+        listeners.get("updateToken")(this);
+        return true;
+      }};
+    const run=coordinateNativeTokenMovement({token,hooks,operationId:"FirstMovement001",
+      createOperationId:()=>"RetryMovement001",movementSpeed:2,
+      plan:{path:authored,checkpoints:[{index:0,from,point:to,distance:166}]},
+      prepareCheckpoint:async(_checkpoint,id,_authored,native)=>intents.push([id,native]),
+      confirmCheckpoint:async(_checkpoint,_movement,id)=>credits.push(id)});
+    if(detour){
+      await assert.rejects(run,/does not match the approved native checkpoint/);
+      assert.equal(intents.length,1);
+      assert.deepEqual(credits,[]);
+    }else{
+      assert.equal((await run).completed,true);
+      assert.deepEqual(intents,[["FirstMovement001",primary],["RetryMovement001",alternate]]);
+      assert.deepEqual(credits,["RetryMovement001"]);
+    }
+  }
 });

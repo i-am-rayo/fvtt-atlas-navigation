@@ -6,7 +6,7 @@ import { calculateSceneRoadRoute } from "./navigation-foundry.js";
 import { roadStrokeSpans } from "./road-appearance.js";
 import { drawNavigationLine, drawNavigationMarker } from "./navigation-graphics.js";
 import { navigationCanvasLegPaths } from "./navigation-render-path.js";
-import {captureApprovedJourneyPath,assessApprovedRoutePosition,assessApprovedJourneyRecovery} from "./navigation-approved-path.js";
+import {captureApprovedJourneyPath,assessApprovedRoutePosition,assessApprovedJourneyRecovery,sliceApprovedJourneyPath} from "./navigation-approved-path.js";
 import { createGuidedTokenWaypoints } from "./navigation-token-travel.js";
 import { partyTokenCanvasCenter } from "./navigation-party-origin.js";
 import { planGuidedTravelChunks,waitForTokenTravelAnimation,MAX_GUIDED_CHUNKS,
@@ -377,7 +377,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   /** Use one route calculation for both map-point and live party departures. */
-  calculateRoute(view,atlas,{terrainAware=null}={}) {
+  calculateRoute(view,atlas,{terrainAware=null,approvedRemainingLegs=null,travelSurface=null}={}) {
     this.routeRevision=atlas.revision;
     // Recalculate path/quotes without discarding a confirmed disembark
     // manifest or a GM-edited mount draft. Deliberate clear() resets it.
@@ -399,10 +399,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     try{
       // Transport speeds are independent of native Walk/Swim terrain-action
       // costs. Until transport costs exist, estimate physical distance only.
-      this.result=this.routeCalculator(view,this.scene,atlas,this.start,this.end,
-        (terrainAware??(this.travelMethod==="walking"&&
-           (!this.mixedKeys.length||this.mixedKeys.includes("owned|walking"))))?
-           {}:{terrainAware:false});
+      const useTerrain=terrainAware??(this.travelMethod==="walking"&&
+        (!this.mixedKeys.length||this.mixedKeys.includes("owned|walking")));
+      this.result=this.routeCalculator(view,this.scene,atlas,this.start,this.end,{
+        ...(useTerrain?{}:{terrainAware:false}),
+        ...(approvedRemainingLegs?{approvedRemainingLegs}:{}),
+        ...(travelSurface?{travelSurface}:{})
+      });
       if(this.result?.status==="ok"){
         if(this.mixedKeys.length&&this.canDraftTravelMethods()&&
             Array.isArray(atlas.roads)&&Array.isArray(atlas.nodes)){
@@ -1132,7 +1135,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const catalog=availableNavigationTravelMethods(game.settings,game.system?.id);
     const restored=restoreApprovedTransportPlan(this.result,projected,
       this.recoveryRecord,catalog,this.recoveryOperationOverride,{
-        atlas,gridSize:this.scene.grid.size,gridDistance:this.scene.grid.distance});
+        atlas,gridSize:this.scene.grid.size,gridDistance:this.scene.grid.distance,
+        replan:this.isCurrentRecoveryReplan()});
     if(restored){
       if(restored.legs[0]?.ownedApproval||restored.legs[0]?.convoy?.methods?.some(m=>m.ownedApproval)){
         const actor=this.getPartyToken()?.actor;
@@ -1845,10 +1849,15 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   assessTravelMethod(){
     const prior=this.recoveryRecord?.legs?.at(-1);
+    if(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&
+        (!this.recoveryReplan.approved||this.recoveryReplan.route!==this.result))
+      return {compatible:false,guided:false,reason:"Review and approve the replanned Journey before traveling."};
     // Staffed ordinary land continuations retain the approved road sequence
     // and geometry, just like a checkpoint-bound voyage.
     if(isUnfinishedJourneyLeg(this.recoveryRecord)&&!prior.transport&&prior.approvedPath&&
-        (prior.travelMethod?.ownedApproval||prior.convoy?.methods?.some(m=>m.ownedApproval))){
+        (prior.travelMethod?.ownedApproval||prior.convoy?.methods?.some(m=>m.ownedApproval))&&
+        !(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&this.recoveryReplan.route===this.result&&
+          this.recoveryReplan.approved)){
       try{
         const route=assessApprovedJourneyRecovery({approvedPath:prior.approvedPath,
           route:this.result,anchor:this.recoveryRecord.lastConfirmedAnchor,
@@ -2219,7 +2228,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       let result=assessBoundedNativeArrival(intent,context);
       if(result.status!=="at-end"){
         const partial=assessBoundedNativePartial(intent,context);
-        if(partial.status!=="partial")return reject(result.reason+" "+partial.reason);
+        if(partial.status!=="partial")return reject((result.reason??"Native terminal evidence resolved to "+result.status+".")+" "+partial.reason);
         result=partial;
       }
       const partial=result.status==="partial";
@@ -2394,8 +2403,31 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     return this.recoverSavedJourney({automatic});
   }
 
+  isCurrentRecoveryReplan(){
+    return Boolean(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&
+      this.recoveryReplan.route===this.result);
+  }
+
+  // Only the active GM can continue without crediting an unverified interval.
+  canReplanUncreditedNativeMove(saved){
+    const intent=saved?.pendingNativeMove, token=this.getPartyToken();
+    const movement=token?.movement, anchor=saved?.lastConfirmedAnchor;
+    return Boolean(intent&&anchor&&saved.status==="interrupted"&&isUnfinishedJourneyLeg(saved)&&
+      game.user?.isGM&&game.users?.activeGM?.id===game.user.id&&
+      this.scene?.canUserModify?.(game.user,"update")&&
+      token?.canUserModify?.(game.user,"update")&&intent.tokenId===token.id&&
+      saved.sceneId===this.scene.id&&saved.tokenId===token.id&&
+      saved.atlasRevision===intent.atlasRevision&&intent.atlasRevision===this.atlasProvider(this.scene).revision&&
+      ["completed","stopped"].includes(movement?.state)&&
+      (movement.id===intent.operationId||movement.chain?.includes(intent.operationId))&&
+      !intent.arrivalEvidence&&!intent.partialEvidence&&
+      Number.isSafeInteger(intent.worldTimeBefore)&&game.time?.worldTime===intent.worldTimeBefore&&
+      (anchor.levelId??null)===(token.level?.id??token.level??null)&&
+      (anchor.elevation??null)===(token.elevation??null));
+  }
+
   /** Load a saved destination, but never start a token movement automatically. */
-  recoverSavedJourney({automatic=false}={}){
+  recoverSavedJourney({automatic=false,replan=false}={}){
     if(this.travelSession||this.journalStarting||this.suspendedNativeSession||!this.scene)return false;
     // A completed checkpoint is a durable Journey decision. If Continue
     // produced an invalid onward preview, allow the GM to reopen those same
@@ -2403,7 +2435,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const completedCheckpoint=this.recoveryRecord?.status==="paused"&&
       this.recoveryRecord.legs?.at(-1)?.completedPercent>=99.999;
     const journal=this.recoverableJourney??
-      (completedCheckpoint?this.recoveryJournal:null);
+      (completedCheckpoint||replan?this.recoveryJournal:null);
     const record=journal?.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG);
     const token=this.getPartyToken();
     const atlas=this.atlasProvider(this.scene);
@@ -2414,7 +2446,9 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(!view?.ready||view.scene?.id!==this.scene.id)
       throw Error("Open the journey's original Scene before resuming.");
     const saved=validateJourneyRecord(record);
-    if(saved.pendingNativeMove){
+    if(saved.pendingNativeMove&&!(replan&&journal.canUserModify?.(game.user,"update")&&
+        this.canReplanUncreditedNativeMove(saved)&&!this.canRecoverUnexecutedNativeMove(saved)&&
+        !this.boundedNativeArrival(saved))){
       const intent=saved.pendingNativeMove;
       throw Error("The saved Journey stopped during native checkpoint "+
         (intent.checkpointIndex+1)+" (movement "+intent.operationId+"). "+
@@ -2422,9 +2456,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         "Do not replay this leg. Ask the GM to review the native Token movement " +
         "history, World time, and the Journal's last confirmed anchor.");
     }
+    if(replan&&(!game.user?.isGM||!isUnfinishedJourneyLeg(saved)||
+        !saved.lastConfirmedAnchor||
+        (saved.lastConfirmedAnchor.levelId??null)!==(token.level?.id??token.level??null)||
+        (saved.lastConfirmedAnchor.elevation??null)!==(token.elevation??null)))
+      throw Error("Replanning requires the original party token on the saved leg’s Level and elevation.");
     this.sourceMode="party";
     this.syncPartyDeparture(view,atlas);
-    if(saved.lastConfirmedAnchor){
+    if(saved.lastConfirmedAnchor&&!replan){
       const assessment=assessJourneyAnchor({anchor:saved.lastConfirmedAnchor,
         position:this.start,atlas,gridSize:this.scene.grid.size});
       if(!assessment.safe)
@@ -2533,12 +2572,20 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     // Restoring a multi-surface route directly to Point B would discard the
     // approved vessel selection and fail the checkpoint recovery guard.
     this.end=journeyRecoveryRouteDestination(saved);
-    this.calculateRoute(view,atlas,isMixedLandTransport(recent.transport)?
-      {terrainAware:recent.terrainAware}:{});
+    const approvedRemainingLegs=!replan&&isUnfinishedJourneyLeg(saved)&&recent.approvedPath&&
+      Array.isArray(atlas.segments)?sliceApprovedJourneyPath({
+        approvedPath:recent.approvedPath,anchor:saved.lastConfirmedAnchor,
+        tokenPosition:this.start,end:this.end,atlas,gridSize:this.scene.grid.size}):null;
+    this.calculateRoute(view,atlas,{
+      ...(replan||isMixedLandTransport(recent.transport)||approvedRemainingLegs?{terrainAware:recent.terrainAware}:{}),
+      approvedRemainingLegs,travelSurface:replan?recent.transport?.surface??"land":null
+    });
     if(this.result?.status!=="ok")
       throw Error("The remaining journey cannot be routed safely. Review the road network.");
     this.recoveryJournal=journal;
     this.recoveryRecord=saved;
+    this.recoveryReplan=replan?{record:saved,route:this.result,approved:false,
+      snapshot:JSON.stringify(record)}:null;
     this.journeyJournal=journal;
     this.travelNotice=isUnfinishedJourneyLeg(saved)&&recent.transport?
       "Saved "+recent.transport.methodName+" voyage loaded toward "+
@@ -2551,6 +2598,64 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     });
     this.draw();void this.render(true);
     return true;
+  }
+
+  async replanSavedJourney(){
+    if(!this.recoverSavedJourney({replan:true}))return false;
+    const draft=this.recoveryReplan;
+    const {scene,routeRevision}=this;
+    const journal=this.recoveryJournal,token=this.getPartyToken();
+    const position={x:token.x,y:token.y,level:token.level?.id??token.level,elevation:token.elevation};
+    draft.token=token;
+    draft.position=position;
+    const leg=draft.record.legs.at(-1);
+    const route=draft.route;
+    const sceneUnits=scene.grid?.units??"";
+    const summary=el("div");
+    try{
+      if(leg.transport)prepareGuidedTransportLeg(route,this.transportationTransitionPlan()?.legs[0]);
+    }catch(error){
+      this.resetPendingNativeReplan(draft);
+      throw error;
+    }
+    if(draft.record.pendingNativeMove)summary.append(el("p",
+      "This checkpoint will be recorded as unverified when travel resumes. It receives no movement or World-time credit."));
+    summary.append(el("p","Replan the remaining Journey from the party token’s current position. Confirmed Journey history and the approved transportation terms are retained."),
+      el("p","Remaining distance "+atlasFormatMeasure(atlasDisplayDistance(route.distance,sceneUnits))+
+        " · Estimated moving time "+formatNavigationDuration(navigationHours(
+          route.terrainAware?route.cost:route.distance,leg.speedPerHour),24)),
+      el("p",this.roadNaming(this.atlasProvider(scene),route).roadNames?.join(" → ")||"Review the route preview before resuming."));
+    const accepted=await foundry.applications.api.DialogV2.confirm({
+      window:{title:"Approve replanned Journey?"},content:summary,rejectClose:false,modal:true,
+      yes:{label:"Approve remaining route"},no:{label:"Back"}});
+    if(!accepted){
+      this.resetPendingNativeReplan(draft);
+      return false;
+    }
+    if(!game.user?.isGM||this.scene!==scene||this.atlasProvider(scene).revision!==routeRevision||
+        this.recoveryReplan!==draft||this.result!==route||this.getPartyToken()!==token||
+        position.x!==token.x||position.y!==token.y||position.level!==(token.level?.id??token.level)||
+        position.elevation!==token.elevation||
+        draft.snapshot!==JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG))||
+        draft.record.pendingNativeMove&&!this.canReplanUncreditedNativeMove(draft.record)){
+      this.resetPendingNativeReplan(draft);
+      throw Error("The saved Journey, token, clock, or roads changed during review. Preview again.");
+    }
+    draft.approved=true;
+    this.travelNotice="Remaining route approved. Select Play to continue the saved Journey.";
+    if(this.active)void this.render(true);
+    return true;
+  }
+
+  resetPendingNativeReplan(draft){
+    if(this.recoveryReplan!==draft||!draft.record.pendingNativeMove)return;
+    this.recoveryReplan=null;
+    this.recoveryRecord=null;
+    this.result=null;
+    this.itinerary=null;
+    this.travelNotice="";
+    this.draw();
+    if(this.active)void this.render(true);
   }
 
   /** Deliberately end an unrecoverable or unwanted saved Journey without
@@ -2801,6 +2906,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const prepareCheckpoint=async(checkpoint,intervalId,path,nativePath)=>{
       if(shouldStop())throw Error("The approved native journey was interrupted.");
       await this.waitForGuidedTravelResume(session);
+      await this.waitForFoundryUnpause(session);
       if(shouldStop())throw Error("The approved native journey was stopped.");
       const worldTimeBefore=game.time?.worldTime;
       if(!Number.isSafeInteger(worldTimeBefore))
@@ -2832,6 +2938,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       // at-start intent. A crash after update leaves an unresolved intent,
       // never falsely credited Journey progress.
       await this.saveJourneyCheckpoint(session,"moving",{updatePage:false});
+      await this.waitForFoundryUnpause(session);
+      if(shouldStop())throw Error("The approved native journey was stopped.");
       atlasDebug("movement","Native checkpoint intent saved",{
         operationId:intervalId,nativeCheckpointKey:`${intervalId}:${checkpoint.index}`,
         atlasCheckpointId:checkpoint.atlasCheckpointId??null,
@@ -3093,6 +3201,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   /** A passenger can rest aboard a continuously operating vessel without
    * stopping its native movement or adding duplicate World-clock hours. */
   async choosePassengerRest(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="moving"||
         session.transportLeg?.transport?.operation!=="continuous"||
@@ -3119,6 +3228,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** The GM's choice is explicit; it cannot originate in a background timer. */
   chooseDailyTravelBreak(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="rest-choice"||!session.restWaiter)return false;
     session.phase="rest-applying";
@@ -3135,6 +3245,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** A deliberate GM pause is a safe stop even before the day's travel limit. */
   async choosePausedTravelRest(action){
+    if(game.paused)return false;
     const session=this.travelSession;
     if(!session||session.phase!=="paused"||session.pendingPassengerRest||
         !["short","long","overnight"].includes(action))return false;
@@ -3177,6 +3288,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   /** The existing daily-limit and manual-pause paths share one clock/write order. */
   async commitGuidedTravelBreak(session,choice,status){
     await this.commitGuidedWorldTime(session,{force:true});
+    await this.waitForFoundryUnpause(session);
+    if(this.travelSession!==session||session.phase==="ending")return;
     const restStart=journeyWorldStamp(game.time);
     if(choice.hours>0){
       if(session.clock)await session.clock.commitBreak(Math.round(choice.hours*3600));
@@ -3276,6 +3389,18 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     return session.phase!=="ending";
   }
 
+  onFoundryPause(paused){
+    if(!paused)this.travelSession?.foundryResumeWaiter?.();
+    if(this.active)void this.render(true);
+  }
+
+  async waitForFoundryUnpause(session){
+    while(game.paused&&this.travelSession===session&&session.phase!=="ending"){
+      await new Promise(resolve=>{session.foundryResumeWaiter=resolve;});
+      session.foundryResumeWaiter=null;
+    }
+  }
+
   /** Hold the next native move while the GM decides whether to resume or end. */
   async waitForGuidedTravelResume(session){
     if(session.phase==="pausing"){
@@ -3295,13 +3420,34 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
 
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
   async startGuidedTravel(){
+    if(game.paused)throw Error("Paused by Foundry. Unpause the game before starting travel.");
+    if(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&
+        (!this.recoveryReplan.approved||this.recoveryReplan.route!==this.result))
+      throw Error("Approve the replanned Journey before traveling.");
     const view=this.canvasProvider();
     if(this.travelSession||this.journalStarting||this.suspendedNativeSession)
       throw Error("Guided travel is already in progress, suspended, or being prepared.");
-    if(this.recoveryRecord?.pendingNativeMove||
+    const pendingReplan=this.isCurrentRecoveryReplan()&&this.recoveryReplan.approved&&
+      this.recoveryRecord.pendingNativeMove?this.recoveryReplan:null;
+    const verifyPendingReplan=()=>{
+      if(!pendingReplan)return;
+      const {token,position,snapshot}=pendingReplan;
+      const journal=this.recoveryJournal;
+      if(!this.isCurrentRecoveryReplan()||this.recoveryReplan!==pendingReplan||
+          !this.canReplanUncreditedNativeMove(pendingReplan.record)||this.getPartyToken()!==token||
+          this.boundedNativeArrival(pendingReplan.record)||
+          token.x!==position.x||token.y!==position.y||
+          !journal?.canUserModify?.(game.user,"update")||
+          JSON.stringify(journal.getFlag(MODULE_ID,JOURNEY_JOURNAL_FLAG))!==snapshot){
+        this.resetPendingNativeReplan(pendingReplan);
+        throw Error("The token, clock, or saved Journey changed. Review the checkpoint again.");
+      }
+    };
+    if(!pendingReplan&&(this.recoveryRecord?.pendingNativeMove||
         this.recoverableJourney?.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG)?.pendingNativeMove||
-        this.recoverableJourney&&!this.recoveryRecord)
+        this.recoverableJourney&&!this.recoveryRecord))
       throw Error("Recover or deliberately end the saved Journey before starting travel.");
+    verifyPendingReplan();
     if(this.completedRoute)
       throw Error("This Journey is completed. Choose New Route before traveling again.");
     if(this.pendingTransfer)
@@ -4005,8 +4151,12 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         atlas}):null;
       const initialAnchor=this.captureConfirmedJourneyAnchor(session,view,atlas);
       session.lastConfirmedAnchor=initialAnchor;
+      verifyPendingReplan();
       const record=recovered?
-        resumeJourneyRecord(recovered,{itinerary,atlasRevision:atlas.revision,approvedPath,
+        resumeJourneyRecord(this.isCurrentRecoveryReplan()?
+          {...recovered,lastConfirmedAnchor:initialAnchor}:recovered,{
+          itinerary,atlasRevision:atlas.revision,approvedPath,
+          leavePendingMoveUncredited:Boolean(pendingReplan),
           // The recovery target is the current leg checkpoint, not a GM edit
           // to the original Point B. Preserve the final destination on resume.
           journeyDestination:recovered.routeTargets||isUnfinishedJourneyLeg(recovered)?
@@ -4289,6 +4439,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       if(session.timer!==null)clearInterval(session.timer);
       session.visualRestHold?.cancel();
       session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
       session.restWaiter?.(null);
       if(this.travelSession===session){
         this.travelSession=null;
@@ -4635,6 +4786,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     session.visualRestHold?.cancel();
     atlasDebug("journey","End journey requested",{sceneId:session.sceneId});
     session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
     session.restWaiter?.(null);
     // A single native v14 movement can span many checkpoints. Stopping Atlas
     // must stop that public TokenDocument operation, not merely its UI loop.
@@ -4742,6 +4894,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         this.suspendedNativeSession=session;
         session.nativeSuspension.abort();
         session.resumeWaiter?.();
+      session.foundryResumeWaiter?.();
         session.visualRestHold?.cancel();
         if(session.timer!==null)clearInterval(session.timer);
         // Let the old operation settle before any further Journal writes.
@@ -4937,6 +5090,10 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       }
       atlasDebug("journey","Automatically continuing after canvas rebuild",{
         sceneId:pending.sceneId,journalId:pending.journalId});
+      if(game.paused){
+        this.travelNotice="Paused by Foundry. Unpause and resume the recovered Journey.";
+        return true;
+      }
       const notice=this.canvasRecoveryNotice;
       this.canvasRecoveryContinuing=notice;
       void this.startGuidedTravel().then(success=>{
@@ -5252,7 +5409,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         this.travelNotice??"");
     body.append(...renderNavigationStageIntro({
       title:"Journey in progress to "+(destination??"selected destination"),
-      notice:urgent?this.travelNotice:null
+      notice:game.paused?"Paused by Foundry. Travel holds at the next confirmed checkpoint.":
+        urgent?this.travelNotice:null
     }));
     const context=this.approvedRouteContext(session.journeyRecord);
     if(context)body.append(renderNavigationRouteContext(context));
@@ -5722,8 +5880,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       statusLabel.style.cssText="margin:0;font-weight:600;flex:1;min-width:0;";
       body.appendChild(statusLabel);
     }
-    if(this.travelNotice){
-      const message=el("p",this.travelNotice);
+    if(game.paused||this.travelNotice){
+      const message=el("p",game.paused?"Paused by Foundry.":this.travelNotice);
       message.style.cssText="margin:0;font-size:.85em;opacity:.85;";
       body.appendChild(message);
     }
@@ -5756,6 +5914,23 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       this.recoveryRecord?.routeTargets;
     if(game.user?.isGM&&savedTargets)
       body.appendChild(renderJourneyTargets(savedTargets));
+    const replanJournal=this.recoveryJournal??this.recoverableJourney;
+    const replanRecord=this.recoveryRecord??replanJournal?.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG);
+    if(game.user?.isGM&&!this.travelSession&&!this.pendingTransfer&&!pendingNativeReview&&
+        (!replanRecord?.pendingNativeMove||this.isCurrentRecoveryReplan())&&
+        isUnfinishedJourneyLeg(replanRecord)&&replanJournal){
+      const replan=el("button","Replan from Party Token");
+      replan.type="button";
+      replan.addEventListener("click",()=>void this.replanSavedJourney().catch(error=>
+        ui.notifications.warn(error.message??String(error))));
+      body.append(replan);
+      if(this.recoveryRecord){
+        const end=el("button","End Saved Journey");end.type="button";
+        end.addEventListener("click",()=>void this.forgetSavedJourney().catch(error=>
+          ui.notifications.warn(error.message??String(error))));
+        body.append(end);
+      }
+    }
     if(this.recoverableJourney&&!this.travelSession&&!this.recoveryRecord){
       const recovery=el("div");
       recovery.style.cssText="border:1px solid #b18b54;border-radius:8px;padding:.75rem;display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;";
@@ -5779,6 +5954,15 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       recover.addEventListener("click",()=>void this.recoverSavedJourneyWithNativeReview()
         .catch(error=>ui.notifications.warn(error.message||String(error))));
       recovery.append(description,recover);
+      if(pendingNativeReview&&!canReconcileNative&&
+          this.recoverableJourney.canUserModify?.(game.user,"update")&&
+          this.canReplanUncreditedNativeMove(pendingNativeReview)){
+        const replan=el("button","Replan from Party Token");
+        replan.type="button";
+        replan.addEventListener("click",()=>void this.replanSavedJourney().catch(error=>
+          ui.notifications.warn(error.message??String(error))));
+        recovery.append(replan);
+      }
       if(pendingNativeReview&&game.user?.isGM){
         const intent=pendingNativeReview.pendingNativeMove;
         const document=this.getPartyToken();

@@ -1378,6 +1378,18 @@ test("stopped vessel at pending origin reconciles once without replaying movemen
     nav.scene=scene;nav.recoverableJourney=journal;
     const before=structuredClone(record);
     assert.equal(nav.canRecoverUnexecutedNativeMove(record),true);
+    token.x=3983.7564979864337;token.y=1777.1278157941213;
+    token.movement.id=op;token.movement.state="completed";
+    assert.equal(nav.canRecoverUnexecutedNativeMove(record),false);
+    assert.equal(nav.canReplanUncreditedNativeMove(record),true);
+    game.time.worldTime++;
+    assert.equal(nav.canReplanUncreditedNativeMove(record),false);
+    game.time.worldTime--;
+    token.movement.state="moving";
+    assert.equal(nav.canReplanUncreditedNativeMove(record),false);
+    token.movement={id:"previous-native-id",chain:[op],state:"stopped",
+      destination:point(3963,1769)};
+    token.x=3963;token.y=1769;
     token.movement.state="pending";
     assert.equal(nav.canRecoverUnexecutedNativeMove(record),false);
     token.movement.state="stopped";
@@ -1582,6 +1594,24 @@ test("an unconfirmed native ship checkpoint preserves transport and offers delib
     assert.equal(record.pendingNativeMove.operationId,"native-ship-52");
     assert.equal(find(panel,node=>node.textContent==="Travel Route"),undefined);
     assert.equal(find(panel,node=>node.textContent==="Speed:"),undefined);
+    assert.equal(find(panel,node=>node.textContent==="Replan from Party Token"),undefined);
+    record.lastConfirmedAnchor={point:point(50,50),roadId:"harbor-road",
+      segmentId:"harbor-segment",checkpointId:null};
+    token.movement={id:"native-ship-52",state:"completed",destination:point(14,0)};
+    journal.canUserModify=()=>true;
+    Object.assign(game,{user:{id:"gm",isGM:true},users:{activeGM:{id:"gm"}},
+      time:{worldTime:420}});
+    const replannable=await nav._renderHTML();
+    assert.equal(find(replannable,node=>node.textContent==="Recover Saved Journey").disabled,true);
+    const replan=find(replannable,node=>node.textContent==="Replan from Party Token");
+    assert.ok(replan,"a ship with a terminal checkpoint and unchanged clock offers GM replan");
+    let previews=0;
+    nav.replanSavedJourney=async()=>{previews++;return true;};
+    replan.listeners.get("click")();
+    assert.equal(previews,1);
+    game.time.worldTime++;
+    const changedClock=await nav._renderHTML();
+    assert.equal(find(changedClock,node=>node.textContent==="Replan from Party Token"),undefined);
     record.pendingNativeMove.operationId="";
     const invalid=await nav._renderHTML();
     assert.equal(find(invalid,node=>node.ariaLabel==="New Route").disabled,false);
@@ -5893,4 +5923,29 @@ test("stale planner controls cannot edit the draft after GM authority or Journey
     }
     assert.equal(writes,0);
   }finally{Object.assign(globalThis,previous);}
+});
+
+
+test("Foundry pause holds a Journey at the boundary and preserves Atlas manual pause",async()=>{
+  const {AtlasNavigationController}=await import("../scripts/navigation-controller.js");
+  const previous=globalThis.game;
+  globalThis.game={paused:true};
+  try{
+    const nav=new AtlasNavigationController();
+    const session={phase:"paused"};
+    nav.travelSession=session;
+    let advanced=false;
+    const wait=nav.waitForFoundryUnpause(session).then(()=>{advanced=true;});
+    await Promise.resolve();
+    assert.equal(advanced,false);
+    assert.equal(nav.chooseDailyTravelBreak("long"),false);
+    await assert.rejects(nav.startGuidedTravel(),/Paused by Foundry/);
+    nav.onFoundryPause(true);
+    assert.equal(advanced,false);
+    game.paused=false;
+    nav.onFoundryPause(false);
+    await wait;
+    assert.equal(advanced,true);
+    assert.equal(session.phase,"paused");
+  }finally{globalThis.game=previous;}
 });

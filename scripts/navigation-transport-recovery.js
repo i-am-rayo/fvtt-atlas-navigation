@@ -126,7 +126,8 @@ export function restoreApprovedTransportPlan(route,projected,record,catalog,
       t.methodId!==ownedApproval.methodId||t.surface!==ownedApproval.surface||
       t.operation!==ownedApproval.operation))
     throw Error("The saved owned approval differs from the voyage.");
-  if(route?.status==="ok")checkConfirmedRemainingDistance(route,record,prior,context);
+  if(route?.status==="ok"&&!context.replan)
+    checkConfirmedRemainingDistance(route,record,prior,context);
   const verifiedProjection=approvedTerminalAttachment(route,projected,prior,context)??projected;
   // Preserve the same strict guard, but report which requirement failed so a
   // future canvas-rebuild diagnostic is actionable without weakening safety.
@@ -135,6 +136,9 @@ export function restoreApprovedTransportPlan(route,projected,record,catalog,
     !Array.isArray(verifiedProjection?.legs)||verifiedProjection.legs.length!==1?
       "projected leg count changed":
     !near(route.end,prior.destination)?"route endpoint changed":
+    context.replan&&["water","air"].includes(t.surface)&&route.legs[0]?.kind==="off-road"&&
+      !near(route.legs[0].points[0],route.legs[0].points.at(-1),context.gridSize*.75)?
+      "token is too far from a compatible corridor":
     !near(verifiedProjection.legs[0].end,prior.destination)?"projected endpoint changed":
     verifiedProjection.legs[0].surface!==t.surface?"travel surface changed":
     verifiedProjection.legs[0].arrivalCheckpoint?.id!==t.arrivalCheckpointId?

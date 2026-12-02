@@ -69,9 +69,10 @@ export function hasNativePixelDisplacement(waypoints){
   if(!Array.isArray(waypoints)||waypoints.length<2||
     waypoints.some(p=>!Number.isFinite(p?.x)||!Number.isFinite(p?.y)))
     throw Error("Invalid native pixel interval.");
-  const start=waypoints[0];
-  return waypoints.some(point=>Math.round(point.x)!==Math.round(start.x)||
-    Math.round(point.y)!==Math.round(start.y));
+  const start=waypoints[0],end=waypoints.at(-1);
+  // Recovery considers a one-pixel offset part of the prior anchor.
+  return Math.hypot(Math.round(end.x)-Math.round(start.x),
+    Math.round(end.y)-Math.round(start.y))>1;
 }
 
 /** Fold unmovable fragments into a future native move, so their elapsed time

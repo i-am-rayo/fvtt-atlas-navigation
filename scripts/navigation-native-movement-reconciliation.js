@@ -192,8 +192,15 @@ export function assessBoundedNativeArrival(raw,{movement,...context}={}){
     return {status:"review",reason:"Native movement was constrained or still has pending waypoints."};
   if(!matchesNativeIntervalPath(pending.path,movement,1,pending.nativePath))
     return {status:"review",reason:"Native interval waypoint evidence is incomplete or does not match the approved ordered path."};
+  // Short intervals can fit inside both one-pixel endpoint tolerances.
+  // Once the ordered terminal move is verified, keep the endpoint tests
+  // disjoint so a completed pixel step cannot be mistaken for its origin.
+  const separation=Math.hypot(pending.to.x-pending.from.x,pending.to.y-pending.from.y);
+  const tolerancePixels=Math.min(1,separation/3);
+  if(!near(context.tokenPoint,pending.to,tolerancePixels))
+    return {status:"review",reason:"Token is outside the unambiguous native endpoint tolerance."};
   return assessPendingNativeMove(pending,{...context,
-    recordedMovementIds:[pending.operationId],tolerancePixels:1});
+    recordedMovementIds:[pending.operationId],tolerancePixels});
 }
 
 /** Prove an actually passed native prefix, including a possible fractional

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {captureApprovedJourneyPath,assessApprovedJourneyRecovery,
-  validateApprovedJourneyPath,MAX_APPROVED_ROUTE_MARGIN_CELLS,assessApprovedRoutePosition}
+  validateApprovedJourneyPath,MAX_APPROVED_ROUTE_MARGIN_CELLS,assessApprovedRoutePosition,sliceApprovedJourneyPath}
   from "../scripts/navigation-approved-path.js";
 
 const p=(x,y)=>({x,y});
@@ -95,4 +95,14 @@ test("ordered approved path identifies an ahead token without authorizing time",
   assert.equal(assess(p(900,5)).forwardPixels,400);
   assert.equal(assess(p(400,0)).reason,"behind-confirmed-position");
   assert.equal(assess(p(900,301)).reason,"off-approved-route");
+});
+
+
+test("saved route recovery measures only the untraveled road suffix",()=>{
+  const atlas={segments:[{id:"west",roadId:"ocean"},{id:"east",roadId:"ocean"}]};
+  const options={approvedPath,anchor:anchor(900),tokenPosition:p(900,1),end:p(1000,0),atlas,gridSize:100};
+  assert.deepEqual(sliceApprovedJourneyPath(options),[leg("east",[p(900,1),p(1000,0)])]);
+  assert.equal(sliceApprovedJourneyPath({...options,tokenPosition:p(850,50)}),null);
+  assert.equal(sliceApprovedJourneyPath({...options,atlas:{segments:[]}}),null);
+  assert.deepEqual(approvedPath.legs[1].points,[p(500,0),p(1000,0)]);
 });

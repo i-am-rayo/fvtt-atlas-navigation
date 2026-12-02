@@ -150,6 +150,22 @@ test("confirmed completion and an explicitly ended Journal cannot be reopened by
     schedule,progress:100,status:"completed"}),/pending native TokenDocument/);
 });
 
+test("explicit native replan archives the unverified intent without crediting the old leg",()=>{
+  const record=checkpointJourneyRecord(createRecord(),{
+    schedule,progress:40,status:"interrupted",worldTravelSeconds:1800});
+  record.pendingNativeMove={schemaVersion:1,operationId:"checkpoint-123",
+    tokenId:"token",checkpointIndex:0,from:{x:0,y:0},to:{x:10,y:0},
+    nativeDistance:10,movingHours:1,worldTimeBefore:100,worldAdvanceSeconds:3600,atlasRevision:12};
+  const options={itinerary:itinerary(),atlasRevision:12};
+  assert.throws(()=>resumeJourneyRecord(record,options),/requires reconciliation/);
+  const resumed=resumeJourneyRecord(record,{...options,leavePendingMoveUncredited:true});
+  assert.equal(resumed.pendingNativeMove,null);
+  assert.deepEqual(resumed.legs[0],{...record.legs[0],uncreditedNativeMove:record.pendingNativeMove});
+  assert.equal(resumed.legs[1].completedMovingHours,0);
+  assert.equal(resumed.legs[1].worldTravelSeconds,0);
+  assert.match(formatJourneyJournalHTML(resumed),/received no movement or World-time credit/);
+});
+
 test("legacy interrupted metadata never claims arrival or carries stale arrival into a resumed leg",()=>{
   const partial=checkpointJourneyRecord(createRecord(),{
     schedule,progress:45,status:"interrupted"});

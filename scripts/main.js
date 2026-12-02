@@ -3021,6 +3021,7 @@ Hooks.once("init", () => {
   });
   // Foundry v14 movement includes origin, passed waypoints and destination.
   Hooks.on("moveToken", observeAtlasTokenMovement);
+  Hooks.on("pauseGame", paused => navigation.onFoundryPause(paused));
   Hooks.on("canvasTearDown", () => {
     atlasDebug("lifecycle","Foundry canvasTearDown",{
       sceneId:canvas?.scene?.id??null,journeyActive:Boolean(navigation.travelSession)
