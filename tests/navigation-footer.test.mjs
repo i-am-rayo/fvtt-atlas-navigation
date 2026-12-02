@@ -98,6 +98,7 @@ test("blocked native recovery offers New Route but not unchecked Travel",()=>{
       methodAssessment:{guided:true}});
     assert.equal(button(row,"New Route").disabled,false);
     assert.equal(button(row,"Travel Route").disabled,true);
+    assert.equal(button(row,"Travel Route").children[1].textContent,"Travel Route unavailable — recovery required");
     assert.ok(button(row,"Open Journey Journal"));
     nav.journalStarting=true;
     assert.equal(button(renderNavigationFooter(nav,{pendingNativeReview:true}),

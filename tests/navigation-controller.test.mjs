@@ -1593,6 +1593,8 @@ test("an unconfirmed native ship checkpoint preserves transport and offers delib
     assert.equal(nav.travelMethod,"walking","rendering is a read-only projection");
     assert.equal(record.pendingNativeMove.operationId,"native-ship-52");
     assert.equal(find(panel,node=>node.textContent==="Travel Route"),undefined);
+    assert.equal(find(panel,node=>node.ariaLabel==="Travel Route").disabled,true,
+      "unconfirmed native movement cannot start another route");
     assert.equal(find(panel,node=>node.textContent==="Speed:"),undefined);
     assert.equal(find(panel,node=>node.textContent==="Replan from Party Token"),undefined);
     record.lastConfirmedAnchor={point:point(50,50),roadId:"harbor-road",

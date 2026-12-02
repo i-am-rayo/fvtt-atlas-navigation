@@ -101,7 +101,8 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
         phase==="rest-holding"?"hourglass-half":"play";
       const needsReview=assistedLegReady||Boolean(nav.mixedKeys?.length||nav.convoyEnabled||
         nav.travelMethod&&nav.travelMethod!=="walking");
-      const visibleLabel=nav.travelSession?moveLabel:needsReview?moveLabel+" — review":moveLabel;
+      const visibleLabel=pendingNativeReview?moveLabel+" unavailable — recovery required":
+        nav.travelSession?moveLabel:needsReview?moveLabel+" — review":moveLabel;
       const move=footerButton(moveLabel,moveIcon,visibleLabel);
       move.className+=" atlas-navigation-primary";
       move.disabled=pendingNativeReview||nav.journalStarting||
