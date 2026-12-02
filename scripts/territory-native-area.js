@@ -29,7 +29,21 @@ export function measureTerritoryArea(region,scene){
   let pixels=0;
   for(const [ax,ay,bx,by,cx,cy] of triangles)
     pixels+=Math.abs((bx-ax)*(cy-ay)-(by-ay)*(cx-ax))/2;
-  const area=pixels*(scale.unitsPerSpace/scale.pixelsPerSpace)**2;
+  let spacing=scale.pixelsPerSpace;
+  if([2,3,4,5].includes(scale.gridType)){
+    // Use native adjacent hex centers, not the hex bounding-box width.
+    const grid=scene.id&&globalThis.canvas?.scene?.id===scene.id?globalThis.canvas.grid:null;
+    if(!grid?.isHexagonal||grid.type!==scale.gridType||grid.size!==scale.pixelsPerSpace||grid.distance!==scale.unitsPerSpace)return null;
+    try{
+      const origin={i:0,j:0},center=grid.getCenterPoint(origin);
+      const adjacent=grid.getAdjacentOffsets(origin);
+      if(adjacent.length!==6)return null;
+      const distances=adjacent.map(offset=>{const point=grid.getCenterPoint(offset);return Math.hypot(point.x-center.x,point.y-center.y);});
+      spacing=distances[0];
+      if(!Number.isFinite(spacing)||spacing<=0||distances.some(distance=>!Number.isFinite(distance)||Math.abs(distance-spacing)>spacing*1e-6))return null;
+    }catch{return null;}
+  }else if(scale.gridType!==null&&![0,1].includes(scale.gridType))return null;
+  const area=pixels*(scale.unitsPerSpace/spacing)**2;
   return Number.isFinite(area)&&area>0?{area,unit:scale.unit}:null;
 }
 export function formatTerritoryArea(measured){

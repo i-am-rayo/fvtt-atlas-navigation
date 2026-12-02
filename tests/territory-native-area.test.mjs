@@ -19,3 +19,17 @@ test("missing, malformed or uncalibrated native geometry fails closed",()=>{
  assert.equal(measureTerritoryArea({triangulation:{vertices:[0,0,1,0,0,1],indices:[0,1,2]}},{grid:{size:0,distance:5,units:"mi"}}),null);
  assert.equal(formatTerritoryArea(null),"Area unavailable");
 });
+
+test("hex area uses native center spacing and fails closed without matching grid",()=>{
+ const original=globalThis.canvas;
+ const scene={id:"hex",grid:{type:2,size:100,distance:5,units:"mi"}};
+ const region={triangulation:{vertices:[0,0,80,0,0,80],indices:[0,1,2]}};
+ try{
+  globalThis.canvas={scene:{id:"other"}};
+  assert.equal(measureTerritoryArea(region,scene),null);
+  globalThis.canvas={scene,grid:{isHexagonal:true,type:2,size:100,distance:5,
+    getAdjacentOffsets:()=>Array.from({length:6},(_,i)=>({angle:i*Math.PI/3})),
+    getCenterPoint:offset=>offset.angle===undefined?{x:0,y:0}:{x:80*Math.cos(offset.angle),y:80*Math.sin(offset.angle)}}};
+  assert.equal(measureTerritoryArea(region,scene).area,12.5);
+ }finally{globalThis.canvas=original;}
+});

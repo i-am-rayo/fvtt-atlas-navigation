@@ -55,11 +55,12 @@ function fixture({linked=true,kind="town",checkpoint=null,polygon=true}={}){
     territoryGeography:linked?{schemaVersion:1,kind,parentRegionId:null,
       roadOverrides:{}}:null,
     territoryCheckpoint:checkpoint?{schemaVersion:1,checkpointId:checkpoint}:null};
-  const region={id:"r1",name:"Hearth's Heart",hidden:false,
+  const region={canUserModify:()=>true,id:"r1",name:"Hearth's Heart",hidden:false,
     behaviors:[],color:"#aabbcc",shapes:polygon?[{type:"polygon",points:[0,0,20,0,20,20]}]:[],
     getFlag:(_module,key)=>flags[key]??null};
   const regions=[region];regions.get=id=>regions.find(item=>item.id===id);
   const scene={id:"s1",regions,getFlag:()=>null,canUserModify:()=>true};
+  region.parent=scene;
   const calls=[];
   const track=name=>(...args)=>{calls.push([name,args[1]]);};
   const actions={draft:()=>null,
@@ -304,4 +305,23 @@ test("inline identity draft survives tabs, cancel is read-only and save rejects 
     assert.deepEqual(f.calls,[["update",{name:"New Hearth"}]]);
     assert.equal(app.identityDraft,null);
   }finally{f.restore();}
+});
+
+test("save locks drafts and tab changes until native update settles",async()=>{
+ const f=fixture();
+ try{
+  let resolveWrite;
+  f.region.update=changes=>new Promise(resolve=>{resolveWrite=()=>{Object.assign(f.region,changes);resolve();};});
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();
+  const input=all(app.result,n=>n.tag==="input"&&n.type==="text")[0];
+  input.value="New name";input.listeners.get("input")();
+  const pending=click(action(app,"Save Territory"));
+  assert.equal(app.busy,true);assert.equal(app.result.inert,true);
+  input.value="Unwanted edit";input.listeners.get("input")();
+  await page(app,"Connections");assert.equal(app.activePage,"General");
+  assert.equal(app.identityDraft.name,"New name");
+  resolveWrite();await pending;
+  assert.equal(f.region.name,"New name");assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
 });

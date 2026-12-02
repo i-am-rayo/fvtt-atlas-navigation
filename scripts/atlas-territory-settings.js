@@ -1,4 +1,4 @@
-import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails} from "./territory-detail-publication.js";
+import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
 import {validateTerritoryAppearance,TERRITORY_COMPONENTS} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
@@ -67,13 +67,13 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(this.rendered&&doc?.id===this.regionId&&
           doc?.parent?.id===this.scene.id&&this.window?.title)
         this.window.title.textContent=atlasSettingsTitle("Territory",doc.name);
-      if(this.activePage!=="Connections"||!this.rendered||
+      if(this.busy||this.activePage!=="Connections"||!this.rendered||
           (doc?.id!==this.scene.id&&doc?.parent?.id!==this.scene.id)||
           this._membershipQueued)return;
       this._membershipQueued=true;
       queueMicrotask(()=>{
         this._membershipQueued=false;
-        if(this.rendered&&this.activePage==="Connections"&&
+        if(!this.busy&&this.rendered&&this.activePage==="Connections"&&
             globalThis.canvas?.scene?.id===this.scene.id)
           void Promise.resolve(this.render(true)).catch(error=>
             console.warn("Atlas membership refresh failed",error));
@@ -135,15 +135,16 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
     let publicDetails=null,detailsInvalid=false;
     try{publicDetails=readTerritoryDetails(native);}catch{detailsInvalid=true;}
-    const baseline={publicDetails,name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision};
+    const baseline={publicDetails,parentPublication:eligiblePublishedParent(this.scene,this.regionId,geo?.geography?.parentRegionId),name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision};
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
+    const draftGeo=this.identityDraft?this.identityDraft.geography:baseline.geography;
     if(!this.identityDraft)this.identityBaseline=baseline;
     const header=el("header",undefined,"atlas-territory-identity");
     const tile=el("span",undefined,"atlas-navigation-identity-tile");
     const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
     const copy=el("div",undefined,"atlas-navigation-identity-text");
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
-    copy.append(heading,el("small",GEOGRAPHY_KINDS[geo?.geography?.kind]??"Unclassified"),
+    copy.append(heading,el("small",GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified"),
       el("small",summary?.linked?"Atlas linked":"Native only"),
       el("small",formatTerritoryArea(measureTerritoryArea(native,this.scene))));
     header.append(tile,copy);root.appendChild(header);
@@ -153,7 +154,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     // This editor renders one active page into a stable panel on each selection.
     const tabPrefix=`atlas-territory-${this.scene.id}-${this.regionId}`;
     const switchPage=(page,restoreFocus=false)=>{
-      if(this.activePage===page)return;
+      if(this.busy||this.activePage===page)return;
       this.activePage=page;
       this._scrollY=0;
       void this.render(true).then(()=>{
@@ -163,7 +164,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     };
     for(const [index,page] of pages.entries()){
       const tab=el("button",page);
-      tab.type="button";
+      tab.type="button";tab.disabled=this.busy;
       tab.id=tabPrefix+"-tab-"+index;
       tab.dataset.atlasTerritoryPage=page;
       tab.setAttribute("role","tab");
@@ -204,6 +205,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const syncDraft=()=>{status.textContent=this.identityDraft?"Unsaved changes":"No unsaved changes";
       save.disabled=!this.identityDraft||!editable||this.busy;cancel.disabled=!this.identityDraft||this.busy;};
     const stageIdentity=(name,color)=>{
+      if(this.busy||!editable)return;
       const next={...this.identityDraft??this.identityBaseline,name,color};
       this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
       heading.textContent=name||"Unnamed Territory";syncDraft();
@@ -211,12 +213,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;await this.render(true);});
     save.addEventListener("click",async()=>{
       if(this.busy||!this.identityDraft)return;
-      this.busy=true;syncDraft();
+      this.busy=true;root.inert=true;syncDraft();
       try{
         const current=this.scene.regions?.get?.(this.regionId);
         const prior=this.identityBaseline,next=this.identityDraft;
         if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
-          current!==native||!current.canUserModify?.(game.user,"update")||
+          current!==native||current.parent?.id!==this.scene.id||!current.canUserModify?.(game.user,"update")||
           this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
           current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color||
           JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance)||
@@ -251,7 +253,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         if(checkpointInvalid||sharingInvalid||publicEntry?.invalid)throw Error("Resolve unsupported publication or association metadata first.");
         if(changed(readTerritoryCheckpointLink(current),prior.checkpointLink)||
           (readPublicTerritory(current)?.label??null)!==prior.publicName||
-          Boolean(readPlayerTerritorySharing(current))!==prior.playerShared)
+          Boolean(readPlayerTerritorySharing(current))!==prior.playerShared||detailsInvalid||changed(readTerritoryDetails(current),prior.publicDetails))
           throw Error("Territory connections or publication changed. Review and retry.");
         if(changed(next.checkpointLink,prior.checkpointLink)||changed(next.geography,prior.geography)&&next.checkpointLink){
           const result=prepareTerritoryCheckpointLink(this.scene,this.regionId,{...expected,
@@ -276,10 +278,16 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             expected:prior.playerShared?{schemaVersion:1,visible:true}:null,geography:next.geography});
           if(changed(result.next,result.prior))flag(PLAYER_TERRITORY_FLAG,result.next);
         }
-        if(changed(next.publicDetails,prior.publicDetails)){
-          if(detailsInvalid||changed(readTerritoryDetails(current),prior.publicDetails))
-            throw Error("Territory detail publication changed. Review and retry.");
-          const details=validateTerritoryDetails(next.publicDetails);
+        let details=validateTerritoryDetails(next.publicDetails);
+        if(!next.publicName||!next.playerShared)details=null;
+        if(details?.parent){
+          const parentName=eligiblePublishedParent(this.scene,this.regionId,next.geography?.parentRegionId);
+          if(next.geography?.parentRegionId!==prior.geography?.parentRegionId)
+            throw Error("Disable parent publication before changing the parent Territory.");
+          if(!prior.publicDetails?.parent&&(!parentName||parentName!==prior.parentPublication))
+            throw Error("Parent publication changed or is unavailable. Cancel and review the current parent.");
+        }
+        if(changed(details,prior.publicDetails)){
           if((details?.parent||details?.area)&&(!next.publicName||!next.playerShared||current.hidden===true))
             throw Error("Publish the name and share the boundary before publishing additional details.");
           flag(TERRITORY_DETAILS_FLAG,details);
@@ -287,16 +295,18 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         if(Object.keys(changes).length)await current.update(changes);
         this.identityDraft=null;this.externalRefresh?.();
       }catch(error){ui.notifications.error(error.message??String(error));}
-      finally{this.busy=false;await this.render(true);}
+      finally{this.busy=false;root.inert=false;await this.render(true);}
     });
     footer.append(status,cancel,save);syncDraft();
     const stageGeography=next=>{
+      if(this.busy||!editable)return;
       const candidate={...this.identityDraft??this.identityBaseline,geography:next};
       this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
       syncDraft();
     };
     const geographyDraft=()=>this.identityDraft?this.identityDraft.geography:baseline.geography;
     const stageField=(key,value)=>{
+      if(this.busy||!editable)return;
       const candidate={...(this.identityDraft??this.identityBaseline),[key]:value};
       this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
       syncDraft();
@@ -365,6 +375,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let value=this.identityDraft?.appearance??storedAppearance??preset;
         const stage=next=>{
+      if(this.busy||!editable)return;
           value=validateTerritoryAppearance(next);
           const candidate={...this.identityDraft??this.identityBaseline,appearance:value};
           this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
@@ -398,6 +409,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const parent=createSettingsSelect(choices,{selectedId:current?.parentRegionId??"",ariaLabel:"Parent Territory"});
         kind.disabled=!editable||this.busy;parent.disabled=kind.disabled||!current||current.kind==="continent";
         kind.addEventListener("change",async()=>{
+      if(this.busy||!editable)return;
           const prior=geographyDraft();
           stageGeography(kind.value?{schemaVersion:1,kind:kind.value,parentRegionId:kind.value==="continent"?null:prior?.parentRegionId??null,roadOverrides:prior?.roadOverrides??{}}:null);
           await this.render(true);
@@ -460,6 +472,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             const locate=createAtlasIconButton({icon:"location-dot",
               label:`Locate Map Marker ${item.checkpointName}`});
             locate.addEventListener("click",async()=>{
+              if(this.busy)return;
               try{await this.minimize?.();await this.actions.selectCheckpoint(this.scene,item.checkpointId);}
               catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
             });
@@ -497,7 +510,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(journal)action(journals,"Open linked Journal",
         "Open the existing Map Marker Journal or Journal page with Foundry permissions.",
         ()=>openAtlasJournal(journal));
-      action(journals,"Edit Connections",
+      action(journals,"Edit Map Marker settings",
         "Open Map Marker Settings to change its Journal connection and appearance.",
         ()=>this.actions.editCheckpointAppearance(this.scene,checkpoint,this.externalRefresh),
         {disabled:!checkpoint||typeof this.actions.editCheckpointAppearance!=="function"});
@@ -514,7 +527,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const proposed=(atlas.checkpoints?.find(cp=>cp.id===value.checkpointLink?.checkpointId)?.name??value.name).trim();
       const toggle=(label,checked,disabled,handler)=>{
         const field=el("label",label),input=el("input");input.type="checkbox";input.checked=checked;input.disabled=disabled;
-        input.addEventListener("change",()=>handler(input.checked));field.appendChild(input);visibility.appendChild(field);
+        input.addEventListener("change",async()=>{if(this.busy||!editable)return;handler(input.checked);await this.render(true);});field.appendChild(input);visibility.appendChild(field);
       };
       toggle("Publish Territory name",value.publicName!==null,!editable||this.busy||publicEntry?.invalid||(!value.publicName&&native.hidden===true),
         checked=>stageField("publicName",checked?proposed:null));
@@ -528,7 +541,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         checked=>stageField("playerShared",checked));
       const details=value.publicDetails??{schemaVersion:1,parent:false,area:false};
       for(const [key,label] of [["parent","Publish parent Territory (public name only)"],["area","Publish total Territory area (reveals full extent)"]]){
-        toggle(label,details[key],!editable||this.busy||detailsInvalid||(!details[key]&&(!value.publicName||!value.playerShared)),
+        toggle(label,details[key],!editable||this.busy||detailsInvalid||(!details[key]&&(!value.publicName||!value.playerShared||(key==="parent"&&!eligiblePublishedParent(this.scene,this.regionId,value.geography?.parentRegionId)))),
           checked=>{const latest=(this.identityDraft??baseline).publicDetails??{schemaVersion:1,parent:false,area:false};stageField("publicDetails",{...latest,[key]:checked});});
       }
       visibility.appendChild(el("p","Area publication explicitly reveals the total measured extent, even before all cells are explored. Parent names require independent publication and boundary sharing.","hint"));
@@ -585,6 +598,7 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
     windows.set(key,app);
     const originalClose=app.close.bind(app);
     app.close=async options=>{
+      if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
       if(app.identityDraft){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
       app._unwatchMembership();
       const result=await originalClose(options);
@@ -594,6 +608,6 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
   }else{
     app.actions=actions;app.externalRefresh=refresh;app.onLocate=onLocate;
   }
-  void app.render(true);
+  if(!app.busy)void app.render(true);
   return app;
 }
