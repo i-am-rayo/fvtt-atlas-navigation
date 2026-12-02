@@ -1885,7 +1885,7 @@ test("active ship Journey displays the approved method and saved sailing hours, 
     assert.equal(nodes.some(node=>node.id==="atlas-navigation-tab-speed"),false);
     const journeyPanel=nodes.find(node=>node.id==="atlas-navigation-panel-journey");
     assert.ok(journeyPanel);
-    assert.ok(all(journeyPanel).some(node=>node.className==="atlas-navigation-playback"),
+    assert.ok(all(journeyPanel).some(node=>node.className?.split(/\s+/).includes("atlas-navigation-playback")),
       "active playback is inside the Journey panel");
     assert.ok(nodes.some(node=>node.textContent?.startsWith?.(
       "Journey in progress to selected destination")),
