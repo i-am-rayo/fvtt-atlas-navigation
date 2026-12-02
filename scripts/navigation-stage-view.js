@@ -25,6 +25,10 @@ export function createNavigationStageShell(){
   return {root,body};
 }
 
+export function renderNavigationUnavailablePanel(message){
+  const panel=el("div");panel.appendChild(el("p",message));return panel;
+}
+
 export function renderNavigationStageIntro({title,description=null,notice=null}){
   const heading=el("h2",title);
   heading.style.cssText="margin:0;font-size:1.3rem;";

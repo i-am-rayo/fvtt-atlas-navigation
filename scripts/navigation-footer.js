@@ -62,7 +62,7 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
     });
     row.appendChild(review);
   }
-  const savedJournal=nav.journeyJournal??(pendingNativeReview?nav.recoverableJourney:null);
+  const savedJournal=nav.journeyJournal??nav.recoveryJournal??nav.recoverableJourney;
   if(savedJournal){
     const open=footerButton("Open Journey Journal","book-open");
     open.title="Open the saved Journey Journal and recovery record";
@@ -99,10 +99,11 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
       const moveIcon=phase==="moving"?"pause":phase==="pausing"||
         phase==="ending"||phase==="rest-applying"||
         phase==="rest-holding"?"hourglass-half":"play";
-      const move=footerButton(moveLabel,moveIcon,nav.travelSession?moveLabel:
-        assistedLegReady?"Review leg to "+transferPlan.legs[0].arrivalCheckpoint.name:"Review Journey");
+      const needsReview=assistedLegReady||Boolean(nav.mixedKeys?.length||nav.convoyEnabled||
+        nav.travelMethod&&nav.travelMethod!=="walking");
+      const visibleLabel=nav.travelSession?moveLabel:needsReview?moveLabel+" — review":moveLabel;
+      const move=footerButton(moveLabel,moveIcon,visibleLabel);
       move.className+=" atlas-navigation-primary";
-      // Visible text clarifies the existing approval action; the existing accessible name remains intact.
       move.disabled=pendingNativeReview||nav.journalStarting||
         (!nav.travelSession&&partySplitBlocked)||(!nav.travelSession&&
         (!methodAssessment?.guided&&!assistedLegReady||repeatingCheckpoint))||

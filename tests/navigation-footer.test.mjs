@@ -190,7 +190,9 @@ test("Cartography footer exposes readable action labels without invoking approva
   const row=renderNavigationFooter(nav,{methodAssessment:{guided:true}});
   const review=button(row,"Travel Route");
   assert.ok(review.className.includes("atlas-navigation-primary"));
-  assert.equal(review.children[1].textContent,"Review Journey");
+  assert.equal(review.children[1].textContent,"Travel Route");
+  nav.travelMethod="mounted";
+  assert.equal(button(renderNavigationFooter(nav,{methodAssessment:{guided:true}}),"Travel Route").children[1].textContent,"Travel Route — review");
   assert.equal(button(row,"New Route").children[1].textContent,"New Route");
   assert.deepEqual(calls,[]);
  }finally{restore();}
