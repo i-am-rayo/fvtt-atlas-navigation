@@ -726,23 +726,59 @@ function actions() {
           visibility.checked=show;
           visibility.defaultChecked=show;
           syncVisible();
+          visibility.dispatchEvent(new Event("change",{bubbles:true}));
         }catch(error){ui.notifications.error(error.message??String(error));}
         finally{visibleIcon.disabled=false;}
       });
       visibilityRow.hidden=true;
-      roadTools.append(locateRoad,visibleIcon);
-      for (const [title,kind,icon] of [["Edit road","edit","pen-to-square"],
-        ["Add connection","connection","link"],
-        ["Delete road","delete","trash"]]) {
-        const btn=createSettingsIconButton({icon,label:title,danger:kind==="delete"});
+      roadTools.append(visibleIcon);
+      const namedAction=(button,label)=>{
+        button.className="atlas-road-text-action"+(button.dataset.atlasRoadTool==="delete"?" atlas-editor-danger":"");
+        button.style.color="";
+        const text=document.createElement("span");text.textContent=label;
+        button.appendChild(text);
+        return button;
+      };
+      namedAction(locateRoad,"Locate");
+      const geometry=document.createElement("fieldset");
+      geometry.className="atlas-road-detail-card";
+      const geometryLegend=document.createElement("legend");geometryLegend.textContent="Geometry & connections";
+      const geometryActions=document.createElement("div");geometryActions.className="atlas-road-context-actions";
+      geometry.append(geometryLegend,geometryActions);
+      for (const [title,kind,icon] of [["Edit geometry","edit","pen-to-square"],
+        ["Add connection","connection","link"]]) {
+        const btn=createSettingsIconButton({icon,label:title});
         btn.dataset.atlasRoadTool=kind;
-        roadTools.appendChild(btn);
+        geometryActions.appendChild(namedAction(btn,title));
       }
-      panels.general.append(nameRow,presetRow,presetHint,visibilityRow,journalControls);
+      const geometryHint=document.createElement("small");
+      geometryHint.textContent="Canvas authoring uses its own confirmation workflow.";
+      geometry.appendChild(geometryHint);
+      const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
+      removeRoad.dataset.atlasRoadTool="delete";
+      namedAction(removeRoad,"Delete Road…");
+      const more=document.createElement("button");more.type="button";more.textContent="⋯";
+      more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
+      const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";
+      menu.id="atlas-road-actions-"+roadDialogToken;more.setAttribute("popovertarget",menu.id);
+      menu.appendChild(removeRoad);
+      menu.addEventListener("beforetoggle",event=>{
+        if(event.newState!=="open")return;
+        const rect=more.getBoundingClientRect();
+        menu.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
+        menu.style.top=rect.bottom+4+"px";
+        menu.style.bottom="auto";
+      });
+      const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
+      const identityLegend=document.createElement("legend");identityLegend.textContent="Details";
+      identityCard.append(identityLegend,nameRow,presetRow,presetHint,visibilityRow);
+      journalControls.classList.add("atlas-road-detail-card");
+      panels.general.append(identityCard,journalControls,geometry);
       const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name});
       panels.style.appendChild(appearanceForm);
       const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
+      namedAction(addCheckpoint,"Add Map Marker");
       const checkpointSection=document.createElement("fieldset");
       checkpointSection.className="atlas-road-linked-section";
       const checkpointLegend=document.createElement("legend");
@@ -756,8 +792,9 @@ function actions() {
       panels.checkpoints.appendChild(checkpointSection);
       const addRegion=createSettingsIconButton({icon:"plus",label:"Generate Region"});
       addRegion.dataset.atlasRoadTool="generateRegion";
+      namedAction(addRegion,"Generate Region");
       const priorityHelp=document.createElement("p");
-      priorityHelp.textContent="Drag Regions to set Atlas route priority: top wins where Regions overlap. This controls Atlas estimates and the Corridor View color, not Foundry's native Region Behaviors. The settings icon edits a Region; regenerate previews new geometry but preserves its Behaviors.";
+      priorityHelp.textContent="Drag or use the arrows to set relative Atlas routing priority (top wins on overlap). Native Region Behaviors are unchanged. Regenerate previews geometry and preserves Behaviors.";
       priorityHelp.style.cssText="font-size:.82em;opacity:.75;line-height:1.4;margin:.5rem 0;";
       const regionSection=document.createElement("fieldset");
       regionSection.className="atlas-road-linked-section";
@@ -788,22 +825,23 @@ function actions() {
         }
         for (const checkpoint of checkpoints) {
           const row=document.createElement("div");
-          row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.3rem 0;";
+          row.className="atlas-road-linked-row";
           const name=document.createElement("span");name.textContent=checkpoint.name;
           name.style.cssText="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;";
           const controls=document.createElement("div");
-          controls.style.cssText="display:flex;gap:.3rem;flex:0 0 auto;";
+          controls.className="atlas-road-linked-actions";
           const locate=createSettingsIconButton({icon:"location-dot",
             label:"Locate "+checkpoint.name});
           locate.dataset.atlasCheckpointLocate=checkpoint.id;
           const btn=createSettingsIconButton({icon:"gear",label:"Map Marker settings"});
           btn.dataset.atlasCheckpointEdit=checkpoint.id;
-          const remove=createSettingsIconButton({icon:"trash",label:"Delete Map Marker",danger:true});
+          const remove=createSettingsIconButton({icon:"trash",label:"Delete Map Marker "+checkpoint.name,danger:true});
           remove.dataset.atlasCheckpointDelete=checkpoint.id;
           controls.append(locate,btn,remove);row.append(name,controls);checkpointTarget.appendChild(row);
         }
         const regions=new Map();
-        for (const entry of listSceneOrderedGeneratedRegions(scene)) {
+        const managedOrder=listSceneOrderedGeneratedRegions(scene).filter(entry=>entry.metadata?.roadId===road.id);
+        for (const entry of managedOrder) {
           if (entry.metadata?.roadId===road.id) regions.set(entry.id,entry.name);
         }
         for (const entry of scene.regions?.contents??[]) {
@@ -811,16 +849,18 @@ function actions() {
               entry.name?.startsWith?.(road.name+" —"))
             if (!regions.has(entry.id)) regions.set(entry.id,entry.name);
         }
-        regionTitle.textContent="Regions ("+regions.size+")";
+        regionTitle.textContent="Associated Regions ("+regions.size+")";
         regionTarget.replaceChildren();
+        if(managedOrder.length){const managedHeading=document.createElement("h4");managedHeading.textContent="Generated Terrain Regions";regionTarget.appendChild(managedHeading);}
         if(!regions.size){
           const empty=document.createElement("p");
           empty.textContent="No Regions associated with this Road.";
           regionTarget.appendChild(empty);
         }
+        let otherHeadingAdded=false;
         for (const [id,regionName] of regions) {
           const row=document.createElement("div");
-          row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.3rem 0;min-width:0;";
+          row.className="atlas-road-linked-row";
           const label=document.createElement("span");label.textContent=regionName;
           label.style.cssText="flex:1 1 0;min-width:0;overflow-wrap:anywhere;";
           const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+regionName});
@@ -829,9 +869,9 @@ function actions() {
           btn.dataset.atlasRegionEdit=id;
           const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
           const buttons=document.createElement("div");
-          buttons.style.cssText="display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:.3rem;align-items:center;";
+          buttons.className="atlas-road-linked-actions";
           buttons.append(locate,btn);
-          if(managed?.metadata){
+          if(managed?.metadata?.roadId===road.id){
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
             regenerate.disabled=!!managed.modified;
@@ -847,8 +887,34 @@ function actions() {
             handle.textContent="☰";handle.title="Drag to reorder routing priority (top wins)";
             handle.style.cssText="cursor:grab;padding:.3rem;user-select:none;";
             row.draggable=true;row.dataset.atlasRegionSortable=id;
+            const index=managedOrder.findIndex(entry=>entry.id===id);
+            handle.textContent=String(index+1);
+            handle.setAttribute("aria-label","Routing priority "+(index+1));
+            for(const [offset,icon,description] of [[-1,"chevron-up","Move up"],[1,"chevron-down","Move down"]]){
+              const target=managedOrder[index+offset];
+              const move=createSettingsIconButton({icon,label:description+" "+regionName+" in routing priority"});
+              move.disabled=!target;
+              move.addEventListener("click",()=>{
+                if(!target||move.disabled)return;
+                move.disabled=true;
+                void moveSceneGeneratedRegion(scene,id,target.id)
+                  .then(()=>populateRelatedLists(checkpointTarget,regionTarget))
+                  .catch(error=>ui.notifications.error(error.message))
+                  .finally(()=>{move.disabled=false;});
+              });
+              buttons.prepend(move);
+            }
             row.append(handle,label,buttons);
-          }else row.append(label,buttons);
+          }else{
+            if(!otherHeadingAdded){
+              const other=document.createElement("h4");other.textContent="Other associated Regions";
+              regionTarget.appendChild(other);otherHeadingAdded=true;
+            }
+            const note=document.createElement("small");
+            note.textContent="Native or legacy association — not managed for this Road";
+            const details=document.createElement("div");details.className="atlas-road-linked-identity";
+            details.append(label,note);row.append(details,buttons);
+          }
           regionTarget.appendChild(row);
         }
       };
@@ -875,10 +941,18 @@ function actions() {
       name.addEventListener("input",syncIdentity);
       presetSelect.addEventListener("change",syncIdentity);
       syncIdentity();
+      const identity=document.createElement("div");identity.className="atlas-road-identity-text";
       heading.append(headingTitle,explanation);
+      identity.append(headingTitle,explanation);
+      const tile=document.createElement("span");tile.className="atlas-road-identity-icon";
+      const glyph=document.createElement("i");glyph.className="fa-solid fa-route";
+      glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
+      heading.append(tile,identity,locateRoad,more,menu);
+      const dirtyStatus=document.createElement("small");dirtyStatus.className="atlas-road-dirty-status";
+      dirtyStatus.setAttribute("aria-live","polite");dirtyStatus.textContent="No unsaved changes";
       scrollBody.append(panels.general,panels.style,panels.checkpoints,panels.regions);
       content.dataset.atlasRoadLive=roadDialogToken;
-      content.append(heading,tabs,scrollBody,roadTools);
+      content.append(heading,tabs,scrollBody,dirtyStatus,roadTools);
       // DialogV2.input may clone its HTMLElement content when rendered. Its
       // cloned input loses the listener registered by journalLinkFields, unlike
       // the modeless checkpoint editor. Delegate on the live document instead.
@@ -926,6 +1000,11 @@ function actions() {
         if(dialog._atlasCloseGuard)return;
         liveRoadForm?.querySelector('input[name="atlasRoadName"]')?.focus();
         dialog._atlasCloseGuard=true;
+        const updateDirty=()=>{dirtyStatus.textContent=roadDirty()?"Unsaved changes":"No unsaved changes";};
+        dialog.form?.addEventListener("input",updateDirty);
+        dialog.form?.addEventListener("change",updateDirty);
+        dialog.form?.addEventListener("click",()=>queueMicrotask(updateDirty));
+        updateDirty();
         dialog.setCloseGuard(async()=>{
           if(roadMayClose)return true;
           if(roadClosePending)return false;
@@ -955,6 +1034,7 @@ function actions() {
         if (action?.closest?.('form[data-atlas-road-form]')?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
+          if(menu.matches(":popover-open"))menu.hidePopover();
           const api=actions();
           const call=tool==="locate" ? ()=>api.select(scene,road.id)
             :tool==="edit" ? ()=>api.beginPointEdit(scene,road.id,refresh)

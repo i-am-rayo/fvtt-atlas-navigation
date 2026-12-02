@@ -9,22 +9,13 @@ export function arrangeRoadDialogFooter(dialog) {
   const save=footer?.querySelector?.("button[data-atlas-road-submit]") ??
     footer?.querySelector?.('button[data-action="ok"]') ??
     footer?.querySelector?.("button");
-  const locate=bar?.querySelector?.('[data-atlas-road-tool="locate"]');
   const visible=bar?.querySelector?.("[data-atlas-road-visibility]");
-  const edit=bar?.querySelector?.('[data-atlas-road-tool="edit"]');
-  const connection=bar?.querySelector?.('[data-atlas-road-tool="connection"]');
-  const remove=bar?.querySelector?.('[data-atlas-road-tool="delete"]');
-  if(!footer||!save||!edit||!connection||!remove)return null;
+  if(!footer||!save||!bar)return null;
   const cancel = dialog.element.ownerDocument.createElement("button");
   cancel.type = "button";
   cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => dialog.close());
-  if(locate)footer.insertBefore(locate,save);
   if(visible)footer.insertBefore(visible,save);
-  footer.insertBefore(edit,save);
-  footer.insertBefore(connection,save);
-  remove.className=(remove.className??"")+" atlas-editor-danger";
-  footer.insertBefore(remove,save);
   cancel.className="atlas-editor-cancel";
   footer.insertBefore(cancel,save);
   // Keep the original submit button and its form ownership authoritative.
