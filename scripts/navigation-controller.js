@@ -5407,7 +5407,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         body.append(renderJourneyTargets(this.recoveryRecord.routeTargets));
       body.append(el("p","Continue retains the saved Point B and lets the GM choose the next eligible transportation method. Complete is available only at the confirmed final destination."));
       root.append(renderNavigationJourneyTabs({active:"journey",journey:body,
-        speed:renderNavigationUnavailablePanel("Playback is available after the next leg is approved."),
         directions:renderNavigationUnavailablePanel("The confirmed checkpoint and saved destination are shown in Journey. Open the Journey Journal for the recorded route."),
         onTabChange:value=>{this.journeyTab=value;}}),renderNavigationFooter(this,{partyMode}));
       return root;
@@ -5449,16 +5448,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         clock.style.cssText="margin:0;font-size:.82em;opacity:.8;";
         body.append(clock);
       }else body.append(el("p","Open the Journey Journal for its confirmed record."));
-      root.append(renderNavigationJourneyTabs({active:"journey",journey:body,
-        speed:renderNavigationUnavailablePanel("This Journey is complete. Playback is not available."),
-        directions:renderNavigationUnavailablePanel("Confirmed legs are shown in Journey. Open the Journey Journal for the recorded directions."),
-        onTabChange:value=>{this.journeyTab=value;}}),renderNavigationFooter(this,{partyMode}));
+      root.append(body,renderNavigationFooter(this,{partyMode}));
       return root;
     }
     if(stage!==NAVIGATION_STAGES.JOURNEY||!session)
       throw Error("The Navigation stage is no longer available.");
 
-    const directionsTab=el("div"),speedTab=el("div");
+    const directionsTab=el("div");
     const leg=session.transportLeg??this.result;
     const approvedLeg=session.journeyRecord?.legs?.at(-1);
     const approved=approvedLeg?.transport??session.transportLeg?.transport;
@@ -5567,7 +5563,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       canAdjustLiveJourneyVisuals(session));
     const remainingHours=Math.max(0,session.schedule.travelHours-
       session.schedule.completedHours);
-    speedTab.append(renderNavigationActivePlayback({
+    body.append(renderNavigationActivePlayback({
       model:remainingHours>0?{
         travelHours:remainingHours,
         dailyHours:session.schedule.rules.dailyHours,
@@ -5585,8 +5581,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       onError:message=>globalThis.ui?.notifications?.warn?.(message)
     }));
     root.append(renderNavigationJourneyTabs({
-      active:this.journeyTab,journey:body,directions:directionsTab,
-      speed:speedTab,onTabChange:value=>{this.journeyTab=value;}
+      active:this.journeyTab==="directions"?"directions":"journey",journey:body,directions:directionsTab,
+      onTabChange:value=>{this.journeyTab=value;}
     }),renderNavigationFooter(this,{partyMode}));
     return root;
   }

@@ -56,24 +56,24 @@ test("invalid tab is rejected without rendering any gameplay action",()=>{
   }finally{dom.restore();}
 });
 
-test("active Journey retains its three independent tabs",()=>{
+test("active Journey retains two tabs and embeds playback in Journey",()=>{
   const dom=mockDOM();
   try{
     const changed=[];
     const panels={journey:dom.create("div"),directions:dom.create("div"),
-      speed:dom.create("div")};
+      };
     const root=renderNavigationJourneyTabs({active:"journey",...panels,
       onTabChange:value=>changed.push(value)});
     const tabs=root.children[0].children;
     assert.deepEqual(tabs.map(tab=>tab.textContent),
-      ["Journey","Playback","Directions"]);
+      ["Journey","Directions"]);
     assert.equal(panels.journey.style.display,"flex");
     assert.equal(panels.directions.style.display,"none");
     tabs[1].listeners.click();
-    assert.deepEqual(changed,["speed"]);
-    assert.equal(panels.speed.style.display,"flex");
-    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.deepEqual(changed,["directions"]);
     assert.equal(panels.directions.style.display,"flex");
-    assert.equal(tabs[2].focused,true);
+    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.equal(panels.journey.style.display,"flex");
+    assert.equal(tabs[0].focused,true);
   }finally{dom.restore();}
 });

@@ -8,7 +8,7 @@ const el=(tag,text)=>{
   return node;
 };
 export const NAVIGATION_PLANNER_TABS=Object.freeze(["travel","directions"]);
-export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","speed","directions"]);
+export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","directions"]);
 
 function renderSections({active,sections,onTabChange,title}){
   const keys=Object.keys(sections);
@@ -82,11 +82,10 @@ export function renderNavigationPlannerTabs({active="travel",travel,
 }
 
 export function renderNavigationJourneyTabs({active="journey",journey,directions,
-  speed,onTabChange}={}){
+  onTabChange}={}){
   return renderSections({active,onTabChange,title:"Active Journey sections",
     sections:{
       journey:{label:"Journey",panel:journey},
-      speed:{label:"Playback",panel:speed},
       directions:{label:"Directions",panel:directions}
     }});
 }

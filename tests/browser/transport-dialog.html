@@ -350,8 +350,8 @@ const click=async(root,label)=>{
   check(review.disabled&&footer.textContent.includes("Insufficient seats"),"Blocked travel has readable reason");
   equal(review.textContent,"Travel Route","Visible travel action");
   equal(navigationCalls,0,"Rendering and tab selection never request travel");
-  const active=renderNavigationJourneyTabs({journey:tabPanels(),speed:tabPanels(),directions:tabPanels()});
-  equal([...active.querySelectorAll('[role="tab"]')].map(node=>node.textContent),["Journey","Playback","Directions"],"Journey tab order is stable");
+  const active=renderNavigationJourneyTabs({journey:tabPanels(),directions:tabPanels()});
+  equal([...active.querySelectorAll('[role="tab"]')].map(node=>node.textContent),["Journey","Directions"],"Journey tab order is stable");
   navWindow.remove();
   result.textContent="PASS: Atlas transport dialog browser regression";
 }catch(error){result.textContent="FAIL: "+error.stack;console.error(error);}
