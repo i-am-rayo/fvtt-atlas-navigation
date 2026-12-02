@@ -3419,7 +3419,10 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
-  async startGuidedTravel(){
+  async startGuidedTravel({canvasContinuation=null}={}){
+    const continuingAfterRedraw=Boolean(canvasContinuation&&
+      canvasContinuation===this.canvasRecoveryContinuing&&
+      isUnfinishedJourneyLeg(this.recoveryRecord));
     if(game.paused)throw Error("Paused by Foundry. Unpause the game before starting travel.");
     if(this.recoveryReplan&&this.recoveryReplan.record===this.recoveryRecord&&
         (!this.recoveryReplan.approved||this.recoveryReplan.route!==this.result))
@@ -3704,7 +3707,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           ]
         });
       }
-      const approval=await foundry.applications.api.DialogV2.confirm({
+      const approval=continuingAfterRedraw&&resumingApprovedLand?true:
+        await foundry.applications.api.DialogV2.confirm({
         window:{title:resumingApprovedLand?"Resume approved land travel":"Confirm land travel"},
         position:navigationApprovalPosition(),
         content:ownedSummary,rejectClose:false,modal:true,
@@ -3969,7 +3973,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
             "Estimates only: no booking, currency deduction, Actor change or terrain bypass."
         ]
       });
-      const approval=await foundry.applications.api.DialogV2.confirm({
+      const approval=continuingAfterRedraw&&continuing&&reviewedCheckpointLeg?.recovered?true:
+        await foundry.applications.api.DialogV2.confirm({
         window:{title:"Confirm travel to "+guidedLeg.checkpoint.name},
         position:navigationApprovalPosition(),
         content:approvedSummary,rejectClose:false,modal:true,
@@ -5009,10 +5014,16 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
             "Navigation will reopen for GM review when the same Scene is ready.":
           "Atlas journey interrupted by a Foundry canvas redraw. Reopen Navigation to recover it.";
       atlasWarn("lifecycle",message,{reason,sceneId:session.sceneId});
-      globalThis.ui?.notifications?.warn?.(message);
+      if(!session.journal?.id||!this.windowRestorePending)globalThis.ui?.notifications?.warn?.(message);
     }
+    const keepWindow=Boolean(this.rendered&&session?.journal?.id&&this.windowRestorePending&&
+      ["canvasTearDown","canvasReady"].includes(reason));
+    if(reason==="canvasReady"&&this.windowRestorePending?.keptOpen&&!session)return;
+    if(keepWindow)this.windowRestorePending.keptOpen=true;
     this.stop({suspendNative:["canvasTearDown","canvasReady"].includes(reason)});
-    if (this.rendered) {
+    if(keepWindow){
+      void this.render(true);
+    }else if (this.rendered) {
       this.closedByController = true;
       this.canvasTeardownClose=Promise.resolve(this.close()).catch(error=>
         atlasWarn("lifecycle","Navigation window could not close during canvas teardown",error));
@@ -5096,7 +5107,18 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       }
       const notice=this.canvasRecoveryNotice;
       this.canvasRecoveryContinuing=notice;
-      void this.startGuidedTravel().then(success=>{
+      const prior=this.recoveryRecord.legs.at(-1);
+      // Only a verified suffix of the approved route can reuse the approval.
+      const compatible=prior.approvedPath&&assessApprovedJourneyRecovery({
+        approvedPath:prior.approvedPath,route:this.result,anchor:this.recoveryRecord.lastConfirmedAnchor,
+        tokenPosition:this.result?.start,gridSize:view.scene.grid.size}).safe;
+      if(prior.approvedPath&&!compatible){
+        this.canvasRecoveryContinuing=null;
+        this.travelNotice="The saved route needs review before travel can resume.";
+        if(this.active)void this.render(true);
+        return false;
+      }
+      void this.startGuidedTravel({canvasContinuation:compatible?notice:null}).then(success=>{
         if(this.canvasRecoveryContinuing!==notice)return;
         this.canvasRecoveryContinuing=null;
         if(success)this.canvasRecoveryNotice=null;
@@ -5126,12 +5148,16 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   async restoreWindowAfterCanvasReady(){
     const pending=this.windowRestorePending;
     if(!pending)return false;
-    this.windowRestorePending=null;
     await this.canvasTeardownClose;
+    if(this.windowRestorePending!==pending)return false;
     const view=this.canvasProvider();
     if(!game.user?.isGM||!view?.ready||view.scene?.id!==pending.sceneId||
-        !view.scene.canUserModify?.(game.user,"update"))return false;
-    if(this.active)return true;
+        !view.scene.canUserModify?.(game.user,"update")){
+      this.windowRestorePending=null;
+      if(pending.keptOpen&&this.rendered&&!this.active)await this.close();
+      return false;
+    }
+    if(this.active){this.windowRestorePending=null;return true;}
     // The old Canvas may have disappeared during a clock/Journal await.
     // A safe preview requires those writes and the movement loop to settle.
     let settled=true;
@@ -5144,6 +5170,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),8000);})
       ]).finally(()=>clearTimeout(timeout));
     }
+    if(this.windowRestorePending!==pending)return false;
+    this.windowRestorePending=null;
     try{
       this.activate();
       if(pending.confirmedPause&&settled&&
@@ -5518,6 +5546,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       this.worldTimeUI=null;
       return el("p","Only a GM may use Atlas Navigation.");
     }
+    if(!this.scene&&this.windowRestorePending?.keptOpen)
+      return el("p","Waiting for the Scene to redraw…");
     const stage=this.navigationStage();
     if(stage!==NAVIGATION_STAGES.JOURNEY){
       // Drop references to the previous stage's detached DOM on transitions.
@@ -6641,6 +6671,11 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(this.travelSession)atlasDebug("lifecycle","Navigation window closed during journey",{
       sceneId:this.scene?.id??null,phase:this.travelSession.phase
     });
+    if(!this.closedByController&&this.windowRestorePending?.keptOpen){
+      this.windowRestorePending=null;
+      this.autoResumePending=null;
+      this.canvasRecoveryNotice=null;
+    }
     super._onClose?.(options);
     this.stop();
     this.closedByController = false;

@@ -5949,3 +5949,24 @@ test("Foundry pause holds a Journey at the boundary and preserves Atlas manual p
     assert.equal(session.phase,"paused");
   }finally{globalThis.game=previous;}
 });
+
+test("a redraw holds the approved Journey window until the Scene is ready",async()=>{
+  const previous={game:globalThis.game,document:globalThis.document};
+  try{
+    globalThis.game={user:{isGM:true}};
+    globalThis.document={createElement:tag=>({tag})};
+    const nav=new AtlasNavigationController();
+    nav.scene={id:"same-scene"};
+    nav.rendered=true;
+    nav.travelSession={phase:"moving",sceneId:"same-scene",token:{id:"party"},
+      journal:{id:"saved"},journeyRecord:{status:"moving",atlasRevision:1}};
+    nav.stop=()=>{nav.travelSession=null;nav.scene=null;};
+    nav.render=async()=>{};
+    nav.tearDown("canvasTearDown");
+    assert.equal(nav.closed,undefined);
+    assert.match((await nav._renderHTML()).textContent,/Waiting for the Scene to redraw/);
+    nav.tearDown("canvasReady");
+    assert.equal(nav.windowRestorePending.journalId,"saved");
+    assert.equal(nav.closed,undefined);
+  }finally{Object.assign(globalThis,previous);}
+});
