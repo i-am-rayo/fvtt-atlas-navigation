@@ -9,7 +9,7 @@ import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-sel
 import { approveSettingsClose,trackSettingsChanges } from "./settings-close-guard.js";
 import { createCheckpointIconPicker,createCheckpointIconGlyph } from "./checkpoint-icon-control.js";
 import { createCheckpointTransportationEditor } from "./checkpoint-transportation-editor.js";
-import { createCheckpointChoice,createCheckpointNumber,createCheckpointRange,
+import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointNumber,createCheckpointRange,
   createCheckpointRegionWidth,createCheckpointMarkerSize,createCheckpointColor,
   createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
@@ -18,7 +18,7 @@ import { resolveCheckpointAppearance,validateCheckpointAppearance,
   withCheckpointBanner,checkpointLabelTextShadow,resolveCheckpointBanner }
   from "./checkpoint-appearance.js";
 import { CHECKPOINT_MARKER_TYPES,CHECKPOINT_LABEL_MODES,
-  CHECKPOINT_DISCOVERY_STATES,CHECKPOINT_DISCOVERY_METHODS }
+  CHECKPOINT_DISCOVERY_STATES }
   from "./checkpoint-field-definitions.js";
 
 const el=(tag,label)=>{const n=document.createElement(tag);if(label!==undefined)n.textContent=label;return n;};
@@ -115,8 +115,8 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     elevation.placeholder="No elevation override";
     const discovery=field(general,"Default discovery status",createCheckpointChoice(
       CHECKPOINT_DISCOVERY_STATES,preset?.discoveryStatus??"unknown"));
-    const discoveryMethod=field(general,"Discovery method",createCheckpointChoice(
-      CHECKPOINT_DISCOVERY_METHODS,preset?.discoveryMethod??"automatic"));
+    const discoveryMethod=createCheckpointDiscoveryMethod(preset?.discoveryMethod??"automatic");
+    field(general,"Discovery method",discoveryMethod.element);
     const journal=field(general,"Default linked Journal / Page UUID",input(preset?.journalUuid??""));
     journal.placeholder="Optional; copied only when this preset is applied";
     general.appendChild(el("small","Journal links follow Foundry's native permissions. Leave empty if each Map Marker should link to a different entry."));
@@ -313,7 +313,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
         const next={id:preset?.id??("checkpoint-custom-"+foundry.utils.randomID()),
           name:name.value.trim(),category:category.value,appearance:style,
           elevationMeters:elevationControl.getMeters(),
-          discoveryStatus:discovery.value,discoveryMethod:discoveryMethod.value,
+          discoveryStatus:discovery.value,discoveryMethod:discoveryMethod.getValue(),
           revealRadiusCells:preset?.revealRadiusCells??0,journalUuid:journal.value.trim()||null,
           playerVisible:playerVisible.checked,
           terrain:{presetId:terrainId.value||null,radiusCells:regionRadius.getValue()},
@@ -339,7 +339,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     save.addEventListener("click",()=>void saveValue());
     footer.append(save);root.append(body,footer);showTab();
     this._saveDraft=saveValue;
-    this._isDirty=trackSettingsChanges(root,()=>({iconId,transportation:transportEditor.getOffers()}));
+    this._isDirty=trackSettingsChanges(root,()=>({iconId,discoveryMethod:discoveryMethod.getValue(),transportation:transportEditor.getOffers()}));
     return root;
   }
   _replaceHTML(result,content){content.replaceChildren(result);}

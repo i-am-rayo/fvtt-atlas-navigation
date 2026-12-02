@@ -1,0 +1,29 @@
+/* Atlas Cartography shared window and control tokens. Explicitly scoped to Atlas-owned UI. */
+.atlas-cartography, .atlas-map-marker-editor, .atlas-checkpoint-settings-root, .atlas-marker-preset-editor {
+  --atlas-marker-bg:#101c2c; --atlas-marker-panel:#182638;
+  --atlas-marker-field:#243449; --atlas-marker-edge:#495b70;
+  --atlas-marker-text:#f2e9d8; --atlas-marker-muted:#a8b8cb;
+  --atlas-marker-gold:#d7b77c; --atlas-marker-active:#40382e;
+  --atlas-marker-save:#c9aa72; --atlas-marker-ink:#172332;
+  --atlas-marker-danger:#e2a09b;
+  color:var(--atlas-marker-text);color-scheme:dark;
+}
+:is(.atlas-cartography,.atlas-map-marker-editor) > .window-content,:is(.atlas-cartography,.atlas-map-marker-editor) > .window-header {background:var(--atlas-marker-bg);color:var(--atlas-marker-text);}
+:is(.atlas-cartography,.atlas-map-marker-editor) > .window-header {background:var(--atlas-marker-panel);}
+.atlas-checkpoint-settings-root,.atlas-marker-preset-editor {background:var(--atlas-marker-bg);color:var(--atlas-marker-text);}
+
+.application.atlas-cartography {background:var(--atlas-marker-bg);border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
+.application.atlas-cartography > .window-header {border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
+.application.atlas-cartography > .window-content {color:var(--atlas-marker-text);}
+.application.atlas-cartography .window-content :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
+  background:var(--atlas-marker-field);color:var(--atlas-marker-text);border-color:var(--atlas-marker-edge);border-radius:5px;
+}
+.application.atlas-cartography .window-content button {background:var(--atlas-marker-panel);}
+.application.atlas-cartography .window-content :is(legend,h2,h3) {color:var(--atlas-marker-gold);}
+.application.atlas-cartography .window-content :is(small,.hint,.notes) {color:var(--atlas-marker-muted);}
+.application.atlas-cartography .window-content :is(input[type=range],input[type=checkbox],input[type=radio]) {accent-color:var(--atlas-marker-gold);}
+.application.atlas-cartography .window-content :is(button,input,select,textarea,summary):focus-visible {outline:2px solid var(--atlas-marker-gold);outline-offset:2px;}
+.application.atlas-cartography.dialog .dialog-form {gap:12px;}
+.application.atlas-cartography.dialog .form-footer {display:flex;flex-wrap:wrap;gap:8px;}
+.application.atlas-cartography.dialog .form-footer button {flex:1 1 auto;width:auto;min-width:0;min-height:32px;height:auto;white-space:normal;padding:6px 10px;}
+.application.atlas-cartography.dialog .form-footer button[data-action=save] {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}

@@ -1,4 +1,4 @@
-import { CHECKPOINT_REGION_RADIUS } from "./checkpoint-field-definitions.js";
+import { CHECKPOINT_REGION_RADIUS,CHECKPOINT_DISCOVERY_METHODS } from "./checkpoint-field-definitions.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { createSettingsInput } from "./settings-input.js";
 import { createSettingsNumberRange } from "./settings-number-range.js";
@@ -11,6 +11,16 @@ export function createCheckpointChoice(choices, selected, {label}={}) {
 export function createCheckpointNumber(value,{min,max,step="any",label,empty=false}={}) {
   return createSettingsInput("number",empty&&value==null?"":value,
     {min,max,step,ariaLabel:label});
+}
+
+/** Only Automatic and Manual are authorable. Preserve legacy Lore on unrelated saves. */
+export function createCheckpointDiscoveryMethod(value="automatic"){
+  let legacy=value==="lore";
+  const element=createCheckpointChoice(CHECKPOINT_DISCOVERY_METHODS,legacy?"gm":value,
+    {label:"Map Marker discovery method"});
+  element.addEventListener("change",()=>{legacy=false;});
+  return {element,getValue:()=>legacy&&element.value==="gm"?"lore":element.value,
+    setValue(next){legacy=next==="lore";element.value=legacy?"gm":next;}};
 }
 
 /** Shared range/number pairing; invalid drafts cannot fall back to an old

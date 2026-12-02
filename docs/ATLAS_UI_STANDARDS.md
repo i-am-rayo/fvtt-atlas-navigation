@@ -22,7 +22,7 @@ Use consistent bundled monochrome icons (existing Font Awesome Free assets where
 | Unlink | Broken chain | Contextual action; never relabel Delete as Unlink |
 | Add / New / Create | Plus | Beside its named section or an explicitly named creation menu |
 
-Footer layout: [Locate] [Visibility] [Settings] [Edit] [contextual actions] [separated Delete] … [Cancel/Back] [Save item]. Native Foundry dialogs are unchanged.
+Footer layout: [Locate] [Visibility] [Settings] [Edit] [contextual actions] [separated Delete] … [Cancel/Back] [Save item]. Atlas-owned native DialogV2 dialogs share the Atlas Cartography surface via explicit `classes: ["atlas-cartography"]`; native Foundry and third-party windows remain unchanged.
 Use only applicable actions; do not add no-op buttons to fill slots. DOM and keyboard order must match visual order. For item rows, put the applicable action group at the far right of that row; preserve ordering within the group. Destructive actions retain a distinct gap/separator and danger styling.
 
 Additional common mappings: Duplicate = copy; Refresh = circular arrow; Import = inward arrow; Export = outward arrow; Reset to defaults = undo; Close = X. These actions require distinct accessible labels and tooltips. Reset and Refresh must not be interchangeable. A regeneration action may use circular arrows but must say “Regenerate …” and keep its existing preview/confirmation.
@@ -157,3 +157,7 @@ Navigation's Traveling party UI includes PC and NPC checkboxes, counts **PCs | N
 
 ### RC 3.25 — Map Marker compact editor follow-up
 PO requested the in-chat navy/brass Option A appearance. The placed marker editor uses scoped design tokens, four tabs, persistent identity and Locate at the top, a named overflow for preset/delete actions, staged visibility/Move and Cancel/Save in the footer. This supersedes the earlier placed-marker-only footer arrangement; other editors keep their existing contract. The banner display is a segmented control backed by the existing draft select; shared label styles remain editable for linked Territories even if the marker banner is off. Native controls and permissions remain unchanged. Transport offer disclosure is presentation-only, collapsed initially, with existing Edit/Remove actions outside the disclosure.
+
+## Atlas Cartography shared theme (RC 3.27)
+
+Use the shared palette and common window/control rules in `styles/atlas-cartography.css` for Atlas-owned ApplicationV2 and DialogV2 windows. Opt in at the call site with the public `classes` option; never patch Foundry prototypes or style unrelated windows by their title. Specialized layouts remain in their own stylesheets. Text-bearing buttons must not use the fixed-size icon-only control classes. Native auto popovers provide light dismissal and Escape. Geographic Territory association, selected banner Territory label, and Atlas-generated travel terrain are independent and must be presented separately.

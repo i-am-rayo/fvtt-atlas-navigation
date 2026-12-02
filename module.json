@@ -3,7 +3,7 @@
   "type": "module",
   "title": "FVTT Atlas Navigation",
   "description": "Foundry v14 Scene Atlas with roads, checkpoints, terrain Regions and Atlas terrain-aware Navigation.",
-  "version": "0.3.13-rc.3.26",
+  "version": "0.3.13-rc.3.27",
   "authors": [
     {
       "name": "i-am-rayo",
@@ -27,6 +27,7 @@
     "styles/atlas-manual-fog.css",
     "styles/road-settings-dialog.css",
     "styles/atlas-transport-currency.css",
+    "styles/atlas-cartography.css",
     "styles/atlas-marker-editor.css"
   ],
   "languages": [
