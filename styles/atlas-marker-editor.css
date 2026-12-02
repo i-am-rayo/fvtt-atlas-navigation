@@ -134,6 +134,7 @@
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory {display:block;min-width:0;}
 .atlas-checkpoint-banner-territory > summary {cursor:pointer;padding:6px 10px;border:1px solid var(--atlas-marker-edge);border-radius:5px;background:var(--atlas-marker-panel);overflow-wrap:anywhere;}
 .atlas-checkpoint-banner-territory > summary[aria-disabled=true] {opacity:.55;cursor:not-allowed;}
+.atlas-checkpoint-banner-territory:not([open]) > select {display:none;}
 .atlas-checkpoint-banner-territory[open] > select {margin-top:6px;width:100%;}
 .atlas-marker-geographic-status {display:grid;gap:5px;padding:12px;background:var(--atlas-marker-field);border:1px solid var(--atlas-marker-edge);border-radius:6px;}
 .atlas-marker-geographic-status[data-linked=true] {border-inline-start:4px solid var(--atlas-marker-gold);}
