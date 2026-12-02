@@ -1,3 +1,4 @@
+import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
 import {listSceneGeography} from "./territory-geography-storage.js";
@@ -132,7 +133,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const copy=el("div",undefined,"atlas-navigation-identity-text");
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
     copy.append(heading,el("small",GEOGRAPHY_KINDS[geo?.geography?.kind]??"Unclassified"),
-      el("small",summary?.linked?"Atlas linked":"Native only"));
+      el("small",summary?.linked?"Atlas linked":"Native only"),
+      el("small",formatTerritoryArea(measureTerritoryArea(native,this.scene))));
     header.append(tile,copy);root.appendChild(header);
     const tabBar=el("nav",undefined,"atlas-territory-settings-tabs");
     tabBar.setAttribute("role","tablist");

@@ -1,3 +1,5 @@
+import {readNativeTerritoryTriangles} from "./territory-native-area.js";
+export {readNativeTerritoryTriangles} from "./territory-native-area.js";
 /**
  * Disposable GM/player Territory outlines and optional public labels.
  * Native RegionDocument polygons are the geometry source of truth. This preview
@@ -67,25 +69,6 @@ export function readNativeTerritoryPaths(region, {vertexBudget = MAX_VERTICES} =
   return result.length ? result : null;
 }
 
-/** Uses native clipped triangulation, so grid islands and holes stay exact. */
-export function readNativeTerritoryTriangles(region,{maxTriangles=MAX_FILL_TRIANGLES}={}) {
-  let data;
-  try { data=region?.triangulation; } catch { return null; }
-  const indices=data?.indices,vertices=data?.vertices;
-  if (!indices || !vertices || !Number.isSafeInteger(maxTriangles) || maxTriangles<1 ||
-      indices.length<3 || indices.length%3 || indices.length/3>maxTriangles ||
-      vertices.length<6 || vertices.length%2 ||
-      !Array.from(vertices).every(Number.isFinite) ||
-      !Array.from(indices).every(i=>Number.isSafeInteger(i)&&i>=0&&i*2+1<vertices.length))
-    return null;
-  const result=[];
-  for(let j=0;j<indices.length;j+=3){
-    const triangle=[];
-    for(let k=j;k<j+3;k++)triangle.push(vertices[indices[k]*2],vertices[indices[k]*2+1]);
-    result.push(triangle);
-  }
-  return result;
-}
 
 function fillTriangle(graphics,points,color,alpha) {
   if (typeof graphics.poly==="function" && typeof graphics.fill==="function")
