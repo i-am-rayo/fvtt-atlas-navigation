@@ -1,6 +1,6 @@
 # Road Settings implementation plan — approved Option A (#550)
 
-Product Owner approved Option A and native implementation on 2026-12-02. Working branch, not an installable test candidate. No merge or release without approval.
+Product Owner approved Option A and native implementation on 2026-12-02. Draft RC 3.28 verification branch; not approved for installation until checks pass. No merge or release without approval.
 
 **Baseline:** RC 3.27, commit cd8ab5939373ea24c89a48a64475b482524fe2ad, draft PR #549. Isolated branch because main lacks accepted Cartography changes.
 
@@ -14,4 +14,4 @@ Product Owner approved Option A and native implementation on 2026-12-02. Working
 5. Browser regression, npm run check, npm run architecture:check, git diff --check, CI and manifest/archive verification, then aligned version and PO checklist.
 
 ## Constraints
-Local GitHub DNS blocked; no full checkout or Node/browser verification yet. No version bump or installation link until remaining work and checks pass. First-slice tests authored; isolated appearance-model checks only. Figma/MagicPath not runtime dependencies.
+Local GitHub DNS blocked; no full checkout or Node/browser verification yet. RC 3.28 version and branch URLs staged for CI; no installation recommendation until checks pass. Initial isolated appearance-model regression passed. Full Node/browser/architecture and live Foundry verification remain required. The branch is intentionally stacked on the unmerged accepted Map Marker PR to preserve that candidate; no merge or release authorized. Figma/MagicPath not runtime dependencies.

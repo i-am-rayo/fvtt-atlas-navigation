@@ -267,7 +267,7 @@
   background:var(--atlas-marker-panel);border-color:var(--atlas-marker-edge);
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
-  background:#28463d;
+  background:var(--atlas-map-sample-bg);
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .form-footer button.atlas-editor-primary {
   background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
@@ -277,7 +277,7 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;
 }
-.atlas-road-identity-icon {display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:8px;background:#243d3d;color:var(--atlas-marker-gold);font-size:1.35rem;}
+.atlas-road-identity-icon {display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:8px;background:var(--atlas-identity-bg);color:var(--atlas-marker-gold);font-size:1.35rem;}
 .atlas-road-identity-text {flex:1 1 10rem;min-width:0;overflow-wrap:anywhere;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-text-action {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 1 auto;
@@ -304,8 +304,8 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-content [hidden] {display:none!important;}
 
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
-  background-color:#28463d;
-  background-image:repeating-linear-gradient(60deg,transparent 0 34px,#77948628 35px 36px),
-    repeating-linear-gradient(-60deg,transparent 0 34px,#77948628 35px 36px);
+  background-color:var(--atlas-map-sample-bg);
+  background-image:repeating-linear-gradient(60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px),
+    repeating-linear-gradient(-60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px);
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview:focus-within .atlas-road-preview-name {opacity:1;}

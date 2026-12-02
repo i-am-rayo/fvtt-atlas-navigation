@@ -20,7 +20,7 @@ Use `styles/atlas-cartography.css` and the existing custom properties below. The
 | `--atlas-marker-ink` | `#172332` | Text/icon on brass primary |
 | `--atlas-marker-danger` | `#e2a09b` | Destructive text/icon |
 
-Map sample surfaces: muted forest teal `#28463d`; accepted marker identity tile `#243d3d`; sample road accent `#bd9f56` (illustrative map artwork only, never a default stored road color). User-configurable map line, marker, label and outline colors are separate from window theme tokens. Preserve configured values, native theme compatibility and high contrast. No new runtime framework or web font dependency.
+Map sample surfaces: `--atlas-map-sample-bg: #28463d`; identity tile `--atlas-identity-bg: #243d3d`; sample road accent `--atlas-map-sample-road: #bd9f56`; translucent grid `--atlas-map-sample-grid: #77948628` (illustrative map artwork only, never a default stored road color). User-configurable map line, marker, label and outline colors are separate from window theme tokens. Preserve configured values, native theme compatibility and high contrast. No new runtime framework or web font dependency.
 
 ## Editor shell and information architecture
 

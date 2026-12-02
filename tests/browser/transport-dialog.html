@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-cartography.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"></head>
+<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-cartography.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"><link rel="stylesheet" href="../../styles/road-settings-dialog.css"></head>
 <body><output id="result">PENDING</output>
 <script>
 window.addEventListener("error",event=>{
@@ -306,6 +306,25 @@ const click=async(root,label)=>{
   tab("Details").click();
   equal(draftName.value,"Uncommitted Eyrie","Tab switching preserves actual draft");
   equal(writes.length,3,"Visual editor controls do not write World settings");
+  const {roadAppearanceForm,roadAppearanceFromForm}=await import("../../scripts/road-appearance-settings.js");
+  const {DEFAULT_ROAD_APPEARANCE}=await import("../../scripts/road-appearance.js");
+  const {settingsFormValues}=await import("../../scripts/settings-input.js");
+  const roadShell=document.createElement("div");roadShell.className="application atlas-cartography";
+  roadShell.dataset.atlasRoadLive="road-browser";roadShell.style.width="560px";
+  const roadContent=document.createElement("section");roadContent.className="window-content";
+  const roadForm=roadAppearanceForm({...DEFAULT_ROAD_APPEARANCE,labelVisibility:"always",textBorderColor:"#112233"},{previewFirst:true,roadName:"Millstone-Eyrie Road"});
+  roadContent.append(roadForm);roadShell.append(roadContent);document.body.append(roadShell);
+  equal([...roadForm.children].map(group=>group.querySelector("legend").textContent),["Map preview","Road line","Road name styling"],"Road preview is first");
+  change(name(roadForm,"atlasRoadTextColor"),"#abcdef");
+  change(name(roadForm,"atlasRoadTextBorderColor"),"#445566");
+  const roadLabel=roadForm.querySelector("svg text");
+  equal(getComputedStyle(roadLabel).fill,"rgb(171, 205, 239)","Road preview reflects text fill");
+  equal(getComputedStyle(roadLabel).stroke,"rgb(68, 85, 102)","Road preview reflects independent outline");
+  const roadDraft=roadAppearanceFromForm(settingsFormValues(roadForm.querySelectorAll("[name]")));
+  equal(roadDraft.textBorderColor,"#445566","Text outline survives form collection");
+  equal(roadDraft.borderColor,DEFAULT_ROAD_APPEARANCE.borderColor,"Line border remains unchanged");
+  roadShell.remove();
+  equal(writes.length,3,"Road appearance preview never commits World settings");
   result.textContent="PASS: Atlas transport dialog browser regression";
 }catch(error){result.textContent="FAIL: "+error.stack;console.error(error);}
 </script></body></html>

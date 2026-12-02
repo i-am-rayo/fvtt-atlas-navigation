@@ -6,6 +6,8 @@
   --atlas-marker-gold:#d7b77c; --atlas-marker-active:#40382e;
   --atlas-marker-save:#c9aa72; --atlas-marker-ink:#172332;
   --atlas-marker-danger:#e2a09b;
+  --atlas-identity-bg:#243d3d; --atlas-map-sample-bg:#28463d;
+  --atlas-map-sample-road:#bd9f56; --atlas-map-sample-grid:#77948628;
   color:var(--atlas-marker-text);color-scheme:dark;
 }
 :is(.atlas-cartography,.atlas-map-marker-editor) > .window-content,:is(.atlas-cartography,.atlas-map-marker-editor) > .window-header {background:var(--atlas-marker-bg);color:var(--atlas-marker-text);}

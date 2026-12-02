@@ -47,7 +47,7 @@ import {readTerritoryCheckpointLink,territoryCheckpointLinks,
   saveTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
 import {checkpointTerritoryChoices,territoryCheckpointChoices,territoryLinkOptionGroups}
   from "./territory-checkpoint-presentation.js";
-import {checkpointCategory} from "./checkpoint-types.js";
+import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
 import { buildTerritoryGeographyForm,geographyFromForm }
   from "./territory-geography-form.js";
 import {planNativeRegionSmoothing,saveNativeRegionSmoothing}
@@ -94,6 +94,7 @@ import { createRoadTravelPresetRow } from "./road-settings-preset-view.js";
 import {createRoadMeasuredDistanceRow} from "./road-settings-distance-view.js";
 import { arrangeRoadDialogFooter } from "./road-settings-dialog-footer.js";
 import { openRoadSettingsWindow } from "./road-settings-window.js";
+import { serializeRoadSettingsSave } from "./road-settings-save-queue.js";
 import { TerritoryLocateHighlight } from "./territory-locate-highlight.js";
 import { roadCheckpointsAlphabetical } from "./road-settings-linked-items.js";
 import { approveSettingsClose,confirmUnsavedSettings,trackSettingsChanges,
@@ -814,6 +815,8 @@ function actions() {
       // Rebuild only the two lists. Tabs, unsaved form fields and scroll
       // positions remain untouched during live Scene/Region updates.
       const populateRelatedLists = (checkpointTarget, regionTarget) => {
+        const active=document.activeElement;
+        const focusKey=checkpointTarget.contains(active)||regionTarget.contains(active)?active?.dataset?.atlasRelatedFocus:null;
         const currentAtlas=readAtlas(scene);
         const checkpoints=roadCheckpointsAlphabetical(currentAtlas.checkpoints,road.id);
         checkpointTitle.textContent="Map Markers ("+checkpoints.length+")";
@@ -837,7 +840,13 @@ function actions() {
           btn.dataset.atlasCheckpointEdit=checkpoint.id;
           const remove=createSettingsIconButton({icon:"trash",label:"Delete Map Marker "+checkpoint.name,danger:true});
           remove.dataset.atlasCheckpointDelete=checkpoint.id;
-          controls.append(locate,btn,remove);row.append(name,controls);checkpointTarget.appendChild(row);
+          const identity=document.createElement("div");identity.className="atlas-road-linked-identity";
+          const type=document.createElement("small");
+          type.textContent=CHECKPOINT_TYPES.find(([id])=>id===checkpointCategory(scene,checkpoint.id))?.[1]??"General / Unspecified";
+          identity.append(name,type);
+          for(const [kind,button] of [["locate",locate],["edit",btn],["delete",remove]])
+            button.dataset.atlasRelatedFocus="marker:"+checkpoint.id+":"+kind;
+          controls.append(locate,btn,remove);row.append(identity,controls);checkpointTarget.appendChild(row);
         }
         const regions=new Map();
         const managedOrder=listSceneOrderedGeneratedRegions(scene).filter(entry=>entry.metadata?.roadId===road.id);
@@ -867,6 +876,7 @@ function actions() {
           locate.dataset.atlasRegionLocate=id;
           const btn=createSettingsIconButton({icon:"gear",label:"Region settings"});
           btn.dataset.atlasRegionEdit=id;
+          locate.dataset.atlasRelatedFocus="region:"+id+":locate";btn.dataset.atlasRelatedFocus="region:"+id+":edit";
           const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
           const buttons=document.createElement("div");
           buttons.className="atlas-road-linked-actions";
@@ -874,6 +884,7 @@ function actions() {
           if(managed?.metadata?.roadId===road.id){
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
+            regenerate.dataset.atlasRelatedFocus="region:"+id+":regenerate";
             regenerate.disabled=!!managed.modified;
             regenerate.title=managed.modified?
               "Native Region geometry was edited; regeneration is blocked.":
@@ -881,6 +892,7 @@ function actions() {
             buttons.appendChild(regenerate);
             const remove=createSettingsIconButton({icon:"trash",label:"Delete Region",danger:true});
             remove.dataset.atlasRegionDelete=id;
+            remove.dataset.atlasRelatedFocus="region:"+id+":delete";
             remove.title="Delete this native Region after confirmation";
             buttons.appendChild(remove);
             const handle=document.createElement("span");
@@ -894,15 +906,17 @@ function actions() {
               const target=managedOrder[index+offset];
               const move=createSettingsIconButton({icon,label:description+" "+regionName+" in routing priority"});
               move.disabled=!target;
+              move.dataset.atlasRelatedFocus="region:"+id+":"+offset;
               move.addEventListener("click",()=>{
-                if(!target||move.disabled)return;
+                if(!target||move.disabled||roadDialog?.savePending||roadSaveBlocked||regionReorderPending)return;
+                regionReorderPending=true;
                 move.disabled=true;
                 void moveSceneGeneratedRegion(scene,id,target.id)
                   .then(()=>populateRelatedLists(checkpointTarget,regionTarget))
                   .catch(error=>ui.notifications.error(error.message))
-                  .finally(()=>{move.disabled=false;});
+                  .finally(()=>{move.disabled=false;regionReorderPending=false;});
               });
-              buttons.prepend(move);
+              buttons.insertBefore(move,locate);
             }
             row.append(handle,label,buttons);
           }else{
@@ -916,6 +930,12 @@ function actions() {
             details.append(label,note);row.append(details,buttons);
           }
           regionTarget.appendChild(row);
+        }
+        if(focusKey){
+          const candidates=[...checkpointTarget.querySelectorAll("[data-atlas-related-focus]"),...regionTarget.querySelectorAll("[data-atlas-related-focus]")];
+          const exact=candidates.find(button=>button.dataset.atlasRelatedFocus===focusKey&&!button.disabled);
+          const record=focusKey.slice(0,focusKey.lastIndexOf(":")+1);
+          (exact??candidates.find(button=>button.dataset.atlasRelatedFocus.startsWith(record)&&!button.disabled)??(focusKey.startsWith("marker:")?addCheckpoint:addRegion)).focus();
         }
       };
       populateRelatedLists(checkpointList,regionList);
@@ -1025,6 +1045,9 @@ function actions() {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
           if(roadDialog?.savePending||roadActionPending)return;
+          if(roadSaveBlocked&&tool!=="locate"&&!action.dataset.atlasCheckpointLocate&&!action.dataset.atlasRegionLocate){
+            ui.notifications.warn("Inspect the unverified Road save before changing related records.");return;
+          }
           if(menu.matches(":popover-open"))menu.hidePopover();
           roadActionPending=true;
           const api=actions();
@@ -1107,6 +1130,7 @@ function actions() {
       document.addEventListener("dragover", onJournalDragOver, true);
       document.addEventListener("drop", onJournalDrop, true);
       let movingRegionId=null;
+      let regionReorderPending=false;
       const sortableRegion=event=>{
         const row=event.target?.closest?.("[data-atlas-region-sortable]");
         return row?.closest?.('[data-atlas-road-live="'+roadDialogToken+'"]') ? row : null;
@@ -1125,17 +1149,19 @@ function actions() {
       };
       const onRegionDrop=event=>{
         const row=sortableRegion(event);
-        if(!row || !movingRegionId)return;
+        if(!row || !movingRegionId||regionReorderPending||roadDialog?.savePending||roadSaveBlocked)return;
         event.preventDefault();event.stopImmediatePropagation();
         const source=movingRegionId;movingRegionId=null;
+        regionReorderPending=true;
         void moveSceneGeneratedRegion(scene,source,row.dataset.atlasRegionSortable)
           .then(()=>populateRelatedLists(checkpointList,regionList))
-          .catch(error=>ui.notifications.error(error.message));
+          .catch(error=>ui.notifications.error(error.message))
+          .finally(()=>{regionReorderPending=false;});
       };
       document.addEventListener("dragstart",onRegionDragStart,true);
       document.addEventListener("dragover",onRegionDragOver,true);
       document.addEventListener("drop",onRegionDrop,true);
-      const persistRoadSettings=async result=>{
+      const persistRoadSettings=result=>serializeRoadSettingsSave(scene,async()=>{
       if(roadSaveBlocked)throw Error("A prior save could not be fully verified. Preserve the draft and inspect the Road and Journal link before reopening.");
       ensureIdle(scene);
       if (!Object.hasOwn(result,"atlasJournalUuid"))
@@ -1153,6 +1179,8 @@ function actions() {
         throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
       if(nextJournal!==beforeJournal&&nextJournal&&!await canOpenAtlasJournal(nextJournal))
         throw Error("Choose an accessible Journal Entry or Journal Page before saving.");
+      const nextName=String(result.atlasRoadName??"").trim();
+      if(!nextName||nextName.length>120)throw Error("Enter a valid Road name (1–120 characters).");
       const selected = roadAppearanceFromForm(result);
       const inherits = actual.appearance == null &&
         Object.keys({...baseline,...selected}).every(key => selected[key] === baseline[key]);
@@ -1172,7 +1200,7 @@ function actions() {
       let saved;
       try{
         saved=await saveRoadSettings(scene, {
-        roadId: road.id, name: String(result.atlasRoadName ?? ""),
+        roadId: road.id, name: nextName,
         playerVisible: result.atlasRoadVisible === true ||
           result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
         appearance: inherits ? null : selected, presetId:selectedPresetId,
@@ -1211,7 +1239,7 @@ function actions() {
       refresh();
       ui.notifications.info("Atlas road settings saved.");
       return true;
-      };
+      });
       let result;
       try {
         result = await openRoadSettingsWindow({

@@ -5,7 +5,7 @@ import { RoadCanvasController } from "../scripts/road-canvas.js";
 import {TerritoryViewOverlay} from "../scripts/territory-view-overlay.js";
 import {getGmAtlasCanvasLayers} from "../scripts/atlas-gm-canvas-stack.js";
 import { readAtlas } from "../scripts/atlas-storage.js";
-import { createEmptyAtlas, upgradeAtlasRoadAppearance } from "../scripts/atlas-model.js";
+import { createEmptyAtlas, upgradeAtlasRoadAppearance, upgradeAtlasRoadTextAppearance } from "../scripts/atlas-model.js";
 import { addRoad } from "../scripts/road-model.js";
 import { addRoadCheckpoint, addIndependentCheckpoint, editCheckpointAppearance } from "../scripts/checkpoint-model.js";
 import { DEFAULT_CHECKPOINT_APPEARANCE } from "../scripts/checkpoint-appearance.js";
@@ -14,7 +14,7 @@ import { setRoadPlayerVisibility, setCheckpointPlayerVisibility }
   from "../scripts/player-visibility.js";
 import { defaultPartyExploration, setCheckpointKnowledge }
   from "../scripts/party-exploration-model.js";
-import { DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_CURVE_SETTING,
+import { DEFAULT_ROAD_APPEARANCE, DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_CURVE_SETTING,
   ROAD_APPEARANCE_SETTING } from "../scripts/road-appearance.js";
 
 function setup() {
@@ -2143,11 +2143,11 @@ test("GM opt-in Road hover adds native Territory below Road name, never on playe
     globalThis.game={user:{isGM:true}};
     globalThis.PIXI={Graphics:m.Graphics,Text};
     let index=0;
-    const atlas=upgradeAtlasRoadAppearance(addRoad(createEmptyAtlas(),{
+    const atlas=upgradeAtlasRoadTextAppearance(addRoad(createEmptyAtlas(),{
       points:[{x:0,y:0},{x:100,y:0}],name:"Northern Road",
       idFactory:()=>"road"+ ++index}));
-    atlas.roads[0].appearance={color:"#c28436",width:4,opacity:1,
-      pattern:"solid",labelVisibility:"hover"};
+    atlas.roads[0].appearance={...DEFAULT_ROAD_APPEARANCE,color:"#c28436",width:4,opacity:1,
+      pattern:"solid",labelVisibility:"hover",textBorderColor:"#445566"};
     await m.scene.setFlag("fvtt-atlas-navigation","atlas",atlas);
     const regions=[
       {id:"continent",name:"Valecor",kind:"continent",parent:null,
@@ -2167,8 +2167,10 @@ test("GM opt-in Road hover adds native Territory below Road name, never on playe
     m.listeners.get("pointermove")(pointEvent(25,15));
     assert.equal(m.controller.labels.find(item=>item.text==="Northern Road")?.style.fill,
       0xffffff);
+    assert.equal(m.controller.labels.find(item=>item.text==="Northern Road")?.style.stroke,0x445566);
     const subtitle=m.controller.labels.find(item=>item.text==="Dirwest, Valecor");
     assert.ok(subtitle,"Territory at the actual Road anchor appears below title");
+    assert.equal(subtitle.style.stroke,0x445566);
     assert.ok(subtitle.y>m.controller.labels.find(item=>item.text==="Northern Road").y);
     assert.equal(m.controller.setRoadTerritoryHoverEnabled(false),true);
     assert.equal(m.controller.labels.some(item=>item.text==="Dirwest, Valecor"),false);
