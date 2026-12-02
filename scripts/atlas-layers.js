@@ -22,19 +22,20 @@ const element=(tag,label,className)=>{
 
 export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS={
-    classes:["atlas-cartography"],
+    classes:["atlas-cartography","atlas-layers-window"],
     id:"fvtt-atlas-layer-palette",
     window:{title:"Atlas Layers",resizable:true,minimizable:true},
-    position:{width:430,height:620,left:110,top:105}
+    position:{width:460,height:640,left:110,top:105}
   };
 
   constructor(controller){
-    super();this.controller=controller;this.updates=Promise.resolve();
+    super();this.controller=controller;this.updates=Promise.resolve();this.appearanceOpen=false;
   }
 
   async _renderHTML(){
     if(!globalThis.game?.user)throw Error("Sign in to view Atlas Layers.");
     const gm=game.user.isGM===true;
+    const previewActive=gm&&this.controller.playerPreview===true;
     let current,invalid=null;
     try{current=this.controller.read();}
     catch(error){invalid=error;current={...DEFAULT_ATLAS_LAYERS};}
@@ -55,10 +56,21 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
       "saved for this client; no native Region or Road data is changed."+
       (gm?"":" Only Territories explicitly shared by the GM can be displayed."),
       "atlas-layers-note"));
+    const body=element("div",undefined,"atlas-layers-body");
+    root.appendChild(body);
+    const identity=element("header",undefined,"atlas-layers-identity");
+    const tile=element("span",undefined,"atlas-navigation-identity-tile");
+    const icon=element("i");icon.className="fa-solid fa-layer-group";icon.setAttribute("aria-hidden","true");tile.appendChild(icon);
+    const heading=element("div",undefined,"atlas-navigation-identity-text");
+    heading.append(element("strong","Map appearance"),element("small",gm?"GM display preferences":"Your personal map view"));
+    identity.append(tile,heading);body.appendChild(identity);
     const change=patch=>{
       // Sequence preference writes so rapid toggles never overwrite each other
       // with stale settings snapshots or silently drop a selected choice.
-      this.updates=this.updates.then(()=>this.controller.update(patch)).catch(async error=>{
+      this.updates=this.updates.then(()=>{
+        if(!game.user||game.user.isGM!==gm||gm&&this.controller.playerPreview)return;
+        return this.controller.update(patch);
+      }).catch(async error=>{
         globalThis.ui?.notifications?.error?.(error.message??String(error));
         await this.render(true);
       });
@@ -68,7 +80,7 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
       const fieldset=element("fieldset");
       fieldset.appendChild(element("legend",title));
       fieldset.appendChild(element("p",description,"atlas-layers-help"));
-      root.appendChild(fieldset);
+      body.appendChild(fieldset);
       return fieldset;
     };
     if(gm){
@@ -96,6 +108,7 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
     }
     if(gm){
       const roads=group("Roads","Choose how Atlas displays the Road network.");
+      const roadGrid=element("div",undefined,"atlas-layers-road-grid");roads.appendChild(roadGrid);
       const descriptions={
         roads:"Authored Road appearance and name labels.",
         terrain:"Road lines colored by sampled terrain surfaces.",
@@ -105,7 +118,7 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
         const label=element("label",undefined,"atlas-layers-choice");
         const input=element("input");
         input.type="radio";input.name="atlas-road-layer-mode";input.value=mode;
-        input.checked=current.roadMode===mode;
+        input.checked=current.roadMode===mode;input.disabled=previewActive;
         input.addEventListener("change",()=>{if(input.checked)void change({roadMode:mode});});
         const copy=element("span",undefined,"atlas-layers-choice-copy");
         copy.append(element("strong",title),
@@ -113,51 +126,76 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
         const sample=element("span",undefined,"atlas-layers-sample");
         sample.dataset.mode=mode;
         sample.setAttribute("aria-hidden","true");
-        label.append(input,copy,sample);roads.appendChild(label);
+        label.append(input,sample,copy);roadGrid.appendChild(label);
       }
       const territory=element("label",undefined,"atlas-layers-choice");
       const toggle=element("input");
-      toggle.type="checkbox";toggle.checked=current.roadTerritoryHover;
+      toggle.type="checkbox";toggle.checked=current.roadTerritoryHover;toggle.disabled=previewActive;
       toggle.setAttribute("aria-label","Show Territory under hovered Road name (GM only)");
       toggle.addEventListener("change",()=>void change({roadTerritoryHover:toggle.checked}));
       territory.append(toggle,element("span",
         "Show Territory under hovered Road name (GM only)"));
-      roads.appendChild(territory);
-    }else{
-      group("Roads","The GM controls which Roads and Map Markers are revealed. " +
-        "Their display remains unchanged by Territory settings.");
-    }
-    const regions=group("Regions",gm?
+      this.roadHoverControl=territory;
+    }else{this.roadHoverControl=null;}
+    const regions=group(gm?"Territories":"Shared territories",gm?
       "GM outlines and optional translucent fills. Native Region Shapes and Behaviors stay authoritative.":
       "Choose how to display explored portions of GM-shared boundaries. Names appear only when " +
       "the GM also publishes a public Territory name. Native Regions are unchanged.");
+    const regionGrid=element("div",undefined,"atlas-layers-region-grid");regions.appendChild(regionGrid);
+    const dependent=[];
+    const syncVisibility=mode=>{for(const item of dependent)item.disabled=previewActive||mode==="off";};
     for(const [mode,title] of Object.entries(REGION_LAYER_MODES)){
       const label=element("label",undefined,"atlas-layers-choice");
       const input=element("input");
       input.type="radio";input.name="atlas-region-layer-mode";input.value=mode;
-      input.checked=current.regionMode===mode;
-      input.addEventListener("change",()=>{if(input.checked)void change({regionMode:mode});});
-      label.append(input,element("span",title));regions.appendChild(label);
+      input.checked=current.regionMode===mode;input.disabled=previewActive;
+      input.addEventListener("change",()=>{if(input.checked&&!input.disabled){syncVisibility(mode);void change({regionMode:mode});}});
+      label.append(input,element("span",mode==="combined"?"All territories":title));regionGrid.appendChild(label);
     }
     const names=element("label",undefined,"atlas-layers-choice atlas-layers-names");
     const nameToggle=element("input");
     nameToggle.type="checkbox";nameToggle.checked=current.showRegionNames;
     nameToggle.setAttribute("aria-label","Show Region names");
     nameToggle.addEventListener("change",()=>void change({showRegionNames:nameToggle.checked}));
-    names.append(nameToggle,element("span","Show Region names"));regions.appendChild(names);
+    names.append(nameToggle,element("span",gm?"Show territory names":"Show published names"));regions.appendChild(names);
+    dependent.push(nameToggle);
+    const appearance=element("details",undefined,"atlas-layers-appearance");appearance.open=this.appearanceOpen;
+    appearance.appendChild(element("summary","Appearance settings"));
+    appearance.addEventListener("toggle",()=>{this.appearanceOpen=appearance.open;});
+    regions.appendChild(appearance);
     for(const [key,title] of [["continentFillOpacity","Continent fill"],
       ["settlementFillOpacity","Settlement fill"]]){
       const label=element("label",undefined,"atlas-layers-opacity");
       const control=createSettingsNumberRange(Math.round(current[key]*100),
         {min:0,max:50,step:1,label:title+" opacity",width:"4rem",unit:"%"});
       const commit=()=>{
+        if(control.number.disabled)return;
         try{void change({[key]:control.getValue()/100});}
         catch(error){globalThis.ui?.notifications?.warn?.(error.message);}
       };
       control.slider.addEventListener("change",commit);
       control.number.addEventListener("change",commit);
-      label.append(element("span",title),control.element);regions.appendChild(label);
+      label.append(element("span",title),control.element);appearance.appendChild(label);
+      dependent.push(control.slider,control.number);
     }
+    if(this.roadHoverControl)appearance.appendChild(this.roadHoverControl);
+    syncVisibility(current.regionMode);
+    if(previewActive)body.appendChild(element("p","Exit the territory preview to edit your display preferences.","atlas-layers-help"));
+    const footer=element("footer",undefined,"atlas-layers-footer");
+    const reset=element("button","Reset defaults");reset.type="button";reset.disabled=previewActive;
+    reset.addEventListener("click",async()=>{
+      if(reset.disabled||!game.user||game.user.isGM!==gm||this.controller.playerPreview)return;
+      const confirmed=await foundry.applications.api.DialogV2.confirm({
+        classes:["atlas-cartography"],window:{title:"Reset display preferences?"},
+        content:"<p>Restore your personal Atlas Layers defaults? Roads, Regions and shared publication will not change.</p>",
+        rejectClose:false,modal:true,yes:{label:"Reset defaults"},no:{label:"Cancel"}
+      });
+      if(!confirmed||!game.user||game.user.isGM!==gm||this.controller.playerPreview)return;
+      this.updates=this.updates.then(()=>this.controller.reset());
+      try{await this.updates;await this.render(true);}
+      catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));this.updates=Promise.resolve();await this.render(true);}
+    });
+    footer.append(reset,element("small","Auto-save"));root.appendChild(footer);
     return root;
   }
 
