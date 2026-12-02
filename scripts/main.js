@@ -681,7 +681,7 @@ function actions() {
       // Panels remain mounted so tab navigation cannot discard Road drafts.
       const roadTabs=createSettingsCategoryTabs({
         id:"atlas-road-settings-"+roadDialogToken,
-        modes:[["general","General"],["style","Customization"],
+        modes:[["general","Details"],["style","Appearance"],
           ["checkpoints","Map Markers"],["regions","Terrain Regions"]],
         active:"general"
       });
@@ -698,7 +698,7 @@ function actions() {
       }
       const {row:presetRow,hint:presetHint,select:presetSelect}=
         createRoadTravelPresetRow(actual.travelPresetId);
-      const {row:distanceRow,hint:distanceHint,refresh:refreshRoadDistance}=
+      const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
           atlasProvider:()=>readAtlas(scene)});
       const roadTools=document.createElement("div");
@@ -738,9 +738,9 @@ function actions() {
         btn.dataset.atlasRoadTool=kind;
         roadTools.appendChild(btn);
       }
-      panels.general.append(presetRow,presetHint,nameRow,distanceRow,distanceHint,
-        visibilityRow,journalControls);
-      panels.style.appendChild(roadAppearanceForm(baseline));
+      panels.general.append(nameRow,presetRow,presetHint,visibilityRow,journalControls);
+      const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name});
+      panels.style.appendChild(appearanceForm);
       const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
       const checkpointSection=document.createElement("fieldset");
@@ -858,20 +858,33 @@ function actions() {
       const heading=document.createElement("header");
       heading.className="atlas-road-settings-heading";
       const headingTitle=document.createElement("h3");
-      headingTitle.textContent="Road Settings";
+      headingTitle.textContent=actual.name;
       const explanation=document.createElement("p");
-      explanation.textContent="Road fields stay staged until Save. Linked Map Marker and Region actions use their own confirmation workflows.";
+
+      const presetSummary=document.createElement("span");
+      const syncIdentity=()=>{
+        headingTitle.textContent=name.value.trim()||"Unnamed Road";
+        const choice=presetSelect.selectedOptions?.[0];
+        presetSummary.textContent=(choice?.textContent||"None (Land fallback)")+" · ";
+        const label=appearanceForm.querySelector("svg")?.children[2];
+        if(label)label.textContent=headingTitle.textContent;
+      };
+      distanceOutput.setAttribute("aria-label","Saved Road distance");
+      distanceOutput.title=distanceHint.textContent;
+      explanation.append(presetSummary,distanceOutput);
+      name.addEventListener("input",syncIdentity);
+      presetSelect.addEventListener("change",syncIdentity);
+      syncIdentity();
       heading.append(headingTitle,explanation);
-      scrollBody.append(heading,tabs,panels.general,panels.style,panels.checkpoints,panels.regions);
-      scrollBody.dataset.atlasRoadLive=roadDialogToken;
-      content.append(scrollBody,roadTools);
+      scrollBody.append(panels.general,panels.style,panels.checkpoints,panels.regions);
+      content.dataset.atlasRoadLive=roadDialogToken;
+      content.append(heading,tabs,scrollBody,roadTools);
       // DialogV2.input may clone its HTMLElement content when rendered. Its
       // cloned input loses the listener registered by journalLinkFields, unlike
       // the modeless checkpoint editor. Delegate on the live document instead.
       const roadJournalTarget = event => {
         const field = event.target?.closest?.('input[name="atlasJournalUuid"]');
-        return field?.closest?.(".application")
-          ?.querySelector?.('input[name="atlasRoadName"]') ? field : null;
+        return field?.closest?.('[data-atlas-road-live="'+roadDialogToken+'"]') ? field : null;
       };
       const onJournalDragOver = event => {
         if (roadJournalTarget(event)) event.preventDefault();
@@ -939,7 +952,7 @@ function actions() {
       };
       const onTabClick = event => {
         const action=event.target?.closest?.("[data-atlas-road-tool],[data-atlas-checkpoint-locate],[data-atlas-checkpoint-edit],[data-atlas-checkpoint-delete],[data-atlas-region-locate],[data-atlas-region-edit],[data-atlas-region-regenerate],[data-atlas-region-delete]");
-        if (action?.closest?.(".application")?.querySelector?.('input[name="atlasRoadName"]')) {
+        if (action?.closest?.('form[data-atlas-road-form]')?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
           const api=actions();
@@ -1012,7 +1025,7 @@ function actions() {
         const name=event.target?.name;
         if (!["atlasRoadWidth","atlasRoadOpacity"].includes(name)) return;
         const form=event.target.closest?.(".application");
-        if (!form?.querySelector?.('input[name="atlasRoadName"]')) return;
+        if (!form?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) return;
         const output=form.querySelector?.('[data-atlas-range-value="' + name + '"]');
         if (output) output.textContent=name==="atlasRoadWidth" ?
           event.target.value+" px" : Math.round(Number(event.target.value)*100)+"%";

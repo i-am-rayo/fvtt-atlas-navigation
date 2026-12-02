@@ -155,3 +155,14 @@ test("Road Settings presentation uses one native form and a scroll-contained edi
   assert.match(css,/\.atlas-road-settings-scroll\s*\{[^}]*overflow-y:auto/s);
   assert.match(css,/\.form-footer\s*\{[^}]*flex:0 0 auto/s);
 });
+
+
+test("Road identity owns the only displayed saved distance and named tabs",()=>{
+  const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+  const block=source.slice(source.indexOf("async editRoadAppearance("),source.indexOf("async resetRoadAppearance("));
+  assert.match(block,/modes:\[\["general","Details"\],\["style","Appearance"\]/);
+  assert.match(block,/explanation\.append\(presetSummary,distanceOutput\)/);
+  assert.doesNotMatch(block,/panels\.general\.append\([^;]*distanceRow/);
+  assert.match(block,/content\.append\(heading,tabs,scrollBody,roadTools\)/);
+  assert.match(block,/content\.dataset\.atlasRoadLive=roadDialogToken/);
+});

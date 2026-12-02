@@ -1,5 +1,5 @@
 import { MODULE_ID } from "./atlas-storage.js";
-import { DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
+import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
   ROAD_LINE_PATTERNS, ROAD_LABEL_VISIBILITY, ROAD_APPEARANCE_MODES,
   ROAD_CURVE_SETTING, ROAD_CURVE_PRESETS, DEFAULT_ROAD_CURVE_PRESET,
   validateRoadAppearance, validateWorldRoadAppearance }
@@ -16,7 +16,7 @@ const element = (tag, value = "") => {
 };
 
 /** Reused by the world editor and one-road override; plain DOM for DialogV2. */
-export function roadAppearanceForm(appearance) {
+export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name" } = {}) {
   const current=validateRoadAppearance(appearance);
   const root=element("div");
   root.className="atlas-road-customization";
@@ -28,7 +28,8 @@ export function roadAppearanceForm(appearance) {
     root.appendChild(section);
     return section;
   };
-  let section=group("Road settings");
+  const preview=previewFirst?group("Map preview"):null;
+  let section=group(previewFirst?"Road line":"Road settings");
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
     row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:1rem;";
@@ -76,7 +77,10 @@ export function roadAppearanceForm(appearance) {
   input("Text color","atlasRoadTextColor","color",current.textColor,
     {container:namePair});
 
-  section=group("Map preview");
+  input("Text border color","atlasRoadTextBorderColor","color",
+    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR);
+
+  section=preview??group("Map preview");
   const svg=typeof document.createElementNS==="function"?
     document.createElementNS("http://www.w3.org/2000/svg","svg"):element("svg");
   svg.setAttribute?.("viewBox","0 0 300 100");
@@ -92,7 +96,7 @@ export function roadAppearanceForm(appearance) {
   }
   const label=typeof document.createElementNS==="function"?
     document.createElementNS("http://www.w3.org/2000/svg","text"):element("text");
-  label.textContent="Road name";
+  label.textContent=roadName;
   label.setAttribute?.("class","atlas-road-preview-name");
   label.setAttribute?.("x","150");
   label.setAttribute?.("y","37");
@@ -131,6 +135,7 @@ export function refreshRoadAppearancePreview(root){
   outline.style.strokeWidth=(width+3)+"px";
   outline.style.opacity=fields.get("atlasRoadBorderEnabled")?.checked?String(opacity):"0";
   label.style.fill=value("atlasRoadTextColor");
+  label.style.stroke=value("atlasRoadTextBorderColor")??DEFAULT_ROAD_TEXT_BORDER_COLOR;
   root.dataset.atlasRoadPreviewMode=value("atlasRoadLabels");
   label.hidden=value("atlasRoadLabels")==="off";
 }
@@ -141,6 +146,9 @@ export function roadAppearanceFromForm(values) {
     borderColor: String(values.atlasRoadBorderColor ?? ""),
     borderEnabled: values.atlasRoadBorderEnabled === true || values.atlasRoadBorderEnabled === "true",
     textColor: String(values.atlasRoadTextColor ?? ""),
+    ...(values.atlasRoadTextBorderColor===undefined?{}:{
+      textBorderColor: String(values.atlasRoadTextBorderColor)
+    }),
     width: parseBoundedRangeDraft(values.atlasRoadWidth,{min:1,max:16,step:"any"}),
     opacity:values.atlasRoadOpacityPercent===undefined?
       Number(values.atlasRoadOpacity):

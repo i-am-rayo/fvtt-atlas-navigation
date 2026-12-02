@@ -235,3 +235,18 @@ test("v0.2.25 checkpoint-split sections share a continuous road bend", () => {
   assert.equal(split.nodes.length, original.nodes.length + 1,
     "the only new graph node is the deliberately created checkpoint junction");
 });
+
+
+test("Road text border color is optional, strict and independent from line border",()=>{
+  const legacy={...custom};
+  const explicit={...legacy,textBorderColor:"#AABBCC"};
+  assert.deepEqual(validateRoadAppearance(legacy),legacy);
+  assert.deepEqual(validateRoadAppearance({...legacy,textBorderColor:"#000000"}),legacy);
+  assert.equal(validateRoadAppearance(explicit).textBorderColor,"#aabbcc");
+  assert.equal(resolveRoadAppearance({appearance:explicit}).textBorderColor,"#aabbcc");
+  assert.equal(resolveRoadAppearance({appearance:explicit}).borderColor,legacy.borderColor);
+  assert.throws(()=>validateRoadAppearance({...legacy,textBorderColor:"red"}),/text border color/);
+  const defaults=structuredClone(DEFAULT_WORLD_ROAD_APPEARANCE);
+  defaults.profiles.air.textBorderColor="#112233";
+  assert.equal(resolveRoadAppearance({},defaults,"air").textBorderColor,"#112233");
+});

@@ -239,3 +239,36 @@
   .application:has([data-atlas-road-live]) .atlas-road-settings-scroll {padding:.55rem;}
   .application:has([data-atlas-road-live]) .form-footer {padding:.4rem .55rem;}
 }
+
+/* Fixed Road identity and tabs, scoped to the native Cartography editor. */
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
+  padding:.75rem 1rem .55rem;margin:0;min-width:0;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading h3 {
+  color:var(--atlas-marker-text);overflow-wrap:anywhere;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading p {
+  color:var(--atlas-marker-muted);overflow-wrap:anywhere;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {
+  padding:.35rem .65rem;margin:0;flex:0 0 auto;flex-wrap:wrap;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs > button {
+  flex:1 1 20%;min-width:0;min-height:2.25rem;height:auto;
+  white-space:normal;background:var(--atlas-marker-panel);color:var(--atlas-marker-muted);
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs > button[aria-selected="true"] {
+  background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll [data-atlas-road-panel]:not([hidden]) {
+  gap:.65rem;align-content:start;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) :is(.atlas-road-customization-section,.atlas-road-linked-section) {
+  background:var(--atlas-marker-panel);border-color:var(--atlas-marker-edge);
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
+  background:#28463d;
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .form-footer button.atlas-editor-primary {
+  background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
+}

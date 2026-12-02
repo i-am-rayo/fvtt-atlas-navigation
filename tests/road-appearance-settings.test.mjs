@@ -274,3 +274,29 @@ test("Road Settings preview opens with native read-only SVG className",()=>{
       "regression mock must reject the formerly crashing assignment");
   }finally{globalThis.document=previous;}
 });
+
+
+test("Road editor preview-first layout keeps independent text fill and border drafts",()=>{
+  const previous=globalThis.document;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    const form=roadAppearanceForm({...DEFAULT_ROAD_APPEARANCE,textBorderColor:"#112233"},
+      {previewFirst:true,roadName:"Millstone-Eyrie Road"});
+    assert.deepEqual(form.children.map(group=>group.children[0].textContent),
+      ["Map preview","Road line","Road name styling"]);
+    const label=form.querySelector("svg").children[2];
+    assert.equal(label.textContent,"Millstone-Eyrie Road");
+    assert.equal(label.style.stroke,"#112233");
+    const fields=form.querySelectorAll("[name]");
+    fields.find(field=>field.name==="atlasRoadTextColor").value="#abcdef";
+    fields.find(field=>field.name==="atlasRoadTextBorderColor").value="#445566";
+    form.listeners.get("input")();
+    assert.equal(label.style.fill,"#abcdef");
+    assert.equal(label.style.stroke,"#445566");
+    const result=roadAppearanceFromForm(Object.fromEntries(fields.map(field=>
+      [field.name,field.type==="checkbox"?field.checked:field.value])));
+    assert.equal(result.textColor,"#abcdef");
+    assert.equal(result.textBorderColor,"#445566");
+    assert.equal(result.borderColor,DEFAULT_ROAD_APPEARANCE.borderColor);
+  }finally{globalThis.document=previous;}
+});
