@@ -5970,3 +5970,15 @@ test("a redraw holds the approved Journey window until the Scene is ready",async
     assert.equal(nav.closed,undefined);
   }finally{Object.assign(globalThis,previous);}
 });
+
+test("Navigation retains native disclosure state across replacement",()=>{
+  const nav=Object.create(AtlasNavigationController.prototype);
+  const disclosure=(key,open)=>({open,getAttribute:()=>key});
+  const before=[disclosure("destination",false),disclosure("recovery-evidence",true)];
+  const after=[disclosure("destination",true),disclosure("recovery-evidence",false),disclosure("new",true)];
+  const content={replaced:false,scrollTop:0,
+    querySelectorAll(selector){return selector.startsWith("details")?(this.replaced?after:before):[];},
+    replaceChildren(){this.replaced=true;}};
+  nav._replaceHTML({},content);
+  assert.deepEqual(after.map(node=>node.open),[false,true,true]);
+});

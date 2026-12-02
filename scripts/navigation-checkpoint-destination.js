@@ -46,6 +46,7 @@ export function checkpointDestinationControl(planner){
   label.style.cssText="flex:1;min-width:13rem;display:grid;gap:.25rem;font-size:.84em;";
   const select=el("select");
   select.id="atlas-navigation-destination-checkpoint";
+  select.setAttribute?.("data-atlas-travel-focus","destination-marker");
   select.title="Choose an Atlas Map Marker by its saved location";
   select.style.cssText="width:100%;min-width:0;font-size:1rem;";
   const placeholder=el("option",(atlas.checkpoints??[]).length?
@@ -69,6 +70,7 @@ export function checkpointDestinationControl(planner){
   label.appendChild(select);
   const map=el("button","Pick on map");
   map.type="button";
+  map.setAttribute?.("data-atlas-travel-focus","destination-map");
   map.title="Minimize Navigation and select a destination anywhere on the Scene";
   map.setAttribute?.("aria-label","Pick destination location on map");
   map.style.cssText="align-self:end;min-height:2.5rem;white-space:nowrap;";

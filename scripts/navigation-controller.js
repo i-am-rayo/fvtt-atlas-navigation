@@ -5626,7 +5626,15 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const origin=el("p",this.start?(partyMode?"Origin · Party explorer (Point A)":"Origin · Selected map point (Point A)"):(partyMode?"Origin · Party location unavailable":"Origin · Select Point A on the map"));
     origin.className="atlas-navigation-origin";destinationCard.append(origin);
     const destination = checkpointDestinationControl(this);
-    if (destination) destinationCard.appendChild(destination);
+    if(destination){
+      if(this.result?.status==="ok"&&!this.recoveryRecord&&!this.recoverableJourney&&!this.notice){
+        const details=el("details");details.className="atlas-navigation-disclosure";
+        details.open=true;details.setAttribute?.("data-atlas-navigation-disclosure","destination");
+        const summary=el("summary","Change destination");
+        summary.setAttribute?.("data-atlas-travel-focus","destination-disclosure");
+        details.append(summary,destination);destinationCard.append(details);
+      }else destinationCard.appendChild(destination);
+    }
     if(!recoveredPlanError&&(!this.recoverableJourney||this.recoveryRecord)){
       const context=this.routeReviewContext(this.result,{next:transferPlan?.hasTransitions?
         transferPlan.legs[0]?.end:this.result?.end});
@@ -6651,18 +6659,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       playbackTab.append(el("p","Choose a destination and travel method to set trip playback."));
     if(!directionsTab.children?.length)
       directionsTab.append(el("p","Choose a destination to review turn-by-turn directions."));
-    if(this.result?.status==="ok"&&destination&&!this.recoveryRecord&&!this.recoverableJourney&&!this.notice){
-      const details=el("details");details.className="atlas-navigation-disclosure";
-      details.open=true;details.setAttribute?.("data-atlas-navigation-disclosure","destination");
-      const selectedContext=this.routeReviewContext(this.result,{next:transferPlan?.hasTransitions?
-        transferPlan.legs[0]?.end:this.result.end});
-      details.append(el("summary","1 · Where are we going? — "+(selectedContext?.final??"Destination selected")));
-      if(typeof destinationCard.replaceChildren==="function"){
-        const children=[...destinationCard.children].slice(1);
-        details.append(...children);
-        destinationCard.replaceChildren(details);
-      }
-    }
     const tabs=renderNavigationPlannerTabs({
       active:this.navigationTab,travel:body,playback:playbackTab,
       directions:directionsTab,
@@ -6681,7 +6677,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       id:panel.id,top:panel.scrollTop,left:panel.scrollLeft
     }));
     const disclosures=[...(content.querySelectorAll?.("details[data-atlas-navigation-disclosure]")??[])].map(node=>({
-      key:node.getAttribute("data-atlas-navigation-disclosure"),open:node.open
+      key:node.getAttribute?.("data-atlas-navigation-disclosure"),open:node.open
     }));
     const top=content.scrollTop;
     const focused=globalThis.document?.activeElement;
@@ -6689,7 +6685,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       focused.getAttribute?.("data-atlas-travel-focus"):null;
     content.replaceChildren(result);
     for(const node of content.querySelectorAll?.("details[data-atlas-navigation-disclosure]")??[]){
-      const saved=disclosures.find(item=>item.key===node.getAttribute("data-atlas-navigation-disclosure"));
+      const key=node.getAttribute?.("data-atlas-navigation-disclosure");
+      const saved=key&&disclosures.find(item=>item.key===key);
       if(saved)node.open=saved.open;
     }
     for(const {id,top:scrollTop,left} of before){
@@ -6702,7 +6699,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(focusKey){
       const matching=[...(content.querySelectorAll?.("[data-atlas-travel-focus]")??[])]
         .filter(node=>node.getAttribute("data-atlas-travel-focus")===focusKey&&
-          !node.disabled&&!node.closest?.("[hidden],details:not([open])"));
+          !node.disabled&&!node.closest?.("[hidden]")&&
+          (!node.closest?.("details:not([open])")||node.tagName==="SUMMARY"));
       // Only restore a unique, visible draft control. Never focus another app
       // or fall back to an unrelated action after a Journey becomes locked.
       if(matching.length===1)matching[0].focus?.({preventScroll:true});

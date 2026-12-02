@@ -182,3 +182,9 @@ If a requested change conflicts with these documents, explain the conflict and p
 
 - Keep setup dialogs compact. Use content-sized rows, consistent spacing, and headings close to their controls. Keep the primary action visible and avoid blank space caused by stretching short lists.
 - Arrange controls in the order the GM needs them. Put common setup first, keep related settings together, and disclose secondary actions where they apply.
+
+## Navigation Cartography — Option A (PO design approved; live acceptance pending)
+
+- Travel/Journey, Playback, Directions keep their order across stages. Use a compact explorer identity, distinguish origin/final/next stop, scoped shared Cartography tokens, scrollable body and readable contextual footer. Never introduce a competing inline palette.
+- Keep planning controls native and progressively disclose completed choices; preserve drafts, focus, scroll and open sections. Never collapse blocking warnings or infer confirmed movement. Playback is visual speed, distinct from pace. Checkpoint/completed/recovery tabs explain unavailable controls, never recreate routes from ambiguous evidence.
+- Use Map Marker in user-facing selection, retain checkpoint IDs internally. Travel actions distinguish direct travel from existing transport approval; preserve GM-only checks and native movement, fare, rest, Journal and recovery authority. No runtime framework or new persisted state.

@@ -9,3 +9,7 @@ PO approved Option A. Baseline RC 3.28 (165c55a209ba1e155073551ed9dea6f5c452fc7c
 4. Regression coverage: unit/DOM and browser, stage transitions, permission denial, map pick cancellation, mixed assignments, playback caps, checkpoint/continuous/rest/recovery, architecture/check/manifest. GM live test separately.
 
 This first slice deliberately does not change approved travel decisions or add a persistence state machine. No new version or installation recommendation until complete. Native UI is not yet visually verified in Foundry.
+
+## RC 3.29 continuation
+
+Destination disclosure keeps route context visible, retains open state and focus, and does not hide blockers. Stable tabs at checkpoint/completion/native recovery, approved current-leg method/convoy display, recovery evidence card, scoped approval styling and Navigation DOM browser regression are implemented. Straight walking can start directly; Travel Route has a review suffix only where existing transport approval applies. No gameplay authority or confirmation semantics changed. Version and branch URLs are aligned; acceptance pending CI and live testing. Further polish (persistent original A and final B across all tabs, all-leg editing redesign and additional adaptive summaries) remains open, not claimed complete.

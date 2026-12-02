@@ -28,6 +28,7 @@ function renderSections({active,sections,onTabChange,title}){
     const {label,panel}=sections[key];
     const button=el("button",label);
     button.type="button";button.id="atlas-navigation-tab-"+key;
+    button.setAttribute?.("data-atlas-travel-focus","navigation-tab:"+key);
     button.setAttribute?.("role","tab");
     button.setAttribute?.("aria-controls","atlas-navigation-panel-"+key);
     button.style.cssText="min-width:0;padding:.5rem .35rem;border-radius:7px;";

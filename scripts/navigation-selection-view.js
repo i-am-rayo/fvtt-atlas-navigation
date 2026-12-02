@@ -135,6 +135,7 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
     input.type=multiple?"checkbox":"radio";
     input.name="atlas-navigation-travel-method";
     input.id=id;input.value=choice.value;input.checked=active;
+    input.setAttribute?.("data-atlas-travel-focus","method:"+choice.value);
     input.disabled=Boolean(disabled);
     input.style.cssText="margin:0;accent-color:var(--atlas-marker-gold, currentColor);flex:0 0 auto;";
     const icon=el("i");
@@ -169,6 +170,7 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
       edit.type="button";edit.disabled=Boolean(disabled);
       edit.title="Edit "+choice.label+" for this journey or its Map Marker";
       edit.setAttribute?.("aria-label","Edit "+choice.label+" transportation");
+      edit.setAttribute?.("data-atlas-travel-focus","method-edit:"+choice.value);
       edit.innerHTML='<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>';
       edit.style.cssText="position:absolute;right:.3rem;top:50%;transform:translateY(-50%);"+
         "min-width:2rem;min-height:2rem;";
