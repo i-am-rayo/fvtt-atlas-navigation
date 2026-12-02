@@ -48,7 +48,7 @@ export async function reviewIndependentCheckpointConnections({
     "to use saved Checkpoint Nodes. No other Roads, Regions, or Journeys " +
     "are changed by this preview.";
   content.appendChild(warning);
-  const answer=await Dialog.wait({
+  const answer=await Dialog.wait({classes:["atlas-cartography"],
     window:{title:"Atlas — Connect independent Checkpoints?"},
     content,modal:true,rejectClose:false,
     render:(_event,dialog)=>{

@@ -71,6 +71,7 @@ test("closing with edits offers Save, Discard and Continue in that order",async(
     assert.deepEqual(presented.buttons.map(button=>button.action),
       ["save","discard","continue"]);
     assert.equal(presented.modal,true);
+    assert.ok(presented.classes.includes("atlas-cartography"),"Atlas close dialog opts into shared window theme");
   }finally{globalThis.foundry=previous;}
 });
 

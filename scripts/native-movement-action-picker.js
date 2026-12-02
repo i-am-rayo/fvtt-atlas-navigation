@@ -11,7 +11,7 @@ export async function promptNativeMovementAction({title,message,actions,
     ...actions.map(action=>[action.id,game.i18n.localize(action.label)||action.label])
   ],{name:"atlasMovementAction",selectedId:""});
   content.append(description,select);
-  const choice=await foundry.applications.api.DialogV2.input({
+  const choice=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window:{title},content,ok:{label:"Review Cost"},
     rejectClose:false,modal:true
   });

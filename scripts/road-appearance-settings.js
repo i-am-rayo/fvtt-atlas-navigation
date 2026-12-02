@@ -152,6 +152,7 @@ export function roadAppearanceFromForm(values) {
 
 export class AtlasRoadAppearanceSettings extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
+    classes:["atlas-cartography"],
     id: "fvtt-atlas-road-appearance",
     window: { title: "Atlas — Road Appearance", resizable: true },
     position: { width: 560, height: 670 }

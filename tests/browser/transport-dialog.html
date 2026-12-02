@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"></head>
+<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-cartography.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"></head>
 <body><output id="result">PENDING</output>
 <script>
 window.addEventListener("error",event=>{
@@ -242,9 +242,12 @@ const click=async(root,label)=>{
   let atlas=addRoad(createEmptyAtlas(),{name:"Millstone-Eyrie Road",points:[{x:1,y:2},{x:130,y:110}],idFactory});
   atlas=addRoadCheckpoint(atlas,{roadId:atlas.roads[0].id,candidate:{kind:"node",nodeId:atlas.segments[0].from},name:"The Eyrie",elevationMeters:426.72,idFactory});
   atlas=upgradeAtlasCheckpointAppearance(upgradeAtlasRoadTextAppearance(atlas));
-  const scene={id:"fixture-scene",canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:undefined,
+  const {defaultPartyExploration}=await import("../../scripts/party-exploration-model.js");
+  const region={id:"city-region",name:"The Eyrie",getFlag:(_scope,key)=>key==="territoryCheckpoint"?{schemaVersion:1,checkpointId:atlas.checkpoints[0].id}:undefined};
+  const regions=[region];regions.get=id=>regions.find(item=>item.id===id);
+  const scene={id:"fixture-scene",regions,canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:key==="partyExploration"?{...defaultPartyExploration(),enabled:true}:key==="checkpointDiscoveryMethods"?{[atlas.checkpoints[0].id]:"lore"}:undefined,
     setFlag:async()=>{throw Error("Visual preview attempted to write Scene flags");}};
-  const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{}});
+  const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{},onDelete:async()=>false,onTerrainAction:async()=>{}});
   const marker=await editor._renderHTML();
   const windowShell=document.createElement("div");windowShell.className="application atlas-map-marker-editor";windowShell.style.width="630px";
   windowShell.append(marker);document.body.append(windowShell);
@@ -252,6 +255,24 @@ const click=async(root,label)=>{
   const panel=()=>marker.querySelector('[role="tabpanel"]:not([hidden])');
   equal(getComputedStyle(marker).backgroundColor,"rgb(16, 28, 44)","Native editor uses approved navy");
   equal(getComputedStyle(marker.querySelector(".atlas-checkpoint-footer-save")).backgroundColor,"rgb(201, 170, 114)","Primary action uses approved brass");
+  const locate=marker.querySelector(".atlas-marker-locate");
+  check(locate.getBoundingClientRect().width>32&&locate.scrollWidth<=locate.clientWidth+1,"Locate icon and text fit together");
+  const moreTrigger=marker.querySelector('[aria-label="More marker actions"]');
+  const menu=marker.querySelector(".atlas-marker-more-menu");
+  equal(menu.popover,"auto","Overflow uses native outside-click and Escape dismissal");
+  moreTrigger.click();
+  check(menu.matches(":popover-open"),"Overflow opens");
+  const remove=menu.querySelector('[aria-label="Delete Map Marker"]');
+  check(remove.getBoundingClientRect().width>=menu.clientWidth-18&&remove.scrollHeight<=remove.clientHeight+1,"Delete action fits the full menu row");
+  menu.hidePopover();
+  const method=marker.querySelector('[aria-label="Map Marker discovery method"]');
+  equal([...method.options].map(o=>[o.value,o.textContent]),[["automatic","Automatic"],["gm","Manual"]],"Only Automatic and Manual are authorable");
+  equal(method.value,"gm","Legacy Lore displays as Manual");
+  const {createCheckpointDiscoveryMethod}=await import("../../scripts/checkpoint-form-controls.js");
+  const legacy=createCheckpointDiscoveryMethod("lore");
+  equal(legacy.getValue(),"lore","Reading legacy Lore does not migrate it");
+  change(legacy.element,"automatic");change(legacy.element,"gm");
+  equal(legacy.getValue(),"gm","Explicit new Manual choice replaces legacy method");
   const draftName=marker.querySelector('input[aria-label="Map Marker name"]');
   change(draftName,"Uncommitted Eyrie");
   tab("Appearance").click();
@@ -259,8 +280,22 @@ const click=async(root,label)=>{
   const always=[...panel().querySelectorAll(".atlas-marker-display-choices button")].find(button=>button.textContent==="Always");
   always.click();equal(always.getAttribute("aria-pressed"),"true","Segmented banner selector updates");
   equal(getComputedStyle(panel().querySelector(".atlas-marker-style-toolbar")).display,"grid","Marker formatting uses native grid");
+  const territory=panel().querySelector(".atlas-checkpoint-banner-territory");
+  check(!territory.open&&territory.querySelector("select").getClientRects().length===0,"Banner Territory selector starts collapsed");
+  territory.querySelector("summary").click();
+  check(territory.open&&territory.querySelector("select").getClientRects().length>0,"Banner Territory selector expands on demand");
+  territory.querySelector("summary").click();
   tab("Location").click();
   check(parseFloat(getComputedStyle(panel()).rowGap)>=16,"Location has explicit section spacing");
+  const linked=panel().querySelector(".atlas-marker-geographic-status");
+  check(linked.textContent.includes("Linked geographic Territory")&&linked.textContent.includes("The Eyrie"),"Existing geographic association is explicit");
+  check(panel().textContent.includes("No Atlas-generated travel terrain"),"Generated terrain is a separate status");
+  const dialog=document.createElement("dialog");dialog.className="application dialog atlas-cartography";
+  dialog.innerHTML='<header class="window-header">Atlas test</header><section class="window-content"><form><input type="text"><button type="button">Continue</button></form></section>';
+  document.body.append(dialog);dialog.show();
+  equal(getComputedStyle(dialog.querySelector(".window-content")).backgroundColor,"rgb(16, 28, 44)","Atlas DialogV2 content shares the marker surface");
+  equal(getComputedStyle(dialog.querySelector(".window-header")).backgroundColor,"rgb(24, 38, 56)","Atlas DialogV2 header shares the marker surface");
+  dialog.close();dialog.remove();
   for(const width of [630,400]){
     windowShell.style.width=width+"px";
     for(const label of ["Details","Appearance","Location","Transport"]){

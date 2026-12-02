@@ -162,7 +162,7 @@ roadCanvas.onCheckpointSaved=async (scene,checkpointId)=>{
   const preview=new CheckpointTerritoryCellPreview();
   try{
     preview.show(scene,plan,{view});
-    const choice=await foundry.applications.api.DialogV2.wait({
+    const choice=await foundry.applications.api.DialogV2.wait({classes:["atlas-cartography"],
       window:{title:`Atlas — ${plan.name} — Territory Creation`,minimizable:true},
       content,
       buttons:[
@@ -399,7 +399,7 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   }
   roadCanvas.showRegionPreview(scene, plan);
   try {
-    const approved = await foundry.applications.api.DialogV2.confirm({
+    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window: { title: regenerate ? "Regenerate native road Region" : "Create native road Region" },
       // Keep the authoritative transient Scene preview visible beside the review.
       position: { left: Math.max(24,(globalThis.window?.innerWidth??1200)-490),
@@ -438,7 +438,7 @@ async function promptTravelPreset(title, currentId = null) {
   const hint = document.createElement("p");
   hint.textContent = "References a world Atlas preset. Native Behaviors are never changed by assignment; apply them separately.";
   container.append(hint, chooser);
-  const input = await foundry.applications.api.DialogV2.input({
+  const input = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window: { title }, content: container,
     ok: { label: "Save Travel Preset" }, rejectClose: false, modal: true
   });
@@ -510,7 +510,7 @@ function actions() {
           name:box.name});
       }
       content.appendChild(choices);
-      const result=await DialogV2.input({window:{title:"Select Hex/Grid Batch Destinations"},
+      const result=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Select Hex/Grid Batch Destinations"},
         content,ok:{label:"Start Painting Selected Territories"},rejectClose:false,modal:true});
       if(!result)return;
       const chosen=options.filter(option=>result[option.name]===true||
@@ -560,7 +560,7 @@ function actions() {
         ...(plan.convertedBackupAffected?["A previous polygon-conversion Restore may " +
           "be invalid after this transfer. Completed transfers have no one-click Undo."]:[])
       ]){const p=document.createElement("p");p.textContent=line;dialog.appendChild(p);}
-      const accepted=await DialogV2.confirm({window:{title:"Apply Hex/Grid Batch?"},
+      const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Apply Hex/Grid Batch?"},
         content:dialog,yes:{label:"Apply Native Batch Edits"},rejectClose:false,modal:true});
       if(!accepted)return false;
       const panel=document.createElement("section");
@@ -638,7 +638,7 @@ function actions() {
       document.addEventListener("drop",onDrop,true);
       let result;
       try {
-        result=await DialogV2.input({
+        result=await DialogV2.input({classes:["atlas-cartography"],
           window:{title:"Link journal"},content,
           ok:{label:"Save link"},rejectClose:false,modal:false
         });
@@ -1136,7 +1136,7 @@ function actions() {
       if (!atlas.roads?.some(item => item.id === road.id && item.appearance)) {
         throw new Error("This road has no custom appearance to reset.");
       }
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Reset Road Appearance" },
         content: "Use the current World appearance defaults for " + road.name + "?",
         yes: { label: "Reset to Defaults" }, rejectClose: false, modal: true
@@ -1170,7 +1170,7 @@ function actions() {
         preset.color + " to " + entry.name + "? This changes only this Region's color. " +
         "Any manual color will be replaced; native Behaviors, geometry and Levels remain unchanged.";
       dialog.appendChild(warning);
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Apply surface preset color" },
         content: dialog, yes: { label: "Apply Color" },
         rejectClose: false, modal: true
@@ -1214,7 +1214,7 @@ function actions() {
         ") as ONE native Modify Movement Cost Behavior on " + entry.name +
         "? No existing native Behavior will be changed.";
       confirm.appendChild(notice);
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Confirm native movement-cost Behavior" },
         content: confirm, yes: { label: "Apply Native Behavior" },
         rejectClose: false, modal: true
@@ -1262,7 +1262,7 @@ function actions() {
         "The Region, shapes, Levels, other Behaviors, color and travel preset assignment remain unchanged. " +
         "Atlas refuses manually edited, disabled, or duplicated native costs.";
       content.appendChild(notice);
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Refresh Atlas native corridor costs" },
         content, yes: { label: "Refresh Native Costs" },
         rejectClose: false, modal: true
@@ -1305,7 +1305,7 @@ function actions() {
       input.type="number";input.name="regionWidthCells";input.min="0.25";input.max="3";input.step="0.25";
       input.defaultValue=String(meta.widthCells);
       label.appendChild(input);wrap.append(help,label);
-      const form=await DialogV2.input({window:{title:"Resize Terrain Region"},content:wrap,
+      const form=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Resize Terrain Region"},content:wrap,
         ok:{label:"Preview New Geometry"},rejectClose:false,modal:true});
       if(!form)return false;
       const widthCells=Number(form.regionWidthCells);
@@ -1426,7 +1426,7 @@ function actions() {
                     : "Connect to "+option.name
                 }))
               : [{action:"connect",label:"Move & Connect to Road"}];
-            const answer=await DialogV2.wait({
+            const answer=await DialogV2.wait({classes:["atlas-cartography"],
               window:{title:"Relocate "+name+" — Road Connection"},
               content,modal:true,rejectClose:false,
               buttons:[
@@ -1449,7 +1449,7 @@ function actions() {
             if(answer==="move")return {connection:null};
             return null;
           }
-          const approved=await DialogV2.confirm({
+          const approved=await DialogV2.confirm({classes:["atlas-cartography"],
             window:{title:"Relocate "+name+"?"},content,
             yes:{label:"Save New Position"},no:{label:"Cancel"},
             rejectClose:false,modal:false
@@ -1475,7 +1475,7 @@ function actions() {
         const content=document.createElement("p");
         content.textContent="Make this Map Marker independent of "+names.join(", ")+
           ". Its position and Journal stay the same. Road sections and junctions are preserved.";
-        const approved=await DialogV2.confirm({
+        const approved=await DialogV2.confirm({classes:["atlas-cartography"],
           window:{title:`Detach ${checkpoint.name} from Roads?`},content:content.outerHTML,
           yes:{label:"Detach marker"},no:{label:"Cancel"}
         });
@@ -1519,7 +1519,7 @@ function actions() {
           select.appendChild(option);
         }
         content.append(description, select);
-        const result = await DialogV2.input({
+        const result = await DialogV2.input({classes:["atlas-cartography"],
           window: { title: `Connect ${checkpoint.name} to Road` }, content,
           ok: { label: "Connect Road" }, rejectClose: false
         });
@@ -1673,7 +1673,7 @@ function actions() {
         ? "" : String(current.elevationMeters);
       content.appendChild(elevationLabel);
       content.appendChild(elevation);
-      const result = await DialogV2.input({
+      const result = await DialogV2.input({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Edit") },
         content,
         ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },
@@ -1705,7 +1705,7 @@ function actions() {
         throw new Error("No permission to delete this Region.");
       const content=document.createElement("div");
       content.textContent="Delete native Region “"+entry.name+"”? Its shapes and Behaviors will be deleted. Map Markers and Roads will remain.";
-      const approved=await DialogV2.confirm({
+      const approved=await DialogV2.confirm({classes:["atlas-cartography"],
         window:{title:"Delete Terrain Region?"},content,
         yes:{label:"Delete Region",default:false},no:{label:"Cancel",default:true},rejectClose:false,modal:true
       });
@@ -1768,7 +1768,7 @@ function actions() {
         }
       }
       content.appendChild(section);
-      const result=await DialogV2.input({
+      const result=await DialogV2.input({classes:["atlas-cartography"],
         window:{title: "Delete Map Marker — "+checkpoint.name},
         content,ok:{label:"Delete Confirmed Items",default:false},
         buttons:[{action:"cancel",label:"Cancel",default:true,callback:()=>null}],
@@ -1817,7 +1817,7 @@ function actions() {
         throw new Error("Open this Scene on the canvas before anchoring legacy roads.");
       }
       const origin = sceneImageOrigin(canvas);
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Roads.Anchor") },
         content: game.i18n.localize("FVTTATLAS.Roads.AnchorWarning"),
         rejectClose: false, modal: true
@@ -1832,7 +1832,7 @@ function actions() {
       ensureIdle(scene);
       const atlas = readAtlas(scene);
       if (atlas.schemaVersion !== 2) return;
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Roads.Organize") },
         content: game.i18n.localize("FVTTATLAS.Roads.OrganizeWarning"),
         rejectClose: false, modal: true
@@ -1857,7 +1857,7 @@ function actions() {
         const instruction = document.createElement("p");
         instruction.textContent = "Choose a road to merge INTO “" + road.name + "”. The selected road name will be removed.";
         content.append(instruction,select);
-        const input = await DialogV2.input({
+        const input = await DialogV2.input({classes:["atlas-cartography"],
           window: { title: "Merge into " + road.name },
           content,
           ok: { label: game.i18n.localize("FVTTATLAS.Roads.Merge") },
@@ -1868,7 +1868,7 @@ function actions() {
       }
       const other = options.find(candidate => candidate.id === otherId);
       if (!other) throw new Error("Choose a connected road to merge.");
-      const approved = await DialogV2.confirm({
+      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Merge roads?" },
         content: "Merge “" + other.name + "” INTO “" + road.name +
           "”? The road “" + road.name + "” keeps its name. This cannot be undone.",
@@ -1889,7 +1889,7 @@ function actions() {
       const select=createSettingsSelect(choices.map(region=>[region.id,region.name]),{
         name:"atlasRegionId",ariaLabel:game.i18n.localize("FVTTATLAS.Regions.Choose")});
       content.appendChild(select);
-      const result = await DialogV2.input({
+      const result = await DialogV2.input({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Regions.Link") },
         content,
         ok: { label: game.i18n.localize("FVTTATLAS.Regions.Link") },
@@ -1913,7 +1913,7 @@ function actions() {
         name: region.name
       });
       content.appendChild(warning);
-      const confirmed = await DialogV2.confirm({
+      const confirmed = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Regions.Unlink") },
         content,
         rejectClose: false,
@@ -1954,7 +1954,7 @@ function actions() {
             ["continent","area"].includes(e.geography?.kind));
           field("Parent Territory",createSettingsSelect([["","No parent"],...parents.map(e=>[e.id,e.name])],
             {name:"parent",ariaLabel:"Parent Territory"}));
-          const values=await DialogV2.input({window:{title:"Name and classify Territory"},content,
+          const values=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Name and classify Territory"},content,
             ok:{label:"Review cells"},rejectClose:false,modal:true});
           if(!values)return null;
           if(!Object.hasOwn(GEOGRAPHY_KINDS,values.kind)||values.kind==="continent"&&values.parent)
@@ -2022,7 +2022,7 @@ function actions() {
               "one-click Undo: reverse cells in a new reviewed transfer or use " +
               "an external World backup before restoring that polygon."]:[])
           ]){const p=document.createElement("p");p.textContent=line;dialog.appendChild(p);}
-          const accepted=await DialogV2.confirm({window:{title:"Transfer Native Territory Cells?"},
+          const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Transfer Native Territory Cells?"},
             content:dialog,yes:{label:multi?"Transfer Between Multiple Regions":
               "Transfer Between Two Regions"},
             rejectClose:false,modal:true});
@@ -2109,18 +2109,18 @@ function actions() {
         container.appendChild(blockers);
       }
       if(!choices.length){
-        await DialogV2.confirm({window:{title:"Native Territory Recovery Blocked"},
+        await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Native Territory Recovery Blocked"},
           content:container,yes:{label:"Close"},rejectClose:false,modal:true});
         return;
       }
       container.appendChild(createSettingsSelect(choices,
         {name:"mode",ariaLabel:"Native transfer recovery decision",alphabetize:false}));
-      const decision=await DialogV2.input({window:{title:"Recover Native Territory Transfer"},
+      const decision=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Recover Native Territory Transfer"},
         content:container,ok:{label:"Review Recovery"},rejectClose:false,modal:true});
       if(!decision?.mode||!choices.some(([value])=>value===decision.mode))return;
       const confirm=createTerritoryRecoveryConfirmationContent(
         decision.mode,pending.records.length);
-      const accepted=await DialogV2.confirm({window:{title:"Confirm Territory Recovery"},
+      const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Territory Recovery"},
         content:confirm,yes:{label:decision.mode==="resume"?
           "Resume Native Transfer":"Roll Back Native Transfer"},
         rejectClose:false,modal:true});
@@ -2162,7 +2162,7 @@ function actions() {
         ];
         for(const message of lines){const p=document.createElement("p");
           p.textContent=message;content.appendChild(p);}
-        const next=await DialogV2.confirm({window:{title:"Atlas · Native Grid Conversion Preview"},
+        const next=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Atlas · Native Grid Conversion Preview"},
           content,yes:{label:plan.peerCenterOverlaps.length?
             "Close Preview":"Review Conversion"},rejectClose:false,modal:true});
         if(!next||plan.peerCenterOverlaps.length)return;
@@ -2178,7 +2178,7 @@ function actions() {
           "All current parent and same-tier overlap checks must pass. " +
             "No neighboring Region is ever altered by this Save."
         ]){const p=document.createElement("p");p.textContent=message;confirm.appendChild(p);}
-        const approved=await DialogV2.confirm({window:{title:"Convert Native Region to Grid?"},
+        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Convert Native Region to Grid?"},
           content:confirm,yes:{label:"Convert Selected Region"},rejectClose:false,modal:true});
         if(!approved)return;
         const result=await commitTerritoryGridConversion(scene,plan);
@@ -2199,7 +2199,7 @@ function actions() {
         "Restoration is refused if the grid, native Shape, or neighboring " +
           "territory geometry has changed incompatibly. No other Region is edited."
       ]){const p=document.createElement("p");p.textContent=message;content.appendChild(p);}
-      const approved=await DialogV2.confirm({window:{title:"Restore Native Region Polygon?"},
+      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Restore Native Region Polygon?"},
         content,yes:{label:"Restore Backed-Up Polygon"},rejectClose:false,modal:true});
       if(!approved)return;
       await restoreTerritoryPolygonBackup(scene,regionId);
@@ -2221,7 +2221,7 @@ function actions() {
         "This does not move the Region back or correct a map offset. Review the " +
           "native boundary visually before confirming."
       ]){const p=document.createElement("p");p.textContent=message;content.appendChild(p);}
-      const approved=await DialogV2.confirm({window:{title:"Adopt Native Territory Boundary"},
+      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Adopt Native Territory Boundary"},
         content,yes:{label:"Adopt Current Native Shape"},rejectClose:false,modal:true});
       if(!approved)return;
       await adoptNativeTerritoryBoundary(scene,plan);
@@ -2285,7 +2285,7 @@ function actions() {
         selectedId:existing?.checkpointId??selection.suggestedId??"",
         ariaLabel:"Atlas Map Marker for native Territory"});
       content.appendChild(picker);
-      const answer=await DialogV2.input({window:{title:"Link Territory to Map Marker"},
+      const answer=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Link Territory to Map Marker"},
         content,ok:{label:"Review Association"},rejectClose:false,modal:true});
       if(!answer)return;
       const targetId=String(answer.checkpointId??"")||null;
@@ -2306,7 +2306,7 @@ function actions() {
         "Native Region geometry, Behaviors, Levels, visibility, Atlas Map Marker " +
         "location, linked Journals and player discovery stay unchanged.";
       confirmation.appendChild(note);
-      const approved=await DialogV2.confirm({window:{title:"Confirm Territory Association"},
+      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Territory Association"},
         content:confirmation,yes:{label:chosen?"Link Map Marker":"Remove Association"},
         rejectClose:false,modal:true});
       if(!approved)return;
@@ -2344,7 +2344,7 @@ function actions() {
       content.appendChild(createSettingsGroupedSelect(choices,{name:"regionId",
         selectedId:current?.regionId??selection.suggestedId??"",
         ariaLabel:"Geographic Territory for Atlas Checkpoint"}));
-      const answer=await DialogV2.input({window:{title:"Link Map Marker to Territory"},
+      const answer=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Link Map Marker to Territory"},
         content,ok:{label:"Review Association"},rejectClose:false,modal:true});
       if(!answer)return;
       const regionId=String(answer.regionId??"")||null;
@@ -2367,7 +2367,7 @@ function actions() {
         "Checkpoint and Region names, Journal links, player visibility, " +
         "native Shapes and Behaviors are preserved.";
       confirmation.appendChild(warning);
-      if(!await DialogV2.confirm({window:{title:"Confirm Geographic Association"},
+      if(!await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Geographic Association"},
         content:confirmation,yes:{label:regionId?"Link Territory":"Remove Association"},
         rejectClose:false,modal:true}))return;
       await saveTerritoryCheckpointLink(scene,region.id,{checkpointId:regionId?checkpointId:null,
@@ -2392,7 +2392,7 @@ function actions() {
       choice.appendChild(createSettingsSelect([["1","Gentle · one smoothing pass"],
         ["2","Moderate · two smoothing passes"]],
       {name:"passes",ariaLabel:"Boundary smoothing strength"}));
-      const input=await DialogV2.input({window:{title:"Atlas · Smooth native Region"},
+      const input=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Atlas · Smooth native Region"},
         content:choice,ok:{label:"Preview Boundary"},rejectClose:false,modal:true});
       if(!input)return;
       const passes=Number(input.passes);
@@ -2420,7 +2420,7 @@ function actions() {
       }
       roadCanvas.showTerritoryBoundaryPreview(scene,plan);
       try {
-        const approved=await DialogV2.confirm({window:{title:"Confirm smoothed boundary"},
+        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm smoothed boundary"},
           content:confirmation,yes:{label:"Save Smoothed Border"},
           rejectClose:false,modal:true});
         if(!approved)return;
@@ -2467,7 +2467,7 @@ function actions() {
       }
       if(!analysis.overlaps.length){
         ui.notifications.info("No supported overlapping geographic peers detected. Review nearby/gap hints in the boundary analysis dialog.");
-        await DialogV2.input({window:{title:"Atlas · Territory Boundary Analysis"},
+        await DialogV2.input({classes:["atlas-cartography"],window:{title:"Atlas · Territory Boundary Analysis"},
           content:choose,ok:{label:"Close"},rejectClose:false,modal:true});
         return;
       }
@@ -2486,13 +2486,13 @@ function actions() {
           `Keep ${pair.secondName}; trim ${pair.firstName} · ${pair.smallerCoveragePercent}% of smaller Region overlaps`]
       ]);
       if(!options.length){
-        await DialogV2.input({window:{title:"Atlas · Territory Boundary Analysis"},
+        await DialogV2.input({classes:["atlas-cartography"],window:{title:"Atlas · Territory Boundary Analysis"},
           content:choose,ok:{label:"Close"},rejectClose:false,modal:true});
         return;
       }
       choose.appendChild(createSettingsSelect(options,{name:"direction",
         ariaLabel:"Select the protected Territory and the Territory to trim"}));
-      const selection=await DialogV2.input({window:{title:"Atlas · Analyze Territory Borders"},
+      const selection=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Atlas · Analyze Territory Borders"},
         content:choose,ok:{label:"Preview one-sided correction"},
         rejectClose:false,modal:true});
       if(!selection)return;
@@ -2520,7 +2520,7 @@ function actions() {
       ]){const p=document.createElement("p");p.textContent=line;confirm.appendChild(p);}
       roadCanvas.showTerritoryTrimPreview(scene,plan);
       try{
-        const approved=await DialogV2.confirm({window:{title:"Confirm one-sided Territory correction"},
+        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm one-sided Territory correction"},
           content:confirm,yes:{label:"Save Trimmed Native Border"},
           rejectClose:false,modal:true});
         if(!approved)return;
@@ -2549,7 +2549,7 @@ function actions() {
           item.id,item.name+(item.label?" · Public: "+item.label:"")+
             (item.invalid?" · Invalid flag":"")]),
         {name:"regionId",ariaLabel:"Region to use for public journey narration"}));
-        const chosen=await DialogV2.input({window:{title:"Select public territory"},
+        const chosen=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Select public territory"},
           content:choose,ok:{label:"Edit public name"},rejectClose:false});
         if(!chosen)return;
         regionId=String(chosen.regionId??"");
@@ -2564,7 +2564,7 @@ function actions() {
       const expectedName=region.name,expectedHidden=region.hidden===true;
       const form=createPublicTerritoryForm({nativeName:region.name,
         published:expected,hidden:expectedHidden});
-      const result=await DialogV2.input({window:{title:atlasSettingsTitle("Public Territory",region.name)},
+      const result=await DialogV2.input({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Public Territory",region.name)},
         content:form,ok:{label:"Save public territory setting"},
         rejectClose:false,modal:true});
       if(!result)return;
@@ -2616,7 +2616,7 @@ function actions() {
       const expectedName=region.name,expectedHidden=region.hidden===true;
       const content=buildTerritoryGeographyForm({region,current:expected,
         territories:entries,roads:readAtlas(scene).roads??[]});
-      const result=await DialogV2.input({window:{title:atlasSettingsTitle("Geographic Territory",region.name)},
+      const result=await DialogV2.input({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Geographic Territory",region.name)},
         content,ok:{label:"Review and Save Geography"},rejectClose:false,modal:true});
       if (!result) return;
       const next=geographyFromForm(result,expected);
@@ -2630,7 +2630,7 @@ function actions() {
         `Remove the Atlas geographic classification and Road corrections from ${region.name}? `+
           "The native Region and its public Journey name will be preserved.";
       confirmation.appendChild(message);
-      const confirmed=await DialogV2.confirm({window:{title:"Confirm Atlas geography"},
+      const confirmed=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Atlas geography"},
         content:confirmation,
         rejectClose:false,modal:true});
       if (!confirmed)return;
@@ -2661,7 +2661,7 @@ function actions() {
       input.setAttribute("maxlength", "120");
       input.setAttribute("required", "");
       content.appendChild(input);
-      const data = await DialogV2.input({
+      const data = await DialogV2.input({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Roads.Rename") },
         content,
         ok: { label: game.i18n.localize("FVTTATLAS.Roads.SaveName") },
@@ -2716,7 +2716,7 @@ function actions() {
         shell.appendChild(note);
       }
       const content=document.createElement("div");content.appendChild(shell);
-      const result=await DialogV2.input({
+      const result=await DialogV2.input({classes:["atlas-cartography"],
         window: { title: "Delete Road — "+road.name },
         content,ok:{label:"Delete Road and Confirmed Items",default:false},
         buttons:[{action:"cancel",label:"Cancel",default:true,callback:()=>null}],
@@ -2779,7 +2779,7 @@ function atlasGridChangeNotice(scene, change, options) {
       "There is no automatic hex/square conversion in this version. " +
       "Cancel to preserve the current visible exploration; proceed only after making a backup.";
     content.appendChild(warning);
-    const approved = await foundry.applications.api.DialogV2.confirm({
+    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Atlas exploration — grid change warning"},
       content, yes:{label:"Change Grid Anyway"}, rejectClose:false, modal:true
     });

@@ -25,7 +25,7 @@ const el=(tag,label)=>{const n=document.createElement(tag);if(label!==undefined)
 
 /** Full World template form. No Scene/Region/Journal write occurs here. */
 export class AtlasCheckpointPresetEditor extends foundry.applications.api.ApplicationV2 {
-  static DEFAULT_OPTIONS={id:"fvtt-atlas-checkpoint-preset-editor",
+  static DEFAULT_OPTIONS={classes:["atlas-cartography"],id:"fvtt-atlas-checkpoint-preset-editor",
     window:{title:"Atlas — Edit Map Marker Preset",resizable:true},
     position:{width:720,height:740,left:24}};
 

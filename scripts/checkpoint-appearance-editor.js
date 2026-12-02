@@ -53,7 +53,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
   static DEFAULT_OPTIONS = {
     id: "fvtt-atlas-checkpoint-appearance",
     window: { title: "Atlas — Map Marker Settings", resizable: true },
-    classes:["atlas-map-marker-editor"],
+    classes:["atlas-cartography","atlas-map-marker-editor"],
     position: { width: 630, height: "auto", left: 24 }
   };
 

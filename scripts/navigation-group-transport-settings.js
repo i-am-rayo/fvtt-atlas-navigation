@@ -132,7 +132,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     (previous?assigned:free).append(card);
   }
   content.append(body);
-  const response=await foundry.applications.api.DialogV2.input({
+  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window:{title:"Edit "+name+" crew"},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -300,7 +300,7 @@ async function editCrewPolicy({name,resource,method}){
     for(const input of inputs)input.disabled=inherit;
   };
   update(mode,fields,[...controls,basis,paid,...(wages.element.querySelectorAll?.("input")??[])]);
-  const response=await foundry.applications.api.DialogV2.input({
+  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window:{title:"Crew policy — "+name},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -454,6 +454,7 @@ export function addAtlasGroupTransportationControl(app,html){
 
 export class AtlasGroupTransportationSettings extends base {
   static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
     id:"fvtt-atlas-group-transportation",
     window:{title:"Atlas — Party-owned Transportation",resizable:true},
     position:{width:790,height:700}
@@ -1190,7 +1191,7 @@ export class AtlasGroupTransportationSettings extends base {
     },{icon:"floppy-disk",size:"footer"});
     save.className+=" atlas-group-transport-save";
     save.appendChild(node("span","Save Party Transportation"));
-    const confirmDiscard=()=>!this.dirty||foundry.applications.api.DialogV2.confirm({
+    const confirmDiscard=()=>!this.dirty||foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Discard Party transportation changes?"},
       content:"<p>Your unsaved Party transportation draft will be discarded.</p>",
       rejectClose:false,modal:true

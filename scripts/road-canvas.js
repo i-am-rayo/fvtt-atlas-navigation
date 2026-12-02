@@ -291,7 +291,7 @@ async function confirmRoadAttachment({ kind, sourceNames, targetNames }) {
     paragraph.appendChild(document.createTextNode(names.join(", ")));
     content.appendChild(paragraph);
   }
-  return foundry.applications.api.DialogV2.confirm({
+  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.ConnectPromptTitle") },
     content, yes: { label: game.i18n.localize("FVTTATLAS.Roads.ConnectConfirm") },
     rejectClose: false, modal: true
@@ -310,7 +310,7 @@ async function confirmRoadDetachment({ roadName, otherNames }) {
     road: roadName, others: otherNames.join(", ")
   });
   content.appendChild(details);
-  return foundry.applications.api.DialogV2.confirm({
+  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachTitle") },
     content,
     yes: { label: game.i18n.localize("FVTTATLAS.Roads.DetachConfirm") },
@@ -357,7 +357,7 @@ async function chooseRoadBranch({ roadName, junction, sections }) {
   const reminder = document.createElement("p");
   reminder.textContent = game.i18n.localize("FVTTATLAS.Roads.DetachBranchAfter");
   content.appendChild(reminder);
-  const response = await foundry.applications.api.DialogV2.input({
+  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachBranchTitle") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Roads.DetachBranchConfirm") },
@@ -399,7 +399,7 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   hint.className = "hint";
   hint.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.ElevationHint");
   content.appendChild(hint);
-  const response = await foundry.applications.api.DialogV2.input({
+  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Add") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },

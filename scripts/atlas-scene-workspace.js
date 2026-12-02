@@ -51,6 +51,7 @@ function action(text, title, callback) {
 
 export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
+    classes:["atlas-cartography"],
     window: { title: "Atlas — Scene Workspace", resizable: true, minimizable: true },
     position: { width: 1040, height: 720, left: 24 }
   };

@@ -7,6 +7,7 @@ import {registerAtlasAnnouncementDelivery,atlasAnnouncementRuntime}
 /** GM-only presentation test harness exposed through native Module Settings. */
 export class AtlasAnnouncementPreviewSettings extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
     id:"fvtt-atlas-announcement-preview",
     window:{title:"Atlas — Announcement Previews",resizable:true},
     position:{width:540,height:610}
