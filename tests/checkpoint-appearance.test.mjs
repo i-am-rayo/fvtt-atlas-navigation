@@ -581,7 +581,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(save.type,"button","Save cannot accidentally submit the form");
     assert.equal(rightActions.children[0].textContent,"Cancel");
     assert.equal(rightActions.children[1],save,"Save follows Cancel and is the final primary action");
-    assert.equal(save.children.at(-1).textContent,"Save Map Marker");
+    assert.equal(save.children.at(-1).textContent,"Save marker");
     assert.ok(all(root).find(node=>node.className==="atlas-marker-more-menu").children.some(node=>node.title==="Delete Map Marker"));
     assert.equal(rightActions.children.length,2);
     assert.equal(footer.children.indexOf(leftActions),0,
