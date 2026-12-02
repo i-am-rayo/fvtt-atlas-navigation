@@ -177,7 +177,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     changePreset.addEventListener("click",()=>{presetPicker.hidden=false;changePreset.hidden=true;presetPicker.focus();});
     presetControls.append(presetName,presetPicker,changePreset);
     field("Preset",presetControls);
-    const presetHint=el("small","Apply reusable defaults, then customize this marker.");
+    const presetHint=el("small","Apply reusable defaults, then customize. Save marker applies your changes to this place.");
     fields.appendChild(presetHint);
     // The same General page is used for creation and editing: choose a reusable
     // template before entering or refining checkpoint-specific values.

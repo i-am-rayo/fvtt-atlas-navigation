@@ -525,9 +525,11 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "General no longer duplicates the footer Show/Hide control");
     const presetRow=all(root).find(node=>node.children?.some(child=>
       child.textContent==="Preset"));
-    assert.ok(presetRow?.children.some(node=>
-      node.style?.cssText?.includes("margin-inline-start:auto")),
-      "World preset controls align with the right edge of the General form");
+    assert.ok(presetRow?.children.some(node=>node.className==="atlas-marker-preset-control"),
+      "World preset controls use the dedicated Details layout");
+    const markerCss=readFileSync(new URL("../styles/atlas-marker-editor.css",import.meta.url),"utf8");
+    assert.match(markerCss,/\.atlas-marker-preset-control \{[^}]*justify-content:space-between/,
+      "Preset value and Change action align within the full-width field");
     assert.ok(all(root).some(node=>node.textContent==="Elevation (m)"),
       "metric unit preference yields a meter label when native Scene units are unspecified");
     const moveFooter=leftActions.children.find(node=>
