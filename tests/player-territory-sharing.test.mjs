@@ -15,7 +15,7 @@ function mockRegion(id,{name="Private native name",kind="city",shared=false,
   if(shared)flags.set(PLAYER_TERRITORY_FLAG,{schemaVersion:1,visible:true});
   if(published)flags.set("publicTerritory",publicName(published));
   const writes=[];
-  return {id,name,hidden,parent:{id:"scene"},flags,writes,
+  return {id,name,hidden,shapes:[{type:"grid",offsets:[{i:0,j:0}]}],parent:{id:"scene"},flags,writes,
     canUserModify:()=>true,
     getFlag(scope,key){assert.equal(scope,MODULE_ID);return flags.get(key)??null;},
     async setFlag(scope,key,value){assert.equal(scope,MODULE_ID);
@@ -60,7 +60,6 @@ test("GM shares or revokes a native boundary with one flag only, never altering 
   globalThis.game={user:{id:"gm",isGM:true}};
   try{
     const region=mockRegion("dirwest");
-    region.shapes=[{type:"polygon",points:[0,0,5,0,5,5]}];
     region.behaviors=[{name:"Native behavior"}];
     const origin=scene(region),shapes=region.shapes,behaviors=region.behaviors;
     assert.equal(await savePlayerTerritorySharing(origin,region.id,{visible:true,
@@ -103,5 +102,25 @@ test("player boundary grants fail closed for stale state, malformed permission a
     await assert.rejects(savePlayerTerritorySharing(origin,region.id,{visible:true,
       ...snapshot(region)}),/Only a Scene-authorized GM/);
     assert.equal(region.writes.length,0);
+  }finally{globalThis.game=previous;}
+});
+
+test("legacy polygon and mixed Territories are excluded without clearing old flags",async()=>{
+  const previous=globalThis.game;
+  globalThis.game={user:{isGM:true}};
+  try{
+    const polygon=mockRegion("legacy",{shared:true});
+    polygon.shapes=[{type:"polygon"}];
+    const mixed=mockRegion("mixed",{shared:true});
+    mixed.shapes.push({type:"polygon"});
+    const origin=scene(polygon,mixed);
+    assert.deepEqual(listPlayerTerritories(origin),[]);
+    await assert.rejects(savePlayerTerritorySharing(origin,polygon.id,{visible:true,
+      ...snapshot(polygon)}),/Hex\/Grid/);
+    assert.deepEqual(polygon.writes,[]);
+    assert.deepEqual(mixed.writes,[]);
+    assert.equal(await savePlayerTerritorySharing(origin,polygon.id,{visible:false,
+      ...snapshot(polygon)}),true);
+    assert.deepEqual(polygon.shapes,[{type:"polygon"}]);
   }finally{globalThis.game=previous;}
 });

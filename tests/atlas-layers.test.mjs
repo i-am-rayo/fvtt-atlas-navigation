@@ -266,7 +266,7 @@ test("Atlas Layers omits native Region color editor without altering native colo
 test("player Atlas Layers projects only shared Territories and leaves Road rendering unchanged",()=>{
   const previous={game:globalThis.game,canvas:globalThis.canvas};
   try{
-    const region={id:"dirwest",name:"Private Region Name",hidden:false,
+    const region={id:"dirwest",name:"Private Region Name",hidden:false,shapes:[{type:"grid"}],
       parent:{id:"scene"},getFlag(_scope,key){
         if(key==="atlas")return {schemaVersion:1,linked:true};
         if(key==="territoryGeography")return {schemaVersion:1,kind:"city",
@@ -296,6 +296,10 @@ test("player Atlas Layers projects only shared Territories and leaves Road rende
       playerShared:true,linked:true,invalid:false,geography:{kind:"city"}}]);
     assert.deepEqual(viewModes,[],"player cannot request GM-only corridor Road mode");
     assert.deepEqual(labelIds.at(-1),[]);
+    region.shapes=[{type:"polygon"}];
+    controller.refresh();
+    assert.deepEqual(projection,[],"legacy polygon grants do not publish exploration geometry");
+    region.shapes=[{type:"grid"}];
     region.hidden=true;
     controller.refresh();
     assert.deepEqual(projection,[],"hidden native Region disappears immediately");
@@ -305,7 +309,7 @@ test("player Atlas Layers projects only shared Territories and leaves Road rende
 test("GM preview reuses shared-only player projection without changing client preferences",()=>{
   const previous={game:globalThis.game,canvas:globalThis.canvas};
   try{
-    const region={id:"dirwest",name:"GM secret",hidden:false,parent:{id:"scene"},
+    const region={id:"dirwest",name:"GM secret",hidden:false,shapes:[{type:"grid"}],parent:{id:"scene"},
       getFlag(_scope,key){return {
         atlas:{schemaVersion:1,linked:true},territoryGeography:{schemaVersion:1,kind:"city",
           parentRegionId:null,roadOverrides:{}},playerTerritory:{schemaVersion:1,visible:true},

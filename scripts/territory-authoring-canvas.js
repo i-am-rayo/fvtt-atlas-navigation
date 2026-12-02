@@ -148,7 +148,7 @@ export class TerritoryAuthoringCanvas{
   constructor({manualFog=null}={}){this.manualFog=manualFog;}
   session=null;
   async begin(scene,draft,onSave,
-    {onStage=null,afterStage=null,batchContext=null,reviewDraft=null,seamGuide=null}={}){
+    {onStage=null,afterStage=null,batchContext=null,reviewDraft=null,seamGuide=null,outlineToGrid=null,prepareDraft=null,importBoundary=null}={}){
     if(this.session)throw Error("Finish or cancel the existing Territory draft first.");
     const view=globalThis.canvas;
     if(!globalThis.game?.user?.isGM||!view?.ready||view.scene?.id!==scene?.id||
@@ -167,13 +167,14 @@ export class TerritoryAuthoringCanvas{
     panel.setAttribute("role","region");
     panel.setAttribute("aria-label","Atlas Territory boundary editor");
     const editorTitle=batchContext?`Atlas · Paint ${batchContext.name}`:
-      "Atlas · "+(draft.kind==="grid"?"Paint Territory":"Edit Territory Nodes");
+      "Atlas · "+(outlineToGrid?"Select Territory Cells":draft.kind==="grid"?"Paint Territory":"Edit Territory Nodes");
     const head=el("h3",editorTitle);
     head.tabIndex=0;
     head.setAttribute("aria-label",editorTitle+
       ". Drag or use arrow keys to move this editor.");
     head.style.cssText="margin:0 0 .35rem;cursor:move;user-select:none;touch-action:none;";
-    const purpose=el("p",draft.kind==="grid"?
+    const purpose=el("p",outlineToGrid?
+      "Paint cells (Shift to erase), or draw an outline to add cells with more than 50% coverage.":draft.kind==="grid"?
       (!batchContext&&seamGuide?.available&&seamGuide.peers?.length?
         "Paint cells to add them. Hold Shift to erase. To work along a shared border, "+
           "choose a neighboring Territory below.":
@@ -199,31 +200,51 @@ export class TerritoryAuthoringCanvas{
     const shortcutsTitle=el("strong","Shortcuts");
     shortcutsTitle.style.cssText="display:block;margin-bottom:.35rem;";
     shortcuts.appendChild(shortcutsTitle);
-    const bindings=draft.kind==="grid"?[
-      ["Click / drag","Paint cells"],
-      ["Shift + click / drag","Erase cells"],
-      ["Scroll","Zoom map (Foundry default)"],
-      ["Shift + scroll","Brush size"],
-      ["Cmd / Ctrl + Z","Undo last stroke"],
-      ["Esc","Close and return to Atlas Workspace"],
-      ["Arrow keys on title","Move the editor without painting"]
-    ]:[
-      ["Left click","Add / select node"],
-      ["Drag","Move selected node"],
-      ["Right click","Remove last node"],
-      ["Cmd / Ctrl + Z","Undo last node edit"],
-      ["Esc","Close and return to Atlas Workspace"],
-      ["Arrow keys on title","Move the editor without editing nodes"]
-    ];
-    for(const [hotkey,description] of bindings){
-      const row=el("div");row.style.cssText="display:flex;gap:.65rem;justify-content:space-between;"+
-        "align-items:baseline;padding:.1rem 0;";
-      const keyLabel=el("kbd",hotkey);keyLabel.style.cssText="color:#f6d99e;white-space:nowrap;";
-      const explanation=el("span",description);
-      row.append(keyLabel,explanation);shortcuts.appendChild(row);
-    }
+    const renderShortcuts=kind=>{
+      const legacyBindings=kind==="grid"?[
+        ["Click / drag","Paint cells"],
+        ["Shift + click / drag","Erase cells"],
+        ["Scroll","Zoom map (Foundry default)"],
+        ["Shift + scroll","Brush size"],
+        ["Cmd / Ctrl + Z","Undo last edit"],
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor without painting"]
+      ]:[
+        ["Left click","Add / select node"],
+        ["Drag","Move selected node"],
+        ["Right click","Remove last node"],
+        ["Cmd / Ctrl + Z","Undo last node edit"],
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor without editing nodes"]
+      ];
+      const brush=kind==="grid";
+      const bindings=!outlineToGrid?legacyBindings:brush?[
+        ["Click / drag","Paint cells"],
+        ["Shift + click / drag","Erase cells"],
+        ["Shift + scroll","Brush size"]
+      ]:[
+        ["Left click","Add / select outline node"],
+        ["Drag","Move selected node"],
+        ["Right click","Remove last node"]
+      ];
+      if(outlineToGrid)bindings.push(
+        ["Scroll","Zoom map (Foundry default)"],
+        ["Cmd / Ctrl + Z","Undo last edit"],
+        ["Cmd / Ctrl + Shift + Z","Redo last edit"],
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor"]
+      );
+      while(shortcuts.children.length>1)shortcuts.children[1].remove();
+      for(const [hotkey,description] of bindings){
+        const row=el("div");row.style.cssText="display:flex;gap:.65rem;justify-content:space-between;"+
+          "align-items:baseline;padding:.1rem 0;";
+        const keyLabel=el("kbd",hotkey);keyLabel.style.cssText="color:#f6d99e;white-space:nowrap;";
+        row.append(keyLabel,el("span",description));shortcuts.appendChild(row);
+      }
+    };
+    renderShortcuts(draft.kind);
     const session={sceneId:scene.id,view,surface,layer,panel,info,draft:copy(draft),
-      history:[],radius:0,strokeErase:false,hoverErase:false,
+      history:[],redo:[],radius:0,strokeErase:false,hoverErase:false,
       pointerSnapshot:null,dragNode:-1,selectedNode:-1,painting:false,saving:false,
       hoverAnchor:null,hoverOffsets:[],raf:null,end:null,close:null,onSave,
       selectedSeam:null,seamCellKeys:null,dockDrag:null,dockLeft:24,dockTop:90};
@@ -258,9 +279,39 @@ export class TerritoryAuthoringCanvas{
       panel.style.minWidth="";panel.style.minHeight="";
       head.textContent=editorTitle;
     };
-    const undoDraft=()=>{const prior=session.history.pop();if(!prior)return;
-      session.draft=prior;session.smoothingSelect&&(session.smoothingSelect.value=
-        String(prior.smoothing??0));this.#draw(session);};
+    const syncHistory=()=>{
+      if(undo)undo.disabled=!session.history.length;
+      if(redo)redo.disabled=!session.redo.length;
+    };
+    const remember=prior=>{
+      session.history.push(prior);
+      if(session.history.length>40)session.history.shift();
+      session.redo.length=0;
+      syncHistory();
+    };
+    const restoreDraft=(from,to)=>{
+      if(session.saving||session.painting||session.dragNode>=0||!from.length)return;
+      to.push(session.draft);
+      session.draft=from.pop();
+      session.selectedNode=-1;session.hoverAnchor=null;session.hoverOffsets=[];
+      session.syncSelectionTool?.();
+      if(session.smoothingSelect)session.smoothingSelect.value=String(session.draft.smoothing??0);
+      syncHistory();this.#draw(session);
+    };
+    const undoDraft=()=>restoreDraft(session.history,session.redo);
+    const redoDraft=()=>restoreDraft(session.redo,session.history);
+    const historyButton=(label,icon,handler)=>{
+      const button=addButton("",handler);
+      button.title=label;button.setAttribute("aria-label",label);
+      button.style.width="2rem";
+      const glyph=el("i");glyph.className="fa-solid "+icon;
+      glyph.setAttribute("aria-hidden","true");button.appendChild(glyph);
+      return button;
+    };
+    const undo=outlineToGrid?historyButton("Undo","fa-rotate-left",undoDraft):null;
+    const redo=outlineToGrid?historyButton("Redo","fa-rotate-right",redoDraft):null;
+    syncHistory();
+    if(outlineToGrid)actions.style.cssText+=";border-top:1px solid #6b5e61;padding-top:.6rem";
     if(draft.kind==="grid"){
       const radiusLabel=el("label"," Brush radius ");
       const radiusValue=el("output","1 cell");
@@ -283,6 +334,56 @@ export class TerritoryAuthoringCanvas{
       radiusLabel.appendChild(radiusPair.element);
       radiusLabel.appendChild(radiusValue);
       panel.appendChild(radiusLabel);
+      if(outlineToGrid){
+        const tools=el("div"),brush=el("button","Brush"),outline=el("button","Outline");
+        const toggle=el("div");
+        toggle.setAttribute("role","group");toggle.setAttribute("aria-label","Territory selection tool");
+        toggle.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;";
+        tools.style.cssText="display:grid;gap:.35rem;margin-bottom:.35rem;";
+        brush.type=outline.type="button";toggle.append(brush,outline);tools.appendChild(toggle);
+        panel.insertBefore(tools,radiusLabel);
+        session.syncSelectionTool=()=>{
+          const drawing=session.draft.kind==="polygon";
+          radiusLabel.hidden=drawing;
+          renderShortcuts(session.draft.kind);
+          brush.setAttribute("aria-pressed",String(!drawing));
+          outline.setAttribute("aria-pressed",String(drawing));
+          const active="background:#203833;border-color:#68c8bb;";
+          brush.style.cssText=drawing?"":active;
+          outline.style.cssText=drawing?active:"";
+        };
+        const choose=kind=>{
+          if(session.saving||session.painting||session.dragNode>=0||session.draft.kind===kind)return;
+          try{
+            const current=session.draft;
+            const next=kind==="grid"&&current.points.length?outlineToGrid(copy(current)):
+              {...current,kind,points:[],smoothing:0};
+            remember(copy(current));session.draft=next;
+            session.selectedNode=-1;session.hoverAnchor=null;session.hoverOffsets=[];
+            session.syncSelectionTool();this.#draw(session);
+          }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
+        };
+        brush.addEventListener("click",()=>choose("grid"));
+        outline.addEventListener("click",()=>choose("polygon"));
+        if(importBoundary){
+          const walls=el("button","Import selected Blank Walls");
+          walls.type="button";tools.appendChild(walls);
+          walls.addEventListener("click",()=>{
+            if(session.saving||session.painting||session.dragNode>=0)return;
+            try{
+              const current=session.draft;
+              const grid=outlineToGrid(copy(current));
+              const imported=importBoundary();
+              const next=outlineToGrid({...grid,kind:"polygon",smoothing:0,points:imported.nodes,
+                wallIds:[...new Set([...(grid.wallIds??[]),...imported.wallIds])]});
+              remember(copy(current));session.draft=next;
+              session.selectedNode=-1;session.hoverAnchor=null;session.hoverOffsets=[];
+              session.syncSelectionTool();this.#draw(session);
+            }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
+          });
+        }
+        session.syncSelectionTool();
+      }
       if(!batchContext&&seamGuide?.available&&seamGuide.peers?.length){
         const picker=el("label"," Shared boundary ");
         picker.style.cssText="display:block;margin:.65rem 0;";
@@ -336,13 +437,13 @@ export class TerritoryAuthoringCanvas{
         option.selected=value===(draft.smoothing??0);smoothingSelect.appendChild(option);
       }
       smoothingSelect.addEventListener("change",()=>{
-        session.history.push(copy(session.draft));
+        remember(copy(session.draft));
         session.draft.smoothing=Number(smoothingSelect.value);this.#draw(session);
       });
       smoothingLabel.appendChild(smoothingSelect);panel.appendChild(smoothingLabel);
       addButton("Delete selected node",()=>{
         if(session.selectedNode<0||session.draft.points.length<=3)return;
-        session.history.push(copy(session.draft));
+        remember(copy(session.draft));
         session.draft.points.splice(session.selectedNode,1);
         session.selectedNode=-1;this.#draw(session);
       });
@@ -397,12 +498,18 @@ export class TerritoryAuthoringCanvas{
         const text=draft.kind==="grid"?
           `Save ${session.draft.offsets.length} native grid cells?`:
           `Save ${session.draft.points.length} editable boundary nodes?`;
+        let candidate=copy(session.draft);
+        if(prepareDraft){
+          candidate=await prepareDraft(candidate);
+          if(!candidate||!this.#live(session))return;
+        }
         const review=typeof reviewDraft==="function"?
-          await reviewDraft(copy(session.draft)):null;
+          await reviewDraft(copy(candidate)):null;
         if(!this.#live(session))return;
+        if(review?.outlineOffsets){session.outlinePreview=review.outlineOffsets;this.#draw(session);}
         const content=review?document.createElement("div"):null;
         if(content){
-          for(const line of [text,...territoryGridReviewLines(review)]){
+          for(const line of [review.outlineOffsets?`Save ${review.outlineOffsets.length} native grid cells?`:text,...territoryGridReviewLines(review)]){
             const paragraph=el("p",line);content.appendChild(paragraph);
           }
         }
@@ -420,15 +527,21 @@ export class TerritoryAuthoringCanvas{
         if(globalThis.canvas?.scene?.id!==scene.id)
           throw Error("The active Scene changed; reopen the Territory editor.");
         if(review&&typeof reviewDraft==="function"){
-          const fresh=await reviewDraft(copy(session.draft));
+          const fresh=await reviewDraft(copy(candidate));
           if(JSON.stringify(fresh)!==JSON.stringify(review))
             throw Error("Native Territory ownership changed during review. Preview again; no changes saved.");
         }
-        const saved=await onSave(copy(session.draft),reportProgress);
+        const saved=await onSave(copy(candidate),reportProgress);
         if(saved!==false)session.close(true);
       }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
-      finally{session.saving=false;save.disabled=false;restoreProgress();}
+      finally{
+          const hadOutline=Boolean(session.outlinePreview);
+          session.outlinePreview=null;
+          session.saving=false;save.disabled=false;restoreProgress();
+          if(hadOutline&&this.#live(session))this.#scheduleDraw(session);
+        }
       });
+      if(outlineToGrid)save.style.marginInlineStart="auto";
     }
     progress.style.display="none";
     panel.prepend(head,purpose,info);
@@ -462,8 +575,6 @@ export class TerritoryAuthoringCanvas{
     const onResize=()=>positionDock(session.dockLeft,session.dockTop);
     head.addEventListener("pointerdown",startDockDrag);
     globalThis.window?.addEventListener?.("resize",onResize);
-    const snapshot=()=>{session.history.push(copy(session.draft));
-      if(session.history.length>40)session.history.shift();};
     const point=event=>view.canvasCoordinatesFromClient({x:event.clientX,y:event.clientY});
     const within=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&
       p.x>=view.dimensions.sceneX&&
@@ -514,12 +625,11 @@ export class TerritoryAuthoringCanvas{
       const p=point(event);if(!within(p))return;
       event.preventDefault();event.stopImmediatePropagation();
       if(event.button===2){
-        if(session.draft.points.length){snapshot();session.draft.points.pop();
+        if(session.draft.points.length){remember(copy(session.draft));session.draft.points.pop();
           session.selectedNode=-1;this.#draw(session);}
         return;
       }
-      snapshot();
-      session.pointerSnapshot=session.history.at(-1);
+      session.pointerSnapshot=copy(session.draft);
       if(session.draft.kind==="grid"){
         session.strokeErase=!!event.shiftKey;
         previewBrush(p,session.strokeErase);session.painting=true;
@@ -575,9 +685,8 @@ export class TerritoryAuthoringCanvas{
             session.dockDrag.pointerId===event?.pointerId)session.dockDrag=null;
         return;
       }
-      if(session.pointerSnapshot&&session.history.at(-1)===session.pointerSnapshot&&
-          JSON.stringify(session.pointerSnapshot)===JSON.stringify(session.draft))
-        session.history.pop();
+      if(session.pointerSnapshot&&JSON.stringify(session.pointerSnapshot)!==JSON.stringify(session.draft))
+        remember(session.pointerSnapshot);
       session.pointerSnapshot=null;session.dragNode=-1;
       session.painting=false;lastCell="";
     };
@@ -608,12 +717,16 @@ export class TerritoryAuthoringCanvas{
           event.key==="ArrowUp"?-step:0));
         return;
       }
-      if((event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&
-          String(event.key).toLowerCase()==="z"){
+      const shortcut=String(event.key).toLowerCase();
+      if((event.metaKey||event.ctrlKey)&&!event.altKey&&
+          (shortcut==="z"||outlineToGrid&&shortcut==="y")){
         const tag=String(event.target?.tagName??"").toLowerCase();
         if(tag==="input"||tag==="textarea"||event.target?.isContentEditable)return;
         if(session.painting||session.dragNode>=0)return;
-        event.preventDefault();event.stopImmediatePropagation();undoDraft();return;
+        if(!outlineToGrid&&event.shiftKey)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        if(event.shiftKey||shortcut==="y")redoDraft();else undoDraft();
+        return;
       }
       if(event.key==="Escape"){
         // Foundry also listens for Escape to close ApplicationV2 windows.
@@ -689,8 +802,22 @@ export class TerritoryAuthoringCanvas{
     const zoom=Number.isFinite(view.stage?.scale?.x)&&view.stage.scale.x>0?
       view.stage.scale.x:1;
     graphics.clear();
-    if(draft.kind==="polygon"){
+    if(session.outlinePreview){
+      const shape=view.grid.getShape();
+      for(const offset of session.outlinePreview){
+        const center=view.grid.getCenterPoint(offset);
+        drawGridSpace(graphics,shape.flatMap(p=>[center.x+p.x,center.y+p.y]));
+      }
+      session.info.textContent=`${session.outlinePreview.length} native grid cells in the reviewed outline.`;
+    }else if(draft.kind==="polygon"){
       const points=draft.points;
+      if(session.syncSelectionTool){
+        const shape=view.grid.getShape();
+        for(const offset of draft.offsets){
+          const center=view.grid.getCenterPoint(offset);
+          drawGridSpace(graphics,shape.flatMap(p=>[center.x+p.x,center.y+p.y]));
+        }
+      }
       if(points.length>=2){
         let contour=points;
         if(points.length>=3&&draft.smoothing){
@@ -703,7 +830,9 @@ export class TerritoryAuthoringCanvas{
       }
       for(const [i,p] of points.entries())drawControlNode(graphics,p,
         i===session.selectedNode,zoom);
-      session.info.textContent=`${points.length} control nodes staged · `+
+      session.info.textContent=session.syncSelectionTool?
+        `${draft.offsets.length} cells staged · ${points.length} outline nodes. Select Brush to add this outline.`:
+        `${points.length} control nodes staged · `+
         `Smoothing: ${["Off","Gentle","Moderate"][draft.smoothing??0]??"Custom"}.`;
     }else{
       const shape=view.grid.getShape(),cells=draft.offsets;

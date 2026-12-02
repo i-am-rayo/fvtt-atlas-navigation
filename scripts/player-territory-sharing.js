@@ -18,6 +18,13 @@ export function validatePlayerTerritorySharing(value){
   return {schemaVersion:PLAYER_TERRITORY_SCHEMA,visible:true};
 }
 
+// Inspect native shape types. Foundry also exposes rendered polygons for Grid
+// shapes, so region.polygons cannot distinguish the authoring model.
+export function isGridExplorationTerritory(region){
+  const shapes=Array.from(region?.shapes??[]);
+  return shapes.length>0&&shapes.every(shape=>shape?.type==="grid");
+}
+
 export function readPlayerTerritorySharing(region){
   return validatePlayerTerritorySharing(region?.getFlag?.(MODULE_ID,PLAYER_TERRITORY_FLAG));
 }
@@ -29,7 +36,7 @@ export function listPlayerTerritories(scene){
   for(const region of scene?.regions?.values?.()??[]){
     if(region.hidden===true||region.parent?.id!==scene.id)continue;
     try{
-      if(!readPlayerTerritorySharing(region)||!readRegionAtlasLink(region))continue;
+      if(!isGridExplorationTerritory(region)||!readPlayerTerritorySharing(region)||!readRegionAtlasLink(region))continue;
       const geography=readRegionGeography(region);
       if(!KINDS.has(geography?.kind))continue;
       const publicName=readPublicTerritory(region)?.label??null;
@@ -59,8 +66,8 @@ export async function savePlayerTerritorySharing(scene,regionId,{visible,expecte
     throw Error("This native Territory changed. Reopen sharing before saving.");
   if(visible){
     if(region.hidden===true||!readRegionAtlasLink(region)||
-        !KINDS.has(readRegionGeography(region)?.kind))
-      throw Error("Only visible, Atlas-linked, classified Territories can be shared.");
+        !KINDS.has(readRegionGeography(region)?.kind)||!isGridExplorationTerritory(region))
+      throw Error("Only visible, Atlas-linked, classified Hex/Grid Territories can be shared.");
     if(!prior)await region.setFlag(MODULE_ID,PLAYER_TERRITORY_FLAG,
       {schemaVersion:PLAYER_TERRITORY_SCHEMA,visible:true});
   }else if(prior)await region.unsetFlag(MODULE_ID,PLAYER_TERRITORY_FLAG);

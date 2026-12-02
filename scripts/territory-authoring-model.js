@@ -137,3 +137,29 @@ export function gridCellConflicts(proposal,peers){
   }
   return conflicts;
 }
+
+/** Clip a simple outline against one convex native square or hex cell. */
+export function cellCoveredByBoundary(points,cell){
+  const area=ring=>ring.reduce((sum,p,i)=>{
+    const q=ring[(i+1)%ring.length];return sum+p.x*q.y-q.x*p.y;
+  },0);
+  const cellArea=area(cell);
+  if(!Number.isFinite(cellArea)||!cellArea)throw Error("Invalid native cell area.");
+  const sign=Math.sign(cellArea);
+  let clipped=points;
+  for(let i=0;i<cell.length&&clipped.length;i++){
+    const a=cell[i],b=cell[(i+1)%cell.length],next=[];
+    let prior=clipped.at(-1),pDist=sign*cross(a,b,prior);
+    for(const p of clipped){
+      const dist=sign*cross(a,b,p);
+      if((dist>=0)!==(pDist>=0)){
+        const t=pDist/(pDist-dist);
+        next.push({x:prior.x+t*(p.x-prior.x),y:prior.y+t*(p.y-prior.y)});
+      }
+      if(dist>=0)next.push(p);
+      prior=p;pDist=dist;
+    }
+    clipped=next;
+  }
+  return Math.abs(area(clipped))>Math.abs(cellArea)*(.5+64*Number.EPSILON);
+}
