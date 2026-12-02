@@ -290,6 +290,27 @@ test("Milestone 01 Territory tabs match their selected styling and reflow by act
     "action controls stack by narrow editor width, not global media query");
 });
 
+test("Territory Settings matches Map Marker Cartography window and control states",()=>{
+  const css=readFileSync(new URL("../styles/atlas-territory-settings.css",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../scripts/atlas-territory-settings.js",import.meta.url),"utf8");
+  assert.match(css,/\.atlas-cartography \.atlas-territory-settings\s*\{[^}]*background:\s*var\(--atlas-marker-bg\)/s,
+    "Territory content uses the same navy surface as Map Marker Settings");
+  assert.match(css,/\.atlas-territory-settings-tabs button\[aria-selected="true"\][^{]*\{[^}]*background:\s*var\(--atlas-marker-active\)[^}]*color:\s*var\(--atlas-marker-gold\)/s,
+    "selected Territory tabs use the shared brass-on-active treatment");
+  assert.match(css,/\.atlas-territory-settings[^}]*input[^}]*background:\s*var\(--atlas-marker-field\)/s,
+    "Territory fields use the shared inset field surface");
+  assert.match(css,/\.atlas-territory-settings[^}]*:focus-visible[^}]*outline:\s*2px solid var\(--atlas-marker-gold\)/s,
+    "keyboard focus uses the shared gold focus ring");
+  assert.match(css,/\.atlas-territory-settings[^}]*:hover[^}]*border-color:\s*var\(--atlas-marker-gold\)/s,
+    "hover uses the shared gold border treatment");
+  assert.match(css,/\.atlas-territory-settings[^}]*:disabled[^}]*opacity:\s*\.55/s,
+    "disabled controls use the shared disabled treatment");
+  assert.match(css,/\.atlas-territory-settings-footer[^}]*\.atlas-territory-save[^}]*background:\s*var\(--atlas-marker-save\)/s,
+    "Save Territory is styled as the shared brass primary action");
+  assert.match(source,/save\.classList\.add\(["']atlas-territory-save["']\)/,
+    "the authoritative Save Territory control opts into the primary action style");
+});
+
 test("inline identity draft survives tabs, cancel is read-only and save rejects stale native state",async()=>{
   const f=fixture();
   try{
