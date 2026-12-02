@@ -152,7 +152,7 @@
 /* Linked records and contextual actions retain their existing task hierarchy. */
 .atlas-cartography .atlas-territory-settings-action {
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
   align-items:center;
   gap:12px;
   min-width:0;
