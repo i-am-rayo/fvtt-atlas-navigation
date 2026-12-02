@@ -9,12 +9,24 @@ const el=(tag,content)=>{
   return node;
 };
 
+export function renderNavigationIdentity({title,subtitle}){
+  const root=el("header");root.className="atlas-navigation-identity";
+  const tile=el("span");tile.className="atlas-navigation-identity-tile";
+  const icon=el("i");icon.className="fa-solid fa-compass";icon.setAttribute?.("aria-hidden","true");tile.appendChild(icon);
+  const content=el("div");content.className="atlas-navigation-identity-text";
+  content.append(el("strong",title),el("small",subtitle));root.append(tile,content);return root;
+}
+
 export function createNavigationStageShell(){
-  const root=el("section");
+  const root=el("section");root.className="atlas-navigation-shell";
   root.style.cssText="display:flex;flex-direction:column;height:100%;max-height:100%;min-height:0;overflow:hidden;";
   const body=el("div");
   body.style.cssText="display:flex;flex-direction:column;gap:.85rem;padding:1rem;flex:1;min-height:0;overflow-y:auto;";
   return {root,body};
+}
+
+export function renderNavigationUnavailablePanel(message){
+  const panel=el("div");panel.appendChild(el("p",message));return panel;
 }
 
 export function renderNavigationStageIntro({title,description=null,notice=null}){
@@ -37,7 +49,7 @@ export function renderNavigationStageIntro({title,description=null,notice=null})
 /** No active controls or planned fare quotes may appear on a finished Journey. */
 export function renderNavigationCompletedOverview({title,departed,arrived,
   moving,downtime,elapsed,legs=[]}){
-  const section=el("section");
+  const section=el("section");section.className="atlas-navigation-card";
   section.style.cssText="border:1px solid var(--color-border-light-tertiary,#666);border-radius:8px;padding:.85rem;display:grid;gap:.65rem;";
   section.appendChild(el("h3",title||"Completed Journey"));
   for(const [label,value] of [["Departed",departed],["Arrived",arrived],

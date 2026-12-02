@@ -17,7 +17,8 @@
 .application.atlas-cartography {background:var(--atlas-marker-bg);border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-header {border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-content {color:var(--atlas-marker-text);}
-.application.atlas-cartography .window-content :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
+/* Use :where so the input exclusions do not raise specificity for every button. */
+.application.atlas-cartography .window-content :where(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
   background:var(--atlas-marker-field);color:var(--atlas-marker-text);border-color:var(--atlas-marker-edge);border-radius:5px;
 }
 .application.atlas-cartography .window-content button {background:var(--atlas-marker-panel);}
@@ -29,3 +30,46 @@
 .application.atlas-cartography.dialog .form-footer {display:flex;flex-wrap:wrap;gap:8px;}
 .application.atlas-cartography.dialog .form-footer button {flex:1 1 auto;width:auto;min-width:0;min-height:32px;height:auto;white-space:normal;padding:6px 10px;}
 .application.atlas-cartography.dialog .form-footer button[data-action=save] {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}
+
+/* Navigation: shared Cartography shell; no gameplay authority in presentation. */
+.atlas-cartography .atlas-navigation-shell {min-width:0;gap:0;}
+.atlas-cartography .atlas-navigation-identity {display:flex;align-items:center;gap:12px;padding:12px 16px 8px;flex:none;min-width:0;}
+.atlas-cartography .atlas-navigation-identity-tile {display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:8px;background:var(--atlas-identity-bg);color:var(--atlas-marker-gold);font-size:1.35rem;}
+.atlas-cartography .atlas-navigation-identity-text {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-identity-text strong {font-size:1.35rem;color:var(--atlas-marker-text);}
+.atlas-cartography .atlas-navigation-tab-bar {gap:4px!important;padding:4px 12px!important;flex:none;}
+.atlas-cartography .atlas-navigation-tab-bar button {min-height:36px;height:auto;white-space:normal;border-radius:5px!important;color:var(--atlas-marker-muted);}
+.application.atlas-cartography .window-content .atlas-navigation-tab-bar button[aria-selected="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);border-color:var(--atlas-marker-edge);font-weight:700;}
+.atlas-cartography .atlas-navigation-tabs [role="tabpanel"] {gap:16px!important;padding:12px!important;align-content:start;min-width:0;}
+.atlas-cartography .atlas-navigation-card {display:grid;gap:10px;padding:12px;border-radius:7px;background:var(--atlas-marker-panel);min-width:0;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-origin,.atlas-cartography .atlas-navigation-status {margin:0;line-height:1.4;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-status {color:var(--atlas-marker-gold);padding:8px;background:var(--atlas-marker-panel);border-radius:5px;}
+.atlas-cartography .atlas-navigation-route-context,.atlas-cartography .atlas-navigation-metric {background:var(--atlas-marker-field);border-color:var(--atlas-marker-edge)!important;}
+.atlas-cartography .atlas-navigation-methods {background:var(--atlas-marker-panel);border:0!important;border-radius:7px!important;padding:12px!important;gap:10px!important;}
+.atlas-cartography .atlas-navigation-method-card {background:var(--atlas-marker-field);min-height:44px;}
+.atlas-cartography .atlas-navigation-method-card:has(input:checked) {background:var(--atlas-marker-active);border-color:var(--atlas-marker-gold)!important;}
+.atlas-cartography .atlas-navigation-method-card.atlas-navigation-method-warning {border-color:var(--atlas-marker-danger)!important;}
+.atlas-cartography .atlas-navigation-traveler-deck,.atlas-cartography .atlas-navigation-pace-choice {background:var(--atlas-marker-panel);border-radius:7px;padding:12px;min-width:0;}
+.atlas-cartography .atlas-navigation-travel-column {background:var(--atlas-marker-bg);}
+.atlas-cartography .atlas-navigation-footer {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--atlas-marker-edge);background:var(--atlas-marker-panel);flex:none;min-width:0;}
+.atlas-cartography .atlas-navigation-footer .atlas-navigation-action {display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 1 auto;min-width:0;width:auto;max-width:100%;height:auto;min-height:32px;white-space:normal;line-height:1.25;padding:6px 10px;overflow-wrap:anywhere;}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-primary {margin-inline-start:auto;background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-danger {color:var(--atlas-marker-danger);}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-primary:disabled {background:var(--atlas-marker-field);color:var(--atlas-marker-muted);border-color:var(--atlas-marker-edge);}
+.atlas-cartography .atlas-navigation-destination-choice label {min-width:min(100%,13rem)!important;}
+
+/* Navigation disclosure and saved-evidence panels. */
+.atlas-cartography .atlas-navigation-tabs [role="tabpanel"] > * {flex-shrink:0;}
+.atlas-cartography .atlas-navigation-disclosure > summary,.atlas-cartography .atlas-navigation-evidence > summary {cursor:pointer;color:var(--atlas-marker-gold);font-weight:700;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-disclosure[open] > summary {margin-bottom:10px;}
+.atlas-cartography .atlas-navigation-disclosure > :not(summary) {margin-top:8px;}
+.atlas-cartography .atlas-navigation-recovery {border:1px solid var(--atlas-marker-gold);}
+.atlas-cartography .atlas-navigation-recovery > button {width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:32px;}
+.atlas-cartography .atlas-navigation-evidence {min-width:0;overflow-wrap:anywhere;}
+.application.atlas-cartography .window-content .atlas-navigation-recovery .atlas-navigation-danger {color:var(--atlas-marker-danger);}
+.application.atlas-cartography .window-content .atlas-navigation-recover:not(:disabled) {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);}
+.atlas-cartography .atlas-transport-approval-table {table-layout:fixed;width:100%;}
+.atlas-cartography .atlas-transport-approval-table :is(td,th) {overflow-wrap:anywhere;}
+.atlas-cartography .atlas-transport-approval-metric {background:var(--atlas-marker-field);border-color:var(--atlas-marker-edge);}
+.atlas-cartography .atlas-transport-approval-fares {padding:10px;background:var(--atlas-marker-panel);border-radius:7px;}
+.atlas-cartography .atlas-navigation-footer {max-height:45%;overflow-y:auto;}

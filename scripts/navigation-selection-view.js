@@ -116,7 +116,7 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
       const heading=el("small",origin);
       heading.style.cssText="font-weight:600;opacity:.8;";
       const buttons=el("div");
-      buttons.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;";
+      buttons.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.4rem;";
       group.append(heading,buttons);
       groups.set(origin,buttons);
       section.appendChild(group);
@@ -124,21 +124,20 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
     }
     const id="atlas-navigation-method-"+choice.value.replace(/[^a-zA-Z0-9_-]/g,"-");
     const label=el("label");
-    label.htmlFor=id;
+    label.htmlFor=id;label.className="atlas-navigation-method-card";
     const active=selected.has(choice.value);
     const canEdit=Boolean(onEditMethod&&active&&choice.value!=="owned|walking");
     label.style.cssText="display:flex;align-items:center;gap:.35rem;"+
       "padding:.4rem "+(canEdit?"2.6rem":".5rem")+" .4rem .5rem;"+
       "border-radius:7px;min-width:0;cursor:pointer;"+
-      "border:1px solid "+(active?"#3eaf93":
-        "var(--color-border-light-tertiary,#555)")+";"+
-      (active?"background:rgba(22,169,101,.12);":"");
+      "border:1px solid var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));";
     const input=el("input");
     input.type=multiple?"checkbox":"radio";
     input.name="atlas-navigation-travel-method";
     input.id=id;input.value=choice.value;input.checked=active;
+    input.setAttribute?.("data-atlas-travel-focus","method:"+choice.value);
     input.disabled=Boolean(disabled);
-    input.style.cssText="margin:0;accent-color:#3eaf93;flex:0 0 auto;";
+    input.style.cssText="margin:0;accent-color:var(--atlas-marker-gold, currentColor);flex:0 0 auto;";
     const icon=el("i");
     icon.className=travelMethodIconClass(choice.value,choice.label);
     icon.setAttribute?.("aria-hidden","true");
@@ -154,7 +153,7 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
     }
     if(choice.insufficient){
       label.title="Insufficient configured seats for the chosen travelers";
-      if(!choice.cargoOnly)label.style.borderColor="#ad694e";
+      if(!choice.cargoOnly)label.className+=" atlas-navigation-method-warning";
     }
     label.append(input,icon,content);
     input.addEventListener("change",()=>{
@@ -171,6 +170,7 @@ export function renderNavigationTravelMethodButtons({choices,selectedValue,
       edit.type="button";edit.disabled=Boolean(disabled);
       edit.title="Edit "+choice.label+" for this journey or its Map Marker";
       edit.setAttribute?.("aria-label","Edit "+choice.label+" transportation");
+      edit.setAttribute?.("data-atlas-travel-focus","method-edit:"+choice.value);
       edit.innerHTML='<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>';
       edit.style.cssText="position:absolute;right:.3rem;top:50%;transform:translateY(-50%);"+
         "min-width:2rem;min-height:2rem;";

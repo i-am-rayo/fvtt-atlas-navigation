@@ -325,6 +325,34 @@ const click=async(root,label)=>{
   equal(roadDraft.borderColor,DEFAULT_ROAD_APPEARANCE.borderColor,"Line border remains unchanged");
   roadShell.remove();
   equal(writes.length,3,"Road appearance preview never commits World settings");
+  const {renderNavigationPlannerTabs,renderNavigationJourneyTabs}=await import("../../scripts/navigation-planner-tabs-view.js");
+  const {createNavigationStageShell}=await import("../../scripts/navigation-stage-view.js");
+  const {renderNavigationFooter}=await import("../../scripts/navigation-footer.js");
+  const navWindow=document.createElement("div");navWindow.className="application atlas-cartography";
+  const navContent=document.createElement("div");navContent.className="window-content";
+  navContent.style.cssText="width:360px;height:480px;";
+  navWindow.append(navContent);document.body.append(navWindow);
+  const {root:navShell,body:navBody}=createNavigationStageShell();
+  const selectedTabs=[];const tabPanels=()=>document.createElement("div");
+  const tabs=renderNavigationPlannerTabs({travel:navBody,playback:tabPanels(),
+    directions:tabPanels(),onTabChange:key=>selectedTabs.push(key)});
+  let navigationCalls=0;
+  const footer=renderNavigationFooter({result:{status:"ok"},startGuidedTravel:async()=>{navigationCalls++;}},
+    {methodAssessment:{guided:false,reason:"Insufficient seats"}});
+  navShell.append(tabs,footer);navContent.append(navShell);
+  const navTabs=[...tabs.querySelectorAll('[role="tab"]')];
+  equal(navTabs.map(node=>node.textContent),["Travel","Playback","Directions"],"Navigation planning tab order");
+  equal(getComputedStyle(navTabs[0]).backgroundColor,"rgb(64, 56, 46)","Selected tab uses shared Cartography token");
+  navTabs[0].dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+  equal(selectedTabs,["playback"],"Keyboard navigation uses the same tab callbacks");
+  check(navBody.hidden,"Inactive planning panel is hidden");
+  const review=footer.querySelector(".atlas-navigation-primary");
+  check(review.disabled&&footer.textContent.includes("Insufficient seats"),"Blocked travel has readable reason");
+  equal(review.textContent,"Travel Route","Visible travel action");
+  equal(navigationCalls,0,"Rendering and tab selection never request travel");
+  const active=renderNavigationJourneyTabs({journey:tabPanels(),speed:tabPanels(),directions:tabPanels()});
+  equal([...active.querySelectorAll('[role="tab"]')].map(node=>node.textContent),["Journey","Playback","Directions"],"Journey tab order is stable");
+  navWindow.remove();
   result.textContent="PASS: Atlas transport dialog browser regression";
 }catch(error){result.textContent="FAIL: "+error.stack;console.error(error);}
 </script></body></html>

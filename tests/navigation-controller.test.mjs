@@ -1593,6 +1593,8 @@ test("an unconfirmed native ship checkpoint preserves transport and offers delib
     assert.equal(nav.travelMethod,"walking","rendering is a read-only projection");
     assert.equal(record.pendingNativeMove.operationId,"native-ship-52");
     assert.equal(find(panel,node=>node.textContent==="Travel Route"),undefined);
+    assert.equal(find(panel,node=>node.ariaLabel==="Travel Route").disabled,true,
+      "unconfirmed native movement cannot start another route");
     assert.equal(find(panel,node=>node.textContent==="Speed:"),undefined);
     assert.equal(find(panel,node=>node.textContent==="Replan from Party Token"),undefined);
     record.lastConfirmedAnchor={point:point(50,50),roadId:"harbor-road",
@@ -1880,7 +1882,7 @@ test("active ship Journey displays the approved method and saved sailing hours, 
     const nodes=all(panel);
     assert.equal(nodes.find(node=>node.id==="atlas-navigation-travel-method"),undefined,
       "approved method is no longer repeated as a disabled dropdown in the GM Journey view");
-    assert.ok(nodes.some(node=>node.textContent==="Journey Speed"),
+    assert.ok(nodes.some(node=>node.textContent==="Playback"),
       "the active Journey offers a separate speed tab");
     assert.ok(nodes.some(node=>node.textContent?.startsWith?.(
       "Journey in progress to selected destination")),
@@ -5969,4 +5971,16 @@ test("a redraw holds the approved Journey window until the Scene is ready",async
     assert.equal(nav.windowRestorePending.journalId,"saved");
     assert.equal(nav.closed,undefined);
   }finally{Object.assign(globalThis,previous);}
+});
+
+test("Navigation retains native disclosure state across replacement",()=>{
+  const nav=Object.create(AtlasNavigationController.prototype);
+  const disclosure=(key,open)=>({open,getAttribute:()=>key});
+  const before=[disclosure("destination",false),disclosure("recovery-evidence",true)];
+  const after=[disclosure("destination",true),disclosure("recovery-evidence",false),disclosure("new",true)];
+  const content={replaced:false,scrollTop:0,
+    querySelectorAll(selector){return selector.startsWith("details")?(this.replaced?after:before):[];},
+    replaceChildren(){this.replaced=true;}};
+  nav._replaceHTML({},content);
+  assert.deepEqual(after.map(node=>node.open),[false,true,true]);
 });

@@ -8,7 +8,7 @@ const el=(tag,text)=>{
   return node;
 };
 export const NAVIGATION_PLANNER_TABS=Object.freeze(["travel","playback","directions"]);
-export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","directions","speed"]);
+export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","speed","directions"]);
 
 function renderSections({active,sections,onTabChange,title}){
   const keys=Object.keys(sections);
@@ -18,6 +18,7 @@ function renderSections({active,sections,onTabChange,title}){
   root.className="atlas-navigation-tabs";
   root.style.cssText="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;";
   const bar=el("div");
+  bar.className="atlas-navigation-tab-bar";
   bar.setAttribute?.("role","tablist");
   bar.setAttribute?.("aria-label",title);
   bar.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));"+
@@ -27,6 +28,7 @@ function renderSections({active,sections,onTabChange,title}){
     const {label,panel}=sections[key];
     const button=el("button",label);
     button.type="button";button.id="atlas-navigation-tab-"+key;
+    button.setAttribute?.("data-atlas-travel-focus","navigation-tab:"+key);
     button.setAttribute?.("role","tab");
     button.setAttribute?.("aria-controls","atlas-navigation-panel-"+key);
     button.style.cssText="min-width:0;padding:.5rem .35rem;border-radius:7px;";
@@ -47,8 +49,7 @@ function renderSections({active,sections,onTabChange,title}){
       panel.style.display=name===key?"flex":"none";
       buttons[name].setAttribute?.("aria-selected",String(name===key));
       buttons[name].tabIndex=name===key?0:-1;
-      buttons[name].style.borderColor=name===key?"#3eaf93":"";
-      buttons[name].style.background=name===key?"rgba(62,175,147,.14)":"";
+      // Shared Cartography CSS derives selected styling from aria-selected.
     }
     if(key!==active)onTabChange?.(key);
     active=key;
@@ -86,7 +87,7 @@ export function renderNavigationJourneyTabs({active="journey",journey,directions
   return renderSections({active,onTabChange,title:"Active Journey sections",
     sections:{
       journey:{label:"Journey",panel:journey},
-      directions:{label:"Directions",panel:directions},
-      speed:{label:"Journey Speed",panel:speed}
+      speed:{label:"Playback",panel:speed},
+      directions:{label:"Directions",panel:directions}
     }});
 }
