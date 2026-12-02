@@ -146,10 +146,10 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
       this.scale={set(){}};}
   }
   try{
-    let linked=true;
+    let linked=true, journalEnabled=true;
     const region={id:"region",name:"Dirwest Region",color:"#abcdef",
       polygons:[{points:[0,0,100,0,100,100,0,100]}],
-      getFlag(_module,key){return linked&&key==="territoryCheckpoint"?
+      getFlag(_module,key){if(key==="territoryAppearance"&&!journalEnabled)return {schemaVersion:1,fontSize:24,iconSize:32,components:["name"]};return linked&&key==="territoryCheckpoint"?
         {schemaVersion:1,checkpointId:"checkpoint1"}:null;}};
     const scene={id:"scene",regions:new Map([[region.id,region]]),
       getFlag(_module,key){return key==="atlasJournalLinks"?
@@ -185,6 +185,12 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(prevented,1);
     assert.equal(opened,1);
+    journalEnabled=false;
+    handlers.get("dblclick")({button:0,clientX:50,clientY:50,preventDefault(){prevented++;},stopImmediatePropagation(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(opened,1,"disabling Journal indicator immediately revokes stale interaction");
+    assert.equal(prevented,1);
+    journalEnabled=true;
     linked=false;
     handlers.get("dblclick")({button:0,clientX:50,clientY:50,
       preventDefault(){prevented++;},stopImmediatePropagation(){}});
@@ -194,6 +200,13 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
     overlay.clear();
     assert.ok(removals.includes("dblclick"),"clear always unregisters Journal handlers");
     assert.equal(handlers.size,0);
+    linked=true;journalEnabled=false;
+    overlay.sync(scene,[geo("region","Dirwest Region","city")],{showNames:true,checkpointsById:new Map([["checkpoint1",{id:"checkpoint1",name:"Dirwest"}]])});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(overlay.labels.map(label=>label.text),["Dirwest"]);
+    assert.equal(overlay.hitLabels.length,0);
+    assert.equal(handlers.size,0);
+    overlay.clear();
   }finally{Object.assign(globalThis,previous);}
 });
 
@@ -226,17 +239,22 @@ test("player renders only granted boundaries below both native and Atlas manual 
     }
   });
   try{
+    let sequence=0;
+    let atlas=addRoad(createEmptyAtlas(),{points:[{x:0,y:0},{x:100,y:0}],name:"Road",idFactory:()=>`p${++sequence}`});
+    atlas=addRoadCheckpoint(atlas,{roadId:atlas.roads[0].id,candidate:{kind:"node",nodeId:atlas.segments[0].from},name:"Approved city",idFactory:()=>`p${++sequence}`});
+    const point=atlas.checkpoints[0].id;
+    atlas=setCheckpointPlayerVisibility(atlas,{checkpointId:point,visible:true});
     const shared=makeRegion("shared",{publicName:"Approved city"});
     let approvedName="Approved city";
     const priorFlag=shared.getFlag;
     shared.getFlag=(scope,key)=>key==="territoryCheckpoint"?
-      {schemaVersion:1,checkpointId:"point"}:key==="publicTerritory"?
+      {schemaVersion:1,checkpointId:point}:key==="publicTerritory"?
       {schemaVersion:1,enabled:true,label:approvedName}:priorFlag(scope,key);
     const unnamed=makeRegion("unnamed");
     const privateRegion=makeRegion("private",{share:false,publicName:"Published name"});
     const hidden=makeRegion("hidden",{hidden:true,publicName:"Hidden name"});
     const scene={id:"scene",regions:new Map([shared,unnamed,privateRegion,hidden]
-      .map(region=>[region.id,region]))};
+      .map(region=>[region.id,region])),getFlag(_scope,key){return key==="atlas"?atlas:null;}};
     globalThis.game={user:{isGM:false}};
     globalThis.foundry={canvas:{groups:{PrimaryCanvasGroup:{SORT_LAYERS:{TILES:500}}}}};
     globalThis.PIXI={Container,Graphics,Text};
@@ -249,7 +267,7 @@ test("player renders only granted boundaries below both native and Atlas manual 
       id:region.id,name:region.name,linked:true,invalid:false,
       geography:{kind:"city"},playerShared:true
     }));
-    const checkpointsById=new Map([["point",{id:"point",name:"Approved city"}]]);
+    const checkpointsById=new Map([[point,{id:point,name:"Approved city"}]]);
     assert.deepEqual(overlay.sync(scene,entries,{showNames:true,checkpointsById}),
       {shown:2,skipped:2});
     assert.equal(interfaceGroup.children.length,0,"player boundaries must never mount above fog");
@@ -260,9 +278,13 @@ test("player renders only granted boundaries below both native and Atlas manual 
     assert.equal(primary.renderDirty,true,"cached Primary is invalidated on mount");
     primary.renderDirty=false;
     assert.deepEqual(overlay.labels.map(label=>label.text),["Approved city"]);
-    assert.deepEqual([...overlay.labelCheckpointIds],["point"],
+    assert.deepEqual([...overlay.labelCheckpointIds],[point],
       "identical shared Territory and Checkpoint labels deduplicate");
     assert.equal(overlay.labels.some(label=>label.text.includes("Secret")),false);
+    atlas=setCheckpointPlayerVisibility(atlas,{checkpointId:point,visible:false});
+    overlay.sync(scene,entries,{showNames:true,checkpointsById});
+    assert.deepEqual([...overlay.labelCheckpointIds],[],"caller-supplied marker cannot bypass discovery authorization");
+    atlas=setCheckpointPlayerVisibility(atlas,{checkpointId:point,visible:true});
     approvedName="Different public alias";
     overlay.sync(scene,entries,{showNames:true,checkpointsById});
     assert.deepEqual(overlay.labels.map(label=>label.text),[approvedName]);
