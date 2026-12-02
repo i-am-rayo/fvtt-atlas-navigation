@@ -148,7 +148,7 @@ export class TerritoryAuthoringCanvas{
   constructor({manualFog=null}={}){this.manualFog=manualFog;}
   session=null;
   async begin(scene,draft,onSave,
-    {onStage=null,afterStage=null,batchContext=null,reviewDraft=null,seamGuide=null}={}){
+    {onStage=null,afterStage=null,batchContext=null,reviewDraft=null,seamGuide=null,outlineToGrid=null,prepareDraft=null,importBoundary=null}={}){
     if(this.session)throw Error("Finish or cancel the existing Territory draft first.");
     const view=globalThis.canvas;
     if(!globalThis.game?.user?.isGM||!view?.ready||view.scene?.id!==scene?.id||
@@ -167,13 +167,14 @@ export class TerritoryAuthoringCanvas{
     panel.setAttribute("role","region");
     panel.setAttribute("aria-label","Atlas Territory boundary editor");
     const editorTitle=batchContext?`Atlas · Paint ${batchContext.name}`:
-      "Atlas · "+(draft.kind==="grid"?"Paint Territory":"Edit Territory Nodes");
+      "Atlas · "+(outlineToGrid?"Select Territory Cells":draft.kind==="grid"?"Paint Territory":"Edit Territory Nodes");
     const head=el("h3",editorTitle);
     head.tabIndex=0;
     head.setAttribute("aria-label",editorTitle+
       ". Drag or use arrow keys to move this editor.");
     head.style.cssText="margin:0 0 .35rem;cursor:move;user-select:none;touch-action:none;";
-    const purpose=el("p",draft.kind==="grid"?
+    const purpose=el("p",outlineToGrid?
+      "Paint cells (Shift to erase), or draw an outline to add cells with more than 50% coverage.":draft.kind==="grid"?
       (!batchContext&&seamGuide?.available&&seamGuide.peers?.length?
         "Paint cells to add them. Hold Shift to erase. To work along a shared border, "+
           "choose a neighboring Territory below.":
@@ -259,7 +260,7 @@ export class TerritoryAuthoringCanvas{
       head.textContent=editorTitle;
     };
     const undoDraft=()=>{const prior=session.history.pop();if(!prior)return;
-      session.draft=prior;session.smoothingSelect&&(session.smoothingSelect.value=
+      session.draft=prior;session.syncSelectionTool?.();session.smoothingSelect&&(session.smoothingSelect.value=
         String(prior.smoothing??0));this.#draw(session);};
     if(draft.kind==="grid"){
       const radiusLabel=el("label"," Brush radius ");
@@ -283,6 +284,47 @@ export class TerritoryAuthoringCanvas{
       radiusLabel.appendChild(radiusPair.element);
       radiusLabel.appendChild(radiusValue);
       panel.appendChild(radiusLabel);
+      if(outlineToGrid){
+        const tools=el("div"),brush=el("button","Brush"),outline=el("button","Outline");
+        brush.type=outline.type="button";tools.append(brush,outline);panel.prepend(tools);
+        session.syncSelectionTool=()=>{
+          const drawing=session.draft.kind==="polygon";
+          radiusLabel.hidden=drawing;
+          brush.setAttribute("aria-pressed",String(!drawing));
+          outline.setAttribute("aria-pressed",String(drawing));
+        };
+        const choose=kind=>{
+          if(session.saving||session.painting||session.dragNode>=0||session.draft.kind===kind)return;
+          try{
+            const current=session.draft;
+            const next=kind==="grid"&&current.points.length?outlineToGrid(copy(current)):
+              {...current,kind,points:[],smoothing:0};
+            session.history.push(copy(current));session.draft=next;
+            session.selectedNode=-1;session.hoverAnchor=null;session.hoverOffsets=[];
+            session.syncSelectionTool();this.#draw(session);
+          }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
+        };
+        brush.addEventListener("click",()=>choose("grid"));
+        outline.addEventListener("click",()=>choose("polygon"));
+        if(importBoundary){
+          const walls=el("button","Import selected Blank Walls");
+          walls.type="button";tools.appendChild(walls);
+          walls.addEventListener("click",()=>{
+            if(session.saving||session.painting||session.dragNode>=0)return;
+            try{
+              const current=session.draft;
+              const grid=outlineToGrid(copy(current));
+              const imported=importBoundary();
+              const next=outlineToGrid({...grid,kind:"polygon",smoothing:0,points:imported.nodes,
+                wallIds:[...new Set([...(grid.wallIds??[]),...imported.wallIds])]});
+              session.history.push(copy(current));session.draft=next;
+              session.selectedNode=-1;session.hoverAnchor=null;session.hoverOffsets=[];
+              session.syncSelectionTool();this.#draw(session);
+            }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
+          });
+        }
+        session.syncSelectionTool();
+      }
       if(!batchContext&&seamGuide?.available&&seamGuide.peers?.length){
         const picker=el("label"," Shared boundary ");
         picker.style.cssText="display:block;margin:.65rem 0;";
@@ -397,8 +439,13 @@ export class TerritoryAuthoringCanvas{
         const text=draft.kind==="grid"?
           `Save ${session.draft.offsets.length} native grid cells?`:
           `Save ${session.draft.points.length} editable boundary nodes?`;
+        let candidate=copy(session.draft);
+        if(prepareDraft){
+          candidate=await prepareDraft(candidate);
+          if(!candidate||!this.#live(session))return;
+        }
         const review=typeof reviewDraft==="function"?
-          await reviewDraft(copy(session.draft)):null;
+          await reviewDraft(copy(candidate)):null;
         if(!this.#live(session))return;
         if(review?.outlineOffsets){session.outlinePreview=review.outlineOffsets;this.#draw(session);}
         const content=review?document.createElement("div"):null;
@@ -421,11 +468,11 @@ export class TerritoryAuthoringCanvas{
         if(globalThis.canvas?.scene?.id!==scene.id)
           throw Error("The active Scene changed; reopen the Territory editor.");
         if(review&&typeof reviewDraft==="function"){
-          const fresh=await reviewDraft(copy(session.draft));
+          const fresh=await reviewDraft(copy(candidate));
           if(JSON.stringify(fresh)!==JSON.stringify(review))
             throw Error("Native Territory ownership changed during review. Preview again; no changes saved.");
         }
-        const saved=await onSave(copy(session.draft),reportProgress);
+        const saved=await onSave(copy(candidate),reportProgress);
         if(saved!==false)session.close(true);
       }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
       finally{
@@ -704,6 +751,13 @@ export class TerritoryAuthoringCanvas{
       session.info.textContent=`${session.outlinePreview.length} native grid cells in the reviewed outline.`;
     }else if(draft.kind==="polygon"){
       const points=draft.points;
+      if(session.syncSelectionTool){
+        const shape=view.grid.getShape();
+        for(const offset of draft.offsets){
+          const center=view.grid.getCenterPoint(offset);
+          drawGridSpace(graphics,shape.flatMap(p=>[center.x+p.x,center.y+p.y]));
+        }
+      }
       if(points.length>=2){
         let contour=points;
         if(points.length>=3&&draft.smoothing){
@@ -716,7 +770,9 @@ export class TerritoryAuthoringCanvas{
       }
       for(const [i,p] of points.entries())drawControlNode(graphics,p,
         i===session.selectedNode,zoom);
-      session.info.textContent=`${points.length} control nodes staged · `+
+      session.info.textContent=session.syncSelectionTool?
+        `${draft.offsets.length} cells staged · ${points.length} outline nodes. Select Brush to add this outline.`:
+        `${points.length} control nodes staged · `+
         `Smoothing: ${["Off","Gentle","Moderate"][draft.smoothing??0]??"Custom"}.`;
     }else{
       const shape=view.grid.getShape(),cells=draft.offsets;

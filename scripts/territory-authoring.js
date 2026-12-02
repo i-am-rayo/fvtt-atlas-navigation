@@ -482,5 +482,6 @@ export function territoryGridDraftFromBoundary(scene,draft,{view=globalThis.canv
     }
   }
   if(!offsets.length)throw Error("No grid cells have more than 50% coverage. Expand the boundary.");
-  return {...draft,kind:"grid",points:[],offsets:validateGridOffsets(offsets)};
+  return {...draft,kind:"grid",points:[],offsets:validateGridOffsets([...new Map(
+    [...(draft.offsets??[]),...offsets].map(cell=>[`${cell.i},${cell.j}`,cell])).values()])};
 }

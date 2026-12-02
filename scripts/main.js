@@ -67,7 +67,6 @@ import {inspectTerritoryGridOwnership,inspectEditableTerritoryGridSeams,
   readPendingTerritoryCellTransfer,inspectPendingTerritoryCellTransfer,
   resolveTerritoryCellTransfer}
   from "./territory-grid-transfer.js";
-import {preferredTerritoryCreationMethod} from "./territory-authoring-model.js";
 import {readTerritoryDraft,selectedBlankWallBoundary,saveTerritoryDraft,
   territoryGridDraftFromBoundary,previewNewTerritoryCoverage,planNativeTerritoryAdoption,adoptNativeTerritoryBoundary}
   from "./territory-authoring.js";
@@ -1931,69 +1930,50 @@ function actions() {
         throw Error("End the active Journey before creating native territory Regions.");
       if(territoryCanvas.session||manualFog.paletteOpen||manualFog.brush)
         throw Error("Finish the Territory editor and close the Atlas Fog brush before authoring.");
-      const content=document.createElement("div");
-      const note=document.createElement("p");
-      note.textContent="Atlas saves one native Foundry Region. Atlas control nodes and " +
-        "grid cells are editable GM drafts. Outlines keep cells with more than 50% coverage. Blank Walls are imported without changing " +
-        "or deleting them. All methods require an explicit save after boundary checks.";
-      const label=document.createElement("label");
-      label.textContent="Region name";
-      const input=createSettingsInput("text","",{name:"name",
-        ariaLabel:"Name for new native Territory"});
-      input.maxLength=120;
-      input.setAttribute("required","");
-      label.appendChild(input);content.append(note,label);
-      const nativeGridShape=Boolean(globalThis.foundry?.data?.GridShapeData)&&
-        Boolean(globalThis.canvas?.grid)&&!globalThis.canvas.grid.isGridless;
-      const methodLabel=document.createElement("label");
-      methodLabel.textContent="Creation method";
-      if(!nativeGridShape)throw Error("Atlas Territory creation requires a square or hex Scene with native Grid shapes.");
-      const methods=[["polygon","Draw Boundary Nodes → Grid Cells"],
-        ["grid","Paint Native Hex/Grid Spaces (recommended)"]];
-      methods.push(["walls","Import Selected Blank Walls"]);
-      methodLabel.appendChild(createSettingsSelect(methods,{
-        selectedId:preferredTerritoryCreationMethod({nativeGridShape,
-          gridless:globalThis.canvas?.grid?.isGridless===true}),
-        name:"method",ariaLabel:"Territory creation method",alphabetize:false}));
-      content.appendChild(methodLabel);
-      const kindLabel=document.createElement("label");kindLabel.textContent="Territory type";
-      const kindSelect=createSettingsSelect([["","Choose a Territory type…"],
-        ...Object.entries(GEOGRAPHY_KINDS)],
-        {name:"kind",selectedId:"",ariaLabel:"Geographic classification"});
-      kindSelect.required=true;
-      kindLabel.appendChild(kindSelect);
-      content.appendChild(kindLabel);
-      const parents=listSceneGeography(scene).filter(e=>e.linked&&!e.invalid&&
-        ["continent","area"].includes(e.geography?.kind));
-      const parentLabel=document.createElement("label");
-      parentLabel.textContent="Contained within (optional; inferred from overlap when possible)";
-      parentLabel.appendChild(createSettingsSelect([["","No parent (standalone / infer later)"],
-        ...parents.map(e=>[e.id,e.name])],
-      {name:"parent",ariaLabel:"Parent Territory"}));
-      content.appendChild(parentLabel);
-      const result=await DialogV2.input({window:{title:"Create Atlas Territory"},
-        content,ok:{label:"Edit Boundary"},rejectClose:false,modal:true});
-      if(!result)return;
-      if(!Object.hasOwn(GEOGRAPHY_KINDS,result.kind))
-        throw Error("Choose a Territory type before drawing. The selection is never inferred.");
-      if(result.kind==="continent"&&result.parent)
-        throw Error("A Continent cannot have a parent.");
-      const kind=result.method==="grid"?"grid":"polygon";
-      if(kind==="grid"&&!globalThis.foundry?.data?.GridShapeData)
-        throw Error("This Foundry v14 build lacks native GridShapeData; update to v14.370 to paint Territories.");
-      const imported=result.method==="walls"?selectedBlankWallBoundary(scene):null;
-      const draft={kind,name:result.name,points:imported?.nodes??[],offsets:[],
-        wallIds:imported?.wallIds??[],geography:{schemaVersion:1,kind:result.kind,
-          parentRegionId:result.parent||null,roadOverrides:{}}};
-      const finished=await territoryCanvas.begin(scene,draft,async candidate=>{
-        const created=await saveTerritoryDraft(scene,territoryGridDraftFromBoundary(scene,candidate));
-        refresh();ui.notifications.info(`Atlas Territory ${created.name} created as a native Region.`);
-      },{reviewDraft:candidate=>{
-        const gridDraft=territoryGridDraftFromBoundary(scene,candidate);
-        return {...previewNewTerritoryCoverage(scene,gridDraft),outlineOffsets:gridDraft.offsets};
-      }});
-      if(!finished)atlasDebug("territory","Territory authoring cancelled",{
-        method:kind},{level:"verbose"});
+      if(!globalThis.foundry?.data?.GridShapeData||!globalThis.canvas?.grid||globalThis.canvas.grid.isGridless)
+        throw Error("Atlas Territory creation requires a square or hex Scene with native Grid shapes.");
+      const outlineToGrid=candidate=>candidate.kind==="polygon"&&!candidate.points.length?
+        {...candidate,kind:"grid"}:territoryGridDraftFromBoundary(scene,candidate);
+      let created=null;
+      const prepareDraft=async candidate=>{
+        const draft=outlineToGrid(candidate);
+        if(!draft.offsets.length)throw Error("Select at least one grid cell.");
+        {
+          const content=document.createElement("div");
+          const field=(text,input)=>{
+            const label=document.createElement("label");label.textContent=text;
+            label.appendChild(input);content.appendChild(label);
+          };
+          const input=createSettingsInput("text","",{name:"name",ariaLabel:"Territory name"});
+          input.maxLength=120;input.setAttribute("required","");
+          field("Territory name",input);
+          const kind=createSettingsSelect([["","Choose a Territory type…"],...Object.entries(GEOGRAPHY_KINDS)],
+            {name:"kind",ariaLabel:"Territory type"});
+          kind.required=true;field("Territory type",kind);
+          const parents=listSceneGeography(scene).filter(e=>e.linked&&!e.invalid&&
+            ["continent","area"].includes(e.geography?.kind));
+          field("Parent Territory",createSettingsSelect([["","No parent"],...parents.map(e=>[e.id,e.name])],
+            {name:"parent",ariaLabel:"Parent Territory"}));
+          const values=await DialogV2.input({window:{title:"Name and classify Territory"},content,
+            ok:{label:"Review cells"},rejectClose:false,modal:true});
+          if(!values)return null;
+          if(!Object.hasOwn(GEOGRAPHY_KINDS,values.kind)||values.kind==="continent"&&values.parent)
+            throw Error("Choose a valid Territory type and parent.");
+          return {...draft,name:values.name,geography:{schemaVersion:1,kind:values.kind,
+            parentRegionId:values.parent||null,roadOverrides:{}}};
+        }
+      };
+      const finished=await territoryCanvas.begin(scene,{kind:"grid",points:[],offsets:[]},
+        async candidate=>{created=await saveTerritoryDraft(scene,candidate);},{
+          outlineToGrid,prepareDraft,importBoundary:()=>selectedBlankWallBoundary(scene),
+          reviewDraft:candidate=>({
+            ...previewNewTerritoryCoverage(scene,candidate),outlineOffsets:candidate.offsets
+          })
+        });
+      if(finished&&created){
+        refresh();
+        await this.configureRegion(scene,created.id);
+      }
     },
     async editTerritoryBoundary(scene,regionId,refresh){
       ensureIdle(scene);
