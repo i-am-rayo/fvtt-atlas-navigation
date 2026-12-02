@@ -14,7 +14,7 @@ import {inspectCheckpointTerritoryMembership} from "./territory-checkpoint-membe
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
 
-const pages=["General","Map Marker & Journal","Map & Visibility","Boundary & Native"];
+const pages=["General","Connections","Visibility","Boundary"];
 const el=(tag,text,className)=>{
   const item=document.createElement(tag);
   if(text!==undefined)item.textContent=text;
@@ -45,6 +45,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     this.activePage="General";
     this.busy=false;
     this._scrollY=0;
+    this.identityDraft=null;
+    this.identityBaseline=null;
     this._membershipHooks=[];
     this._membershipQueued=false;
   }
@@ -57,13 +59,13 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(this.rendered&&doc?.id===this.regionId&&
           doc?.parent?.id===this.scene.id&&this.window?.title)
         this.window.title.textContent=atlasSettingsTitle("Territory",doc.name);
-      if(this.activePage!=="Map Marker & Journal"||!this.rendered||
+      if(this.activePage!=="Connections"||!this.rendered||
           (doc?.id!==this.scene.id&&doc?.parent?.id!==this.scene.id)||
           this._membershipQueued)return;
       this._membershipQueued=true;
       queueMicrotask(()=>{
         this._membershipQueued=false;
-        if(this.rendered&&this.activePage==="Map Marker & Journal"&&
+        if(this.rendered&&this.activePage==="Connections"&&
             globalThis.canvas?.scene?.id===this.scene.id)
           void Promise.resolve(this.render(true)).catch(error=>
             console.warn("Atlas membership refresh failed",error));
@@ -121,6 +123,17 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
 
     const root=el("section",undefined,"atlas-territory-settings");
     root.setAttribute("data-atlas-territory-settings",this.regionId);
+    const baseline={name:native.name,color:nativeRegionColorHex(native.color)};
+    const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
+    if(!this.identityDraft)this.identityBaseline=baseline;
+    const header=el("header",undefined,"atlas-territory-identity");
+    const tile=el("span",undefined,"atlas-navigation-identity-tile");
+    const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
+    const copy=el("div",undefined,"atlas-navigation-identity-text");
+    const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
+    copy.append(heading,el("small",GEOGRAPHY_KINDS[geo?.geography?.kind]??"Unclassified"),
+      el("small",summary?.linked?"Atlas linked":"Native only"));
+    header.append(tile,copy);root.appendChild(header);
     const tabBar=el("nav",undefined,"atlas-territory-settings-tabs");
     tabBar.setAttribute("role","tablist");
     tabBar.setAttribute("aria-label","Territory settings sections");
@@ -171,6 +184,44 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       body.appendChild(fieldset);
       return fieldset;
     };
+    const footer=el("footer",undefined,"atlas-territory-settings-footer");
+    const status=el("small",this.identityDraft?"Unsaved changes":"No unsaved changes");
+    const cancel=el("button","Cancel");cancel.type="button";
+    const save=el("button","Save Territory");save.type="button";
+    const syncDraft=()=>{status.textContent=this.identityDraft?"Unsaved changes":"No unsaved changes";
+      save.disabled=!this.identityDraft||!editable||this.busy;cancel.disabled=!this.identityDraft||this.busy;};
+    const stageIdentity=(name,color)=>{
+      const next={name,color};
+      this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
+      heading.textContent=name||"Unnamed Territory";syncDraft();
+    };
+    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;await this.render(true);});
+    save.addEventListener("click",async()=>{
+      if(this.busy||!this.identityDraft)return;
+      this.busy=true;syncDraft();
+      try{
+        const current=this.scene.regions?.get?.(this.regionId);
+        const prior=this.identityBaseline,next=this.identityDraft;
+        if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
+          current!==native||!current.canUserModify?.(game.user,"update")||
+          this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
+          current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color)
+          throw Error("Territory changed or is no longer editable. Cancel and review the current Region.");
+        const name=next.name.trim();
+        if(!name)throw Error("Enter a Territory name.");
+        const changes={};
+        if(name!==prior.name)changes.name=name;
+        if(next.color!==prior.color){
+          const color=nativeRegionColorHex(next.color);
+          if(!color)throw Error("Choose a valid Region color.");
+          changes.color=color;
+        }
+        if(Object.keys(changes).length)await current.update(changes);
+        this.identityDraft=null;this.externalRefresh?.();
+      }catch(error){ui.notifications.error(error.message??String(error));}
+      finally{this.busy=false;await this.render(true);}
+    });
+    footer.append(status,cancel,save);syncDraft();
     const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true}={})=>{
       const row=el("div",undefined,"atlas-territory-settings-action");
       const text=el("div");text.appendChild(el("strong",title));
@@ -181,6 +232,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(danger)btn.classList.add("atlas-danger");
       btn.addEventListener("click",async()=>{
         if(this.busy)return;
+        if(this.identityDraft){ui.notifications.error("Save or cancel your Territory changes first.");return;}
         this.busy=true;btn.disabled=true;
         try{
           await run();
@@ -205,42 +257,31 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         "Native Foundry Region details and Atlas geographic classification are edited separately; neither changes map geometry without confirmation.");
       const list=el("dl",undefined,"atlas-territory-settings-facts");
       const fact=(term,value)=>{list.append(el("dt",term),el("dd",value));};
-      fact("Name",native.name??"Unnamed Region");
+      const nameField=el("label","Name");
+      const nameInput=el("input");nameInput.type="text";nameInput.value=this.identityDraft?.name??baseline.name;
+      nameInput.disabled=!editable||this.busy;nameField.appendChild(nameInput);
+      general.appendChild(nameField);
       fact("Atlas",summary?.linked?"Linked":"Native only");
       fact("Geographic kind",geo?.invalid?"Unsupported flag":
         GEOGRAPHY_KINDS[geo?.geography?.kind]??"Unclassified");
       const parent=this.scene.regions?.get?.(geo?.geography?.parentRegionId);
       fact("Parent",parent?.name??"None");
       general.appendChild(list);
-      action(general,"Native Region settings","Rename, native color, Shapes and Behaviors in Foundry's Region editor.",
+      let colorInput=null;
+      if(baseline.color){
+        const appearance=group("Appearance","Native Region color controls the Territory fill and outline.");
+        const field=el("label","Region color");
+        colorInput=el("input");colorInput.type="color";colorInput.value=this.identityDraft?.color??baseline.color;
+        colorInput.disabled=!editable||this.busy;field.appendChild(colorInput);
+        const sample=el("p",nameInput.value,"atlas-territory-color-preview");
+        const preview=()=>{sample.textContent=nameInput.value;sample.style.borderColor=colorInput.value;
+          sample.style.backgroundColor=colorInput.value+"33";};
+        const changed=()=>{stageIdentity(nameInput.value,colorInput.value);preview();};
+        colorInput.addEventListener("input",changed);nameInput.addEventListener("input",changed);
+        preview();appearance.append(field,sample);
+      }else nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,null));
+      action(general,"Native Region settings","Manage native Shapes, elevation and Behaviors in Foundry.",
         ()=>this.actions.configureRegion(this.scene,this.regionId));
-      const originalColor=nativeRegionColorHex(native.color);
-      if(originalColor){
-        const appearance=group("Appearance","Region color controls the Territory fill and outline.");
-        action(appearance,"Edit Region color","Preview the color before saving it.",async()=>{
-          const content=el("div");
-          const picker=el("input");picker.type="color";picker.name="color";picker.value=originalColor;
-          const field=el("label","Region color ");field.appendChild(picker);
-          const sample=el("p",native.name??"Territory");
-          sample.style.cssText="padding:.65rem;border:2px solid;border-radius:.3rem;";
-          const preview=()=>{sample.style.borderColor=picker.value;
-            sample.style.backgroundColor=picker.value+"33";};
-          picker.addEventListener("input",preview);preview();content.append(field,sample);
-          const submitted=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-            window:{title:"Territory appearance"},content,rejectClose:false,
-            ok:{label:"Save Region color"}
-          });
-          if(!submitted)return;
-          const current=this.scene.regions?.get?.(this.regionId);
-          if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
-              current!==native||!current.canUserModify?.(game.user,"update")||
-              nativeRegionColorHex(current.color)!==originalColor)
-            throw Error("The native Region changed or is no longer editable. Reopen Territory Settings.");
-          const color=nativeRegionColorHex(submitted.color);
-          if(!color)throw Error("Choose a valid Region color.");
-          if(color!==originalColor)await current.update({color});
-        },{disabled:!!draft||!!pending||!native.canUserModify?.(game.user,"update")});
-      }
       action(general,"Geographic classification","Set geographic kind, parent Territory and Road membership.",
         ()=>this.actions.configureGeography(this.scene,this.externalRefresh,this.regionId),
         {disabled:!!draft||!canEdit||!!geo?.invalid});
@@ -256,7 +297,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           await this.onLocate(this.regionId);
         },{refresh:false});
     }
-    if(this.activePage==="Map Marker & Journal"){
+    if(this.activePage==="Connections"){
       const membership=inspectCheckpointTerritoryMembership(this.scene);
       const spatial=group("Map Marker geographic membership — read-only",
         "Derived from each saved Map Marker node's native Scene grid cell, not from names. " +
@@ -311,12 +352,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(journal)action(journals,"Open linked Journal",
         "Open the existing Map Marker Journal or Journal page with Foundry permissions.",
         ()=>openAtlasJournal(journal));
-      action(journals,"Edit Map Marker & Journal",
+      action(journals,"Edit Connections",
         "Open Map Marker Settings to change its Journal connection and appearance.",
         ()=>this.actions.editCheckpointAppearance(this.scene,checkpoint,this.externalRefresh),
         {disabled:!checkpoint||typeof this.actions.editCheckpointAppearance!=="function"});
     }
-    if(this.activePage==="Map & Visibility"){
+    if(this.activePage==="Visibility"){
       const visibility=group("Territory presentation",
         "Public Journey names and player-visible boundary geometry are separate GM permissions. " +
         "Foundry Fog of War still masks unexplored boundaries.");
@@ -334,7 +375,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         {disabled:!!draft||!!pending||sharingInvalid||
           (!playerShared&&(!canEdit||summary?.hidden||!!geo?.invalid))});
     }
-    if(this.activePage==="Boundary & Native"){
+    if(this.activePage==="Boundary"){
       const editing=group("Atlas boundary editor",
         "Paint or edit Territory boundary controls. Atlas preserves native Region Behaviors.");
       action(editing,"Paint / edit boundary","Launch the canvas editor; minimize this window while painting.",
@@ -362,6 +403,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(pending)native.appendChild(el("p",
         "An interrupted multi-Territory cell transfer requires recovery from the Workspace.","hint"));
     }
+    root.appendChild(footer);
     return root;
   }
 
@@ -384,6 +426,7 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
     windows.set(key,app);
     const originalClose=app.close.bind(app);
     app.close=async options=>{
+      if(app.identityDraft){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
       app._unwatchMembership();
       const result=await originalClose(options);
       if(windows.get(key)===app)windows.delete(key);

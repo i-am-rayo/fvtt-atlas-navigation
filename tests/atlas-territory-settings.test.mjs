@@ -96,20 +96,20 @@ test("single modeless Territory Settings window retains tabs, permissions and al
     assert.equal(reopened,app,"Scene + Region editor is reused");
     await app.minimize();assert.equal(app.minimized,true);
     await app.maximize();assert.equal(app.minimized,false);
-    await page(app,"Map Marker & Journal");
+    await page(app,"Connections");
     assert.match(text(app.result),/No Atlas Map Marker linked/);
     assert.ok(action(app,"Link or unlink Map Marker")?.disabled===false);
     await click(action(app,"Link or unlink Map Marker"));
     assert.deepEqual(f.calls.at(-1),["checkpoint-link","r1"]);
     assert.equal(action(app,"Link or unlink Map Marker").disabled,false,
       "a successful action must not leave newly rendered buttons greyed out");
-    await page(app,"Map & Visibility");
+    await page(app,"Visibility");
     await click(action(app,"Public Journey name"));
     await click(action(app,"Player boundary sharing"));
     assert.equal(action(app,"Public Journey name").disabled,false);
     assert.equal(action(app,"Player boundary sharing").disabled,false);
     assert.deepEqual(f.calls.slice(-2),[["public","r1"],["sharing","r1"]]);
-    await page(app,"Boundary & Native");
+    await page(app,"Boundary");
     assert.ok(action(app,"Convert polygon to hex/grid"));
     assert.ok(action(app,"Adopt native boundary")?.disabled,
       "the adoption shortcut must remain gated until native Shapes change");
@@ -149,7 +149,7 @@ test("Territory Settings refreshes external native name and supports keyboard ta
     nav.listeners.get("keydown")({key:"ArrowRight",target:tabs[0],
       preventDefault(){stopped++;}});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(app.activePage,"Map Marker & Journal");
+    assert.equal(app.activePage,"Connections");
     assert.equal(stopped,1);
     const nextTabs=all(app.result,node=>node.dataset?.atlasTerritoryPage);
     assert.equal(nextTabs[1].attributes.get("aria-selected"),"true");
@@ -204,9 +204,9 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions,refresh:()=>{}});
     await app.render();
     assert.equal(action(app,"Geographic classification").disabled,true);
-    await page(app,"Map & Visibility");
+    await page(app,"Visibility");
     assert.equal(action(app,"Player boundary sharing").disabled,true);
-    await page(app,"Boundary & Native");
+    await page(app,"Boundary");
     assert.equal(action(app,"Paint / edit boundary").disabled,true);
     assert.equal(f.calls.length,0);
     globalThis.game.user.isGM=false;
@@ -239,7 +239,7 @@ test("open Checkpoint membership report refreshes after saved Region/Scene chang
   globalThis.canvas={ready:true,scene:f.scene};
   try{
     const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
-    await app.render();await page(app,"Map Marker & Journal");
+    await app.render();await page(app,"Connections");
     assert.equal(added,4,"one set of membership lifecycle hooks");
     let refreshes=0;
     const original=app.render.bind(app);
@@ -282,4 +282,26 @@ test("Milestone 01 Territory tabs match their selected styling and reflow by act
     "focus is visible for keyboard navigation");
   assert.match(css,/grid-template-columns: repeat\(auto-fit,minmax\(min\(100%,13rem\),1fr\)\)/,
     "action controls stack by narrow editor width, not global media query");
+});
+
+test("inline identity draft survives tabs, cancel is read-only and save rejects stale native state",async()=>{
+  const f=fixture();
+  try{
+    f.region.canUserModify=()=>true;
+    f.region.update=async changes=>{f.calls.push(["update",changes]);Object.assign(f.region,changes);};
+    const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+    await app.render();
+    const edit=value=>{const input=all(app.result,n=>n.tag==="input"&&n.type==="text")[0];input.value=value;input.listeners.get("input")();};
+    edit("New Hearth");
+    await page(app,"Connections");await page(app,"General");
+    assert.equal(all(app.result,n=>n.tag==="input"&&n.type==="text")[0].value,"New Hearth");
+    assert.equal(f.calls.length,0);
+    await click(action(app,"Cancel"));assert.equal(f.calls.length,0);
+    edit("New Hearth");f.region.name="External rename";
+    await click(action(app,"Save Territory"));assert.equal(f.calls.length,0);
+    assert.match(f.errors.at(-1),/changed/);assert.equal(app.identityDraft.name,"New Hearth");
+    await click(action(app,"Cancel"));edit("New Hearth");await click(action(app,"Save Territory"));
+    assert.deepEqual(f.calls,[["update",{name:"New Hearth"}]]);
+    assert.equal(app.identityDraft,null);
+  }finally{f.restore();}
 });
