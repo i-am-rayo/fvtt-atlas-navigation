@@ -31,7 +31,8 @@ const el=(tag,text,className)=>{
 };
 
 /** One settings surface for every action formerly scattered across the Territory row.
- * Native Region writes remain exclusively in the existing preview/confirmation actions. */
+ * Metadata is staged and saved as one native Region update; geometry actions
+ * retain their independent preview/confirmation workflows. */
 export class AtlasTerritorySettings extends foundry.applications.api.ApplicationV2{
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
@@ -237,10 +238,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const {target}=prepareRegionGeography(this.scene,this.regionId,{next:next.geography,expected:prior.geography,expectedName:prior.name,expectedHidden:prior.hidden});
           const prefix="flags."+MODULE_ID+".";
           if(target){
-            changes[prefix+GEOGRAPHY_FLAG]=target;
-            // Foundry recursively merges objects: explicitly remove cleared override keys.
+            // Keep a single patch per flag. Foundry recursively merges objects;
+            // deletion markers must accompany the retained Road overrides.
+            const roadOverrides={...target.roadOverrides};
             for(const id of Object.keys(prior.geography?.roadOverrides??{}))
-              if(!Object.hasOwn(target.roadOverrides,id))changes[prefix+GEOGRAPHY_FLAG+".roadOverrides.-="+id]=null;
+              if(!Object.hasOwn(target.roadOverrides,id))roadOverrides["-="+id]=null;
+            changes[prefix+GEOGRAPHY_FLAG]={...target,roadOverrides};
           }else changes[prefix+"-="+GEOGRAPHY_FLAG]=null;
         }
         if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){

@@ -42,6 +42,8 @@ const page=async(app,label)=>{
   await new Promise(resolve=>setImmediate(resolve));
 };
 const action=(app,label)=>buttons(app.result).find(button=>button.textContent===label);
+const control=(app,label)=>all(app.result,node=>node.tag==="label"&&node.textContent===label)[0]?.children.find(node=>["input","select"].includes(node.tag));
+const select=(app,label)=>all(app.result,node=>node.tag==="select"&&node.attributes.get("aria-label")===label)[0];
 
 function fixture({linked=true,kind="town",checkpoint=null,polygon=true}={}){
   const previous={game:globalThis.game,document:globalThis.document,
@@ -99,17 +101,17 @@ test("single modeless Territory Settings window retains tabs, permissions and al
     await app.maximize();assert.equal(app.minimized,false);
     await page(app,"Connections");
     assert.match(text(app.result),/No Atlas Map Marker linked/);
-    assert.ok(action(app,"Link or unlink Map Marker")?.disabled===false);
-    await click(action(app,"Link or unlink Map Marker"));
-    assert.deepEqual(f.calls.at(-1),["checkpoint-link","r1"]);
-    assert.equal(action(app,"Link or unlink Map Marker").disabled,false,
-      "a successful action must not leave newly rendered buttons greyed out");
+    assert.equal(select(app,"Linked Map Marker").disabled,false);
     await page(app,"Visibility");
-    await click(action(app,"Public Journey name"));
-    await click(action(app,"Player boundary sharing"));
-    assert.equal(action(app,"Public Journey name").disabled,false);
-    assert.equal(action(app,"Player boundary sharing").disabled,false);
-    assert.deepEqual(f.calls.slice(-2),[["public","r1"],["sharing","r1"]]);
+    assert.equal(control(app,"Publish Territory name").disabled,false);
+    assert.equal(control(app,"Share explored Territory boundary").disabled,true,
+      "polygon Regions are not eligible for player grid boundary sharing");
+    const publish=control(app,"Publish Territory name");
+    publish.checked=true;await publish.listeners.get("change")();
+    assert.equal(app.identityDraft.publicName,f.region.name);
+    assert.deepEqual(f.calls,[],"publication is staged, not immediately written");
+    await click(action(app,"Cancel"));
+    assert.equal(app.identityDraft,null);
     await page(app,"Boundary");
     assert.ok(action(app,"Convert polygon to hex/grid"));
     assert.ok(action(app,"Adopt native boundary")?.disabled,
@@ -118,10 +120,12 @@ test("single modeless Territory Settings window retains tabs, permissions and al
     await click(action(app,"Convert polygon to hex/grid"));
     assert.deepEqual(f.calls.slice(-2),[["paint","r1"],["convert","r1"]]);
     await page(app,"General");
-    await click(action(app,"Geographic classification"));
-    assert.equal(action(app,"Geographic classification").disabled,false,
-      "General buttons recover immediately without switching tabs");
-    assert.equal(f.calls.at(-1)[0],"geography");
+    assert.equal(select(app,"Geographic kind").disabled,false);
+    const kind=select(app,"Geographic kind");
+    kind.value="city";await kind.listeners.get("change")();
+    assert.equal(app.identityDraft.geography.kind,"city");
+    assert.equal(f.calls.at(-1)[0],"convert","classification does not invoke legacy writer");
+    await click(action(app,"Cancel"));
     assert.deepEqual(f.errors,[]);
     await app.close();
   }finally{f.restore();}
@@ -204,9 +208,10 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
   try{
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions,refresh:()=>{}});
     await app.render();
-    assert.equal(action(app,"Geographic classification").disabled,true);
+    assert.equal(select(app,"Geographic kind"),undefined);
+    assert.match(text(app.result),/Link this Region to Atlas/);
     await page(app,"Visibility");
-    assert.equal(action(app,"Player boundary sharing").disabled,true);
+    assert.equal(control(app,"Share explored Territory boundary").disabled,true);
     await page(app,"Boundary");
     assert.equal(action(app,"Paint / edit boundary").disabled,true);
     assert.equal(f.calls.length,0);
@@ -323,5 +328,47 @@ test("save locks drafts and tab changes until native update settles",async()=>{
   assert.equal(app.identityDraft.name,"New name");
   resolveWrite();await pending;
   assert.equal(f.region.name,"New name");assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
+
+test("combined Territory save emits one scoped native Region update and explicit Road override deletion",async()=>{
+ const f=fixture();
+ try{
+  f.flags.territoryGeography.roadOverrides={retiredRoad:"include"};
+  f.region.update=async changes=>{f.calls.push(["update",structuredClone(changes)]);Object.assign(f.region,changes);};
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();
+  const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
+  const kind=select(app,"Geographic kind");kind.value="city";await kind.listeners.get("change")();
+  await click(action(app,"Apply City preset"));
+  // A removed Road may leave an orphaned override; clear the staged record.
+  app.identityDraft.geography={...app.identityDraft.geography,roadOverrides:{}};
+  await page(app,"Visibility");
+  const publish=control(app,"Publish Territory name");publish.checked=true;await publish.listeners.get("change")();
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Save Territory"));
+  assert.deepEqual(f.errors,[]);
+  assert.equal(f.calls.length,1);
+  const update=f.calls[0][1],prefix="flags.fvtt-atlas-navigation.";
+  assert.equal(update.name,"Renamed");
+  assert.deepEqual(update[prefix+"territoryGeography"],{schemaVersion:1,kind:"city",parentRegionId:null,roadOverrides:{"-=retiredRoad":null}});
+  assert.equal(update[prefix+"territoryAppearance"].fontSize,24);
+  assert.deepEqual(update[prefix+"publicTerritory"],{schemaVersion:1,enabled:true,label:"Renamed"});
+  assert.deepEqual(Object.keys(update).sort(),["name",prefix+"territoryGeography",prefix+"territoryAppearance",prefix+"publicTerritory"].sort());
+  assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
+test("stale detail publication rejects unrelated identity save without dropping draft",async()=>{
+ const f=fixture();
+ try{
+  f.region.update=async changes=>f.calls.push(["update",changes]);
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();
+  const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
+  f.flags.territoryPublicDetails={schemaVersion:1,parent:false,area:true};
+  await click(action(app,"Save Territory"));
+  assert.equal(f.calls.length,0);
+  assert.match(f.errors.at(-1),/publication changed/);
+  assert.equal(app.identityDraft.name,"Renamed");
  }finally{f.restore();}
 });
