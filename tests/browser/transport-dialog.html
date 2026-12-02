@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title></head>
+<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"></head>
 <body><output id="result">PENDING</output>
 <script type="module">
 import {partyCustomTransportMethod} from "../../scripts/navigation-group-transport.js";
@@ -187,10 +187,30 @@ try{
     "Saved custom preset resolves in the marker editor");
   catalog=deleteCustomTransportationPreset(catalog,temporary.id);
   const orphan=openOffers(storedOffers);
+  document.body.append(orphan.element);
+  const cartCard=()=>orphan.element.querySelector(".atlas-marker-offer-card");
+  const disclosure=cartCard().querySelector("details");
+  check(disclosure&&!disclosure.open,"Transport offer defaults collapsed");
+  const compact=cartCard().getBoundingClientRect().height;
+  const summary=disclosure.querySelector("summary");
+  check(summary.textContent.includes("Cart")&&summary.textContent.includes("Hire")&&
+    summary.textContent.includes("seat"),"Collapsed summary keeps name, fare and capacity");
+  check(!summary.querySelector("button"),"Edit and remove remain independent of disclosure");
+  const beforeDisclosure=structuredClone(orphan.getOffers());
+  summary.click();
+  check(disclosure.open,"Native disclosure expands");
+  check(cartCard().getBoundingClientRect().height>compact,"Expanded card shows extra details");
+  check(disclosure.textContent.includes("Operating schedules")&&disclosure.textContent.includes("World preset"),
+    "Expanded details retain provenance and schedules");
+  summary.click();
+  check(!disclosure.open,"Native disclosure collapses");
+  equal(orphan.getOffers(),beforeDisclosure,"Disclosure alone never mutates draft");
+  summary.click();
   check(orphan.element.textContent.includes("Missing World preset"),"Orphan warning appears");
   check(orphan.element.querySelector('[aria-label^="Edit '+temporary.id+' "]').disabled,
     "Orphan editing is disabled");
   await click(orphan.element,"Remove "+temporary.id+" from Map Marker");
+  check(cartCard().querySelector("details").open,"Unrelated removal preserves open offer");
   await click(orphan.element,"Add Land Travel method");
   const picker=orphan.element.querySelector("select");
   const replacement=[...picker.options].find(option=>option.value&&option.value!=="cart").value;

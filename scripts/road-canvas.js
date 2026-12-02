@@ -1,5 +1,5 @@
 import { readAtlas } from "./atlas-storage.js";
-import {checkpointBannerLines} from "./checkpoint-banner.js";
+import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
 import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
 import {resolveCheckpointElevationUnits} from "./navigation-measure-units.js";
@@ -2317,12 +2317,14 @@ export class RoadCanvasController {
           (journalUuidFor(gmJournals,"checkpoint",checkpoint.id) ? "\n📖 Journal linked" : "");
         const visibleRows=this.#checkpointBannerRows(canvas,atlas,checkpoint,
           appearance,roadName,false);
-        const bannerElevation=visibleRows.some(row=>row.kind==="elevation");
-        const preview=appearance.labelMode==="off"?full:full.split("\n")
+        const bannerElevation=labelMode!=="off"&&resolveCheckpointBanner(appearance).showElevation&&
+          formatCheckpointBannerElevation(checkpoint.elevationMeters,resolveCheckpointElevationUnits(canvas.scene?.grid?.units,
+            game.settings,game.system?.id))!==null;
+        const preview=labelMode==="off"?full:full.split("\n")
           .filter(line=>line.startsWith("Elevation:")&&!bannerElevation).join("\n");
         if (preview) this.#addQuickInfo(labelParent, preview, group, zoom, {
           xOffset: checkpointCanvasSize(appearance.size, zoom) * zoom / 2 + 12,
-          yOffset: appearance.labelMode==="off"?13:21+visibleRows.length*9
+          yOffset: labelMode==="off"?13:21+visibleRows.length*9
         });
       }
     }

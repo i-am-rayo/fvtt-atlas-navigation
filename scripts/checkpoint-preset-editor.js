@@ -127,20 +127,20 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     const marker=sections.get("Customization");
     const markerSettings=el("fieldset");
     markerSettings.className="atlas-checkpoint-customization-section";
-    markerSettings.appendChild(el("legend","Map Marker settings"));
+    markerSettings.appendChild(el("legend","Marker"));
     const bannerSettings=el("fieldset");
     bannerSettings.className="atlas-checkpoint-customization-section";
-    bannerSettings.appendChild(el("legend","Banner information"));
+    bannerSettings.appendChild(el("legend","Banner"));
     const markerType=createCheckpointChoice(CHECKPOINT_MARKER_TYPES,appearance.type);
     markerType.id="atlas-marker-preset-icon-type";
     markerType.setAttribute("aria-label","Map Marker icon type");
     const markerSize=createCheckpointMarkerSize(appearance.size);
     field(markerSettings,"Marker size (12–64 px)",markerSize.element);
     const size=markerSize.input;
-    const color=field(markerSettings,"Map Marker color",createCheckpointColor(appearance.color));
-    const borderEnabled=field(markerSettings,"Map Marker border",
+    const color=field(markerSettings,"Color",createCheckpointColor(appearance.color));
+    const borderEnabled=field(markerSettings,"Border",
       createCheckpointCheckbox(appearance.borderEnabled!==false));
-    const border=field(markerSettings,"Map Marker border color",createCheckpointColor(appearance.borderColor));
+    const border=field(markerSettings,"Border color",createCheckpointColor(appearance.borderColor));
     const borderRow=el("div");
     borderRow.className="atlas-checkpoint-border-inline";
     borderRow.append(borderEnabled.closest("label"),border.closest("label"));
@@ -190,7 +190,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     iconSection.className+=" atlas-checkpoint-icon-selector";
     const iconRow=el("div");
     iconRow.className="atlas-checkpoint-marker-row";
-    const caption=el("label","Map Marker icon");
+    const caption=el("label","Icon");
     caption.htmlFor=markerType.id;
     const iconControls=el("div");
     iconControls.className="atlas-checkpoint-marker-controls";
@@ -273,7 +273,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     general.addEventListener("input",updatePreview);
     general.addEventListener("change",updatePreview);
     updateMarker();
-    marker.append(markerSettings,bannerSettings,preview);
+    marker.append(preview,markerSettings,bannerSettings);
     updatePreview();
 
     const terrain=sections.get("Terrain Region");

@@ -3,6 +3,8 @@
  * checkpoints, graph nodes, Region geometry, and IDs are never modified.
  * Each marker is processed once against up to nine nearby screen-space bins.
  */
+import {formatCheckpointBannerElevation} from "./checkpoint-banner.js";
+
 export function groupCheckpointMarkers(markers, zoom = 1, {
   radius = 46, maxZoom = 1.5
 } = {}) {
@@ -53,7 +55,7 @@ export function checkpointQuickInfo(checkpoint) {
   // Road names belong to the optional Map Marker banner, never fixed hover text.
   if (checkpoint.elevationMeters !== null &&
       Number.isFinite(checkpoint.elevationMeters)) {
-    detail.push(`Elevation: ${checkpoint.elevationMeters} m`);
+    detail.push(`Elevation: ${formatCheckpointBannerElevation(checkpoint.elevationMeters)}`);
   }
   return detail.join("\n");
 }

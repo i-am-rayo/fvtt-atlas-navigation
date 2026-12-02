@@ -306,7 +306,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(markerControls.children[0].className.includes("atlas-checkpoint-icon-selector"),true,
       "icon chooser precedes the marker dropdown");
     assert.equal(markerControls.children[1].tag,"select");
-    assert.equal(markerRow.children[0].textContent,"Map Marker icon");
+    assert.equal(markerRow.children[0].textContent,"Icon");
     const regionPanel=all(root).find(node=>node.className==="atlas-checkpoint-terrain-actions");
     assert.deepEqual(regionPanel?.children.map(node=>node.textContent),
       ["Link Territory","Create Terrain Region…"]);
@@ -354,8 +354,8 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       node.className==="atlas-checkpoint-customization-section");
     assert.equal(sections.length,2);
     assert.deepEqual(sections.map(node=>node.children[0].textContent),
-      ["Map Marker settings","Banner information"]);
-    assert.equal(sections[0].children[1].children[0].textContent,"Marker size (12–64 px)");
+      ["Marker","Banner"]);
+    assert.equal(sections[0].children[3].children[0].children[0].textContent,"Size (12–64 px)");
     const borderRow=all(root).find(node=>node.className==="atlas-checkpoint-border-inline");
     assert.ok(borderRow,"Border Enabled and retained Border Color share one row");
     assert.equal(borderRow.children.length,2);
@@ -524,7 +524,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(!all(root).some(node=>node.textContent==="Player visibility"),
       "General no longer duplicates the footer Show/Hide control");
     const presetRow=all(root).find(node=>node.children?.some(child=>
-      child.textContent==="Map Marker preset"));
+      child.textContent==="Preset"));
     assert.ok(presetRow?.children.some(node=>
       node.style?.cssText?.includes("margin-inline-start:auto")),
       "World preset controls align with the right edge of the General form");
@@ -536,9 +536,9 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Move Map Marker is a compact action located in the footer");
     assert.deepEqual(leftActions.children.map(node=>
       node.className==="atlas-checkpoint-footer-visibility"?"Visibility":node.title||node.textContent),
-      ["Locate Map Marker","Visibility","Move Map Marker", "Save as preset…","Delete Map Marker"],
+      ["Visibility","Move Map Marker"],
       "Locate, visibility and Move keep actual DOM/keyboard order");
-    const locate=leftActions.children[0];
+    const locate=all(root).find(node=>node.title==="Locate Map Marker");
     assert.equal(locate.disabled,false);
     const showFooter=footerVisibility.children.find(node=>node.tag==="button");
     assert.ok(showFooter.className.includes("atlas-checkpoint-footer-icon"));
@@ -582,7 +582,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(rightActions.children[0].textContent,"Cancel");
     assert.equal(rightActions.children[1],save,"Save follows Cancel and is the final primary action");
     assert.equal(save.children.at(-1).textContent,"Save Map Marker");
-    assert.equal(leftActions.children.at(-1).title,"Delete Map Marker");
+    assert.ok(all(root).find(node=>node.className==="atlas-marker-more-menu").children.some(node=>node.title==="Delete Map Marker"));
     assert.equal(rightActions.children.length,2);
     assert.equal(footer.children.indexOf(leftActions),0,
       "editing controls always precede Save and Delete");
@@ -611,7 +611,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     // marker category afterwards must not silently select another preset or
     // wipe the GM's unrelated edits.
     const typeRow=all(root).find(node=>node.children?.some(child=>
-      child.textContent==="Map Marker type"));
+      child.textContent==="Type"));
     const typeSelect=all(typeRow).find(node=>node.tag==="select");
     const presetSelect=all(presetRow).find(node=>node.tag==="select");
     assert.ok(typeSelect&&presetSelect);

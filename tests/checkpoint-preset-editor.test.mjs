@@ -84,7 +84,7 @@ test("World checkpoint preset editor exposes all three tabs and full appearance 
     const labels=all(root).map(item=>item.textContent);
     for(const label of ["General","Customization","Terrain Region",
       "Default elevation (m)","Default discovery status","Default linked Journal / Page UUID",
-      "Map Marker icon","Marker size (12–64 px)","Map Marker border color",
+      ""Icon","Marker size (12–64 px)","Border color",
       "Banner display","Suggested travel preset","Air Travel"])
       assert.ok(labels.includes(label),label);
     assert.ok(all(root).some(item=>item.title==="Save preset"),"shared save icon");
@@ -102,13 +102,13 @@ test("World checkpoint preset editor exposes all three tabs and full appearance 
     const customization=body.children[2];
     const sections=customization.children;
     assert.deepEqual(sections.map(item=>item.children[0]?.textContent),
-      ["Map Marker settings","Banner information","Map preview"],
+      ["Map preview","Marker","Banner"],
       "the World preset matches placed-marker appearance section order");
-    const preview=sections[2],sample=preview.children[1];
+    const preview=sections[0],sample=preview.children[1];
     assert.equal(sample.className,"atlas-marker-preset-preview-sample");
     assert.ok(all(sample).some(item=>item.textContent==="Unsaved map marker preset"),
       "preview uses an unsaved World preset name, without a Scene name");
-    const markerColors=all(sections[0]).filter(item=>item.tag==="input"&&item.type==="color");
+    const markerColors=all(sections[1]).filter(item=>item.tag==="input"&&item.type==="color");
     assert.equal(markerColors.length,2);
     const borderRow=all(root).find(item=>item.className==="atlas-checkpoint-border-inline");
     assert.equal(borderRow.children.length,2,"World preset pairs Border and Border Color");
