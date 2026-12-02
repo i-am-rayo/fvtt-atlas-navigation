@@ -150,7 +150,7 @@ test("Road Settings presentation uses one native form and a scroll-contained edi
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.match(source,/content\.className="atlas-road-settings-content"/);
   assert.match(source,/scrollBody\.className="atlas-road-settings-scroll"/);
-  assert.match(source,/heading\.append\(headingTitle,explanation\)/);
+  assert.match(source,/identity\.append\(headingTitle,explanation\)/);
   assert.match(css,/\.atlas-road-settings-content\s*\{[^}]*flex-direction:column/s);
   assert.match(css,/\.atlas-road-settings-scroll\s*\{[^}]*overflow-y:auto/s);
   assert.match(css,/\.form-footer\s*\{[^}]*flex:0 0 auto/s);
@@ -163,6 +163,37 @@ test("Road identity owns the only displayed saved distance and named tabs",()=>{
   assert.match(block,/modes:\[\["general","Details"\],\["style","Appearance"\]/);
   assert.match(block,/explanation\.append\(presetSummary,distanceOutput\)/);
   assert.doesNotMatch(block,/panels\.general\.append\([^;]*distanceRow/);
-  assert.match(block,/content\.append\(heading,tabs,scrollBody,roadTools\)/);
+  assert.match(block,/content\.append\(heading,tabs,scrollBody,dirtyStatus,roadTools\)/);
   assert.match(block,/content\.dataset\.atlasRoadLive=roadDialogToken/);
+});
+
+
+test("Road window remains open on failed persistence and prevents duplicate submissions",async()=>{
+  const old={foundry:globalThis.foundry,document:globalThis.document,ui:globalThis.ui};
+  let app,attempts=0,finish;const errors=[];
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    globalThis.foundry={applications:{api:{ApplicationV2:MockApplicationV2},
+      ux:{FormDataExtended:class{constructor(){this.object={atlasRoadName:"Staged"};}}}}};
+    globalThis.ui={notifications:{error:message=>errors.push(message)}};
+    const result=openRoadSettingsWindow({id:"failure",title:"Road",position:{width:560},
+      content:new Element("div"),onRender:(_e,a)=>{app=a;},onSave:async()=>{
+        attempts++;if(attempts===1)throw Error("write failed");
+        return await new Promise(resolve=>{finish=resolve;});
+      }});
+    await new Promise(resolve=>setImmediate(resolve));
+    const form=app.form;
+    assert.equal(await app.submitDraft(),false);
+    assert.equal(app.closed,undefined);
+    assert.equal(app.form,form);
+    assert.deepEqual(errors,["write failed"]);
+    const submitting=app.submitDraft();
+    assert.equal(await app.submitDraft(),false,"do not send a second write");
+    await app.close();
+    assert.equal(app.closed,undefined,"close is refused during persistence");
+    finish(true);
+    assert.equal(await submitting,true);
+    assert.deepEqual(await result,{atlasRoadName:"Staged"});
+    assert.equal(attempts,2);
+  }finally{Object.assign(globalThis,old);}
 });

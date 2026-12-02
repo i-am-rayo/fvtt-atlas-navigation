@@ -127,11 +127,12 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
   }finally{Object.assign(globalThis,before);}
 });
 
-test("Road Settings places the World preset control above Road name in General",()=>{
+test("Road Settings groups name and World preset in Details; distance is identity metadata only",()=>{
   const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   assert.match(main,
-    /panels\.general\.append\(presetRow,presetHint,nameRow,distanceRow,distanceHint,\s*visibilityRow,journalControls\);/,
-    "the existing native form keeps Travel preset before Road name and now adds read-only distance below it");
+    /identityCard\.append\(identityLegend,nameRow,presetRow,presetHint,visibilityRow\);/,
+    "the native form groups editable name and preset, not duplicate distance");
+  assert.match(main,/explanation\.append\(presetSummary,distanceOutput\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.ok(css.includes("display:flex;flex-direction:row;align-items:center;") &&
     css.includes("justify-content:space-between;flex-wrap:wrap;"),

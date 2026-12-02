@@ -110,7 +110,7 @@ import { AtlasCheckpointAppearanceEditor } from "./checkpoint-appearance-editor.
 import {planCheckpointTerritory,createCheckpointTerritory,
   CheckpointTerritoryCellPreview} from "./checkpoint-territory-creation.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
-  validJournalUuid } from "./atlas-journal-links.js";
+  validJournalUuid, normalizeJournalUuid, canOpenAtlasJournal } from "./atlas-journal-links.js";
 import { journalLinkFields, journalUuidFromForm } from "./atlas-journal-fields.js";
 import { AtlasRoadEditorDock } from "./road-editor-dock.js";
 import { AtlasNavigationController } from "./navigation-controller.js";
@@ -930,8 +930,8 @@ function actions() {
       const presetSummary=document.createElement("span");
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
-        const choice=presetSelect.selectedOptions?.[0];
-        presetSummary.textContent=(choice?.textContent||"None (Land fallback)")+" · ";
+        const selected=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
+        presetSummary.textContent=(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"None (Land fallback)"))+" · ";
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
@@ -942,7 +942,6 @@ function actions() {
       presetSelect.addEventListener("change",syncIdentity);
       syncIdentity();
       const identity=document.createElement("div");identity.className="atlas-road-identity-text";
-      heading.append(headingTitle,explanation);
       identity.append(headingTitle,explanation);
       const tile=document.createElement("span");tile.className="atlas-road-identity-icon";
       const glyph=document.createElement("i");glyph.className="fa-solid fa-route";
@@ -980,27 +979,25 @@ function actions() {
         }
       };
       let roadDialog=null;
-      let roadSaveButton=null;
       let roadDirty=()=>false;
       let roadMayClose=false;
       let roadClosePending=false;
       let afterRoadSave=null;
-      let roadSaveRequested=false;
+      let roadSaveBlocked=false;
+      let roadActionPending=false;
       const renderRoadDialog=(_event,dialog)=>{
         roadDialog=dialog;
         const liveRoadForm=dialog.element?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]');
         const nativeSave=arrangeRoadDialogFooter(dialog);
         if(nativeSave){
-          roadSaveButton=nativeSave;
           nativeSave.removeAttribute("autofocus");
         }
-        // DialogV2's form getter can be incomplete during its render callback.
-        // Track the actual live inputs inside Atlas's own content wrapper.
-        roadDirty=trackSettingsChanges(liveRoadForm??dialog.form??dialog.element);
+        // Install the dirty baseline exactly once. Render/refresh is not a save.
         if(dialog._atlasCloseGuard)return;
+        roadDirty=trackSettingsChanges(liveRoadForm??dialog.form??dialog.element);
         liveRoadForm?.querySelector('input[name="atlasRoadName"]')?.focus();
         dialog._atlasCloseGuard=true;
-        const updateDirty=()=>{dirtyStatus.textContent=roadDirty()?"Unsaved changes":"No unsaved changes";};
+        const updateDirty=()=>{if(!roadSaveBlocked)dirtyStatus.textContent=roadDirty()?"Unsaved changes":"No unsaved changes";};
         dialog.form?.addEventListener("input",updateDirty);
         dialog.form?.addEventListener("change",updateDirty);
         dialog.form?.addEventListener("click",()=>queueMicrotask(updateDirty));
@@ -1011,14 +1008,7 @@ function actions() {
           roadClosePending=true;
           try{
             const approved=await approveSettingsClose({isDirty:roadDirty,title:"Road Settings",
-              save:async()=>{
-                if(!roadSaveButton)return false;
-                if(dialog.form?.checkValidity?.()===false){
-                  dialog.form.reportValidity?.();return false;
-                }
-                roadSaveButton.click();
-                return roadSaveRequested;
-              }});
+              save:()=>dialog.submitDraft({close:false})});
             if(!approved)return false;
             if(roadMayClose)return true;
             roadMayClose=true;
@@ -1034,7 +1024,9 @@ function actions() {
         if (action?.closest?.('form[data-atlas-road-form]')?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
+          if(roadDialog?.savePending||roadActionPending)return;
           if(menu.matches(":popover-open"))menu.hidePopover();
+          roadActionPending=true;
           const api=actions();
           const call=tool==="locate" ? ()=>api.select(scene,road.id)
             :tool==="edit" ? ()=>api.beginPointEdit(scene,road.id,refresh)
@@ -1063,9 +1055,9 @@ function actions() {
               const choice=await confirmUnsavedSettings("Road Settings");
               if(choice==="continue")return;
               if(choice==="save"){
-                if(!roadSaveButton)return;
+                if(!roadDialog)return;
                 afterRoadSave=call;
-                roadSaveButton.click();
+                if(!await roadDialog.submitDraft())afterRoadSave=null;
                 return;
               }
             }
@@ -1075,7 +1067,8 @@ function actions() {
               roadMayClose=true;
               await roadDialog?.close();
             }
-          }).catch(error=>ui.notifications.error(error.message));
+          }).catch(error=>ui.notifications.error(error.message))
+            .finally(()=>{roadActionPending=false;});
           return;
         }
       };
@@ -1142,14 +1135,91 @@ function actions() {
       document.addEventListener("dragstart",onRegionDragStart,true);
       document.addEventListener("dragover",onRegionDragOver,true);
       document.addEventListener("drop",onRegionDrop,true);
+      const persistRoadSettings=async result=>{
+      if(roadSaveBlocked)throw Error("A prior save could not be fully verified. Preserve the draft and inspect the Road and Journal link before reopening.");
+      ensureIdle(scene);
+      if (!Object.hasOwn(result,"atlasJournalUuid"))
+        throw Error("Foundry did not return the Journal UUID field. No Road Settings were saved.");
+      const selectedPresetId=stagedRoadPreset.value;
+      if(selectedPresetId&&!readWorldTravelPresets().presets.some(p=>p.id===selectedPresetId))
+        throw Error("This travel preset no longer exists. Reopen Road Settings.");
+      const journalDraft=journalUuidFromForm(result.atlasJournalUuid);
+      const nextJournal=journalDraft===null?null:normalizeJournalUuid(journalDraft);
+      if(nextJournal&&!validJournalUuid(nextJournal))
+        throw Error("Choose a valid Journal Entry or Journal Page UUID.");
+      const initialJournal=journalUuidFor(journalLinks,"road",road.id);
+      const beforeJournal=journalUuidFor(readAtlasJournalLinks(scene),"road",road.id);
+      if(nextJournal!==beforeJournal&&beforeJournal!==initialJournal)
+        throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
+      if(nextJournal!==beforeJournal&&nextJournal&&!await canOpenAtlasJournal(nextJournal))
+        throw Error("Choose an accessible Journal Entry or Journal Page before saving.");
+      const selected = roadAppearanceFromForm(result);
+      const inherits = actual.appearance == null &&
+        Object.keys({...baseline,...selected}).every(key => selected[key] === baseline[key]);
+      const currentAtlas=readAtlas(scene);
+      const currentRoad=currentAtlas.roads?.find(item=>item.id===road.id);
+      if (!currentRoad) throw Error("This road was removed while its settings were open.");
+      // Check the road's own presentation for conflicting edits, but allow
+      // unrelated checkpoint additions to advance the Scene revision.
+      if (currentRoad.name!==actual.name ||
+          currentRoad.playerVisible!==actual.playerVisible ||
+          (currentRoad.travelPresetId??null)!==(actual.travelPresetId??null) ||
+          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null))
+        throw Error("This road's settings changed elsewhere. Reopen the editor before saving.");
+      const currentLinkBeforeWrite=journalUuidFor(readAtlasJournalLinks(scene),"road",road.id);
+      if(nextJournal!==currentLinkBeforeWrite&&currentLinkBeforeWrite!==initialJournal)
+        throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
+      let saved;
+      try{
+        saved=await saveRoadSettings(scene, {
+        roadId: road.id, name: String(result.atlasRoadName ?? ""),
+        playerVisible: result.atlasRoadVisible === true ||
+          result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
+        appearance: inherits ? null : selected, presetId:selectedPresetId,
+        expectedRevision: currentAtlas.revision
+      });
+      const persisted=readAtlas(scene).roads.find(item=>item.id===road.id);
+      const committed=saved.roads.find(item=>item.id===road.id);
+      if(!persisted||!committed||JSON.stringify(persisted)!==JSON.stringify(committed)||
+          persisted.travelPresetId!==selectedPresetId)
+        throw Error("Road settings could not be verified after the write.");
+      if(actual.playerVisible!==true&&saved.roads.find(item=>item.id===road.id)?.playerVisible===true){
+        // Only the persisted GM visibility reveal is a road discovery event.
+        // Do not treat ordinary road edits or a preexisting shown road as new.
+        atlasAnnouncementRuntime.publishDiscovery({scene,kind:"road",recordId:road.id,
+          previous:currentAtlas,committed:saved});
+      }
+      const currentLinks=readAtlasJournalLinks(scene);
+      if(nextJournal!==journalUuidFor(currentLinks,"road",road.id)) {
+        if (journalUuidFor(currentLinks,"road",road.id)!==
+            journalUuidFor(journalLinks,"road",road.id))
+          throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
+        await saveAtlasJournalLink(scene,{
+          kind:"road",id:road.id,uuid:nextJournal,expected:currentLinks
+        });
+      }
+      if(journalUuidFor(readAtlasJournalLinks(scene),"road",road.id)!==nextJournal)
+        throw Error("The Journal association could not be verified after the write.");
+      }catch(error){
+        // No automatic retry or rollback after an ambiguous or partial document write.
+        // The live draft remains open for inspection; dependent canvas commands stop.
+        roadSaveBlocked=true;
+        dirtyStatus.textContent="Save not fully verified — inspect persisted Road and Journal before reopening.";
+        throw Error("Road Settings save was not fully verified. Do not retry blindly. "+(error.message??String(error)));
+      }
+      roadCanvas.refresh();
+      refresh();
+      ui.notifications.info("Atlas road settings saved.");
+      return true;
+      };
       let result;
       try {
         result = await openRoadSettingsWindow({
           id:roadDialogToken,title:atlasSettingsTitle("Road",actual.name),
           position:{left:24,width:Math.min(560,Math.max(360,window.innerWidth-60)),
             height:Math.min(740,Math.max(440,window.innerHeight-70))},
-          content,onRender:renderRoadDialog,
-          onSubmitted:()=>{roadSaveRequested=true;roadMayClose=true;}
+          content,onRender:renderRoadDialog,onSave:persistRoadSettings,
+          onSubmitted:()=>{roadMayClose=true;}
         });
       } finally {
         regionLocator.clear();
@@ -1167,60 +1237,7 @@ function actions() {
         document.removeEventListener("dragover",onRegionDragOver,true);
         document.removeEventListener("drop",onRegionDrop,true);
       }
-      if (!result) {
-        if(roadSaveRequested)
-          ui.notifications.error("Road Settings did not submit. No road changes were saved.");
-        return;
-      }
-      if (!Object.hasOwn(result,"atlasJournalUuid"))
-        throw Error("Foundry did not return the Journal UUID field. No Road Settings were saved.");
-      const selectedPresetId=stagedRoadPreset.value;
-      if(selectedPresetId&&!readWorldTravelPresets().presets.some(p=>p.id===selectedPresetId))
-        throw Error("This travel preset no longer exists. Reopen Road Settings.");
-      const nextJournal=journalUuidFromForm(result.atlasJournalUuid);
-      if(nextJournal&&!validJournalUuid(nextJournal))
-        throw Error("Choose a valid Journal Entry or Journal Page UUID.");
-      const selected = roadAppearanceFromForm(result);
-      const inherits = actual.appearance == null &&
-        Object.keys(selected).every(key => selected[key] === baseline[key]);
-      const currentAtlas=readAtlas(scene);
-      const currentRoad=currentAtlas.roads?.find(item=>item.id===road.id);
-      if (!currentRoad) throw Error("This road was removed while its settings were open.");
-      // Check the road's own presentation for conflicting edits, but allow
-      // unrelated checkpoint additions to advance the Scene revision.
-      if (currentRoad.name!==actual.name ||
-          currentRoad.playerVisible!==actual.playerVisible ||
-          (currentRoad.travelPresetId??null)!==(actual.travelPresetId??null) ||
-          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null))
-        throw Error("This road's settings changed elsewhere. Reopen the editor before saving.");
-      const saved=await saveRoadSettings(scene, {
-        roadId: road.id, name: String(result.atlasRoadName ?? ""),
-        playerVisible: result.atlasRoadVisible === true ||
-          result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
-        appearance: inherits ? null : selected, presetId:selectedPresetId,
-        expectedRevision: currentAtlas.revision
-      });
-      if(saved.roads.find(item=>item.id===road.id)?.travelPresetId!==selectedPresetId ||
-          readAtlas(scene).roads.find(item=>item.id===road.id)?.travelPresetId!==selectedPresetId)
-        throw Error("Road travel preset did not persist. Reopen Road Settings before continuing.");
-      if(actual.playerVisible!==true&&saved.roads.find(item=>item.id===road.id)?.playerVisible===true){
-        // Only the persisted GM visibility reveal is a road discovery event.
-        // Do not treat ordinary road edits or a preexisting shown road as new.
-        atlasAnnouncementRuntime.publishDiscovery({scene,kind:"road",recordId:road.id,
-          previous:currentAtlas,committed:saved});
-      }
-      const currentLinks=readAtlasJournalLinks(scene);
-      if(nextJournal!==journalUuidFor(currentLinks,"road",road.id)) {
-        if (journalUuidFor(currentLinks,"road",road.id)!==
-            journalUuidFor(journalLinks,"road",road.id))
-          throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
-        await saveAtlasJournalLink(scene,{
-          kind:"road",id:road.id,uuid:nextJournal,expected:currentLinks
-        });
-      }
-      roadCanvas.refresh();
-      refresh();
-      ui.notifications.info("Atlas road settings saved.");
+      if (!result) return;
       if(afterRoadSave)await afterRoadSave();
     },
     async resetRoadAppearance(scene, road, refresh) {

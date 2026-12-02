@@ -74,11 +74,12 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   section.appendChild(namePair);
   input("Road name labels","atlasRoadLabels","select",current.labelVisibility,
     {choices:ROAD_LABEL_VISIBILITY,container:namePair});
+  const textPair=element("div");textPair.className="atlas-road-inline-colors";
+  section.appendChild(textPair);
   input("Text color","atlasRoadTextColor","color",current.textColor,
-    {container:namePair});
-
+    {container:textPair});
   input("Text border color","atlasRoadTextBorderColor","color",
-    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR);
+    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:textPair});
 
   section=preview??group("Map preview");
   const svg=typeof document.createElementNS==="function"?

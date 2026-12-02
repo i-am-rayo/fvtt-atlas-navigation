@@ -302,3 +302,10 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-customization {gap:16px!important;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-customization-section {border:0;border-radius:7px;padding:12px;gap:10px;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-content [hidden] {display:none!important;}
+
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
+  background-color:#28463d;
+  background-image:repeating-linear-gradient(60deg,transparent 0 34px,#77948628 35px 36px),
+    repeating-linear-gradient(-60deg,transparent 0 34px,#77948628 35px 36px);
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview:focus-within .atlas-road-preview-name {opacity:1;}
