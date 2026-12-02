@@ -122,8 +122,13 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
     route={status:"ok",start:{...start},end:{...end},legs,terrainAware:!!measureCost,
       distance:legs.reduce((sum,leg)=>sum+leg.distance,0),
       cost:legs.reduce((sum,leg)=>sum+leg.cost,0)};
-  }else route=calculateRoadRoute(atlas,start,end,
-    {...options,attachmentTolerancePixels,measurePath,measureCost});
+  }else{
+    const allowedRoadIds=options.travelSurface?new Set((atlas.roads??[])
+      .filter(road=>(road.travelPresetId?roadPreset(road.id)?.mode:"land")===options.travelSurface)
+      .map(road=>road.id)):null;
+    route=calculateRoadRoute(atlas,start,end,
+      {...options,allowedRoadIds,attachmentTolerancePixels,measurePath,measureCost});
+  }
   if(route.status==="ok"){
     route.legs=route.legs.map(leg=>{
       const slices=(measureCost ? getCostMeasure(leg) : measureSurface)?.describe(leg.points).slices ??

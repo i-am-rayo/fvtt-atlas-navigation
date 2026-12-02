@@ -377,7 +377,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   /** Use one route calculation for both map-point and live party departures. */
-  calculateRoute(view,atlas,{terrainAware=null,approvedRemainingLegs=null}={}) {
+  calculateRoute(view,atlas,{terrainAware=null,approvedRemainingLegs=null,travelSurface=null}={}) {
     this.routeRevision=atlas.revision;
     // Recalculate path/quotes without discarding a confirmed disembark
     // manifest or a GM-edited mount draft. Deliberate clear() resets it.
@@ -403,7 +403,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         (!this.mixedKeys.length||this.mixedKeys.includes("owned|walking")));
       this.result=this.routeCalculator(view,this.scene,atlas,this.start,this.end,{
         ...(useTerrain?{}:{terrainAware:false}),
-        ...(approvedRemainingLegs?{approvedRemainingLegs}:{})
+        ...(approvedRemainingLegs?{approvedRemainingLegs}:{}),
+        ...(travelSurface?{travelSurface}:{})
       });
       if(this.result?.status==="ok"){
         if(this.mixedKeys.length&&this.canDraftTravelMethods()&&
@@ -2577,7 +2578,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         tokenPosition:this.start,end:this.end,atlas,gridSize:this.scene.grid.size}):null;
     this.calculateRoute(view,atlas,{
       ...(replan||isMixedLandTransport(recent.transport)||approvedRemainingLegs?{terrainAware:recent.terrainAware}:{}),
-      approvedRemainingLegs
+      approvedRemainingLegs,travelSurface:replan?recent.transport?.surface??"land":null
     });
     if(this.result?.status!=="ok")
       throw Error("The remaining journey cannot be routed safely. Review the road network.");

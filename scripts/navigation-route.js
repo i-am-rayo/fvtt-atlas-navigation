@@ -82,7 +82,7 @@ function candidates(geometries, point, limit, tolerance) {
  * @param {object} options measurePath(points) returns native Grid distance.
  * @returns {{status:string, distance?:number, legs?:object[], start:object, end:object}}
  */
-export function calculateRoadRoute(atlas, start, end, { measurePath, measureCost = null, candidateLimit = 8, attachmentTolerancePixels = 0 } = {}) {
+export function calculateRoadRoute(atlas, start, end, { measurePath, measureCost = null, candidateLimit = 8, attachmentTolerancePixels = 0, allowedRoadIds = null } = {}) {
   if (!finitePoint(start) || !finitePoint(end)) throw new Error("Select two valid map locations.");
   if (typeof measurePath !== "function") throw new Error("Native Scene Grid measurement is required.");
   if (measureCost !== null && typeof measureCost !== "function") throw new Error("Invalid terrain cost adapter.");
@@ -95,7 +95,8 @@ export function calculateRoadRoute(atlas, start, end, { measurePath, measureCost
   const current = validateAtlas(atlas);
   if (current.schemaVersion < 3) return { status: "no-route", reason: "Roads must be organized first.", start, end };
   const nodes = new Map(current.nodes.map(n => [n.id, n]));
-  const geometries = current.segments.map(s => segmentGeometry(s, nodes));
+  const geometries = current.segments.filter(s => !allowedRoadIds || allowedRoadIds.has(s.roadId))
+    .map(s => segmentGeometry(s, nodes));
   if (!geometries.length) return { status: "no-route", reason: "No roads are available.", start, end };
   const fromHits = candidates(geometries, start, candidateLimit, attachmentTolerancePixels);
   const toHits = candidates(geometries, end, candidateLimit, attachmentTolerancePixels);

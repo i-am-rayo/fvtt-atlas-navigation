@@ -108,3 +108,18 @@ test("distant candidate roads are not used as off-road shortcuts",()=>{
     {measurePath:native,candidateLimit:8,attachmentTolerancePixels:40});
   assert.equal(result.status,"no-route");
 });
+
+test("an approved surface can restrict attachment and pathfinding to its own roads",()=>{
+  const atlas=base([
+    {id:"a",x:0,y:0},{id:"b",x:100,y:0},{id:"c",x:0,y:12}
+  ],[road("road","a","b","land"),road("channel","c","b","water")],
+  [{id:"land",name:"Land road"},{id:"water",name:"Channel"}]);
+  const start=point(0,1),end=point(100,0);
+  const unrestricted=calculateRoadRoute(atlas,start,end,{measurePath:native});
+  assert.deepEqual(unrestricted.legs.filter(leg=>leg.kind==="road").map(leg=>leg.roadId),["land"]);
+  const restricted=calculateRoadRoute(atlas,start,end,{
+    measurePath:native,allowedRoadIds:new Set(["water"])});
+  assert.deepEqual(restricted.legs.filter(leg=>leg.kind==="road").map(leg=>leg.roadId),["water"]);
+  assert.equal(calculateRoadRoute(atlas,start,end,{
+    measurePath:native,allowedRoadIds:new Set()}).status,"no-route");
+});
