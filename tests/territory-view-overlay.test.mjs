@@ -212,6 +212,7 @@ test("player renders only granted boundaries below both native and Atlas manual 
       this.scale={set(){}};this.anchor={set(){}};}
   }
   const makeRegion=(id,{share=true,publicName=null,hidden=false}={})=>({
+    shapes:[{type:"grid"}],
     id,name:`Secret ${id}`,hidden,color:"#abcdef",parent:{id:"scene"},
     polygons:[{points:[0,0,100,0,100,100,0,100]}],
     getFlag(_scope,key){
@@ -306,6 +307,7 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
   const uuid="JournalEntry.abcdefghijklmnop";
   try{
     const region={id:"region",name:"GM Secret Territory",color:"#abcdef",
+      shapes:[{type:"grid"}],
       polygons:[{points:[0,0,100,0,100,100,0,100]}],
       getFlag(_module,key){return {
         playerTerritory:{schemaVersion:1,visible:true},

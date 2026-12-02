@@ -8,7 +8,7 @@ import {nativeRegionColorNumber} from "./native-region-color.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
 import {checkpointFontIcon,checkpointIconPath,resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize} from "./checkpoint-appearance.js";
 import {territoryDisplayName} from "./territory-checkpoint-presentation.js";
-import {readPlayerTerritorySharing} from "./player-territory-sharing.js";
+import {isGridExplorationTerritory,readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import {readPublicTerritory} from "./region-narration.js";
 import {readAtlas} from "./atlas-storage.js";
 import {playerAtlasOverlay} from "./player-overlay-model.js";
@@ -221,7 +221,7 @@ export class TerritoryViewOverlay {
         const region = scene.regions?.get?.(entry.id);
         if(playerProjection){
           // Defence in depth: a caller-provided entry never grants visibility.
-          if(!entry.playerShared||region?.hidden===true){skipped++;continue;}
+          if(!entry.playerShared||region?.hidden===true||!isGridExplorationTerritory(region)){skipped++;continue;}
           try{
             if(!readPlayerTerritorySharing(region)||!readRegionAtlasLink(region)||
                 readRegionGeography(region)?.kind!==entry.geography?.kind){
@@ -363,7 +363,7 @@ export class TerritoryViewOverlay {
                 journalUuidFor(readAtlasJournalLinks(scene),"checkpoint",checkpointId)!==uuid)
               return false;
             if(!gm){
-              if(current?.hidden||!readPlayerTerritorySharing(current)||
+              if(current?.hidden||!isGridExplorationTerritory(current)||!readPlayerTerritorySharing(current)||
                   !readRegionAtlasLink(current)||!readPublicTerritory(current)||
                   !territoryLabelPointExplored(view,scene,at))return false;
               if(!playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
@@ -429,7 +429,7 @@ export class TerritoryViewOverlay {
           if(readTerritoryCheckpointLink(current)?.checkpointId!==hit.checkpointId)continue;
           if(!game.user.isGM){
             if(!territoryLabelPointExplored(view,scene,point))continue;
-            if(current?.hidden===true||!readPlayerTerritorySharing(current)||
+            if(current?.hidden===true||!isGridExplorationTerritory(current)||!readPlayerTerritorySharing(current)||
                 !readPublicTerritory(current)||!readRegionAtlasLink(current))continue;
             if(!playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
               .checkpoints.some(checkpoint=>checkpoint.id===hit.checkpointId))continue;
