@@ -161,3 +161,7 @@ PO requested the in-chat navy/brass Option A appearance. The placed marker edito
 ## Atlas Cartography shared theme (RC 3.27)
 
 Use the shared palette and common window/control rules in `styles/atlas-cartography.css` for Atlas-owned ApplicationV2 and DialogV2 windows. Opt in at the call site with the public `classes` option; never patch Foundry prototypes or style unrelated windows by their title. Specialized layouts remain in their own stylesheets. Text-bearing buttons must not use the fixed-size icon-only control classes. Native auto popovers provide light dismissal and Escape. Geographic Territory association, selected banner Territory label, and Atlas-generated travel terrain are independent and must be presented separately.
+
+## 2026-12-02 — module-wide Cartography editor contract
+
+The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-standard-2026-12-02) records the PO-approved shared palette, editor shell, tab behavior, spacing targets, action hierarchy and accessibility/verification requirements. It supersedes conflicting historical presentation-only rules for redesigned record editors. The CSS source of truth is `styles/atlas-cartography.css`; do not copy palette values into per-editor files. Accepted Map Marker RC 3.27 is the visual baseline. Road Settings Option A (#550), including single distance metadata and independent label outline color, is approved but not yet live accepted. Apply these standards prospectively throughout Atlas without altering native authority or claiming legacy screens already conform.
