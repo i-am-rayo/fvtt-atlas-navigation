@@ -43,7 +43,7 @@ export function measureTerritoryArea(region,scene){
       if(!Number.isFinite(spacing)||spacing<=0||distances.some(distance=>!Number.isFinite(distance)||Math.abs(distance-spacing)>spacing*1e-6))return null;
     }catch{return null;}
   }else if(scale.gridType!==null&&![0,1].includes(scale.gridType))return null;
-  const area=pixels*(scale.unitsPerSpace/spacing)**2;
+  const area=(pixels/spacing/spacing)*scale.unitsPerSpace**2;
   return Number.isFinite(area)&&area>0?{area,unit:scale.unit}:null;
 }
 export function formatTerritoryArea(measured){
