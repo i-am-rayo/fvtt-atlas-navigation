@@ -400,9 +400,10 @@ export class TerritoryAuthoringCanvas{
         const review=typeof reviewDraft==="function"?
           await reviewDraft(copy(session.draft)):null;
         if(!this.#live(session))return;
+        if(review?.outlineOffsets){session.outlinePreview=review.outlineOffsets;this.#draw(session);}
         const content=review?document.createElement("div"):null;
         if(content){
-          for(const line of [text,...territoryGridReviewLines(review)]){
+          for(const line of [review.outlineOffsets?`Save ${review.outlineOffsets.length} native grid cells?`:text,...territoryGridReviewLines(review)]){
             const paragraph=el("p",line);content.appendChild(paragraph);
           }
         }
@@ -427,7 +428,12 @@ export class TerritoryAuthoringCanvas{
         const saved=await onSave(copy(session.draft),reportProgress);
         if(saved!==false)session.close(true);
       }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
-      finally{session.saving=false;save.disabled=false;restoreProgress();}
+      finally{
+          const hadOutline=Boolean(session.outlinePreview);
+          session.outlinePreview=null;
+          session.saving=false;save.disabled=false;restoreProgress();
+          if(hadOutline&&this.#live(session))this.#scheduleDraw(session);
+        }
       });
     }
     progress.style.display="none";
@@ -689,7 +695,14 @@ export class TerritoryAuthoringCanvas{
     const zoom=Number.isFinite(view.stage?.scale?.x)&&view.stage.scale.x>0?
       view.stage.scale.x:1;
     graphics.clear();
-    if(draft.kind==="polygon"){
+    if(session.outlinePreview){
+      const shape=view.grid.getShape();
+      for(const offset of session.outlinePreview){
+        const center=view.grid.getCenterPoint(offset);
+        drawGridSpace(graphics,shape.flatMap(p=>[center.x+p.x,center.y+p.y]));
+      }
+      session.info.textContent=`${session.outlinePreview.length} native grid cells in the reviewed outline.`;
+    }else if(draft.kind==="polygon"){
       const points=draft.points;
       if(points.length>=2){
         let contour=points;

@@ -69,7 +69,7 @@ import {inspectTerritoryGridOwnership,inspectEditableTerritoryGridSeams,
   from "./territory-grid-transfer.js";
 import {preferredTerritoryCreationMethod} from "./territory-authoring-model.js";
 import {readTerritoryDraft,selectedBlankWallBoundary,saveTerritoryDraft,
-  previewNewTerritoryCoverage,planNativeTerritoryAdoption,adoptNativeTerritoryBoundary}
+  territoryGridDraftFromBoundary,previewNewTerritoryCoverage,planNativeTerritoryAdoption,adoptNativeTerritoryBoundary}
   from "./territory-authoring.js";
 import {atlasSettingsTitle,atlasTerrainRegionSheetClass}
   from "./atlas-settings-title.js";
@@ -1934,7 +1934,7 @@ function actions() {
       const content=document.createElement("div");
       const note=document.createElement("p");
       note.textContent="Atlas saves one native Foundry Region. Atlas control nodes and " +
-        "grid cells are editable GM drafts. Blank Walls are imported without changing " +
+        "grid cells are editable GM drafts. Outlines keep cells with more than 50% coverage. Blank Walls are imported without changing " +
         "or deleting them. All methods require an explicit save after boundary checks.";
       const label=document.createElement("label");
       label.textContent="Region name";
@@ -1947,17 +1947,14 @@ function actions() {
         Boolean(globalThis.canvas?.grid)&&!globalThis.canvas.grid.isGridless;
       const methodLabel=document.createElement("label");
       methodLabel.textContent="Creation method";
-      const methods=[["polygon","Draw Atlas Boundary Nodes"]];
-      if(nativeGridShape)methods.push(["grid","Paint Native Hex/Grid Spaces (recommended)"]);
+      if(!nativeGridShape)throw Error("Atlas Territory creation requires a square or hex Scene with native Grid shapes.");
+      const methods=[["polygon","Draw Boundary Nodes → Grid Cells"],
+        ["grid","Paint Native Hex/Grid Spaces (recommended)"]];
       methods.push(["walls","Import Selected Blank Walls"]);
       methodLabel.appendChild(createSettingsSelect(methods,{
         selectedId:preferredTerritoryCreationMethod({nativeGridShape,
           gridless:globalThis.canvas?.grid?.isGridless===true}),
         name:"method",ariaLabel:"Territory creation method",alphabetize:false}));
-      if(!nativeGridShape){const hint=document.createElement("p");
-        hint.textContent="Native grid painting requires Foundry v14.370+ and a square/hex Scene. " +
-          "Polygon and Blank Wall authoring remain supported.";
-        methodLabel.appendChild(hint);}
       content.appendChild(methodLabel);
       const kindLabel=document.createElement("label");kindLabel.textContent="Territory type";
       const kindSelect=createSettingsSelect([["","Choose a Territory type…"],
@@ -1989,9 +1986,12 @@ function actions() {
         wallIds:imported?.wallIds??[],geography:{schemaVersion:1,kind:result.kind,
           parentRegionId:result.parent||null,roadOverrides:{}}};
       const finished=await territoryCanvas.begin(scene,draft,async candidate=>{
-        const created=await saveTerritoryDraft(scene,candidate);
+        const created=await saveTerritoryDraft(scene,territoryGridDraftFromBoundary(scene,candidate));
         refresh();ui.notifications.info(`Atlas Territory ${created.name} created as a native Region.`);
-      },{reviewDraft:candidate=>previewNewTerritoryCoverage(scene,candidate)});
+      },{reviewDraft:candidate=>{
+        const gridDraft=territoryGridDraftFromBoundary(scene,candidate);
+        return {...previewNewTerritoryCoverage(scene,gridDraft),outlineOffsets:gridDraft.offsets};
+      }});
       if(!finished)atlasDebug("territory","Territory authoring cancelled",{
         method:kind},{level:"verbose"});
     },

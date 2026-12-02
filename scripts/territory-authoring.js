@@ -8,7 +8,7 @@ import {GENERATED_REGION_FLAG} from "./generated-region-model.js";
 import {atlasDebug} from "./atlas-debug.js";
 import {BOUNDARY_SOURCE_FLAG,BOUNDARY_SOURCE_VERSION,boundaryFromBlankWalls,polygonShapeFromNodes,
   GRID_CONVERSION_BACKUP_FLAG,GRID_TRANSFER_INTENT_FLAG,
-  validateBoundaryNodes,validateGridOffsets,gridCellConflicts}
+  validateBoundaryNodes,validateGridOffsets,gridCellConflicts,cellCoveredByBoundary,MAX_TERRITORY_CELLS}
   from "./territory-authoring-model.js";
 import {smoothClosedBoundary,inspectNativePolygonShape} from "./region-boundary-model.js";
 import {sceneImageOrigin,toCanvasPoint} from "./road-coordinates.js";
@@ -447,4 +447,40 @@ export async function saveTerritoryDraft(scene,draft,{regionId=null,
     edited:Boolean(region),controlCount:draft.kind==="polygon"?draft.points.length:draft.offsets.length,
     importedBlankWalls:draft.wallIds?.length??0},{level:"verbose"});
   return saved;
+}
+
+/** Rasterize outline drafts before native coverage review or save. */
+export function territoryGridDraftFromBoundary(scene,draft,{view=globalThis.canvas}={}){
+  if(draft.kind==="grid")return draft;
+  const grid=view?.grid,d=view?.dimensions;
+  if(!globalThis.foundry?.data?.GridShapeData||!view?.ready||view.scene?.id!==scene.id||
+      grid?.isGridless||!["getOffsetRange","getCenterPoint","getShape"].every(k=>typeof grid?.[k]==="function")||
+      ![d?.sceneX,d?.sceneY,d?.sceneWidth,d?.sceneHeight].every(Number.isFinite))
+    throw Error("Territory outlines require a ready square or hex Scene with native Grid shapes.");
+  const {points}=shapeForDraft(draft),boundary=[];
+  for(let i=0;i<points.length;i+=2)boundary.push({x:points[i],y:points[i+1]});
+  const xs=boundary.map(p=>p.x),ys=boundary.map(p=>p.y);
+  const x=Math.min(...xs),y=Math.min(...ys);
+  const range=grid.getOffsetRange({x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y});
+  if(!Array.isArray(range)||range.length!==4||!range.every(Number.isSafeInteger)||
+      range[2]<=range[0]||range[3]<=range[1]||
+      (range[2]-range[0])*(range[3]-range[1])>30000)
+    throw Error("Draw a smaller Territory boundary to preview native cells.");
+  const cell=grid.getShape();
+  if(!Array.isArray(cell)||cell.length<3)throw Error("Native grid cell geometry is unavailable.");
+  const offsets=[];
+  for(let i=range[0];i<range[2];i++)for(let j=range[1];j<range[3];j++){
+    const center=grid.getCenterPoint({i,j});
+    if(!Number.isFinite(center?.x)||!Number.isFinite(center?.y))
+      throw Error("Invalid native cell center.");
+    if(center.x<d.sceneX||center.x>d.sceneX+d.sceneWidth||
+        center.y<d.sceneY||center.y>d.sceneY+d.sceneHeight)continue;
+    if(cellCoveredByBoundary(boundary.map(p=>({x:p.x-center.x,y:p.y-center.y})),cell)){
+      offsets.push({i,j});
+      if(offsets.length>MAX_TERRITORY_CELLS)
+        throw Error("The drawn Territory covers more than 6,000 cells.");
+    }
+  }
+  if(!offsets.length)throw Error("No grid cells have more than 50% coverage. Expand the boundary.");
+  return {...draft,kind:"grid",points:[],offsets:validateGridOffsets(offsets)};
 }
