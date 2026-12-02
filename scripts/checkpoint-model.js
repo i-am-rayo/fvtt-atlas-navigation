@@ -224,6 +224,20 @@ export function disconnectIndependentCheckpoint(atlas, { checkpointId, segmentId
       ? { ...c, roadId: null } : c) });
 }
 
+/** Give the marker a private, co-located node and leave the Road graph intact. */
+export function detachCheckpointFromRoads(atlas,{checkpointId,idFactory}){
+  const current=validateAtlas(atlas);
+  const checkpoint=current.checkpoints?.find(item=>item.id===checkpointId);
+  const point=current.nodes.find(node=>node.id===checkpoint?.nodeId);
+  if(current.schemaVersion<10||!point||!current.segments.some(segment=>
+      segment.from===point.id||segment.to===point.id))
+    throw Error("This Map Marker has no supported Road connection to detach.");
+  const id=uniqueId(new Set(current.nodes.map(node=>node.id)),idFactory);
+  return validateAtlas({...current,nodes:[...current.nodes,{id,x:point.x,y:point.y}],
+    checkpoints:current.checkpoints.map(item=>item.id===checkpointId?
+      {...item,nodeId:id,roadId:null}:item)});
+}
+
 /** Explicit style update without touching names, elevation, graph or native Regions. */
 export function editCheckpointAppearance(atlas, { checkpointId, appearance }) {
   const previous = validateAtlas(atlas);

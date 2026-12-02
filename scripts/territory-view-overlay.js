@@ -6,6 +6,7 @@
 import {projectTerritoryView, territoryTier} from "./territory-view-model.js";
 import {nativeRegionColorNumber} from "./native-region-color.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
+import {checkpointFontIcon,checkpointIconPath,resolveCheckpointAppearance} from "./checkpoint-appearance.js";
 import {territoryDisplayName} from "./territory-checkpoint-presentation.js";
 import {readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import {readPublicTerritory} from "./region-narration.js";
@@ -154,6 +155,7 @@ export class TerritoryViewOverlay {
     this.labelLayer=null;
     this.view = null;
     this.labels = [];
+    this.icons = [];
     this.labelCheckpointIds=new Set();this.hitLabels=[];
     if(labelLayer){
       labelLayer.parent?.removeChild?.(labelLayer);
@@ -210,7 +212,7 @@ export class TerritoryViewOverlay {
     layer.addChild(borders);
     let shown = 0, skipped = 0, vertices = 0;
     let fillTriangles=0;
-    const labels = [],hitLabels=[],labelCheckpointIds=new Set();
+    const labels = [],icons=[],hitLabels=[],labelCheckpointIds=new Set();
     const journalLabelRequests=[];
     try {
       for (const entry of projected) {
@@ -284,6 +286,22 @@ export class TerritoryViewOverlay {
             (labelLayer??layer).addChild(label);
             labels.push(label);
             if(linkedCheckpoint){
+              // The player checkpoint catalog is already visibility-filtered.
+              const appearance=resolveCheckpointAppearance(linkedCheckpoint.appearance);
+              const font=appearance.type==="fa"?checkpointFontIcon(appearance.icon):null;
+              const path=checkpointIconPath(appearance);
+              const texture=path?pixi.Assets?.get?.(path):null;
+              const size=broad?12:14;
+              const icon=texture&&pixi.Sprite?new pixi.Sprite(texture):
+                font?new pixi.Text(font.glyph,{fontFamily:font.family,fontWeight:font.weight,
+                  fontSize:size,fill:appearance.color}):null;
+              if(icon){
+                if(texture){icon.width=size;icon.height=size;}
+                icon.anchor?.set?.(1,.5);
+                icon.eventMode="none";
+                (labelLayer??layer).addChild(icon);
+                icons.push({icon,label,at,scaleX:icon.scale?.x??1,scaleY:icon.scale?.y??1});
+              }
               // A player-facing public alias need not be the same as the
               // Checkpoint title; suppress only genuinely duplicate labels.
               if(!playerProjection||labelName===linkedCheckpoint.name)
@@ -314,6 +332,7 @@ export class TerritoryViewOverlay {
       this.labelLayer=labelLayer;
       this.view = view;
       this.labels = labels;
+      this.icons = icons;
       this.hitLabels=asPlayer?[]:hitLabels;
       this.labelCheckpointIds=labelCheckpointIds;
       for(const request of journalLabelRequests){
@@ -340,6 +359,7 @@ export class TerritoryViewOverlay {
         attachOverlayJournalSuffix(this.journalStatuses,uuid,label,base,eligible,
           suffix=>{
             hit.name=base+suffix;
+            this.updateLabelScale();
             if(!gm&&"renderDirty" in parent)parent.renderDirty=true;
           });
       }
@@ -360,6 +380,10 @@ export class TerritoryViewOverlay {
     if (!this.layer || this.view !== globalThis.canvas) return;
     const zoom = Math.max(.2, Number(this.view.stage?.scale?.x) || 1);
     for (const label of this.labels) label.scale?.set?.(1/zoom);
+    for (const {icon,label,at,scaleX,scaleY} of this.icons??[]){
+      icon.scale?.set?.(scaleX/zoom,scaleY/zoom);
+      icon.position?.set?.(at.x-(label.width??0)/2-5/zoom,at.y);
+    }
   }
 
   #trackJournalDoubleClick(scene){

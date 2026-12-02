@@ -56,7 +56,7 @@ export class AtlasManualFogPalette {
     this.element?.remove();this.element=null;
     this.restoreWindows?.();this.restoreWindows=null;
   }
-  draw(){
+  draw({focusMode=null}={}){
     const root=this.element;
     if(!root)return;
     root.replaceChildren();
@@ -64,6 +64,7 @@ export class AtlasManualFogPalette {
     header.append(el("strong","Atlas — Exploration Brushes"));
     const close=el("button","×","atlas-brush-close");
     close.type="button";close.title="Close brush palette (Esc)";
+    close.setAttribute("aria-label","Close exploration brush palette");
     close.addEventListener("click",()=>this.close());
     header.append(close);root.append(header);
     const scene=canvas?.scene;
@@ -87,6 +88,7 @@ export class AtlasManualFogPalette {
     const slider=el("input"),number=el("input");
     slider.type="range";slider.min="0";slider.max="20";slider.step="1";
     number.type="number";number.min="0";number.max="20";number.step="1";
+    number.setAttribute("aria-label","Brush radius in grid cells");
     slider.value=number.value=String(this.radius);
     label.htmlFor="atlas-brush-radius-range";slider.id="atlas-brush-radius-range";
     const setRadius=value=>{
@@ -101,6 +103,7 @@ export class AtlasManualFogPalette {
     slider.addEventListener("input",()=>setRadius(slider.value));
     number.addEventListener("change",()=>setRadius(number.value));
     radiusRow.append(label,slider,number);section.append(radiusRow);
+    let focusTarget=null;
     for(const [mode,title,icon] of [["reveal","Reveal","✦"],["hide","Hide","◼"]]){
       const button=el("button",icon+"  "+title,"atlas-brush-mode");
       button.type="button";button.disabled=!enabled;
@@ -108,8 +111,9 @@ export class AtlasManualFogPalette {
       button.setAttribute("aria-pressed",String(this.controller.brush?.mode===mode));
       button.addEventListener("click",()=>{
         this.controller.setBrush(this.controller.brush?.mode===mode?null:mode,this.radius);
-        this.draw();
+        this.draw({focusMode:mode});
       });
+      if(focusMode===mode&&!button.disabled)focusTarget=button;
       section.append(button);
     }
     root.append(section);
@@ -126,11 +130,13 @@ export class AtlasManualFogPalette {
     const stop=el("button","Stop brush");
     stop.type="button";stop.disabled=!this.controller.brush?.mode;
     stop.addEventListener("click",()=>{
-      this.controller.setBrush(null,this.radius);this.draw();
+      const mode=this.controller.brush?.mode;
+      this.controller.setBrush(null,this.radius);this.draw({focusMode:mode});
     });
     footer.append(stop);root.append(footer);
     const counter=scene?readManualFog(scene):null;
     if(counter)root.append(el("p",counter.revealed.length+" revealed · "+
       counter.hidden.length+" manually hidden overrides (not total fog)","atlas-brush-help"));
+    focusTarget?.focus({preventScroll:true});
   }
 }

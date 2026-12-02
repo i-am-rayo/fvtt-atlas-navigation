@@ -945,13 +945,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       }else roadIdentity.appendChild(el("small",
         "This Map Marker is currently independent of the Road network."));
       roads.appendChild(roadIdentity);
-      roads.appendChild(el("small",incidents.length>1?
-        "This Map Marker lies on connected Road sections. Use Road point editing to change its position or connections safely.":
-        "Move closer to a Road to snap and connect, or connect an endpoint with a new Road section. No connection is made automatically."));
+      roads.appendChild(el("small",incidents.length?
+        "Detach the marker to make it independent while preserving Road geometry.":
+        "Connect this marker to a saved Road endpoint with a new Road section."));
       if(this.onRoad){
-        const connect=el("button",incidents.length?"Disconnect Road…":"Connect to Road…");connect.type="button";
-        connect.disabled=incidents.length>1;
-        if(connect.disabled)connect.title="Edit the connected Road points to preserve shared topology.";
+        const connect=el("button",incidents.length?"Detach from Roads…":"Connect to Road…");connect.type="button";
+        connect.disabled=incidents.length>0&&atlas.schemaVersion<10;
+        if(connect.disabled)connect.title="Upgrade the Scene Road topology before detaching.";
         connect.addEventListener("click",()=>void leaveForAction(this.onRoad).catch(error=>ui.notifications.error(error.message)));
         roads.appendChild(connect);
       }

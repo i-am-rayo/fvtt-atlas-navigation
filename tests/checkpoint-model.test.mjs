@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createEmptyAtlas, validateAtlas, upgradeAtlasCheckpoints } from "../scripts/atlas-model.js";
+import { createEmptyAtlas, validateAtlas, upgradeAtlasCheckpoints, upgradeAtlasIndependentCheckpoints } from "../scripts/atlas-model.js";
 import { addRoadCheckpoint, editRoadCheckpoint, removeRoadCheckpoint, checkpointCandidateRoads,
-  listRoadCheckpoints } from "../scripts/checkpoint-model.js";
+  listRoadCheckpoints, detachCheckpointFromRoads } from "../scripts/checkpoint-model.js";
 import { addRoad, applyRoadGeometryEdit, listRoadJunctions, mergeRoadGroups, removeRoad } from "../scripts/road-model.js";
 
 const fixture = () => ({
@@ -230,4 +230,22 @@ test("ordinary road creation on upgraded v4 atlas preserves preexisting checkpoi
   assert.equal(next.schemaVersion, 4);
   assert.deepEqual(next.checkpoints, prior.checkpoints);
   assert.equal(next.roads.length, prior.roads.length + 1);
+});
+
+for (const [label,nodeId,roadId] of [
+  ["terminal","a","main"],["interior","c","main"],["shared junction","b","spur"]
+]) test("marker-only detach preserves Road topology at a "+label,()=>{
+  const before=upgradeAtlasIndependentCheckpoints(addRoadCheckpoint(fixture(),{
+    roadId,candidate:{kind:"node",nodeId},name:"Gate",elevationMeters:100,idFactory:factory()
+  }));
+  const marker=before.checkpoints[0];
+  const at=before.nodes.find(node=>node.id===nodeId);
+  const after=detachCheckpointFromRoads(before,{checkpointId:marker.id,idFactory:()=>"private"});
+  assert.deepEqual(after.segments,before.segments);
+  assert.deepEqual(after.roads,before.roads);
+  assert.deepEqual(after.nodes.slice(0,-1),before.nodes);
+  assert.deepEqual(after.nodes.at(-1),{...at,id:"private"});
+  assert.deepEqual(after.checkpoints[0],{...marker,nodeId:"private",roadId:null});
+  assert.throws(()=>detachCheckpointFromRoads(after,{checkpointId:marker.id,
+    idFactory:()=>"another"}),/no supported Road connection/);
 });

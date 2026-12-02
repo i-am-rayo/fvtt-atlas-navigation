@@ -11,6 +11,7 @@ import {GRID_CONVERSION_BACKUP_FLAG} from "./territory-authoring-model.js";
 import {readPendingTerritoryCellTransfer} from "./territory-grid-transfer.js";
 import {atlasSettingsTitle} from "./atlas-settings-title.js";
 import {inspectCheckpointTerritoryMembership} from "./territory-checkpoint-membership.js";
+import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
 
 const pages=["General","Map Marker & Journal","Map & Visibility","Boundary & Native"];
@@ -212,6 +213,33 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       general.appendChild(list);
       action(general,"Native Region settings","Rename, native color, Shapes and Behaviors in Foundry's Region editor.",
         ()=>this.actions.configureRegion(this.scene,this.regionId));
+      const originalColor=nativeRegionColorHex(native.color);
+      if(originalColor){
+        const appearance=group("Appearance","Region color controls the Territory fill and outline.");
+        action(appearance,"Edit Region color","Preview the color before saving it.",async()=>{
+          const content=el("div");
+          const picker=el("input");picker.type="color";picker.name="color";picker.value=originalColor;
+          const field=el("label","Region color ");field.appendChild(picker);
+          const sample=el("p",native.name??"Territory");
+          sample.style.cssText="padding:.65rem;border:2px solid;border-radius:.3rem;";
+          const preview=()=>{sample.style.borderColor=picker.value;
+            sample.style.backgroundColor=picker.value+"33";};
+          picker.addEventListener("input",preview);preview();content.append(field,sample);
+          const submitted=await foundry.applications.api.DialogV2.input({
+            window:{title:"Territory appearance"},content,rejectClose:false,
+            ok:{label:"Save Region color"}
+          });
+          if(!submitted)return;
+          const current=this.scene.regions?.get?.(this.regionId);
+          if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
+              current!==native||!current.canUserModify?.(game.user,"update")||
+              nativeRegionColorHex(current.color)!==originalColor)
+            throw Error("The native Region changed or is no longer editable. Reopen Territory Settings.");
+          const color=nativeRegionColorHex(submitted.color);
+          if(!color)throw Error("Choose a valid Region color.");
+          if(color!==originalColor)await current.update({color});
+        },{disabled:!!draft||!!pending||!native.canUserModify?.(game.user,"update")});
+      }
       action(general,"Geographic classification","Set geographic kind, parent Territory and Road membership.",
         ()=>this.actions.configureGeography(this.scene,this.externalRefresh,this.regionId),
         {disabled:!!draft||!canEdit||!!geo?.invalid});
