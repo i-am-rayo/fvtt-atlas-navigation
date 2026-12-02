@@ -12,3 +12,17 @@ export function readTerritoryPresets(){
 export function registerTerritoryPresets(){
  game.settings.register(MODULE_ID,TERRITORY_PRESET_SETTING,{name:"Atlas Territory Presets",scope:"world",config:false,type:Object,default:defaultTerritoryPresets()});
 }
+
+let pendingWrite=Promise.resolve();
+export async function saveTerritoryPresets(baseline,next){
+ const expected=validateTerritoryPresets(baseline),value=validateTerritoryPresets(next);
+ const operation=pendingWrite.then(async()=>{
+  if(!globalThis.game?.user?.isGM)throw Error("GM permission required.");
+  if(JSON.stringify(readTerritoryPresets())!==JSON.stringify(expected))
+   throw Error("Territory presets changed. Reopen the editor and review your changes.");
+  await game.settings.set(MODULE_ID,TERRITORY_PRESET_SETTING,value);
+  return value;
+ });
+ pendingWrite=operation.catch(()=>{});
+ return operation;
+}

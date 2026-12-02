@@ -1,4 +1,5 @@
 import {registerTerritoryPresets} from "./territory-appearance-store.js";
+import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territory-preset-settings.js";
 /**
  * FVTT Atlas Navigation — Foundry v14 bootstrap.
  * v0.2.22 adds GM-only authoring shortcuts and a floating road editor.
@@ -2965,6 +2966,7 @@ Hooks.once("init", () => {
   registerWorldTravelPresets();
   registerWorldCheckpointPresets();
   registerTerritoryPresets();
+  registerTerritoryPresetMenu();
   registerWorldRoadAppearance(() => roadCanvas.refresh());
   const roadActions = actions();
   // Workspace Navigation is only a launcher of the existing authoritative
@@ -2989,7 +2991,7 @@ Hooks.once("init", () => {
   };
   // Atlas Workspace and its older Travel shortcut launch the same GM World
   // editors registered under module settings; no Scene flags or duplicate stores.
-  const presetEditors={markers:AtlasCheckpointPresetSettings,
+  const presetEditors={markers:AtlasCheckpointPresetSettings,territories:AtlasTerritoryPresetSettings,
     transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings,
     roads:AtlasRoadAppearanceSettings};
   const openedPresets=new Map();
