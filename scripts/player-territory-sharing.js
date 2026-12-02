@@ -48,8 +48,8 @@ export function listPlayerTerritories(scene){
 }
 
 /** Exact-snapshot, GM-authorized write of one permission flag only. */
-export async function savePlayerTerritorySharing(scene,regionId,{visible,expected,
-  expectedName,expectedHidden}={}){
+export function preparePlayerTerritorySharing(scene,regionId,{visible,expected,
+  expectedName,expectedHidden,geography}={}){
   const user=globalThis.game?.user;
   if(!user?.isGM||!scene?.canUserModify?.(user,"update"))
     throw Error("Only a Scene-authorized GM may share Territory boundaries.");
@@ -66,10 +66,14 @@ export async function savePlayerTerritorySharing(scene,regionId,{visible,expecte
     throw Error("This native Territory changed. Reopen sharing before saving.");
   if(visible){
     if(region.hidden===true||!readRegionAtlasLink(region)||
-        !KINDS.has(readRegionGeography(region)?.kind)||!isGridExplorationTerritory(region))
+        !KINDS.has((geography===undefined?readRegionGeography(region):geography)?.kind)||!isGridExplorationTerritory(region))
       throw Error("Only visible, Atlas-linked, classified Hex/Grid Territories can be shared.");
-    if(!prior)await region.setFlag(MODULE_ID,PLAYER_TERRITORY_FLAG,
-      {schemaVersion:PLAYER_TERRITORY_SCHEMA,visible:true});
-  }else if(prior)await region.unsetFlag(MODULE_ID,PLAYER_TERRITORY_FLAG);
-  return Boolean(prior)!==visible;
+  }
+  return {region,prior,next:visible?{schemaVersion:PLAYER_TERRITORY_SCHEMA,visible:true}:null};
+}
+export async function savePlayerTerritorySharing(scene,regionId,options){
+  const {region,prior,next}=preparePlayerTerritorySharing(scene,regionId,{...options,geography:undefined});
+  if(next&&!prior)await region.setFlag(MODULE_ID,PLAYER_TERRITORY_FLAG,next);
+  else if(!next&&prior)await region.unsetFlag(MODULE_ID,PLAYER_TERRITORY_FLAG);
+  return Boolean(prior)!==Boolean(next);
 }
