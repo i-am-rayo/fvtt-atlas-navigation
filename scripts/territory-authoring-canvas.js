@@ -200,30 +200,33 @@ export class TerritoryAuthoringCanvas{
     const shortcutsTitle=el("strong","Shortcuts");
     shortcutsTitle.style.cssText="display:block;margin-bottom:.35rem;";
     shortcuts.appendChild(shortcutsTitle);
-    const bindings=draft.kind==="grid"?[
-      ["Click / drag","Paint cells"],
-      ["Shift + click / drag","Erase cells"],
-      ["Scroll","Zoom map (Foundry default)"],
-      ["Shift + scroll","Brush size"],
-      ["Cmd / Ctrl + Z","Undo last edit"],
-      ...(outlineToGrid?[["Cmd / Ctrl + Shift + Z","Redo last edit"]]:[]),
-      ["Esc","Close and return to Atlas Workspace"],
-      ["Arrow keys on title","Move the editor without painting"]
-    ]:[
-      ["Left click","Add / select node"],
-      ["Drag","Move selected node"],
-      ["Right click","Remove last node"],
-      ["Cmd / Ctrl + Z","Undo last node edit"],
-      ["Esc","Close and return to Atlas Workspace"],
-      ["Arrow keys on title","Move the editor without editing nodes"]
-    ];
-    for(const [hotkey,description] of bindings){
-      const row=el("div");row.style.cssText="display:flex;gap:.65rem;justify-content:space-between;"+
-        "align-items:baseline;padding:.1rem 0;";
-      const keyLabel=el("kbd",hotkey);keyLabel.style.cssText="color:#f6d99e;white-space:nowrap;";
-      const explanation=el("span",description);
-      row.append(keyLabel,explanation);shortcuts.appendChild(row);
-    }
+    const renderShortcuts=kind=>{
+      const brush=kind==="grid";
+      const bindings=brush?[
+        ["Click / drag","Paint cells"],
+        ["Shift + click / drag","Erase cells"],
+        ["Shift + scroll","Brush size"]
+      ]:[
+        ["Left click","Add / select outline node"],
+        ["Drag","Move selected node"],
+        ["Right click","Remove last node"]
+      ];
+      bindings.push(
+        ["Scroll","Zoom map (Foundry default)"],
+        ["Cmd / Ctrl + Z","Undo last edit"],
+        ...(outlineToGrid?[["Cmd / Ctrl + Shift + Z","Redo last edit"]]:[]),
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor"]
+      );
+      shortcuts.replaceChildren(shortcutsTitle);
+      for(const [hotkey,description] of bindings){
+        const row=el("div");row.style.cssText="display:flex;gap:.65rem;justify-content:space-between;"+
+          "align-items:baseline;padding:.1rem 0;";
+        const keyLabel=el("kbd",hotkey);keyLabel.style.cssText="color:#f6d99e;white-space:nowrap;";
+        row.append(keyLabel,el("span",description));shortcuts.appendChild(row);
+      }
+    };
+    renderShortcuts(draft.kind);
     const session={sceneId:scene.id,view,surface,layer,panel,info,draft:copy(draft),
       history:[],redo:[],radius:0,strokeErase:false,hoverErase:false,
       pointerSnapshot:null,dragNode:-1,selectedNode:-1,painting:false,saving:false,
@@ -326,6 +329,7 @@ export class TerritoryAuthoringCanvas{
         session.syncSelectionTool=()=>{
           const drawing=session.draft.kind==="polygon";
           radiusLabel.hidden=drawing;
+          renderShortcuts(session.draft.kind);
           brush.setAttribute("aria-pressed",String(!drawing));
           outline.setAttribute("aria-pressed",String(drawing));
           const active="background:#203833;border-color:#68c8bb;";
