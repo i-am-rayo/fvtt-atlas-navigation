@@ -17,7 +17,8 @@
 .application.atlas-cartography {background:var(--atlas-marker-bg);border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-header {border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-content {color:var(--atlas-marker-text);}
-.application.atlas-cartography .window-content :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
+/* Use :where so the input exclusions do not raise specificity for every button. */
+.application.atlas-cartography .window-content :where(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
   background:var(--atlas-marker-field);color:var(--atlas-marker-text);border-color:var(--atlas-marker-edge);border-radius:5px;
 }
 .application.atlas-cartography .window-content button {background:var(--atlas-marker-panel);}
