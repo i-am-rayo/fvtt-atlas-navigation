@@ -58,7 +58,7 @@ export const DEFAULT_CHECKPOINT_APPEARANCE = Object.freeze({
   type: "dot", icon: "location-dot", image: "",
   size: 24, color: "#9c7bf0", borderColor: "#000000", borderEnabled: true,
   labelMode: "off",
-  showRoadName: false, textColor: "#ffffff"
+  showRoadName: false, textColor: "#ffffff", labelFontSize: 16
 });
 
 /**
@@ -114,7 +114,7 @@ export function validateCheckpointAppearance(value) {
   }
   // Backward-compatible read normalization, not a write-on-read migration.
   // Previously saved dot/FA/image marker borders always rendered enabled.
-  const normalized = { borderColor: "#000000", borderEnabled: true, ...value };
+  const normalized = { borderColor: "#000000", borderEnabled: true, labelFontSize: 16, ...value };
   if (KEYS.some(key=>!Object.hasOwn(normalized,key))||
       Object.keys(normalized).some(key=>!KEYS.includes(key)&&key!=="banner")) {
     throw new Error("Checkpoint appearance has missing or unsupported fields.");
@@ -141,6 +141,8 @@ export function validateCheckpointAppearance(value) {
       throw new Error("Invalid checkpoint " + text + " color.");
     }
   }
+  if(!Number.isInteger(normalized.labelFontSize)||normalized.labelFontSize<8||normalized.labelFontSize>40)
+    throw new Error("Map Marker label size must be 8–40 pixels.");
   if(typeof normalized.borderEnabled!=="boolean")
     throw new Error("Map Marker border enabled must be true or false.");
   if (!LABEL_MODES.includes(value.labelMode)) {
@@ -159,6 +161,11 @@ export function checkpointIconPath(value) {
       ? CHECKPOINT_ICON_ROOT + appearance.icon + ".svg" : null;
   }
   return appearance.type === "image" ? appearance.image : null;
+}
+
+/** Keep linked names and icons on the same zoom scale. */
+export function checkpointLabelCanvasSize(appearance, zoom = 1) {
+  return checkpointCanvasSize(appearance.size,zoom)*appearance.labelFontSize/appearance.size;
 }
 
 /** Screen-clamped zoom behavior; never changes saved sizes or coordinates. */

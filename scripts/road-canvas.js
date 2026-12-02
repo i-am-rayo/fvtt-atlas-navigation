@@ -38,7 +38,7 @@ import {effectiveCheckpointLabelMode} from "./territory-checkpoint-presentation.
 import {OverlayJournalStatusCache,attachOverlayJournalSuffix}
   from "./overlay-journal-label.js";
 import { checkpointIconPath, checkpointFontIcon, checkpointMarkerPosition,
-  checkpointCanvasSize,
+  checkpointCanvasSize, checkpointLabelCanvasSize,
   resolveCheckpointAppearance,resolveCheckpointBanner }
   from "./checkpoint-appearance.js";
 
@@ -1591,7 +1591,7 @@ export class RoadCanvasController {
     const fill = Number.parseInt(appearance.textColor.slice(1), 16);
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const size = checkpointCanvasSize(appearance.size, scale);
-    const nameScreenSize = Math.max(12, Math.min(22, 16 * Math.sqrt(scale)));
+    const nameScreenSize = checkpointLabelCanvasSize(appearance,scale)*scale;
     const roadScreenSize = Math.max(10, Math.min(18, 12 * Math.sqrt(scale)));
     const textScale = 1 / scale;
     const add = (content, y, fontSize, fontWeight, fontStyle) => {

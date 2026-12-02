@@ -1,5 +1,5 @@
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
-import { resolveCheckpointAppearance,checkpointCanvasSize,
+import { resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize,
   validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner } from "./checkpoint-appearance.js";
 import { createCheckpointIconPicker, createCheckpointIconGlyph } from "./checkpoint-icon-control.js";
 import { createCheckpointTransportationEditor } from "./checkpoint-transportation-editor.js";
@@ -377,7 +377,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       "Atlas does not publish native Region boundaries or Journal access."));
     fields.appendChild(bannerGroup);
     const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker banner text color"});
-    field("Banner text color",textColor);
+    field("Label text color",textColor);
+    const labelFontSize=createCheckpointRange(appearance.labelFontSize,
+      {min:8,max:40,step:1,label:"Map Marker label size in pixels"});
+    field("Label size (px)",labelFontSize.element);
     // One visual row, two independent labeled controls and unchanged draft state.
     const bannerInline=el("div");
     bannerInline.className="atlas-checkpoint-banner-inline";
@@ -480,7 +483,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         (connectedRoadIds.includes(current.roadId)?current.roadId:connectedRoadIds[0]);
       const road=atlas.roads?.find(r=>r.id===preferredRoadId);
       showRoadRow.hidden=!road;
-      const nameScreenSize=Math.max(12,Math.min(22,16*Math.sqrt(scale)));
+      const nameScreenSize=checkpointLabelCanvasSize({size:appearanceSize,
+        labelFontSize:Number(labelFontSize.slider.value)},scale)*scale;
       const roadScreenSize=Math.max(10,Math.min(18,12*Math.sqrt(scale)));
       const checkpointName=el("strong",name.value);
       checkpointName.style.cssText="font-size:"+nameScreenSize+
@@ -531,6 +535,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       color.value=a.color;borderColor.value=a.borderColor;
       borderEnabled.checked=a.borderEnabled!==false;
       mode.value=a.labelMode;showRoad.checked=a.showRoadName;textColor.value=a.textColor;
+      labelFontSize.setValue(a.labelFontSize);
       const portable=resolveCheckpointBanner(a);
       showType.checked=portable.showType;
       showElevation.checked=portable.showElevation;
@@ -745,7 +750,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,borderColor:borderColor.value,
           borderEnabled:borderEnabled.checked,labelMode:mode.value,showRoadName:showRoad.checked,
-          textColor:textColor.value},{
+          textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
           showType:showType.checked,showElevation:showElevation.checked,
           // Portable World template: never capture Scene-specific Region ID.
           territoryRegionId:null,territorySceneId:null});
@@ -831,7 +836,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,
           borderColor:borderColor.value,borderEnabled:borderEnabled.checked,
-          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value},{
+          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
           showType:showType.checked,showElevation:showElevation.checked,
           territoryRegionId:chosenTerritory,territorySceneId:chosenScene});
         const nextJournal=journalUuidFromForm(journalInput.value);

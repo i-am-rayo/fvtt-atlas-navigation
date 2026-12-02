@@ -1477,7 +1477,7 @@ function actions() {
         content.textContent="Make this Map Marker independent of "+names.join(", ")+
           ". Its position and Journal stay the same. Road sections and junctions are preserved.";
         const approved=await DialogV2.confirm({
-          window:{title:`Detach ${checkpoint.name} from Roads?`},content,
+          window:{title:`Detach ${checkpoint.name} from Roads?`},content:content.outerHTML,
           yes:{label:"Detach marker"},no:{label:"Cancel"}
         });
         if(!approved)return;
@@ -1618,7 +1618,7 @@ function actions() {
       }
       new AtlasCheckpointAppearanceEditor({
         scene, checkpointId: checkpoint.id, expectedRevision: atlas.revision,
-        onSaved: () => { roadCanvas.refresh(); refresh(); },
+        onSaved: () => { roadCanvas.refresh(); atlasLayers.refresh(); refresh(); },
         onDelete:()=>actions().deleteCheckpointWithDependents(scene,checkpoint.id,refresh),
         onMove:()=>actions().moveMapMarker(scene,checkpoint.id,refresh),
         onLocate:()=>actions().selectCheckpoint(scene,checkpoint.id),
