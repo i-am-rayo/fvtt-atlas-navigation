@@ -24,9 +24,9 @@ export function territoryLabelText(appearance,values){
 
 /** Appearance is not authorization. Only independently approved values enter
  * the player label; full area and private parent names are never inferred. */
-export function playerTerritoryLabel(appearance,{publicName,kind,markerAuthorized=false}={}){
+export function playerTerritoryLabel(appearance,{publicName,kind,markerAuthorized=false,approvedDetails={}}={}){
  const custom=validateTerritoryAppearance(appearance);
- return {text:publicName?territoryLabelText(custom,{name:publicName,kind}):"",
+ return {text:publicName?territoryLabelText(custom,{name:publicName,kind,parent:approvedDetails.parent,area:approvedDetails.area}):"",
   icon:Boolean(publicName&&markerAuthorized&&custom.components.includes("icon")),
   journal:Boolean(publicName&&markerAuthorized&&custom.components.includes("journal"))};
 }

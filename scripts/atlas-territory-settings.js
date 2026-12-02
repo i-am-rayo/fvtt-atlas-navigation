@@ -1,3 +1,4 @@
+import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
 import {validateTerritoryAppearance,TERRITORY_COMPONENTS} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
@@ -132,7 +133,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     root.setAttribute("data-atlas-territory-settings",this.regionId);
     let storedAppearance=null,appearanceError=null;
     try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
-    const baseline={name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision};
+    let publicDetails=null,detailsInvalid=false;
+    try{publicDetails=readTerritoryDetails(native);}catch{detailsInvalid=true;}
+    const baseline={publicDetails,name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision};
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
     if(!this.identityDraft)this.identityBaseline=baseline;
     const header=el("header",undefined,"atlas-territory-identity");
@@ -272,6 +275,14 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const result=preparePlayerTerritorySharing(this.scene,this.regionId,{...expected,visible:next.playerShared,
             expected:prior.playerShared?{schemaVersion:1,visible:true}:null,geography:next.geography});
           if(changed(result.next,result.prior))flag(PLAYER_TERRITORY_FLAG,result.next);
+        }
+        if(changed(next.publicDetails,prior.publicDetails)){
+          if(detailsInvalid||changed(readTerritoryDetails(current),prior.publicDetails))
+            throw Error("Territory detail publication changed. Review and retry.");
+          const details=validateTerritoryDetails(next.publicDetails);
+          if((details?.parent||details?.area)&&(!next.publicName||!next.playerShared||current.hidden===true))
+            throw Error("Publish the name and share the boundary before publishing additional details.");
+          flag(TERRITORY_DETAILS_FLAG,details);
         }
         if(Object.keys(changes).length)await current.update(changes);
         this.identityDraft=null;this.externalRefresh?.();
@@ -515,6 +526,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       toggle("Share explored Territory boundary",value.playerShared,!editable||this.busy||sharingInvalid||
         (!value.playerShared&&(!summary?.linked||!geographyDraft()||native.hidden===true||!isGridExplorationTerritory(native))),
         checked=>stageField("playerShared",checked));
+      const details=value.publicDetails??{schemaVersion:1,parent:false,area:false};
+      for(const [key,label] of [["parent","Publish parent Territory (public name only)"],["area","Publish total Territory area (reveals full extent)"]]){
+        toggle(label,details[key],!editable||this.busy||detailsInvalid||(!details[key]&&(!value.publicName||!value.playerShared)),
+          checked=>{const latest=(this.identityDraft??baseline).publicDetails??{schemaVersion:1,parent:false,area:false};stageField("publicDetails",{...latest,[key]:checked});});
+      }
+      visibility.appendChild(el("p","Area publication explicitly reveals the total measured extent, even before all cells are explored. Parent names require independent publication and boundary sharing.","hint"));
       visibility.appendChild(el("p","Published names remain unchanged until explicitly replaced. Appearance does not grant discovery or Journal access.","hint"));
     }
     if(this.activePage==="Boundary"){

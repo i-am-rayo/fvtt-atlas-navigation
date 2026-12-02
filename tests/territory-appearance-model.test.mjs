@@ -27,3 +27,11 @@ test("player appearance cannot infer private parent, full area or marker name",(
  assert.deepEqual(playerTerritoryLabel(a,{publicName:null,kind:"City",markerAuthorized:true}),{text:"",icon:false,journal:false});
  assert.deepEqual(playerTerritoryLabel(a,{publicName:"Public alias",markerAuthorized:true}),{text:"Public alias",icon:true,journal:true});
 });
+
+test("explicitly approved details are filtered by appearance and never substitute for publication",()=>{
+ const a={...defaultTerritoryPresets().presets.city,components:["name","parent","area"]};
+ const approvedDetails={parent:"Published kingdom",area:"12 mi²"};
+ assert.equal(playerTerritoryLabel(a,{publicName:"City",approvedDetails}).text,"City · Published kingdom · 12 mi²");
+ assert.equal(playerTerritoryLabel(a,{approvedDetails}).text,"");
+ assert.equal(playerTerritoryLabel({...a,components:["name"]},{publicName:"City",approvedDetails}).text,"City");
+});

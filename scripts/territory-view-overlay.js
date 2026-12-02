@@ -1,3 +1,4 @@
+import {publishedTerritoryDetails} from "./territory-detail-publication.js";
 import {readTerritoryAppearance} from "./territory-appearance-store.js";
 import {territoryLabelText,playerTerritoryLabel} from "./territory-appearance-model.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
@@ -262,7 +263,7 @@ export class TerritoryViewOverlay {
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
-            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint}):null;
+            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint,approvedDetails:publishedTerritoryDetails(scene,region)}):null;
             if(playerLabel)labelName=playerLabel.text;
             else if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],
               parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
