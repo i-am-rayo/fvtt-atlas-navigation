@@ -317,12 +317,14 @@ export class TerritoryViewOverlay {
                 labelCheckpointIds.add(linkedCheckpoint.id);
               const hit={at,checkpointId:linkedCheckpoint.id,regionId:region.id,
                 name:labelName,fontSize,label};
-              hitLabels.push(hit);
               try{
                 const uuid=journalUuidFor(readAtlasJournalLinks(scene),
                   "checkpoint",linkedCheckpoint.id);
-              if(uuid&&!asPlayer&&(!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal"))))journalLabelRequests.push({uuid,label,base:labelName,hit,
-                  at,regionId:region.id,checkpointId:linkedCheckpoint.id});
+                if(uuid&&!asPlayer&&(!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal")))){
+                  hitLabels.push(hit);
+                  journalLabelRequests.push({uuid,label,base:labelName,hit,
+                    at,regionId:region.id,checkpointId:linkedCheckpoint.id});
+                }
               }catch{/* Invalid Journal mapping must not affect existing labels. */}
             }
           }
@@ -353,6 +355,8 @@ export class TerritoryViewOverlay {
               label.destroyed)return false;
           try{
             const current=scene.regions?.get?.(regionId);
+            const currentAppearance=readTerritoryAppearance(current);
+            if(currentAppearance&&!currentAppearance.components.includes("journal"))return false;
             if(readTerritoryCheckpointLink(current)?.checkpointId!==checkpointId||
                 journalUuidFor(readAtlasJournalLinks(scene),"checkpoint",checkpointId)!==uuid)
               return false;
@@ -420,6 +424,8 @@ export class TerritoryViewOverlay {
           continue;
         try{
           const current=scene.regions?.get?.(hit.regionId);
+          const currentAppearance=readTerritoryAppearance(current);
+          if(currentAppearance&&!currentAppearance.components.includes("journal"))continue;
           if(readTerritoryCheckpointLink(current)?.checkpointId!==hit.checkpointId)continue;
           if(!game.user.isGM){
             if(!territoryLabelPointExplored(view,scene,point))continue;
