@@ -26,6 +26,7 @@ const el=(tag,text,className)=>{
  * Native Region writes remain exclusively in the existing preview/confirmation actions. */
 export class AtlasTerritorySettings extends foundry.applications.api.ApplicationV2{
   static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
     window:{title:"Atlas — Territory Settings",resizable:true,minimizable:true},
     position:{width:710,height:590,left:80}
   };
@@ -225,7 +226,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const preview=()=>{sample.style.borderColor=picker.value;
             sample.style.backgroundColor=picker.value+"33";};
           picker.addEventListener("input",preview);preview();content.append(field,sample);
-          const submitted=await foundry.applications.api.DialogV2.input({
+          const submitted=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
             window:{title:"Territory appearance"},content,rejectClose:false,
             ok:{label:"Save Region color"}
           });

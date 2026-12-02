@@ -1,4 +1,3 @@
-import { checkpointTerrainRevealDiscs } from "./checkpoint-terrain-reveal.js";
 import { validatePartyExploration } from "./party-exploration-model.js";
 
 export const ATLAS_MAP_FOG_FLAG = "mapFog";
@@ -120,7 +119,7 @@ export function atlasMapFogSelected(mapFog, exploration) {
   return fog.enabled;
 }
 
-/** Reuse the existing known/visited checkpoint radii and add token travel. */
+/** Project only token travel, never Map Marker discovery. */
 export function atlasMapFogDiscs(atlas, exploration, mapFog, gridSize,
     toCanvas, tokenCenter = null) {
   if (!atlasMapFogSelected(mapFog, exploration) ||
@@ -129,7 +128,7 @@ export function atlasMapFogDiscs(atlas, exploration, mapFog, gridSize,
   const party = validatePartyExploration(exploration);
   if (!party.enabled || !party.tokenId) return [];
   const fog = validateAtlasMapFog(mapFog);
-  const discs = checkpointTerrainRevealDiscs(atlas, party, gridSize, toCanvas);
+  const discs = [];
   for (const point of fog.trail) {
     const center = toCanvas(point);
     if (Number.isFinite(center?.x) && Number.isFinite(center?.y)) {

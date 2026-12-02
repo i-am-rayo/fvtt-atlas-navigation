@@ -153,7 +153,7 @@ export function atlasNativeLevelSetup(scene,{onSceneToggle=()=>{}}={}){
         "Any changed name, native elevation range and Atlas environment label will be saved. "+
         "Existing Level IDs, other flags and Regions are preserved. "+
         (selected.warnings.length?"Overlaps: "+selected.warnings.join(" "):""));
-      const approval=await foundry.applications.api.DialogV2.confirm({
+      const approval=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
         window:{title:"Confirm native Foundry Level changes"},
         content:review,rejectClose:false,modal:true
       });

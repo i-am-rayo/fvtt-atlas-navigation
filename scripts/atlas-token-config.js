@@ -84,7 +84,6 @@ export function addAtlasExplorerToTokenConfig(app, element) {
         enabled: assigning,
         tokenId: assigning ? token.id : null,
         radius: expected.radius,
-        defaultRevealRadiusCells: expected.defaultRevealRadiusCells,
         expected
       });
       status.textContent = assigning ?

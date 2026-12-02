@@ -38,7 +38,7 @@ export function interceptDialogHeaderClose(dialog, isDirty) {
 
 /** Closing the prompt itself is the same as continuing to edit. */
 export async function confirmUnsavedSettings(title = "Settings") {
-  const choice = await foundry.applications.api.DialogV2.wait({
+  const choice = await foundry.applications.api.DialogV2.wait({classes:["atlas-cartography"],
     window: { title: "Unsaved " + title },
     content: "<p>You have unsaved changes. What would you like to do?</p>",
     buttons: [

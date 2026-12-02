@@ -8,6 +8,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSub
   const Base=foundry.applications.api.ApplicationV2;
   class RoadSettingsWindow extends Base {
     static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
       id:"fvtt-atlas-road-settings",
       window:{title:"Atlas — Road Settings",resizable:true,minimizable:true}
     };

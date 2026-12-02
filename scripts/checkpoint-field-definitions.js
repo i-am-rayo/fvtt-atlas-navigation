@@ -11,7 +11,6 @@ export const CHECKPOINT_DISCOVERY_STATES=Object.freeze([
   ["lore","Known through Lore"]
 ]);
 export const CHECKPOINT_DISCOVERY_METHODS=Object.freeze([
-  ["automatic","Automatic — explorer proximity"],
-  ["gm","GM Only — manual reveal"],["lore","Lore Only — story discovery"]
+  ["automatic","Automatic"],["gm","Manual"]
 ]);
 export const CHECKPOINT_REGION_RADIUS=Object.freeze({min:.25,max:3,step:.25});

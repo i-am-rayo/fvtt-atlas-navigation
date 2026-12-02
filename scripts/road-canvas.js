@@ -1,5 +1,5 @@
 import { readAtlas } from "./atlas-storage.js";
-import {checkpointBannerLines} from "./checkpoint-banner.js";
+import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
 import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
 import {resolveCheckpointElevationUnits} from "./navigation-measure-units.js";
@@ -18,8 +18,6 @@ import { playerAtlasOverlay } from "./player-overlay-model.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
 import { cellKey } from "./atlas-manual-fog-model.js";
 import { readPartyExploration } from "./party-exploration-storage.js";
-import { nativeFogCells } from "./atlas-manual-fog-geometry.js";
-import { checkpointRevealKeys } from "./checkpoint-exploration.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { checkpointKnowledge } from "./party-exploration-model.js";
 import { exploredRoadSpans, atlasPointExplored } from "./road-fog.js";
@@ -293,7 +291,7 @@ async function confirmRoadAttachment({ kind, sourceNames, targetNames }) {
     paragraph.appendChild(document.createTextNode(names.join(", ")));
     content.appendChild(paragraph);
   }
-  return foundry.applications.api.DialogV2.confirm({
+  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.ConnectPromptTitle") },
     content, yes: { label: game.i18n.localize("FVTTATLAS.Roads.ConnectConfirm") },
     rejectClose: false, modal: true
@@ -312,7 +310,7 @@ async function confirmRoadDetachment({ roadName, otherNames }) {
     road: roadName, others: otherNames.join(", ")
   });
   content.appendChild(details);
-  return foundry.applications.api.DialogV2.confirm({
+  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachTitle") },
     content,
     yes: { label: game.i18n.localize("FVTTATLAS.Roads.DetachConfirm") },
@@ -359,7 +357,7 @@ async function chooseRoadBranch({ roadName, junction, sections }) {
   const reminder = document.createElement("p");
   reminder.textContent = game.i18n.localize("FVTTATLAS.Roads.DetachBranchAfter");
   content.appendChild(reminder);
-  const response = await foundry.applications.api.DialogV2.input({
+  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachBranchTitle") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Roads.DetachBranchConfirm") },
@@ -401,7 +399,7 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   hint.className = "hint";
   hint.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.ElevationHint");
   content.appendChild(hint);
-  const response = await foundry.applications.api.DialogV2.input({
+  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Add") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },
@@ -1592,13 +1590,13 @@ export class RoadCanvasController {
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const size = checkpointCanvasSize(appearance.size, scale);
     const nameScreenSize = checkpointLabelCanvasSize(appearance,scale)*scale;
-    const roadScreenSize = Math.max(10, Math.min(18, 12 * Math.sqrt(scale)));
+    const roadScreenSize = Math.max(8, nameScreenSize * .75);
     const textScale = 1 / scale;
     const add = (content, y, fontSize, fontWeight, fontStyle) => {
       const style = { fontFamily: "Arial", fontSize, fontWeight, fontStyle,
         fill, align: "left",
-        ...(major >= 8 ? { stroke: { color: 0x000000, width: 2 / scale } }
-          : { stroke: 0x000000, strokeThickness: 2 / scale }) };
+        ...(appearance.labelBorderEnabled===false ? {} : major >= 8 ? { stroke: { color: Number.parseInt((appearance.labelBorderColor??"#000000").slice(1),16), width: 2 / scale } }
+          : { stroke: Number.parseInt((appearance.labelBorderColor??"#000000").slice(1),16), strokeThickness: 2 / scale }) };
       const label = new PIXI.Text(String(content), style);
       sharpenText(label, zoom);
       label.anchor?.set?.(0, 0.5);
@@ -1609,11 +1607,13 @@ export class RoadCanvasController {
       return label;
     };
     const details=bannerRows??checkpointBannerLines({appearance,roadName});
-    const nameLabel=add(checkpointName,
-      point.y-(details.length?details.length*10*textScale:0),
+    const nameHeight=nameScreenSize*1.25*textScale;
+    const detailHeight=roadScreenSize*1.25*textScale;
+    const top=point.y-(nameHeight+details.length*detailHeight)/2;
+    const nameLabel=add(checkpointName,top+nameHeight/2,
       nameScreenSize*textScale,"bold","normal");
     for(const [index,item] of details.entries()){
-      add(item.text,point.y+(2*index-details.length+2)*10*textScale,
+      add(item.text,top+nameHeight+(index+.5)*detailHeight,
         roadScreenSize*textScale,"normal",
         item.kind==="road"?"italic":"normal");
     }
@@ -1785,11 +1785,6 @@ export class RoadCanvasController {
     const journals = readAtlasJournalLinks(canvas.scene);
     const shownCells = new Set(fog.revealed.map(cellKey));
     const hiddenCells = new Set(fog.hidden.map(cellKey));
-    const checkpointCells = manualFog
-      ? checkpointRevealKeys(nativeFogCells(canvas),atlas,exploration,
-        Number(canvas.scene.grid?.size),
-        {x:canvas.dimensions.sceneX,y:canvas.dimensions.sceneY})
-      : new Set();
     const explored = manualFog
       ? point => {
         const offset = canvas.grid?.getOffset?.(point);
@@ -1797,7 +1792,7 @@ export class RoadCanvasController {
         const center = canvas.grid.getCenterPoint(offset);
         const key = cellKey({x:center.x-canvas.dimensions.sceneX,
           y:center.y-canvas.dimensions.sceneY});
-        return (shownCells.has(key)||checkpointCells.has(key)) && !hiddenCells.has(key);
+        return shownCells.has(key) && !hiddenCells.has(key);
       }
       : point => atlasPointExplored(canvas, point);
     const presets = validateTravelPresets(
@@ -2322,12 +2317,14 @@ export class RoadCanvasController {
           (journalUuidFor(gmJournals,"checkpoint",checkpoint.id) ? "\n📖 Journal linked" : "");
         const visibleRows=this.#checkpointBannerRows(canvas,atlas,checkpoint,
           appearance,roadName,false);
-        const bannerElevation=visibleRows.some(row=>row.kind==="elevation");
-        const preview=appearance.labelMode==="off"?full:full.split("\n")
+        const bannerElevation=labelMode!=="off"&&resolveCheckpointBanner(appearance).showElevation&&
+          formatCheckpointBannerElevation(checkpoint.elevationMeters,resolveCheckpointElevationUnits(canvas.scene?.grid?.units,
+            game.settings,game.system?.id))!==null;
+        const preview=labelMode==="off"?full:full.split("\n")
           .filter(line=>line.startsWith("Elevation:")&&!bannerElevation).join("\n");
         if (preview) this.#addQuickInfo(labelParent, preview, group, zoom, {
           xOffset: checkpointCanvasSize(appearance.size, zoom) * zoom / 2 + 12,
-          yOffset: appearance.labelMode==="off"?13:21+visibleRows.length*9
+          yOffset: labelMode==="off"?13:21+visibleRows.length*9
         });
       }
     }

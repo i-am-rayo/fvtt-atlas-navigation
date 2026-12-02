@@ -306,7 +306,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(markerControls.children[0].className.includes("atlas-checkpoint-icon-selector"),true,
       "icon chooser precedes the marker dropdown");
     assert.equal(markerControls.children[1].tag,"select");
-    assert.equal(markerRow.children[0].textContent,"Map Marker icon");
+    assert.equal(markerRow.children[0].textContent,"Icon");
     const regionPanel=all(root).find(node=>node.className==="atlas-checkpoint-terrain-actions");
     assert.deepEqual(regionPanel?.children.map(node=>node.textContent),
       ["Link Territory","Create Terrain Region…"]);
@@ -315,7 +315,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(roadIdentity.children[0].textContent,"Connected road");
     assert.ok(all(roadIdentity).some(node=>node.textContent==="Hidden mountain pass"));
     const customizationTab=all(root).find(node=>node.tag==="button"&&
-      node.textContent==="Customization");
+      node.textContent==="Appearance");
     assert.ok(customizationTab,"Checkpoint appearance tab uses shared terminology");
     const tabBar=all(root).find(node=>node.attributes?.get("role")==="tablist"&&
       node.attributes?.get("aria-label")==="Map Marker settings sections");
@@ -323,7 +323,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const markerTabs=tabBar.children;
     const markerPages=all(root).filter(node=>node.attributes?.get("role")==="tabpanel");
     assert.deepEqual(markerTabs.map(tab=>tab.textContent),
-      ["General","Customization","Terrain Region","Transportation"]);
+      ["Details","Appearance","Location","Transport"]);
     assert.equal(markerPages.length,4);
     for(let index=0;index<4;index++){
       assert.equal(markerTabs[index].attributes.get("aria-controls"),markerPages[index].id);
@@ -354,8 +354,8 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       node.className==="atlas-checkpoint-customization-section");
     assert.equal(sections.length,2);
     assert.deepEqual(sections.map(node=>node.children[0].textContent),
-      ["Map Marker settings","Banner information"]);
-    assert.equal(sections[0].children[1].children[0].textContent,"Marker size (12–64 px)");
+      ["Marker","Banner"]);
+    assert.equal(sections[0].children[3].children[0].children[0].textContent,"Size (12–64 px)");
     const borderRow=all(root).find(node=>node.className==="atlas-checkpoint-border-inline");
     assert.ok(borderRow,"Border Enabled and retained Border Color share one row");
     assert.equal(borderRow.children.length,2);
@@ -464,7 +464,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Standalone Checkpoints hide Road name without erasing its preference");
     const draftFooter=all(independentRoot).find(node=>
       node.className==="atlas-checkpoint-form-actions");
-    const draftLocate=draftFooter.children[0].children[0];
+    const draftLocate=all(independentRoot).find(node=>node.title==="Locate unavailable until Map Marker is saved");
     assert.equal(draftLocate.title,"Locate unavailable until Map Marker is saved");
     assert.equal(draftLocate.disabled,true,
       "unsaved new Map Marker must never invoke a misleading Locate action");
@@ -500,7 +500,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "selected icon displays its own larger preview and human-readable title");
     const name = all(root).find(node => node.tag === "input" && node.type === "text" &&
       node.value === "Ridge Lookout");
-    const elevation = all(root).find(node => node.tag === "input" && node.type === "number");
+    const elevation = all(root).find(node => node.tag === "input" && node.type === "number" && node.value === "470");
     const footer = all(root).find(node=>node.className==="atlas-checkpoint-form-actions");
     assert.equal(root.className,"atlas-checkpoint-settings-root");
     assert.equal(root.children.at(-1),footer,
@@ -524,10 +524,12 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(!all(root).some(node=>node.textContent==="Player visibility"),
       "General no longer duplicates the footer Show/Hide control");
     const presetRow=all(root).find(node=>node.children?.some(child=>
-      child.textContent==="Map Marker preset"));
-    assert.ok(presetRow?.children.some(node=>
-      node.style?.cssText?.includes("margin-inline-start:auto")),
-      "World preset controls align with the right edge of the General form");
+      child.textContent==="Preset"));
+    assert.ok(presetRow?.children.some(node=>node.className==="atlas-marker-preset-control"),
+      "World preset controls use the dedicated Details layout");
+    const markerCss=readFileSync(new URL("../styles/atlas-marker-editor.css",import.meta.url),"utf8");
+    assert.match(markerCss,/\.atlas-marker-preset-control \{[^}]*justify-content:space-between/,
+      "Preset value and Change action align within the full-width field");
     assert.ok(all(root).some(node=>node.textContent==="Elevation (m)"),
       "metric unit preference yields a meter label when native Scene units are unspecified");
     const moveFooter=leftActions.children.find(node=>
@@ -536,9 +538,9 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Move Map Marker is a compact action located in the footer");
     assert.deepEqual(leftActions.children.map(node=>
       node.className==="atlas-checkpoint-footer-visibility"?"Visibility":node.title||node.textContent),
-      ["Locate Map Marker","Visibility","Move Map Marker", "Save as preset…","Delete Map Marker"],
+      ["Visibility","Move Map Marker"],
       "Locate, visibility and Move keep actual DOM/keyboard order");
-    const locate=leftActions.children[0];
+    const locate=all(root).find(node=>node.title==="Locate Map Marker");
     assert.equal(locate.disabled,false);
     const showFooter=footerVisibility.children.find(node=>node.tag==="button");
     assert.ok(showFooter.className.includes("atlas-checkpoint-footer-icon"));
@@ -581,8 +583,8 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(save.type,"button","Save cannot accidentally submit the form");
     assert.equal(rightActions.children[0].textContent,"Cancel");
     assert.equal(rightActions.children[1],save,"Save follows Cancel and is the final primary action");
-    assert.equal(save.children.at(-1).textContent,"Save Map Marker");
-    assert.equal(leftActions.children.at(-1).title,"Delete Map Marker");
+    assert.equal(save.children.at(-1).textContent,"Save marker");
+    assert.ok(all(root).find(node=>node.className==="atlas-marker-more-menu").children.some(node=>node.title==="Delete Map Marker"));
     assert.equal(rightActions.children.length,2);
     assert.equal(footer.children.indexOf(leftActions),0,
       "editing controls always precede Save and Delete");
@@ -611,7 +613,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     // marker category afterwards must not silently select another preset or
     // wipe the GM's unrelated edits.
     const typeRow=all(root).find(node=>node.children?.some(child=>
-      child.textContent==="Map Marker type"));
+      child.textContent==="Type"));
     const typeSelect=all(typeRow).find(node=>node.tag==="select");
     const presetSelect=all(presetRow).find(node=>node.tag==="select");
     assert.ok(typeSelect&&presetSelect);

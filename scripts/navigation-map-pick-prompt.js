@@ -15,6 +15,7 @@ export function createNavigationMapPickPrompt({onCancel}={}){
   // isolated Node presentation tests.
   class NavigationMapPickPrompt extends foundry.applications.api.ApplicationV2 {
     static DEFAULT_OPTIONS={
+      classes:["atlas-cartography"],
       id:"fvtt-atlas-navigation-map-pick",
       window:{title:"Pick a destination on the map",resizable:false},
       position:{width:330,height:150,left:80,top:90}

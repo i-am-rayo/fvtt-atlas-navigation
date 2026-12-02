@@ -637,6 +637,53 @@ test("v0.2.24 GM elevation preview sits below the checkpoint and road labels", a
   } finally { m.controller.tearDown(); Object.assign(globalThis, previous); }
 });
 
+test("GM combined banner elevation is rendered once on hover", async () => {
+  const previous = { game: globalThis.game, PIXI: globalThis.PIXI };
+  const m = setup();
+  class Text {
+    constructor(text, style) {
+      this.text = String(text); this.style = style;
+      this.anchor = { set() {} };
+      this.position = { set(x, y) { this.x = x; this.y = y; } };
+    }
+    destroy() {}
+  }
+  m.Graphics.prototype.addChild = function(node) { node.parent = this; };
+  try {
+    globalThis.game = { user: { isGM: true }, settings:{get:(_scope,key)=>key==="measuringUnits"?"metric":undefined} };
+    m.scene.grid={...m.scene.grid,units:"m"};
+    globalThis.PIXI = { Graphics: m.Graphics, Text };
+    m.canvas.stage = { scale: { x: 1 } };
+    let i = 0;
+    const idFactory = () => "elev" + ++i;
+    let atlas = addRoad(createEmptyAtlas(), {
+      points: [{ x: 20, y: 30 }, { x: 150, y: 30 }], name: "The Eyrie", idFactory
+    });
+    atlas = addRoadCheckpoint(atlas, {
+      candidate: { kind: "node", nodeId: atlas.segments[0].from },
+      roadId: atlas.roads[0].id, name: "Bridge West", elevationMeters: 426.72000000170686, idFactory
+    });
+    atlas = editCheckpointAppearance(atlas, {
+      checkpointId: atlas.checkpoints[0].id,
+      appearance: { ...DEFAULT_CHECKPOINT_APPEARANCE,
+        labelMode: "hover", showRoadName: true,
+        banner:{showType:false,showElevation:true,territoryRegionId:null,territorySceneId:null} }
+    });
+    await m.scene.setFlag("fvtt-atlas-navigation", "atlas", atlas);
+    m.controller.refresh();
+    m.listeners.get("pointermove")(pointEvent(15, 30));
+    const labels = m.controller.labels;
+    const name = labels.find(item => item.text === "Bridge West");
+    const road = labels.find(item => item.text === "The Eyrie");
+    const elevation = labels.filter(item => item.text?.includes("426.72"));
+    assert.ok(name && road);
+    assert.deepEqual(elevation.map(item=>item.text),["426.72 m"],
+      "combined metadata must not also create a raw GM elevation tooltip");
+    assert.ok(name.position.y < elevation[0].position.y);
+    assert.ok(elevation[0].position.y < road.position.y);
+  } finally { m.controller.tearDown(); Object.assign(globalThis, previous); }
+});
+
 test("GM checkpoint hover label displays the same live Journal access state as Territories",async()=>{
   const previous={game:globalThis.game,PIXI:globalThis.PIXI,
     foundry:globalThis.foundry};
@@ -1872,9 +1919,9 @@ test("v0.2.24.2 player checkpoint hover reveals its name but never a hidden road
     m.scene.getFlag=(scope,key)=>key==="checkpointCategories"?
       {[checkpointId]:"port"}:priorGetFlag(scope,key);
     m.controller.refresh();
-    assert.ok(m.controller.labels.some(item => item.text === "Type: Port"),
+    assert.ok(m.controller.labels.some(item => item.text.startsWith("Port · ")),
       "shown Checkpoint may explicitly publish its selected category");
-    assert.ok(m.controller.labels.some(item => item.text.startsWith("Elevation: ")),
+    assert.ok(m.controller.labels.some(item => /^Port · [-\d.]+ (m|ft)$/.test(item.text)),
       "shown Checkpoint may explicitly publish its elevation");
     assert.ok(!m.controller.labels.some(item=>item.text==="Undiscovered Passage"),
       "banner opt-in cannot independently publish a hidden Road");

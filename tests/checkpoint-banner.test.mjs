@@ -56,11 +56,8 @@ test("shared banner composition retains name hierarchy and only provided filtere
     checkpointType:"City",elevationMeters:100,
     elevationUnits:"metric",roadName:"Road to Dirwest",
     territoryName:"Valecor"}),[
-    {kind:"type",text:"Type: City"},
-    {kind:"elevation",text:"Elevation: 100 m"},
-    {kind:"road",text:"Road to Dirwest"},
-    {kind:"territory",text:"Territory: Valecor"}]);
-  assert.equal(formatCheckpointBannerElevation(30.48,"imperial"),"Elevation: 100 ft");
+    {kind:"metadata",text:"City · Valecor · 100 m"},{kind:"road",text:"Road to Dirwest"}]);
+  assert.equal(formatCheckpointBannerElevation(30.48,"imperial"),"100 ft");
   assert.deepEqual(checkpointBannerLines({appearance,
     checkpointType:null,elevationMeters:null,roadName:null,territoryName:null}),[],
     "missing or withheld Region/Road names cannot be fabricated");

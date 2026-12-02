@@ -22,6 +22,7 @@ const element=(tag,label,className)=>{
 
 export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
     id:"fvtt-atlas-layer-palette",
     window:{title:"Atlas Layers",resizable:true,minimizable:true},
     position:{width:430,height:620,left:110,top:105}

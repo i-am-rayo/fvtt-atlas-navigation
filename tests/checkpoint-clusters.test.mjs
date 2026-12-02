@@ -34,6 +34,7 @@ test("v0.2.23 high-density grouping remains bounded", () => {
 test("quick info never invents a Road label; banner controls it separately", () => {
   assert.equal(checkpointQuickInfo({ name: "Outpost", elevationMeters: -20 }),
     "Outpost\nElevation: -20 m");
+  assert.equal(checkpointQuickInfo({name:"Eyrie",elevationMeters:426.72000000170686}),"Eyrie\nElevation: 426.72 m");
   assert.doesNotMatch(checkpointQuickInfo({name:"Outpost",elevationMeters:-20},
     {name:"Stone Road"}),/Road:/);
   assert.equal(checkpointQuickInfo({ name: "Watch", elevationMeters: null }, null), "Watch");

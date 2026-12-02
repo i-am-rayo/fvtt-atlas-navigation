@@ -22,7 +22,7 @@ test("map fog defaults off; no existing Foundry exploration is imported or chang
   }));
 });
 
-test("lore/visited circles combine with persisted travel, not background snapshots", () => {
+test("marker discovery never adds persisted travel geometry, not background snapshots", () => {
   let party = { ...defaultPartyExploration(), enabled: true,
     tokenId: "placed-party", radius: 10 };
   party = setCheckpointKnowledge(party, "bridge", "lore");
@@ -30,7 +30,6 @@ test("lore/visited circles combine with persisted travel, not background snapsho
     { x: 30, y: 50, radiusCells: 2 });
   const discs = atlasMapFogDiscs(atlas, party, fog, 50, convert);
   assert.deepEqual(discs, [
-    { x: 140, y: 280, radius: 100 },
     { x: 130, y: 250, radius: 100 }
   ]);
   assert.equal(atlasMapPointRevealed({ x: 140, y: 280 }, discs), true);

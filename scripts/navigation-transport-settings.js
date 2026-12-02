@@ -389,6 +389,7 @@ const coinLabel=(copper,denomination="cp")=>{
 const ApplicationBase=globalThis.foundry?.applications?.api?.ApplicationV2??class {};
 export class AtlasTransportationSettings extends ApplicationBase {
   static DEFAULT_OPTIONS={
+    classes:["atlas-cartography"],
     id:"fvtt-atlas-transportation-settings",
     window:{title:"Atlas — Transportation Presets",resizable:true},
     position:{width:810,height:690}
@@ -978,7 +979,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
     }
     // DialogV2 requires a plain outer HTMLDivElement with no attributes.
     const shell=element("div");shell.appendChild(body);
-    const response=await foundry.applications.api.DialogV2.input({
+    const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
       window:{title:group?"Atlas — Edit "+(groupActorName||value.name)+" Transportation":
         checkpoint?"Edit "+checkpointDraftTarget+" offer — "+value.name:
         existing?"Edit "+preset.name:"Add "+names[surface]+" transportation"},
@@ -1285,7 +1286,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
 
   async _reset(preset,profile){
     if(!game.user?.isGM)throw new Error("Only a GM may reset presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({
+    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Reset "+preset.name},modal:true,rejectClose:false,
       content:"<p>Restore the reference speed and costs for this preset in the current Rules Profile?</p>"
     });
@@ -1305,7 +1306,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _delete(preset){
     if(!game.user?.isGM||preset.builtIn)throw new Error("Only custom presets can be deleted.");
-    const yes=await foundry.applications.api.DialogV2.confirm({
+    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Delete "+preset.name},modal:true,rejectClose:false,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       content:"<p>Remove this custom transportation option from future route planning? "+
@@ -1320,7 +1321,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _importExamples(){
     if(!game.user?.isGM)throw new Error("Only a GM may import presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({
+    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Import optional creatures"},modal:true,rejectClose:false,
       content:"<p>Import all additional creature, spell, magical-item and campaign vehicle "+
         "examples from the supplied 5e workbook? These are optional planning references, "+

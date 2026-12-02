@@ -20,7 +20,6 @@ import {readManualFog} from "./atlas-manual-fog-storage.js";
 import {OverlayJournalStatusCache,attachOverlayJournalSuffix}
   from "./overlay-journal-label.js";
 import {cellKey} from "./atlas-manual-fog-model.js";
-import {checkpointRevealKeys} from "./checkpoint-exploration.js";
 import {atlasPointExplored} from "./road-fog.js";
 import {getGmAtlasCanvasLayers,clearUnusedGmAtlasCanvasLayers}
   from "./atlas-gm-canvas-stack.js";
@@ -45,9 +44,7 @@ export function territoryLabelPointExplored(view, scene, point) {
     const cell={x:center.x-origin.x,y:center.y-origin.y};
     const key=cellKey(cell);
     if (fog.hidden.some(item=>cellKey(item)===key))return false;
-    if (fog.revealed.some(item=>cellKey(item)===key))return true;
-    return checkpointRevealKeys([cell],readAtlas(scene),readPartyExploration(scene),
-      Number(scene.grid?.size),origin).has(key);
+    return fog.revealed.some(item=>cellKey(item)===key);
   }catch{return false;}
 }
 

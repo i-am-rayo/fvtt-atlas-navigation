@@ -1,13 +1,14 @@
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
 import { resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize,
-  validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner } from "./checkpoint-appearance.js";
+  validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner,checkpointLabelTextShadow } from "./checkpoint-appearance.js";
 import { createCheckpointIconPicker, createCheckpointIconGlyph } from "./checkpoint-icon-control.js";
 import { createCheckpointTransportationEditor } from "./checkpoint-transportation-editor.js";
 import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportation.js";
-import { createCheckpointChoice,createCheckpointRange,createCheckpointMarkerSize,
+import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
 import { appendSettingsField } from "./settings-layout.js";
+import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
 import { approveSettingsClose,trackSettingsChanges } from "./settings-close-guard.js";
@@ -20,7 +21,7 @@ import { readCheckpointDiscoveryMethods, checkpointDiscoveryMethod }
 import { saveCheckpointPresentation } from "./road-storage.js";
 import { readPartyExploration, saveCheckpointKnowledge }
   from "./party-exploration-storage.js";
-import { checkpointKnowledge, checkpointRevealRadiusCells }
+import { checkpointKnowledge }
   from "./party-exploration-model.js";
 import { listGeneratedRegions } from "./generated-region.js";
 import {checkpointBannerTerritoryCandidates}
@@ -36,7 +37,7 @@ import { checkpointTerrainSuggestion, saveCheckpointTerrainSuggestion } from "./
 import { checkpointAssignedPresetId,saveCheckpointPresetAssignment }
   from "./checkpoint-preset-assignment.js";
 import { CHECKPOINT_MARKER_TYPES,CHECKPOINT_LABEL_MODES,
-  CHECKPOINT_DISCOVERY_STATES,CHECKPOINT_DISCOVERY_METHODS }
+  CHECKPOINT_DISCOVERY_STATES }
   from "./checkpoint-field-definitions.js";
 import {atlasSettingsTitle} from "./atlas-settings-title.js";
 import {confirmAtlasVisibilityChange} from "./atlas-visibility-confirmation.js";
@@ -52,7 +53,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
   static DEFAULT_OPTIONS = {
     id: "fvtt-atlas-checkpoint-appearance",
     window: { title: "Atlas — Map Marker Settings", resizable: true },
-    position: { width: 630, height: 540, left: 24 }
+    classes:["atlas-cartography","atlas-map-marker-editor"],
+    position: { width: 630, height: "auto", left: 24 }
   };
 
   constructor({ scene, checkpointId, expectedRevision, onSaved, createDraft = null, onCreate = null, onTerrainAction = null, onDelete = null, onMove = null, onRoad = null, onLocate = null }) {
@@ -64,7 +66,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         {creating:Boolean(createDraft)})}, position: {
       left: 24,
       width: Math.min(630, Math.max(360, window.innerWidth - 60)),
-      height: Math.min(710, Math.max(440, window.innerHeight - 70))
+      height: "auto"
     } });
     this.scene = scene;
     this.checkpointId = checkpointId;
@@ -77,7 +79,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     this.onMove = onMove;
     this.onRoad = onRoad;
     this.onLocate = onLocate;
-    this.activePage = "General";
+    this.activePage = "Details";
     this.createResolved = false;
   }
 
@@ -137,18 +139,25 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     };
     const root = el("div");
     root.className="atlas-checkpoint-settings-root";
-    root.style.cssText="padding:.85rem;display:flex;flex-direction:column;gap:.6rem;overflow:hidden;min-height:0;height:100%;box-sizing:border-box;";
+    root.style.cssText="overflow:hidden;";
 
+    let refreshDraftStatus=()=>{};
     let fields = el("div");
-    fields.style.cssText = "display:grid;gap:0.55rem;";
-    const field = (title, control) => appendSettingsField(fields,title,control,{variant:"split"});
+    fields.className="atlas-marker-details-fields";
+    const field = (title, control) => {
+      appendSettingsField(fields,title,control,{variant:"split"});
+      const row=control.closest("label");
+      row.className="atlas-marker-field";row.style.cssText="";
+      control.style.maxWidth="";
+      return control;
+    };
     const select=(choices,value)=>createSettingsSelect(choices,{selectedId:value});
     const name = el("input");
     name.type = "text"; name.maxLength = 120; name.required = true; name.value = current.name;
-    name.autofocus = this.activePage === "General";
+    name.autofocus = this.activePage === "Details";
     name.setAttribute("aria-label", "Map Marker name");
-    field("Map Marker name", name);
-    const category=field("Map Marker type",createSettingsGroupedSelect(
+    field("Name", name);
+    const category=field("Type",createSettingsGroupedSelect(
       CHECKPOINT_TYPE_GROUPS.map(([heading,types])=>({label:heading,options:types})),
       {selectedId:this.createDraft?"generic":checkpointCategory(this.scene,this.checkpointId)}));
     category.title="Map Marker type is independent of its assigned preset. Use Change preset to apply different defaults.";
@@ -156,7 +165,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const saveAsPreset=el("button","Save as preset…");
     saveAsPreset.type="button";
     const presetControls=el("div");
-    presetControls.style.cssText="display:flex;align-items:center;justify-content:flex-end;gap:.4rem;width:min(100%,20rem);margin-inline-start:auto;min-width:0;";
+    presetControls.className="atlas-marker-preset-control";
     presetPicker.style.cssText="flex:1;min-width:0;";
     const changePreset=el("button","Change preset…");changePreset.type="button";
     const presetName=el("span");
@@ -167,8 +176,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     };
     changePreset.addEventListener("click",()=>{presetPicker.hidden=false;changePreset.hidden=true;presetPicker.focus();});
     presetControls.append(presetName,presetPicker,changePreset);
-    field("Map Marker preset",presetControls);
-    const presetHint=el("small","Apply saved Map Marker and discovery defaults. Save Map Marker applies your changes to this place.");
+    field("Preset",presetControls);
+    const presetHint=el("small","Apply reusable defaults, then customize. Save marker applies your changes to this place.");
     fields.appendChild(presetHint);
     // The same General page is used for creation and editing: choose a reusable
     // template before entering or refining checkpoint-specific values.
@@ -192,11 +201,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       elevation.value.trim()===""?null:Number(elevation.value)/elevationFactor;
     const elevationRange=elevationControl.slider;
     field(imperial ? "Elevation (ft)" : "Elevation (m)",elevationControl.element);
+    const elevationRow=elevationControl.element.closest("label");
     const playerVisibility = createCheckpointCheckbox(current.playerVisible,
       {label:"Map Marker visible to players"});
     let discovery = null;
-    let revealRadius = null;
-    let revealControl = null;
     let discoveryMethod = null;
     let updateVisibility=()=>{};
     // The very same staged visibility control is placed in the persistent
@@ -228,22 +236,17 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           if(!await confirmAtlasVisibilityChange({kind:"discovery",name:name.value,
             show,staged:true}))return;
           if(!show){knownState=discovery.value;discovery.value="unknown";}
-          else discovery.value=discoveryMethod?.value==="lore"?"lore":knownState;
-          updateVisibility();
+          else discovery.value=discoveryMethod?.getValue()==="lore"?"lore":knownState;
+          updateVisibility();refreshDraftStatus();
         }catch(error){ui.notifications.error(error.message??String(error));}
         finally{visibility.disabled=false;}
       });
       updateVisibility();
       discovery.setAttribute("aria-label", "Map Marker discovery status");
-      discoveryMethod = field("Discovery method", createCheckpointChoice(CHECKPOINT_DISCOVERY_METHODS,
-        checkpointDiscoveryMethod(discoveryMethods,this.checkpointId)));
+      discoveryMethod=createCheckpointDiscoveryMethod(checkpointDiscoveryMethod(discoveryMethods,this.checkpointId));
+      field("Discovery method",discoveryMethod.element);
 
-      revealControl=createCheckpointRange(
-        checkpointRevealRadiusCells(exploration,this.checkpointId),
-        {min:0,max:100,step:.25,label:"Map Marker terrain reveal radius in grid cells"});
-      revealRadius=revealControl.number;
-      field("Terrain revealed on discovery (cells)",revealControl.element);
-      fields.appendChild(el("small","Reveals map terrain after this Map Marker becomes known. It does not discover nearby Map Markers. Set to 0 for the marker only."));
+      fields.appendChild(el("small","Automatic: explorer proximity. Manual: GM reveal. Neither reveals surrounding terrain."));
     } else {
       playerVisibility.hidden=true;
       const visibility=createSettingsIconButton({icon:"eye",label:"Show Map Marker"});
@@ -267,7 +270,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           if(!await confirmAtlasVisibilityChange({kind:"marker",name:name.value,
             show,staged:true}))return;
           playerVisibility.checked=show;
-          updateVisibility();
+          updateVisibility();refreshDraftStatus();
         }catch(error){ui.notifications.error(error.message??String(error));}
         finally{visibility.disabled=false;}
       });
@@ -284,12 +287,12 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const pageTransport=el("section");
     const transportEditor=createCheckpointTransportationEditor({offers:this.createDraft?[]:
       checkpointOffers(this.scene,this.checkpointId),
-      saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker"});
+      saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker",onChange:()=>refreshDraftStatus()});
     pageTransport.append(transportEditor.element);
     pageGeneral.appendChild(fields);
 
     const imageSection = el("div");
-    imageSection.style.cssText = "display:flex;gap:0.4rem;align-items:center;";
+    imageSection.className="atlas-marker-image-field";
     const image = el("input");
     image.type = "text"; image.value = appearance.image;
     image.placeholder = "worlds/…/checkpoint.webp";
@@ -307,24 +310,25 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     });
     imageSection.append(image, browse);
 
-    fields = el("div"); fields.style.cssText = "display:grid;gap:.55rem;";
+    fields = el("div");
     pageMarker.appendChild(fields);
     const markerSize=createCheckpointMarkerSize(appearance.size);
     const size=markerSize.input;
-    field("Marker size (12–64 px)", markerSize.element);
+    field("Size (12–64 px)", markerSize.element);
     const color = createCheckpointColor(appearance.color,{label:"Map Marker color"});
-    field("Map Marker color", color);
+    field("Color", color);
     const borderEnabled=createCheckpointCheckbox(appearance.borderEnabled!==false,
       {label:"Map Marker border enabled"});
-    field("Map Marker border",borderEnabled);
+    field("Border",borderEnabled);
     const borderColor = createCheckpointColor(appearance.borderColor,{label:"Map Marker border color"});
-    field("Map Marker border color", borderColor);
+    field("Border color", borderColor);
     const borderRow=el("div");
     borderRow.className="atlas-checkpoint-border-inline";
     borderRow.append(borderEnabled.closest("label"),borderColor.closest("label"));
     fields.appendChild(borderRow);
     const markerFields=fields;
-    fields = el("div"); fields.style.cssText = "display:grid;gap:.55rem;";
+    markerFields.className="atlas-marker-style-toolbar";
+    fields = el("div");
     pageMarker.appendChild(fields);
     const mode = field("Banner display", createCheckpointChoice(CHECKPOINT_LABEL_MODES,appearance.labelMode));
     const showRoad=createCheckpointCheckbox(appearance.showRoadName,
@@ -335,14 +339,14 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       {label:"Include Map Marker elevation in banner"});
     const bannerGroup=el("fieldset");
     bannerGroup.className="atlas-checkpoint-banner-settings";
-    bannerGroup.appendChild(el("legend","Include in Map Marker banner"));
+    bannerGroup.appendChild(el("legend","Include in banner"));
     const bannerChoice=(title,input)=>{
       const row=el("label");
       row.append(input,el("span",title));bannerGroup.appendChild(row);
       return row;
     };
     const showRoadRow=bannerChoice("Road name",showRoad);
-    bannerChoice("Map Marker type",showType);
+    bannerChoice("Type",showType);
     bannerChoice("Elevation",showElevation);
     const availableTerritories=this.createDraft?[]:
       checkpointBannerTerritoryCandidates(this.scene,current,
@@ -366,9 +370,20 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     bannerTerritory.setAttribute("aria-label",
       "Select one geographic Territory for the Map Marker banner");
     bannerTerritory.disabled=Boolean(this.createDraft);
-    const territoryRow=el("label");
+    const territoryRow=el("details");
     territoryRow.className="atlas-checkpoint-banner-territory";
-    territoryRow.append(el("span","Territory (optional)"),bannerTerritory);
+    const territorySummary=el("summary");
+    territorySummary.setAttribute("aria-label","Change banner Territory");
+    const updateTerritorySummary=()=>{
+      const chosen=territoryOptions.find(([id])=>id===bannerTerritory.value)?.[1];
+      territorySummary.textContent=chosen&&bannerTerritory.value?"Territory: "+chosen:"Choose banner Territory…";
+    };
+    territorySummary.addEventListener("click",event=>{
+      if(bannerTerritory.disabled)event.preventDefault();
+    });
+    bannerTerritory.addEventListener("change",()=>{updateTerritorySummary();territoryRow.open=false;territorySummary.focus();});
+    territoryRow.append(territorySummary,bannerTerritory);
+    updateTerritorySummary();
     bannerGroup.appendChild(territoryRow);
     bannerGroup.appendChild(el("small",this.createDraft?
       "Place and save the Map Marker before selecting a containing Territory.":
@@ -381,17 +396,37 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const labelFontSize=createCheckpointRange(appearance.labelFontSize,
       {min:8,max:40,step:1,label:"Map Marker label size in pixels"});
     field("Label size (px)",labelFontSize.element);
+    const labelBorderEnabled=field("Label outline",createCheckpointCheckbox(appearance.labelBorderEnabled!==false,{label:"Map Marker label outline enabled"}));
+    const labelBorderColor=field("Outline color",createCheckpointColor(appearance.labelBorderColor??"#000000",{label:"Map Marker label outline color"}));
+    const labelBorderRow=el("div");
+    labelBorderRow.className="atlas-checkpoint-border-inline atlas-checkpoint-label-border-inline";
+    labelBorderRow.append(labelBorderEnabled.closest("label"),labelBorderColor.closest("label"));
+    fields.appendChild(labelBorderRow);
     // One visual row, two independent labeled controls and unchanged draft state.
     const bannerInline=el("div");
     bannerInline.className="atlas-checkpoint-banner-inline";
     bannerInline.append(mode.closest("label"),textColor.closest("label"));
     fields.prepend(bannerInline);
     const bannerFields=fields;
+    bannerFields.className="atlas-marker-banner-fields";
+    const displayChoices=el("div");displayChoices.className="atlas-marker-display-choices";
+    displayChoices.setAttribute("role","group");displayChoices.setAttribute("aria-label","Banner display");
+    const displayButtons=new Map();
+    for(const [value,label] of [["off","Off"],["hover","On hover"],["always","Always"]]){
+      const button=el("button",label);button.type="button";
+      button.addEventListener("click",()=>{mode.value=value;updatePreview();});
+      displayButtons.set(value,button);displayChoices.appendChild(button);
+    }
+    mode.hidden=true;
+    const displayLabel=mode.closest("label");
+    const displayField=el("div");displayField.className="atlas-marker-field";
+    displayField.append(...displayLabel.children,displayChoices);
+    bannerInline.replaceChildren(displayField,textColor.closest("label"));
     // The icon picker is a separate action BEFORE the marker-type selector.
     // Avoid nesting a button inside an HTML label; keep native keyboard order.
     const markerRow=el("div");
     markerRow.className="atlas-checkpoint-marker-row";
-    const markerCaption=el("label","Map Marker icon");
+    const markerCaption=el("label","Icon");
     markerCaption.htmlFor=type.id;
     const markerControls=el("div");
     markerControls.className="atlas-checkpoint-marker-controls";
@@ -413,24 +448,37 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     previewLabel.style.cssText="display:grid;justify-items:start;min-width:0;gap:2px;"+
       "font-family:Arial,sans-serif;text-align:left;overflow-wrap:anywhere;"+
       "text-shadow:1px 1px 2px #000,-1px -1px 2px #000;";
-    const sample=el("div");sample.style.cssText="min-height:90px;display:flex;align-items:center;justify-content:center;gap:12px;background:#303936;padding:.8rem;border-radius:5px;";
+    const sample=el("div");sample.className="atlas-marker-map-sample";
     sample.append(previewMarker,previewLabel);preview.appendChild(sample);
     sample.tabIndex=0;
     preview.appendChild(el("small","Hover or focus the sample to preview hover-only labels. Map zoom may change the displayed size."));
     const settingsSection=el("fieldset");
     settingsSection.className="atlas-checkpoint-customization-section";
-    settingsSection.append(el("legend","Map Marker settings"),
-      markerFields.children[0],markerRow,imageSection,markerFields);
+    settingsSection.append(el("legend","Marker"),
+      markerRow,imageSection,markerFields);
     const bannerSection=el("fieldset");
     bannerSection.className="atlas-checkpoint-customization-section";
-    bannerSection.append(el("legend","Banner information"),bannerFields);
-    pageMarker.replaceChildren(settingsSection,bannerSection,preview);
+    bannerSection.append(el("legend","Banner"),bannerFields);
+    pageMarker.replaceChildren(preview,settingsSection,bannerSection);
+    const identity=el("div");identity.className="atlas-marker-identity";
+    const identityIcon=el("span");identityIcon.className="atlas-marker-identity-icon";
+    const identityText=el("div");identityText.className="atlas-marker-identity-text";
+    const identityName=el("strong"),identityType=el("small");
+    identityText.append(identityName,identityType);identity.append(identityIcon,identityText);
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
+      for(const [value,button] of displayButtons)button.setAttribute("aria-pressed",String(mode.value===value));
+      identityName.textContent=name.value.trim()||"Unnamed marker";
+      identityType.textContent=CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value;
+      labelBorderColor.disabled=!labelBorderEnabled.checked;
+      bannerGroup.hidden=bannerOff;
       for(const control of [showRoad,showType,showElevation])
         control.disabled=bannerOff;
       bannerTerritory.disabled=bannerOff||Boolean(this.createDraft);
+      territorySummary.setAttribute("aria-disabled",String(bannerTerritory.disabled));
+      if(bannerTerritory.disabled)territoryRow.open=false;
+      updateTerritorySummary();
       const marker=type.value==="fa"?createCheckpointIconGlyph(selected):
         el(type.value==="image"?"img":"span");
       if(type.value==="image"){
@@ -475,6 +523,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           "drop-shadow(-1px 0 "+borderColor.value+")";
       }
       previewMarker.replaceChildren(marker);
+      if(marker.cloneNode){const copy=marker.cloneNode(true);copy.style.width="28px";copy.style.height="28px";copy.style.fontSize="28px";identityIcon.replaceChildren(copy);}
+      else identityIcon.textContent="◆";
       const atlas=readAtlas(this.scene);
       const connectedRoadIds=this.createDraft?[]:
         atlas.segments.filter(segment=>segment.from===current.nodeId||
@@ -485,7 +535,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       showRoadRow.hidden=!road;
       const nameScreenSize=checkpointLabelCanvasSize({size:appearanceSize,
         labelFontSize:Number(labelFontSize.slider.value)},scale)*scale;
-      const roadScreenSize=Math.max(10,Math.min(18,12*Math.sqrt(scale)));
+      const roadScreenSize=Math.max(8,nameScreenSize*.75);
       const checkpointName=el("strong",name.value);
       checkpointName.style.cssText="font-size:"+nameScreenSize+
         "px;line-height:1.25;font-weight:700;";
@@ -514,8 +564,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       });
       previewLabel.replaceChildren(checkpointName,...children);
       previewLabel.style.color=textColor.value;
+      previewLabel.style.textShadow=checkpointLabelTextShadow({labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:labelBorderColor.value});
       previewLabel.hidden=mode.value==="off";
       preview.setAttribute("data-label-mode",mode.value);
+      refreshDraftStatus();
     };
     root.addEventListener("input",updatePreview);
     root.addEventListener("change",updatePreview);
@@ -536,13 +588,14 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       borderEnabled.checked=a.borderEnabled!==false;
       mode.value=a.labelMode;showRoad.checked=a.showRoadName;textColor.value=a.textColor;
       labelFontSize.setValue(a.labelFontSize);
+      labelBorderEnabled.checked=a.labelBorderEnabled!==false;
+      labelBorderColor.value=a.labelBorderColor??"#000000";
       const portable=resolveCheckpointBanner(a);
       showType.checked=portable.showType;
       showElevation.checked=portable.showElevation;
       // World presets do not own native Region IDs. Leave the current Scene
       // selection alone; a GM can explicitly clear or change it.
-      discoveryMethod&&(discoveryMethod.value=preset.discoveryMethod);
-      revealControl?.setValue(preset.revealRadiusCells);
+      discoveryMethod?.setValue(preset.discoveryMethod);
       if(preset.elevationMeters!==null){
         elevation.value=String(Math.round(preset.elevationMeters*elevationFactor*100)/100);
         elevationRange.value=elevation.value;
@@ -566,26 +619,29 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     }
     updatePresetControl();
     const journalControls = journalLinkFields(journalLinks,"checkpoint",this.checkpointId);
+    journalControls.style.cssText="";
     pageGeneral.appendChild(journalControls);
     pageTerrain.style.cssText="min-width:0;";
+    pageTerrain.className="atlas-marker-location";
     const checkpointRegions=this.createDraft?[]:listGeneratedRegions(this.scene).filter(item=>
       item.metadata?.checkpointIds?.includes(this.checkpointId));
     const presetNames=new Map(checkpointRegions.length?
       readWorldTravelPresets().presets.map(p=>[p.id,p.name]):[]);
-    const terrainSummary=el("fieldset");terrainSummary.appendChild(el("legend","Terrain & connections"));
-    terrainSummary.appendChild(el("p","Set local travel conditions with a Terrain Region. Overlapping Regions use their configured priority."));
+    const terrainSummary=el("fieldset");terrainSummary.appendChild(el("legend","Geographic Territory & travel terrain"));
+    terrainSummary.appendChild(el("p","Geographic Territories identify places. Atlas-generated travel terrain controls local travel conditions independently."));
     pageTerrain.appendChild(terrainSummary);
     let updateGeographicHint=null;
     if(!this.createDraft){
-      const hint=el("p");
+      const hint=el("section");hint.className="atlas-marker-geographic-status";
+      const status=el("strong"),detail=el("p"),note=el("small");
+      hint.append(status,detail,note);
       updateGeographicHint=()=>{
         const linked=territoryCheckpointLinks(this.scene).filter(item=>
           item.link?.checkpointId===this.checkpointId);
-        hint.textContent=linked.length?
-        `Linked geographic Territory: ${linked.map(item=>item.regionName).join(", ")}. `+
-          "The linked Territory keeps its own boundary and Journal.":
-        "No geographic Territory is associated with this Map Marker. " +
-          "Choose Link Territory to associate a place.";
+        hint.setAttribute("data-linked",String(linked.length>0));
+        status.textContent=linked.length?"Linked geographic Territory":"No geographic Territory linked";
+        detail.textContent=linked.length?linked.map(item=>item.regionName).join(", "):"Choose Link Territory to associate a place.";
+        note.textContent=linked.length?"The native Territory retains its boundary and Journal.":"Travel terrain is a separate optional relationship.";
       };
       updateGeographicHint();terrainSummary.appendChild(hint);
     }
@@ -612,7 +668,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       terrainActions.append(terrainButton("Link Territory","territory"),
         terrainButton("Create Terrain Region…","create"));
       terrainSummary.appendChild(terrainActions);
-      if(!checkpointRegions.length)pageTerrain.appendChild(el("p","No generated Terrain Regions are linked to this Map Marker."));
+      const generated=el("fieldset");generated.className="atlas-marker-generated-terrain";
+      generated.appendChild(el("legend","Generated travel terrain"));
+      if(!checkpointRegions.length)generated.appendChild(el("p","No Atlas-generated travel terrain. This does not affect the geographic Territory association."));
+      pageTerrain.appendChild(generated);
       for(const region of checkpointRegions){
         const card=el("section");
         card.style.cssText="border:1px solid var(--color-border-light-tertiary,#666);padding:.7rem;display:grid;gap:.45rem;";
@@ -627,7 +686,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           terrainButton("Regenerate","regenerate",region.id),
           terrainButton("Delete","delete",region.id));
         if(region.modified)for(const index of [2,3])commands.querySelectorAll("button")[index].disabled=true;
-        card.appendChild(commands);pageTerrain.appendChild(card);
+        card.appendChild(commands);generated.appendChild(card);
       }
     }else if(this.createDraft){
       pageTerrain.appendChild(el("p", this.createDraft.independent
@@ -641,65 +700,14 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         document.createTextNode(" Open Terrain Region generator after creating Map Marker"));
       pageTerrain.appendChild(choice);
     }
-    const editorTabs = el("nav");
-    editorTabs.style.cssText = "display:flex;gap:.4rem;flex-wrap:wrap;padding-bottom:.65rem;border-bottom:1px solid var(--color-border-light-tertiary,#655);";
-    editorTabs.setAttribute("role","tablist");
-    editorTabs.setAttribute("aria-label","Map Marker settings sections");
-    const pages = [["General",pageGeneral],["Customization",pageMarker],["Terrain Region",pageTerrain],
-      ["Transportation",pageTransport]];
-    const tabs=new Map();
-    const activate=name=>{
-      this.activePage=name;
-      for(const [key,page] of pages){
-        const selected=key===name;
-        page.hidden=!selected;
-        const tab=tabs.get(key);
-        tab.setAttribute("aria-selected",String(selected));
-        tab.tabIndex=selected?0:-1;
-        tab.style.background=selected?"rgba(156,123,240,.22)":"transparent";
-        tab.style.fontWeight=selected?"700":"400";
-      }
-    };
-    const tabPrefix=this.options?.id??"atlas-checkpoint-settings";
-    for (const [index,[name,page]] of pages.entries()) {
-      const item=el("button",name);
-      item.type="button";
-      item.style.cssText="flex:1;min-width:8rem;border:1px solid var(--color-border-light-tertiary,#655);";
-      item.id=tabPrefix+"-tab-"+index;
-      page.id=tabPrefix+"-panel-"+index;
-      item.setAttribute("role","tab");
-      item.setAttribute("aria-controls",page.id);
-      page.setAttribute("role","tabpanel");
-      page.setAttribute("aria-labelledby",item.id);
-      item.addEventListener("click",()=>activate(name));
-      tabs.set(name,item);
-      editorTabs.appendChild(item);
-    }
-    editorTabs.addEventListener("keydown",event=>{
-      const index=pages.findIndex(([name])=>tabs.get(name)===event.target);
-      if(index<0)return;
-      const next=event.key==="ArrowRight"?(index+1)%pages.length:
-        event.key==="ArrowLeft"?(index+pages.length-1)%pages.length:
-        event.key==="Home"?0:event.key==="End"?pages.length-1:-1;
-      if(next<0)return;
-      event.preventDefault?.();
-      activate(pages[next][0]);
-      tabs.get(pages[next][0]).focus?.();
-    });
-    pages.forEach(([,page])=>{
-      page.className+=" atlas-checkpoint-settings-page";
-      page.style.flex="1 1 auto";
-      page.style.minHeight="0";
-      page.style.overflowY="auto";
-    });
-    activate(this.activePage);
-
-    root.prepend(editorTabs);
-    root.append(pageGeneral,pageMarker,pageTerrain,pageTransport);
+    mountMarkerEditorTabs({root,identity,
+      pages:[["Details",pageGeneral],["Appearance",pageMarker],["Location",pageTerrain],["Transport",pageTransport]],
+      activePage:this.activePage,tabPrefix:this.options?.id??"atlas-checkpoint-settings",
+      onActivate:page=>{this.activePage=page;}});
     const journalInput = journalControls.querySelector('input[name="atlasJournalUuid"]');
     const controls = el("div");
     controls.className = "atlas-checkpoint-form-actions";
-    controls.style.cssText="flex:0 0 auto;margin-top:auto;padding:.4rem 0;border-top:1px solid var(--color-border-light-tertiary,#666);";
+
     const leftActions=el("div"),rightActions=el("div");
     leftActions.className="atlas-checkpoint-footer-left";
     rightActions.className="atlas-checkpoint-footer-right";
@@ -713,11 +721,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       catch(error){ui.notifications.error(error.message??String(error));}
       finally{locate.disabled=false;}
     });
-    leftActions.appendChild(locate);
+    locate.className="atlas-marker-locate atlas-marker-labeled-action";locate.appendChild(el("span","Locate"));identity.appendChild(locate);
     const save = createSettingsIconButton({icon:"floppy-disk",
       label:this.createDraft ? "Create Map Marker" : "Save Map Marker"});
     save.className+=" atlas-checkpoint-footer-save atlas-editor-primary";
-    save.appendChild(el("span",this.createDraft?"Create Map Marker":"Save Map Marker"));
+    save.appendChild(el("span",this.createDraft?"Create marker":"Save marker"));
     const remove = !this.createDraft && this.onDelete ?
       createSettingsIconButton({icon:"trash",label:"Delete Map Marker",danger:true}):null;
     remove?.addEventListener("click",async()=>{
@@ -741,7 +749,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         input.name="presetName";input.required=true;input.maxLength=120;
         input.defaultValue=category.selectedOptions[0]?.textContent??"Map Marker";
         const label=el("label","Preset name");label.appendChild(input);wrapper.appendChild(label);
-        const values=await foundry.applications.api.DialogV2.input({
+        const values=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
           window:{title:"Save Map Marker as World Preset"},content:wrapper,
           ok:{label:"Save Preset"},rejectClose:false,modal:true
         });
@@ -750,7 +758,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,borderColor:borderColor.value,
           borderEnabled:borderEnabled.checked,labelMode:mode.value,showRoadName:showRoad.checked,
-          textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
+          textColor:textColor.value,labelFontSize:labelFontSize.getValue(),labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:labelBorderColor.value},{
           showType:showType.checked,showElevation:showElevation.checked,
           // Portable World template: never capture Scene-specific Region ID.
           territoryRegionId:null,territorySceneId:null});
@@ -762,17 +770,17 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         const suggested=terrainSuggestion;
         const preset={id:existing?.id??("checkpoint-custom-"+foundry.utils.randomID()),
           name:String(values.presetName??"").trim(),category:category.value,
-          appearance:a,discoveryMethod:discoveryMethod?.value??"automatic",
+          appearance:a,discoveryMethod:discoveryMethod?.getValue()??"automatic",
           elevationMeters:elevationMeters(),
           discoveryStatus:discovery?.value??"unknown",
           journalUuid:journalInput.value.trim()||null,
           playerVisible:playerVisibility.checked,
-          revealRadiusCells:revealControl?.getValue()??3,
+          revealRadiusCells:existing?.revealRadiusCells??0,
           terrain:suggested?{...suggested}:{presetId:null,radiusCells:.25},
           transportation:transportEditor.getOffers(),
           event:{kind:"none",enabled:false}};
         const next=upsertCheckpointPreset(world,preset);
-        if(existing&&!await foundry.applications.api.DialogV2.confirm({
+        if(existing&&!await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
           window:{title:"Replace World preset?"},content:"<p>Replace the selected World preset with these settings? Existing Map Markers are not changed.</p>",
           yes:{label:"Replace preset"},no:{label:"Keep existing"},rejectClose:false}))return;
         if(JSON.stringify(readWorldCheckpointPresets())!==JSON.stringify(before))throw Error("World presets changed. Try saving again.");
@@ -785,7 +793,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       save.disabled = true;
       try {
         // Validate all staged numeric values BEFORE the first Scene write.
-        const revealValue=revealControl?.getValue()??null;
         const latestAtlas=readAtlas(this.scene);
         const latestExploration=readPartyExploration(this.scene);
         const latestMethods=readCheckpointDiscoveryMethods(this.scene);
@@ -799,11 +806,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
           const markerKnowledge=state=>[
             state.discoveredCheckpointIds.includes(this.checkpointId),
-            state.loreKnownCheckpointIds.includes(this.checkpointId),
-            checkpointRevealRadiusCells(state,this.checkpointId)
+            state.loreKnownCheckpointIds.includes(this.checkpointId)
           ];
           const globalExploration=state=>[
-            state.enabled,state.tokenId,state.radius,state.defaultRevealRadiusCells
+            state.enabled,state.tokenId,state.radius
           ];
           if(!target||!same(target,current)||
             checkpointCategory(this.scene,this.checkpointId)!==baseline.category||
@@ -836,7 +842,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,
           borderColor:borderColor.value,borderEnabled:borderEnabled.checked,
-          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value,labelFontSize:labelFontSize.getValue()},{
+          labelMode:mode.value,showRoadName:showRoad.checked,textColor:textColor.value,labelFontSize:labelFontSize.getValue(),labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:labelBorderColor.value},{
           showType:showType.checked,showElevation:showElevation.checked,
           territoryRegionId:chosenTerritory,territorySceneId:chosenScene});
         const nextJournal=journalUuidFromForm(journalInput.value);
@@ -857,8 +863,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
             appearance: next, playerVisible: playerVisibility.checked,
             journalUuid: nextJournal,
             knowledge: discovery?.value ?? null,
-            discoveryMethod: discoveryMethod?.value ?? null,
-            revealRadiusCells: revealValue,
+            discoveryMethod: discoveryMethod?.getValue() ?? null,
             generateTerrainRegion:generateAfterCreate?.checked??false
             ,checkpointType:category.value
             ,checkpointPresetId:presetPicker.value||null
@@ -889,15 +894,12 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           await saveCheckpointTerrainSuggestion(this.scene,this.checkpointId,terrainSuggestion);
         if (discovery && (discovery.value !==
             checkpointKnowledge(exploration, this.checkpointId) ||
-            revealValue !==
-              checkpointRevealRadiusCells(exploration, this.checkpointId) ||
-            discoveryMethod.value !==
+            discoveryMethod.getValue() !==
               checkpointDiscoveryMethod(discoveryMethods,this.checkpointId))) {
           await saveCheckpointKnowledge(this.scene, {
             checkpointId: this.checkpointId, knowledge: discovery.value,
-            revealRadiusCells: revealValue,
             expected: latestExploration,
-            method: discoveryMethod.value, expectedMethods: latestMethods
+            method: discoveryMethod.getValue(), expectedMethods: latestMethods
           });
         }
         const offers=transportEditor.getOffers();
@@ -962,19 +964,42 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       }
       pageTerrain.prepend(roads);
     }
-    leftActions.appendChild(saveAsPreset);
+    if(elevationRow)pageTerrain.prepend(elevationRow);
+    const more=el("div");more.className="atlas-marker-more";
+    const moreSummary=el("button","⋯");moreSummary.type="button";
+    moreSummary.setAttribute("aria-label","More marker actions");
+    const moreMenu=el("div");moreMenu.className="atlas-marker-more-menu";
+    moreMenu.popover="auto";moreSummary.popoverTargetElement=moreMenu;
+    moreMenu.appendChild(saveAsPreset);
     if(remove){
-      remove.className+=" atlas-checkpoint-footer-delete atlas-editor-danger";
-      leftActions.appendChild(remove);
+      remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";
+      remove.style.color="";
+      remove.appendChild(el("span","Delete marker…"));moreMenu.appendChild(remove);
     }
+    moreMenu.addEventListener("beforetoggle",event=>{
+      if(event.newState!=="open")return;
+      const rect=moreSummary.getBoundingClientRect();
+      moreMenu.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
+      if(window.innerHeight-rect.bottom>=100){
+        moreMenu.style.top=(rect.bottom+4)+"px";moreMenu.style.bottom="auto";
+      }else{
+        moreMenu.style.top="auto";moreMenu.style.bottom=(window.innerHeight-rect.top+4)+"px";
+      }
+    });
+    moreMenu.addEventListener("click",()=>{if(moreMenu.matches(":popover-open"))moreMenu.hidePopover();});
+    more.append(moreSummary,moreMenu);identity.appendChild(more);
     const cancel=el("button","Cancel");cancel.type="button";
     cancel.addEventListener("click",()=>void this.close());
     rightActions.append(cancel,save);
     controls.append(leftActions,rightActions);
-    root.appendChild(controls);
+    const draftStatus=el("small");draftStatus.className="atlas-marker-draft-status";
+    draftStatus.setAttribute("role","status");root.append(draftStatus,controls);
     this._saveDraft=()=>saveValue(undefined);
-    this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,
+    this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
       transportation:transportEditor.getOffers()}));
+    refreshDraftStatus=()=>{draftStatus.textContent=this._isDirty()?"Unsaved changes":"No unsaved changes";};
+    root.addEventListener("click",()=>queueMicrotask(refreshDraftStatus));
+    refreshDraftStatus();
     return root;
   }
 

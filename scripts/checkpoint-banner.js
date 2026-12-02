@@ -10,7 +10,7 @@ export function formatCheckpointBannerElevation(meters,unitFamily="metric"){
   if(!["metric","imperial"].includes(unitFamily))return null;
   const value=unitFamily==="imperial"?meters*3.280839895:meters;
   const rounded=Math.round(value*100)/100;
-  return "Elevation: "+rounded+" "+(unitFamily==="imperial"?"ft":"m");
+  return rounded+" "+(unitFamily==="imperial"?"ft":"m");
 }
 
 /** All labels here are plain text, never HTML. Unknown/withheld values simply
@@ -19,16 +19,17 @@ export function checkpointBannerLines({appearance,checkpointType=null,
   elevationMeters=null,elevationUnits="metric",roadName=null,
   territoryName=null}={}){
   const banner=resolveCheckpointBanner(appearance);
-  const lines=[];
+  const metadata=[];
   if(banner.showType&&typeof checkpointType==="string"&&checkpointType.trim())
-    lines.push({kind:"type",text:"Type: "+checkpointType.trim()});
+    metadata.push(checkpointType.trim());
+  if(banner.territoryRegionId&&typeof territoryName==="string"&&territoryName.trim())
+    metadata.push(territoryName.trim());
   if(banner.showElevation){
     const elevation=formatCheckpointBannerElevation(elevationMeters,elevationUnits);
-    if(elevation)lines.push({kind:"elevation",text:elevation});
+    if(elevation)metadata.push(elevation);
   }
+  const lines=metadata.length?[{kind:"metadata",text:metadata.join(" · ")}]:[];
   if(appearance?.showRoadName&&typeof roadName==="string"&&roadName.trim())
     lines.push({kind:"road",text:roadName.trim()});
-  if(banner.territoryRegionId&&typeof territoryName==="string"&&territoryName.trim())
-    lines.push({kind:"territory",text:"Territory: "+territoryName.trim()});
   return lines;
 }

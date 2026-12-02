@@ -37,7 +37,6 @@ export async function commitCheckpointDraft({
     if (config.knowledge !== null && config.knowledge !== undefined) {
       await saveKnowledge({
         checkpointId, knowledge: config.knowledge,
-        revealRadiusCells: config.revealRadiusCells ?? 3,
         method: config.discoveryMethod ?? "automatic"
       });
     }

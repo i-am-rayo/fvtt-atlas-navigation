@@ -89,6 +89,7 @@ function worldPresetUses(presetId) {
 
 export class AtlasTravelPresetSettings extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
+    classes:["atlas-cartography"],
     id: "fvtt-atlas-travel-presets",
     window: { title: "Atlas — Surface Presets", resizable: true },
     position: { width: 690, height: 630 }
@@ -191,7 +192,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
 
   async _addLandTerrains() {
     if(!game.user?.isGM)throw new Error("Only a GM can add Land terrains.");
-    const confirmed=await foundry.applications.api.DialogV2.confirm({
+    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window:{title:"Add recommended Land terrains"},modal:true,
       content:"<p>Add Desert Dunes, Beach Sand, Muddy Trail, Rocky Scree, Snowfield, Ice and Grassland with editable suggested movement costs and colors?</p><p>Existing presets, roads, Regions, and native Behaviors will not be changed.</p>",
       rejectClose:false
@@ -226,7 +227,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       }
     }
     const shell=node("div");shell.appendChild(container);
-    const response=await foundry.applications.api.DialogV2.input({
+    const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
       window:{title:"Add Water condition variants"},
       content:shell,ok:{label:"Create Missing Variants"},
       rejectClose:false,modal:true
@@ -357,7 +358,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     // Foundry v14 requires a plain, attribute-free outer div for HTMLElement dialog content.
     const dialogContent = node("div");
     dialogContent.appendChild(container);
-    const result = await foundry.applications.api.DialogV2.input({
+    const result = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
       window: { title: existing ? "Edit Atlas Travel Preset" : "Add Atlas Travel Preset" },
       content: dialogContent,
       ok: { label: existing ? "Save Preset" : "Add Preset" },
@@ -412,7 +413,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     }
     const content=document.createElement("div");
     content.textContent="Delete " + preset.name + "? Existing native Regions and Behaviors will not be touched.";
-    const approved = await foundry.applications.api.DialogV2.confirm({
+    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window: { title: "Delete Atlas Travel Preset" },content,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       rejectClose: false, modal: true

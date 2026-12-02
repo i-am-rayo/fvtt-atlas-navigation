@@ -513,7 +513,7 @@ export class TerritoryAuthoringCanvas{
             const paragraph=el("p",line);content.appendChild(paragraph);
           }
         }
-        const accepted=await foundry.applications.api.DialogV2.confirm({window:{title:"Save Territory boundary"},
+        const accepted=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Save Territory boundary"},
           position:{left:Math.max(24,(globalThis.window?.innerWidth??1200)-490),
             top:90,width:450},
           content:content??`<p>${text}</p><p>Atlas will verify parent containment, peer overlaps, `+

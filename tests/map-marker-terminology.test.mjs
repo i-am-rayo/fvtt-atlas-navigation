@@ -18,8 +18,8 @@ test("Map Marker Settings, Territory links and World presets use public-facing n
   const preset=source("checkpoint-preset-editor.js");
   const territory=source("atlas-territory-settings.js");
   const transport=source("checkpoint-transportation-editor.js");
-  assert.match(marker,/Save Map Marker applies your changes to this place/);
-  assert.match(marker,/Map Marker settings/);
+  assert.match(marker,/Save marker applies your changes to this place/);
+  assert.match(source("checkpoint-editor-layout.js"),/Map Marker settings sections/);
   assert.match(preset,/Atlas — Edit Map Marker Preset/);
   assert.match(territory,/Map Marker & Journal/);
   assert.match(territory,/Link or unlink Map Marker/);
