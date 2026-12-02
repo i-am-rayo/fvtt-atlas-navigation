@@ -201,8 +201,24 @@ export class TerritoryAuthoringCanvas{
     shortcutsTitle.style.cssText="display:block;margin-bottom:.35rem;";
     shortcuts.appendChild(shortcutsTitle);
     const renderShortcuts=kind=>{
+      const legacyBindings=kind==="grid"?[
+        ["Click / drag","Paint cells"],
+        ["Shift + click / drag","Erase cells"],
+        ["Scroll","Zoom map (Foundry default)"],
+        ["Shift + scroll","Brush size"],
+        ["Cmd / Ctrl + Z","Undo last edit"],
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor without painting"]
+      ]:[
+        ["Left click","Add / select node"],
+        ["Drag","Move selected node"],
+        ["Right click","Remove last node"],
+        ["Cmd / Ctrl + Z","Undo last node edit"],
+        ["Esc","Close and return to Atlas Workspace"],
+        ["Arrow keys on title","Move the editor without editing nodes"]
+      ];
       const brush=kind==="grid";
-      const bindings=brush?[
+      const bindings=!outlineToGrid?legacyBindings:brush?[
         ["Click / drag","Paint cells"],
         ["Shift + click / drag","Erase cells"],
         ["Shift + scroll","Brush size"]
@@ -211,14 +227,14 @@ export class TerritoryAuthoringCanvas{
         ["Drag","Move selected node"],
         ["Right click","Remove last node"]
       ];
-      bindings.push(
+      if(outlineToGrid)bindings.push(
         ["Scroll","Zoom map (Foundry default)"],
         ["Cmd / Ctrl + Z","Undo last edit"],
-        ...(outlineToGrid?[["Cmd / Ctrl + Shift + Z","Redo last edit"]]:[]),
+        ["Cmd / Ctrl + Shift + Z","Redo last edit"],
         ["Esc","Close and return to Atlas Workspace"],
         ["Arrow keys on title","Move the editor"]
       );
-      shortcuts.replaceChildren(shortcutsTitle);
+      while(shortcuts.children.length>1)shortcuts.children[1].remove();
       for(const [hotkey,description] of bindings){
         const row=el("div");row.style.cssText="display:flex;gap:.65rem;justify-content:space-between;"+
           "align-items:baseline;padding:.1rem 0;";
