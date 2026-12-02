@@ -28,7 +28,7 @@ test("active Journey Speed offers per-trip 30s slider and safe skip toggle",()=>
       onChange:value=>changed.push(value),onSkip:()=>actions.push("skip")
     });
     const sliders=flat(view).filter(node=>node.tag==="input"&&node.type==="range");
-    assert.equal(sliders.length,2);
+    assert.equal(sliders.length,1);
     assert.equal(sliders[0].max,"30");
     sliders[0].value="20";
     sliders[0].listeners.input();

@@ -997,7 +997,7 @@ test("navigation locks the completed route until deliberate endpoint gestures or
       "tab panels scroll independently without hiding the Journey footer");
     const travelButton=find(content,item=>item.tag==="button"&&item.ariaLabel==="Travel Route");
     assert.equal(footer.children.includes(travelButton),true);
-    assert.ok(find(content,item=>item.textContent==="Playback speed · this trip only"),
+    assert.ok(find(content,item=>item.textContent==="Playback configuration · this trip only"),
       "Navigation exposes per-trip animation controls independently of travel time");
     const previewSpeed=find(content,item=>item.tag==="input"&&
       item.type==="range"&&item.max==="30");
@@ -1882,8 +1882,11 @@ test("active ship Journey displays the approved method and saved sailing hours, 
     const nodes=all(panel);
     assert.equal(nodes.find(node=>node.id==="atlas-navigation-travel-method"),undefined,
       "approved method is no longer repeated as a disabled dropdown in the GM Journey view");
-    assert.ok(nodes.some(node=>node.textContent==="Playback"),
-      "the active Journey offers a separate speed tab");
+    assert.equal(nodes.some(node=>node.id==="atlas-navigation-tab-speed"),false);
+    const journeyPanel=nodes.find(node=>node.id==="atlas-navigation-panel-journey");
+    assert.ok(journeyPanel);
+    assert.ok(all(journeyPanel).some(node=>node.className?.split(/\s+/).includes("atlas-navigation-playback")),
+      "active playback is inside the Journey panel");
     assert.ok(nodes.some(node=>node.textContent?.startsWith?.(
       "Journey in progress to selected destination")),
       "unnamed map destinations use a neutral heading");
@@ -1893,7 +1896,7 @@ test("active ship Journey displays the approved method and saved sailing hours, 
     const context=nodes.find(node=>node.className==="atlas-navigation-route-context");
     assert.ok(context,"active Journey identifies its approved leg independently of final Point B");
     assert.match(all(context).map(n=>n.textContent).join(" "),/From\s+Dock.*Next stop\s+Port.*Final destination\s+Selected map destination/);
-    assert.ok(nodes.some(node=>node.textContent==="Playback speed · current leg"));
+    assert.ok(nodes.some(node=>node.textContent==="Playback configuration · current leg"));
     const before=JSON.stringify(nav.travelSession.journeyRecord);
     game.user.isGM=false;
     assert.equal(all(await nav._renderHTML()).some(node=>node.className==="atlas-navigation-route-context"),false);
@@ -4739,7 +4742,7 @@ test("owned checkpoint unit selection is a scoped draft with selected capacity, 
     assert.deepEqual(continuous.errors,[]);
     assert.equal(continuous.ownedDraft.dailyHours,24);
     const continuousPanel=flatten(await nav.renderDestinationStage());
-    assert.ok(continuousPanel.some(n=>/Trip with 0 planned 8h Long Rest/.test(n.textContent)),
+    assert.ok(continuousPanel.some(n=>/^0 planned 8h Long Rest/.test(n.textContent)),
       "continuous owned-leg playback must not insert a World travel-day rest");
     assert.ok(continuousPanel.some(n=>/1\/2 passenger seats/.test(n.textContent)),
       "the actual destination stage must use the selected-unit traveler deck");
@@ -5983,4 +5986,57 @@ test("Navigation retains native disclosure state across replacement",()=>{
     replaceChildren(){this.replaced=true;}};
   nav._replaceHTML({},content);
   assert.deepEqual(after.map(node=>node.open),[false,true,true]);
+});
+
+test("explicit Travel Route confirms World unpause, rejects stale or unauthorized requests and leaves automatic start guarded",async()=>{
+  const previous={game:globalThis.game,foundry:globalThis.foundry};
+  try{
+    const calls=[],scene={id:"pause-review",canUserModify:()=>true},atlas={revision:1};
+    const nav=new AtlasNavigationController({canvasProvider:()=>({ready:true,scene}),atlasProvider:()=>atlas});
+    nav.scene=scene;nav.result={status:"ok"};nav.routeRevision=1;
+    globalThis.game={paused:true,user:{isGM:true},togglePause(value,options){
+      calls.push(["pause",value,options]);this.paused=value;return value;
+    }};
+    let answer=false;
+    globalThis.foundry={applications:{api:{DialogV2:{confirm:async()=>answer}}}};
+    await assert.rejects(nav.startGuidedTravel(),/Paused by Foundry/);
+    const execute=async()=>{calls.push("travel");return true;};
+    nav.startGuidedTravel=execute;
+    assert.equal(await nav.requestGuidedTravel(),false);
+    assert.deepEqual(calls,[]);
+    answer=true;globalThis.game.user.isGM=false;
+    await assert.rejects(nav.requestGuidedTravel(),/GM/);
+    assert.deepEqual(calls,[]);
+    globalThis.game.user.isGM=true;
+    globalThis.foundry.applications.api.DialogV2.confirm=async()=>{nav.result={status:"ok"};return true;};
+    await assert.rejects(nav.requestGuidedTravel(),/changed/);
+    assert.deepEqual(calls,[]);
+    globalThis.foundry.applications.api.DialogV2.confirm=async()=>true;
+    assert.equal(await nav.requestGuidedTravel(),true);
+    assert.deepEqual(calls,[["pause",false,{broadcast:true}],"travel"]);
+    assert.equal(globalThis.game.paused,false);
+    assert.equal(await nav.requestGuidedTravel(),true);
+    assert.deepEqual(calls,[["pause",false,{broadcast:true}],"travel","travel"]);
+  }finally{Object.assign(globalThis,previous);}
+});
+
+test("confirmed history has no tabs or live playback controls and retains its scrolling body",async()=>{
+  const previous={game:globalThis.game,document:globalThis.document};
+  try{
+    globalThis.game={user:{isGM:true}};
+    globalThis.document={createElement:tag=>({tag,children:[],style:{},append(...nodes){this.children.push(...nodes);},appendChild(node){this.children.push(node);},setAttribute(){},addEventListener(){}})};
+    const nav=new AtlasNavigationController();
+    nav.sourceMode="map";nav.completedRoute=true;
+    nav.journeyJournal={sheet:{render(){}}};
+    const root=await nav.renderJourneyStage("completed");
+    const all=node=>[node,...(node.children??[]).flatMap(all)];
+    const nodes=all(root);
+    assert.ok(nodes.some(n=>n.textContent==="Journey completed"));
+    assert.equal(nodes.some(n=>n.className==="atlas-navigation-tab-bar"),false);
+    assert.equal(nodes.some(n=>n.className==="atlas-navigation-playback"),false);
+    assert.ok(nodes.some(n=>n.style?.cssText?.includes("overflow-y:auto")));
+    assert.ok(nodes.some(n=>n.ariaLabel==="New Route"));
+    assert.ok(nodes.some(n=>n.ariaLabel==="Open Journey Journal"));
+    assert.equal(nodes.some(n=>n.ariaLabel==="Travel Route"),false);
+  }finally{Object.assign(globalThis,previous);}
 });

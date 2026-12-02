@@ -112,6 +112,7 @@ export function checkpointDestinationControl(planner){
       planner.calculateRoute(view,current);
       planner.draw();
       await planner.render(true);
+      planner.expandDestinationWindow?.();
     }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
   });
   return root;

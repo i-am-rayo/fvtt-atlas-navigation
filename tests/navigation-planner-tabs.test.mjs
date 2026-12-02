@@ -17,7 +17,7 @@ const mockDOM=()=>{
   return {create,restore(){globalThis.document=old;}};
 };
 
-test("Navigation opens in Travel with accessible Playback and Directions tabs",()=>{
+test("Navigation opens in Travel with accessible Directions tab",()=>{
   const dom=mockDOM();
   try{
     const selected=[];
@@ -28,22 +28,22 @@ test("Navigation opens in Travel with accessible Playback and Directions tabs",(
     assert.equal(root.children[0].tag,"div");
     const bar=root.children[0],tabs=bar.children;
     assert.equal(bar.attributes.role,"tablist");
-    assert.equal(tabs.length,3);
-    assert.deepEqual(tabs.map(x=>x.attributes.role),["tab","tab","tab"]);
+    assert.equal(tabs.length,2);
+    assert.deepEqual(tabs.map(x=>x.attributes.role),["tab","tab"]);
     assert.equal(tabs[0].attributes["aria-selected"],"true");
     assert.equal(panels.travel.style.display,"flex");
     assert.equal(panels.directions.style.display,"none");
     tabs[1].listeners.click();
-    assert.deepEqual(selected,["playback"]);
-    assert.equal(panels.playback.hidden,false);
+    assert.deepEqual(selected,["directions"]);
+    assert.equal(panels.directions.hidden,false);
     assert.equal(panels.travel.hidden,true);
     assert.equal(tabs[1].attributes["aria-selected"],"true");
     let prevented=0;
     tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){prevented++;}});
-    assert.deepEqual(selected,["playback","directions"]);
-    assert.equal(tabs[2].focused,true);
+    assert.deepEqual(selected,["directions","travel"]);
+    assert.equal(tabs[0].focused,true);
     assert.equal(prevented,1);
-    assert.equal(panels.directions.style.display,"flex");
+    assert.equal(panels.travel.style.display,"flex");
   }finally{dom.restore();}
 });
 
@@ -52,28 +52,28 @@ test("invalid tab is rejected without rendering any gameplay action",()=>{
   try{
     assert.throws(()=>renderNavigationPlannerTabs({
       active:"editor",travel:dom.create("div"),playback:dom.create("div"),
-      directions:dom.create("div")}),/all three planner tabs/);
+      directions:dom.create("div")}),/Navigation requires/);
   }finally{dom.restore();}
 });
 
-test("active Journey keeps Playback and Directions in the same positions as planning",()=>{
+test("active Journey retains two tabs and embeds playback in Journey",()=>{
   const dom=mockDOM();
   try{
     const changed=[];
     const panels={journey:dom.create("div"),directions:dom.create("div"),
-      speed:dom.create("div")};
+      };
     const root=renderNavigationJourneyTabs({active:"journey",...panels,
       onTabChange:value=>changed.push(value)});
     const tabs=root.children[0].children;
     assert.deepEqual(tabs.map(tab=>tab.textContent),
-      ["Journey","Playback","Directions"]);
+      ["Journey","Directions"]);
     assert.equal(panels.journey.style.display,"flex");
     assert.equal(panels.directions.style.display,"none");
     tabs[1].listeners.click();
-    assert.deepEqual(changed,["speed"]);
-    assert.equal(panels.speed.style.display,"flex");
-    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.deepEqual(changed,["directions"]);
     assert.equal(panels.directions.style.display,"flex");
-    assert.equal(tabs[2].focused,true);
+    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.equal(panels.journey.style.display,"flex");
+    assert.equal(tabs[0].focused,true);
   }finally{dom.restore();}
 });

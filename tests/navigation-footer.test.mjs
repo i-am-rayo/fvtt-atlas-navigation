@@ -16,7 +16,7 @@ const fixture=()=>{
   const nav={result:{status:"ok"},travelSession:null,pendingTransfer:null,
     journalStarting:false,journeyJournal:null,active:false,
     startNewRoute:async()=>{calls.push("clear");calls.push("refresh");return true;},
-    startGuidedTravel:async()=>{calls.push("travel");return true;},
+    requestGuidedTravel:async()=>{calls.push("travel");return true;},
     pauseGuidedTravel:()=>{calls.push("pause");return true;},
     resumeGuidedTravel:()=>{calls.push("resume");return true;},
     choosePausedTravelRest:async action=>{calls.push(action);return true;},

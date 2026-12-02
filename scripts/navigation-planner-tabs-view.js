@@ -7,13 +7,13 @@ const el=(tag,text)=>{
   if(text!==undefined)node.textContent=text;
   return node;
 };
-export const NAVIGATION_PLANNER_TABS=Object.freeze(["travel","playback","directions"]);
-export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","speed","directions"]);
+export const NAVIGATION_PLANNER_TABS=Object.freeze(["travel","directions"]);
+export const NAVIGATION_JOURNEY_TABS=Object.freeze(["journey","directions"]);
 
 function renderSections({active,sections,onTabChange,title}){
   const keys=Object.keys(sections);
-  if(!keys.includes(active)||keys.length!==3||keys.some(key=>!sections[key]?.panel))
-    throw Error("Navigation requires all three planner tabs.");
+  if(!keys.includes(active)||keys.some(key=>!sections[key]?.panel))
+    throw Error("Navigation requires valid sections and an active tab.");
   const root=el("div");
   root.className="atlas-navigation-tabs";
   root.style.cssText="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;";
@@ -21,7 +21,7 @@ function renderSections({active,sections,onTabChange,title}){
   bar.className="atlas-navigation-tab-bar";
   bar.setAttribute?.("role","tablist");
   bar.setAttribute?.("aria-label",title);
-  bar.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));"+
+  bar.style.cssText=`display:grid;grid-template-columns:repeat(${keys.length},minmax(0,1fr));`+
     "gap:.3rem;padding:.65rem .7rem .25rem;";
   const buttons={};
   for(const key of keys){
@@ -72,22 +72,20 @@ function renderSections({active,sections,onTabChange,title}){
   return root;
 }
 
-export function renderNavigationPlannerTabs({active="travel",travel,playback,
+export function renderNavigationPlannerTabs({active="travel",travel,
   directions,onTabChange}={}){
   return renderSections({active,onTabChange,title:"Navigation planning sections",
     sections:{
       travel:{label:"Travel",panel:travel},
-      playback:{label:"Playback",panel:playback},
       directions:{label:"Directions",panel:directions}
     }});
 }
 
 export function renderNavigationJourneyTabs({active="journey",journey,directions,
-  speed,onTabChange}={}){
+  onTabChange}={}){
   return renderSections({active,onTabChange,title:"Active Journey sections",
     sections:{
       journey:{label:"Journey",panel:journey},
-      speed:{label:"Playback",panel:speed},
       directions:{label:"Directions",panel:directions}
     }});
 }

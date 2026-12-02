@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {formatPlaybackDuration} from "../scripts/navigation-playback.js";
 import {renderNavigationPlaybackControls}
   from "../scripts/navigation-playback-controls-view.js";
 
@@ -15,7 +16,7 @@ class Element{
 }
 const descendants=node=>[node,...node.children.flatMap(descendants)];
 
-test("Navigation per-trip speed and real target minutes support numeric keyboard input",()=>{
+test("Navigation per-trip single playback speed supports numeric keyboard input",()=>{
   const previous=globalThis.document;
   globalThis.document={createElement:tag=>new Element(tag)};
   try{
@@ -25,8 +26,8 @@ test("Navigation per-trip speed and real target minutes support numeric keyboard
       secondsPerHour:8,onChange:s=>choices.push(s),onError:m=>errors.push(m)});
     const numbers=descendants(root).filter(el=>el.type==="number");
     const sliders=descendants(root).filter(el=>el.type==="range");
-    assert.equal(numbers.length,2);
-    assert.equal(sliders.length,2);
+    assert.equal(numbers.length,1);
+    assert.equal(sliders.length,1);
     numbers[0].value="20";numbers[0].listeners.get("input")();
     assert.equal(sliders[0].value,"20");
     numbers[0].listeners.get("change")();
@@ -35,9 +36,7 @@ test("Navigation per-trip speed and real target minutes support numeric keyboard
     numbers[0].listeners.get("change")();
     assert.equal(choices.at(-1),20,"invalid speed is never committed");
     assert.match(errors.at(-1),/between/);
-    numbers[1].value="5";numbers[1].listeners.get("input")();
-    numbers[1].listeners.get("change")();
-    assert.ok(choices.at(-1)>0.5&&choices.at(-1)<30);
-    assert.equal(sliders[1].value,"5");
+    // 35h movement capped at 600s, plus four 8h rests at 20s/h.
+    assert.equal(descendants(root).find(el=>el.tag==="output").textContent,formatPlaybackDuration(1240));
   }finally{globalThis.document=previous;}
 });

@@ -121,13 +121,14 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
       move.title=blockReason??(phase==="paused"?"Resume the paused journey":
         phase==="moving"?"Pause after the current short road stretch":moveLabel);
       move.addEventListener("click",()=>{
+        if(move.disabled||nav.pauseReviewPending)return;
         if(nav.travelSession){
           const ok=nav.travelSession.phase==="paused"?nav.resumeGuidedTravel():
             nav.pauseGuidedTravel();
           if(!ok)globalThis.ui.notifications.warn("The token could not change its movement state yet.");
           return;
         }
-        void nav.startGuidedTravel().catch(error=>{
+        void nav.requestGuidedTravel().catch(error=>{
           nav.travelNotice=error.message||String(error);
           globalThis.ui.notifications.error(nav.travelNotice);
           if(nav.active)void nav.render(true);

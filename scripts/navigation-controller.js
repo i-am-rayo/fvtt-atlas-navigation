@@ -354,6 +354,16 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       atlasWarn("navigation","Could not restore Navigation from map selection",error));
   }
 
+  expandDestinationWindow(){
+    if(this.result?.status!=="ok"||!this.end||this.travelSession)return;
+    const viewport=globalThis.window;
+    const maxHeight=Math.max(1,(viewport?.innerHeight??900)-90);
+    const desired=Math.min(900,maxHeight);
+    const current=Number(this.position?.height);
+    if(!Number.isFinite(current)||current<desired)
+      this.setPosition?.({height:desired});
+  }
+
   completeMapDestinationPick(){
     if(!this.mapPickActive)return;
     this.mapPickActive=false;this.mapPickPrevious=null;
@@ -2061,14 +2071,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     this.calculateRoute(view,atlas);
     this.draw();
     this.completeMapDestinationPick();
-    void this.render(true);
-    if (this.result?.status === "ok") {
-      const viewport = globalThis.window;
-      this.setPosition?.({
-        width: Math.min(640, Math.max(380, (viewport?.innerWidth ?? 1000) - 64)),
-        height: Math.min(665, Math.max(350, (viewport?.innerHeight ?? 900) - 90))
-      });
-    }
+    void Promise.resolve(this.render(true)).then(()=>this.expandDestinationWindow()).catch(error=>
+      atlasWarn("navigation","Could not refresh destination preview",error));
   }
 
   draw() {
@@ -3417,6 +3421,35 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       await new Promise(resolve=>{session.resumeWaiter=resolve;});
       session.resumeWaiter=null;
     }
+  }
+
+  /** Only the explicit GM footer action can request a World unpause. */
+  async requestGuidedTravel(){
+    if(!game.paused)return this.startGuidedTravel();
+    if(this.pauseReviewPending)return false;
+    const scene=this.scene,route=this.result,revision=this.routeRevision;
+    const valid=()=>game.user?.isGM&&scene?.canUserModify?.(game.user,"update")&&
+      this.scene===scene&&this.result===route&&route?.status==="ok"&&
+      this.routeRevision===revision&&this.canvasProvider()?.ready&&
+      this.canvasProvider()?.scene?.id===scene.id&&
+      this.atlasProvider(scene).revision===revision&&
+      !this.travelSession&&!this.journalStarting&&!this.suspendedNativeSession&&
+      !this.pendingTransfer&&!this.completedRoute;
+    if(!valid())throw Error("A GM must review a valid route on the active Scene before unpausing.");
+    this.pauseReviewPending=true;
+    try{
+      const accepted=await foundry.applications.api.DialogV2.confirm({
+        classes:["atlas-cartography"],window:{title:"Foundry is paused"},
+        content:"<p>Unpause the World for all connected players and continue to journey review?</p><p>Normal travel approval and recovery safeguards still apply.</p>",
+        rejectClose:false,modal:true,
+        yes:{label:"Unpause & Continue"},no:{label:"Cancel"}
+      });
+      if(!accepted)return false;
+      if(!valid())throw Error("The GM, Scene or route changed during pause confirmation. Review again.");
+      if(game.paused)game.togglePause(false,{broadcast:true});
+      if(game.paused)throw Error("Foundry remains paused. Travel was not started.");
+      return await this.startGuidedTravel();
+    }finally{this.pauseReviewPending=false;}
   }
 
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
@@ -5374,7 +5407,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         body.append(renderJourneyTargets(this.recoveryRecord.routeTargets));
       body.append(el("p","Continue retains the saved Point B and lets the GM choose the next eligible transportation method. Complete is available only at the confirmed final destination."));
       root.append(renderNavigationJourneyTabs({active:"journey",journey:body,
-        speed:renderNavigationUnavailablePanel("Playback is available after the next leg is approved."),
         directions:renderNavigationUnavailablePanel("The confirmed checkpoint and saved destination are shown in Journey. Open the Journey Journal for the recorded route."),
         onTabChange:value=>{this.journeyTab=value;}}),renderNavigationFooter(this,{partyMode}));
       return root;
@@ -5416,16 +5448,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         clock.style.cssText="margin:0;font-size:.82em;opacity:.8;";
         body.append(clock);
       }else body.append(el("p","Open the Journey Journal for its confirmed record."));
-      root.append(renderNavigationJourneyTabs({active:"journey",journey:body,
-        speed:renderNavigationUnavailablePanel("This Journey is complete. Playback is not available."),
-        directions:renderNavigationUnavailablePanel("Confirmed legs are shown in Journey. Open the Journey Journal for the recorded directions."),
-        onTabChange:value=>{this.journeyTab=value;}}),renderNavigationFooter(this,{partyMode}));
+      root.append(body,renderNavigationFooter(this,{partyMode}));
       return root;
     }
     if(stage!==NAVIGATION_STAGES.JOURNEY||!session)
       throw Error("The Navigation stage is no longer available.");
 
-    const directionsTab=el("div"),speedTab=el("div");
+    const directionsTab=el("div");
     const leg=session.transportLeg??this.result;
     const approvedLeg=session.journeyRecord?.legs?.at(-1);
     const approved=approvedLeg?.transport??session.transportLeg?.transport;
@@ -5534,7 +5563,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       canAdjustLiveJourneyVisuals(session));
     const remainingHours=Math.max(0,session.schedule.travelHours-
       session.schedule.completedHours);
-    speedTab.append(renderNavigationActivePlayback({
+    body.append(renderNavigationActivePlayback({
       model:remainingHours>0?{
         travelHours:remainingHours,
         dailyHours:session.schedule.rules.dailyHours,
@@ -5552,8 +5581,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       onError:message=>globalThis.ui?.notifications?.warn?.(message)
     }));
     root.append(renderNavigationJourneyTabs({
-      active:this.journeyTab,journey:body,directions:directionsTab,
-      speed:speedTab,onTabChange:value=>{this.journeyTab=value;}
+      active:this.journeyTab==="directions"?"directions":"journey",journey:body,directions:directionsTab,
+      onTabChange:value=>{this.journeyTab=value;}
     }),renderNavigationFooter(this,{partyMode}));
     return root;
   }
@@ -6078,7 +6107,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       // No Walking-based summary, fare, route Directions or enabled Travel
       // control may be shown while the saved native movement is ambiguous.
       root.append(renderNavigationPlannerTabs({active:"travel",travel:body,
-        playback:renderNavigationUnavailablePanel("Playback is unavailable until the saved native movement is reviewed."),
         directions:renderNavigationUnavailablePanel("Review the saved Journey Journal. Unconfirmed native movement cannot be presented as a new route.")}),
         renderNavigationFooter(this,{partyMode,pendingNativeReview:true}));
       return root;
@@ -6655,12 +6683,11 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     } else {
       // The origin/destination card already states the next required decision.
     }
-    if(!playbackTab.children?.length)
-      playbackTab.append(el("p","Choose a destination and travel method to set trip playback."));
+    if(playbackTab.children?.length)body.append(playbackTab);
     if(!directionsTab.children?.length)
       directionsTab.append(el("p","Choose a destination to review turn-by-turn directions."));
     const tabs=renderNavigationPlannerTabs({
-      active:this.navigationTab,travel:body,playback:playbackTab,
+      active:this.navigationTab==="directions"?"directions":"travel",travel:body,
       directions:directionsTab,
       onTabChange:value=>{this.navigationTab=value;}
     });
