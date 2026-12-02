@@ -464,7 +464,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Standalone Checkpoints hide Road name without erasing its preference");
     const draftFooter=all(independentRoot).find(node=>
       node.className==="atlas-checkpoint-form-actions");
-    const draftLocate=draftFooter.children[0].children[0];
+    const draftLocate=all(independentRoot).find(node=>node.title==="Locate unavailable until Map Marker is saved");
     assert.equal(draftLocate.title,"Locate unavailable until Map Marker is saved");
     assert.equal(draftLocate.disabled,true,
       "unsaved new Map Marker must never invoke a misleading Locate action");

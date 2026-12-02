@@ -84,7 +84,7 @@ test("World checkpoint preset editor exposes all three tabs and full appearance 
     const labels=all(root).map(item=>item.textContent);
     for(const label of ["General","Customization","Terrain Region",
       "Default elevation (m)","Default discovery status","Default linked Journal / Page UUID",
-      ""Icon","Marker size (12–64 px)","Border color",
+      "Icon","Marker size (12–64 px)","Border color",
       "Banner display","Suggested travel preset","Air Travel"])
       assert.ok(labels.includes(label),label);
     assert.ok(all(root).some(item=>item.title==="Save preset"),"shared save icon");

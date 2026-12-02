@@ -650,7 +650,8 @@ test("GM combined banner elevation is rendered once on hover", async () => {
   }
   m.Graphics.prototype.addChild = function(node) { node.parent = this; };
   try {
-    globalThis.game = { user: { isGM: true } };
+    globalThis.game = { user: { isGM: true }, settings:{get:(_scope,key)=>key==="measuringUnits"?"metric":undefined} };
+    m.scene.grid={...m.scene.grid,units:"m"};
     globalThis.PIXI = { Graphics: m.Graphics, Text };
     m.canvas.stage = { scale: { x: 1 } };
     let i = 0;
