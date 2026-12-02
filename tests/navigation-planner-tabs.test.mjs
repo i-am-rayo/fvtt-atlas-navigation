@@ -56,7 +56,7 @@ test("invalid tab is rejected without rendering any gameplay action",()=>{
   }finally{dom.restore();}
 });
 
-test("active Journey has its own accessible Journey, Directions, Journey Speed tabs",()=>{
+test("active Journey keeps Playback and Directions in the same positions as planning",()=>{
   const dom=mockDOM();
   try{
     const changed=[];
@@ -66,14 +66,14 @@ test("active Journey has its own accessible Journey, Directions, Journey Speed t
       onTabChange:value=>changed.push(value)});
     const tabs=root.children[0].children;
     assert.deepEqual(tabs.map(tab=>tab.textContent),
-      ["Journey","Directions","Journey Speed"]);
+      ["Journey","Playback","Directions"]);
     assert.equal(panels.journey.style.display,"flex");
     assert.equal(panels.directions.style.display,"none");
     tabs[1].listeners.click();
-    assert.deepEqual(changed,["directions"]);
-    assert.equal(panels.directions.style.display,"flex");
-    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.deepEqual(changed,["speed"]);
     assert.equal(panels.speed.style.display,"flex");
+    tabs[1].listeners.keydown({key:"ArrowRight",preventDefault(){}});
+    assert.equal(panels.directions.style.display,"flex");
     assert.equal(tabs[2].focused,true);
   }finally{dom.restore();}
 });

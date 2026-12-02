@@ -37,19 +37,19 @@ export function checkpointDestinationControl(planner){
   const root=el("div");
   root.className="atlas-navigation-destination-choice";
   root.style.cssText="display:grid;gap:.35rem;min-width:0;";
-  const heading=el("strong","Destination");
+  const heading=el("strong","Destination · Point B");
   root.appendChild(heading);
   const row=el("div");
   row.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;";
-  const label=el("label","Destination checkpoint");
+  const label=el("label","Map Marker");
   label.htmlFor="atlas-navigation-destination-checkpoint";
   label.style.cssText="flex:1;min-width:13rem;display:grid;gap:.25rem;font-size:.84em;";
   const select=el("select");
   select.id="atlas-navigation-destination-checkpoint";
-  select.title="Choose a known Atlas Checkpoint by its saved Node";
+  select.title="Choose an Atlas Map Marker by its saved location";
   select.style.cssText="width:100%;min-width:0;font-size:1rem;";
   const placeholder=el("option",(atlas.checkpoints??[]).length?
-    "Choose a checkpoint…":"No checkpoints on this Scene");
+    "Choose a Map Marker…":"No Map Markers on this Scene");
   placeholder.value="";
   select.appendChild(placeholder);
   for(const group of groupsFor(scene,atlas)){

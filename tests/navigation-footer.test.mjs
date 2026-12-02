@@ -181,3 +181,17 @@ test("disabled Play states the verified animal accommodation blocker without wea
     assert.equal(approved.children.find(n=>n.id==="atlas-navigation-play-blocker"),undefined);
   }finally{restore();}
 });
+
+
+test("Cartography footer exposes readable action labels without invoking approval",()=>{
+ const restore=mockDOM();
+ try{
+  const {nav,calls}=fixture();
+  const row=renderNavigationFooter(nav,{methodAssessment:{guided:true}});
+  const review=button(row,"Travel Route");
+  assert.ok(review.className.includes("atlas-navigation-primary"));
+  assert.equal(review.children[1].textContent,"Review Journey");
+  assert.equal(button(row,"New Route").children[1].textContent,"New Route");
+  assert.deepEqual(calls,[]);
+ }finally{restore();}
+});

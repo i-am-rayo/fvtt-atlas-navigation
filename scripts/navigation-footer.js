@@ -10,15 +10,21 @@ import {canRequestPassengerRest} from "./navigation-passenger-rest.js";
 import {MAX_GUIDED_REST_EVENTS,MAX_GUIDED_TRAVEL_EVENTS}
   from "./navigation-travel-day.js";
 
-const footerButton=(label,icon)=>createAtlasIconButton({icon,label,size:"footer"});
+const footerButton=(label,icon,visibleLabel=label)=>{
+  const button=createAtlasIconButton({icon,label,size:"footer"});
+  button.className="atlas-navigation-action";
+  const text=document.createElement("span");text.textContent=visibleLabel;
+  button.appendChild(text);return button;
+};
 
 /** @param {object} nav Existing AtlasNavigationController instance. */
 export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
   assistedLegReady=false,repeatingCheckpoint=false,methodAssessment=null,
   pendingNativeReview=false,partySplitBlocked=false}={}){
   const row=document.createElement("div");
-  row.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.65rem 1rem;border-top:1px solid var(--color-border-light-tertiary,#555);background:var(--color-bg,#100e18);flex:none;";
+  row.className="atlas-navigation-footer";
   const newRoute=footerButton("New Route","route");
+  if(nav.completedRoute||nav.completedRecord?.status==="completed")newRoute.className+=" atlas-navigation-primary";
   newRoute.disabled=Boolean(nav.travelSession||nav.journalStarting||
     nav.pendingTransfer);
   newRoute.title=partyMode?"Choose a new destination from the party token":
@@ -36,6 +42,7 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
     ];
     for(const [label,icon,action] of actions){
       const choice=footerButton(label,icon);
+      if(label===(atDestination?"Complete Journey":"Continue from checkpoint"))choice.className+=" atlas-navigation-primary";
       choice.disabled=Boolean(nav.journalStarting||nav.travelSession);
       choice.addEventListener("click",()=>void action().catch(error=>
         globalThis.ui?.notifications?.error?.(error.message??String(error))));
@@ -92,7 +99,10 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
       const moveIcon=phase==="moving"?"pause":phase==="pausing"||
         phase==="ending"||phase==="rest-applying"||
         phase==="rest-holding"?"hourglass-half":"play";
-      const move=footerButton(moveLabel,moveIcon);
+      const move=footerButton(moveLabel,moveIcon,nav.travelSession?moveLabel:
+        assistedLegReady?"Review leg to "+transferPlan.legs[0].arrivalCheckpoint.name:"Review Journey");
+      move.className+=" atlas-navigation-primary";
+      // Visible text clarifies the existing approval action; the existing accessible name remains intact.
       move.disabled=pendingNativeReview||nav.journalStarting||
         (!nav.travelSession&&partySplitBlocked)||(!nav.travelSession&&
         (!methodAssessment?.guided&&!assistedLegReady||repeatingCheckpoint))||
@@ -171,6 +181,7 @@ export function renderNavigationFooter(nav,{partyMode=false,transferPlan=null,
     }
     if(nav.travelSession){
       const end=footerButton("End Journey","flag");
+      end.className+=" atlas-navigation-danger";
       end.disabled=["ending","rest-applying"].includes(nav.travelSession.phase);
       end.title="Stop this journey permanently at the token's current position";
       end.addEventListener("click",()=>{

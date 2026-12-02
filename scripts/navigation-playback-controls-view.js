@@ -24,7 +24,7 @@ export function renderNavigationPlaybackControls({model,secondsPerHour,
   const slowest=projectNavigationRealPlayback({...model,
     secondsPerHour:NAVIGATION_PLAYBACK_MAX});
   const root=el("section");
-  root.className="atlas-navigation-playback";
+  root.className="atlas-navigation-playback atlas-navigation-card";
   root.style.cssText="display:grid;gap:.65rem;min-width:0;";
   root.appendChild(el("strong",legScoped?"Playback speed · current leg":"Playback speed · this trip only"));
   const note=el("small","This is visual time only. World-time, "+

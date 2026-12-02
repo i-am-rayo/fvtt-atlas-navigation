@@ -90,7 +90,7 @@ import {buildJourneyTargets,assessJourneyAnchor,captureJourneyAnchor,
 import {renderNavigationFooter} from "./navigation-footer.js";
 import {NAVIGATION_STAGES,resolveNavigationStage} from "./navigation-stage-model.js";
 import {createNavigationStageShell,renderNavigationStageIntro,
-  renderNavigationCompletedOverview} from "./navigation-stage-view.js";
+  renderNavigationCompletedOverview,renderNavigationIdentity} from "./navigation-stage-view.js";
 import {renderNavigationTravelMethodSelector,renderNavigationTravelMethodButtons}
   from "./navigation-selection-view.js";
 import {renderRecoveredVoyageOperation,renderCurrentTransferMethodSelector}
@@ -149,7 +149,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     classes:["atlas-cartography"],
     id: "fvtt-atlas-navigation-panel",
     window: { title: "Atlas — Navigation", resizable: true },
-    position: { width: 900, height: 665, left: 70, top: 50 }
+    position: { width: 900, height: 480, left: 70, top: 50 }
   };
 
   constructor({ canvasProvider = () => globalThis.canvas,
@@ -5356,6 +5356,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const {root,body}=createNavigationStageShell();
     const partyMode=this.sourceMode==="party";
     const session=this.travelSession;
+    const explorer=partyMode?this.getPartyToken()?.name:null;
+    root.append(renderNavigationIdentity({title:explorer||"Journey",subtitle:stage===NAVIGATION_STAGES.CHECKPOINT?"Checkpoint reached":stage===NAVIGATION_STAGES.COMPLETED?"Confirmed history":"Active journey"}));
     if(stage===NAVIGATION_STAGES.CHECKPOINT){
       const checkpoint=this.pendingTransfer?.checkpoint;
       body.append(...renderNavigationStageIntro({title:"Checkpoint decision",
@@ -5563,13 +5565,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   async renderDestinationStage() {
-    const root=el("section");
-    root.style.cssText="display:flex;flex-direction:column;height:100%;max-height:100%;min-height:0;overflow:hidden;";
-    const body=el("div");
+    const {root,body}=createNavigationStageShell();
     const playbackTab=el("div"),directionsTab=el("div");
-    body.append(...renderNavigationStageIntro({title:"1 · Where are we going?",
-      description:"Choose a checkpoint or pick a point on the map."}));
     const partyMode=this.sourceMode==="party";
+    const explorer=partyMode?this.getPartyToken()?.name:null;
+    root.append(renderNavigationIdentity({title:explorer||"Plan a journey",subtitle:this.recoverableJourney||this.recoveryRecord?"Saved journey review":partyMode?"Party explorer":"Map route planning"}));
+    const destinationCard=el("section");destinationCard.className="atlas-navigation-card";
+    destinationCard.append(...renderNavigationStageIntro({title:"1 · Where are we going?"}));
+    body.append(destinationCard);
     const status=this.pendingTransfer?
       "Checkpoint reached at "+this.pendingTransfer.checkpoint.name+
         ". Choose Continue, Complete Journey (if final), or Stop and replan.":
@@ -5600,14 +5603,16 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(!partyMode&&!this.start){
       const missing=el("p","Assign a party explorer Token in Atlas to start a journey.");
       missing.style.cssText="margin:0;font-size:.85em;";
-      body.appendChild(missing);
+      destinationCard.appendChild(missing);
     }
+    const origin=el("p",this.start?(partyMode?"Origin · Party explorer (Point A)":"Origin · Selected map point (Point A)"):(partyMode?"Origin · Party location unavailable":"Origin · Select Point A on the map"));
+    origin.className="atlas-navigation-origin";destinationCard.append(origin);
     const destination = checkpointDestinationControl(this);
-    if (destination) body.appendChild(destination);
+    if (destination) destinationCard.appendChild(destination);
     if(!recoveredPlanError&&(!this.recoverableJourney||this.recoveryRecord)){
       const context=this.routeReviewContext(this.result,{next:transferPlan?.hasTransitions?
         transferPlan.legs[0]?.end:this.result?.end});
-      if(context)body.append(renderNavigationRouteContext(context));
+      if(context)destinationCard.append(renderNavigationRouteContext(context));
     }
     // An unresolved native checkpoint is still an approved Journal leg. Do
     // not present the default Walking selection or an unrelated recalculated
@@ -5908,11 +5913,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     }
     if(this.result?.status!=="ok"||this.pendingTransfer||this.notice){
       const statusLabel=el("p",status);
-      statusLabel.style.cssText="margin:0;font-weight:600;flex:1;min-width:0;";
-      body.appendChild(statusLabel);
+      statusLabel.className="atlas-navigation-status";
+      statusLabel.style.cssText="margin:0;font-weight:600;min-width:0;";
+      if(this.start||this.notice||this.pendingTransfer)destinationCard.appendChild(statusLabel);
     }
     if(game.paused||this.travelNotice){
       const message=el("p",game.paused?"Paused by Foundry.":this.travelNotice);
+      message.className="atlas-navigation-status";
       message.style.cssText="margin:0;font-size:.85em;opacity:.85;";
       body.appendChild(message);
     }
@@ -6616,14 +6623,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         formatHours:value=>formatGuidedWorldTime(Math.round(value*3600)),
         rows}));
     } else {
-      const hint=el("p",this.pendingTransfer?
-        (this.isAtJourneyDestination()?
-          "Complete the saved Journey here, or Continue to choose a new onward destination.":
-          "Continue from this checkpoint toward the saved journey destination.") :
-        this.result?.status==="ok"?
-          `Travel estimates will use ${travelSource}.`:
-          "Choose Point B by clicking the map or selecting a checkpoint to see journey estimates.");
-      hint.style.cssText="margin:0;opacity:.8;font-size:.9em;";body.appendChild(hint);
+      // The origin/destination card already states the next required decision.
     }
     if(!playbackTab.children?.length)
       playbackTab.append(el("p","Choose a destination and travel method to set trip playback."));

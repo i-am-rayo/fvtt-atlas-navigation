@@ -1880,7 +1880,7 @@ test("active ship Journey displays the approved method and saved sailing hours, 
     const nodes=all(panel);
     assert.equal(nodes.find(node=>node.id==="atlas-navigation-travel-method"),undefined,
       "approved method is no longer repeated as a disabled dropdown in the GM Journey view");
-    assert.ok(nodes.some(node=>node.textContent==="Journey Speed"),
+    assert.ok(nodes.some(node=>node.textContent==="Playback"),
       "the active Journey offers a separate speed tab");
     assert.ok(nodes.some(node=>node.textContent?.startsWith?.(
       "Journey in progress to selected destination")),

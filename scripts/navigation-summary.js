@@ -22,9 +22,10 @@ export function renderNavigationSummaryMetrics({
   metrics,explanation=null,progressPercent=null
 }){
   const summary=el("div");
+  summary.className="atlas-navigation-metrics";
   summary.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.65rem;";
   for(const {label,value,tooltip=null,hint=null,lines=[]} of metrics){
-    const card=el("div");
+    const card=el("div");card.className="atlas-navigation-metric";
     card.style.cssText="border:1px solid var(--color-border-light-tertiary,#666);border-radius:8px;padding:.65rem;min-width:0;";
     const small=el("div",label);
     small.style.cssText="font-size:.8em;opacity:.8;margin-bottom:.25rem;";
@@ -69,7 +70,7 @@ export function renderNavigationSummaryMetrics({
   progressBar.value=progressPercent;
   progressBar.title="Journey progress";
   progressBar.setAttribute?.("aria-label","Journey progress");
-  progressBar.style.cssText="width:100%;height:.75rem;accent-color:#16b9a1;";
+  progressBar.style.cssText="width:100%;height:.75rem;accent-color:var(--atlas-marker-gold,currentColor);";
   progressHeader.append(progressTitle,progressLabel);
   progressWrap.append(progressHeader,progressBar);
   const status=el("div");
