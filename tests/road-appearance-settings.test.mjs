@@ -318,6 +318,9 @@ test("Road label size and outline toggle update preview and validated draft with
       [field.name,field.type==="checkbox"?field.checked:field.value])));
     assert.equal(read().labelFontSize,28);
     assert.equal(read().labelBorderEnabled,false);
-    assert.equal(text.hidden,false);
+    assert.equal(text.hidden,true,"off is the default Road label mode");
+    fields.find(field=>field.name==="atlasRoadLabels").value="always";
+    root.listeners.get("change")();
+    assert.equal(text.hidden,false,"always displays the Road preview label");
   }finally{globalThis.document=previous;}
 });

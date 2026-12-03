@@ -30,6 +30,7 @@ class Element{
   appendChild(child){this.children.push(child);return child;}
   append(...nodes){for(const node of nodes)this.appendChild(node);}
   replaceChildren(...nodes){this.children=[...nodes];}
+  prepend(...nodes){this.children.unshift(...nodes);}
   addEventListener(type,fn){this.listeners.set(type,fn);}
 }
 const all=(root,predicate)=>[root,...root.children.flatMap(child=>all(child,predicate))]
