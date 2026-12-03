@@ -247,10 +247,10 @@ export class TerritoryViewOverlay {
             fillTriangles+=triangles.length;
           }
         }
-        const appearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
-        const borderColor=nativeRegionColorNumber(appearance?.regionBorderColor)??0x0e1524;
+        const territoryAppearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
+        const borderColor=nativeRegionColorNumber(territoryAppearance?.regionBorderColor)??0x0e1524;
         for (const path of paths) {
-          if(appearance?.regionBorderEnabled!==false)
+          if(territoryAppearance?.regionBorderEnabled!==false)
             outline(borders,path,broad?7:9,borderColor,broad?.55:.85);
           outline(borders,path,broad?3:4,color,broad?.67:1);
         }
@@ -269,7 +269,7 @@ export class TerritoryViewOverlay {
               const link=readTerritoryCheckpointLink(region);
               linkedCheckpoint=link&&(!playerProjection||authorizedMarkers.has(link.checkpointId))?checkpointsById.get(link.checkpointId)??null:null;
             }catch{/* Malformed association cannot publish a new label or Journal action. */}
-            const custom=appearance;
+            const custom=territoryAppearance;
             if(custom?.labelMode==="off")continue;
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
