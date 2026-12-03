@@ -335,7 +335,8 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     removeChild(item){this.children.splice(this.children.indexOf(item),1);item.parent=null;}
     destroy(){}
   }
-  class Graphics{poly(){return this;}stroke(){return this;}}
+  const fills=[];
+  class Graphics{poly(){return this;}stroke(){return this;}fill({alpha}){fills.push(alpha);return this;}}
   class Text{
     constructor(value){this.text=value;this.position={set(){}};
       this.scale={set(){}};this.anchor={set(){}};}
@@ -352,9 +353,10 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
   const uuid="JournalEntry.abcdefghijklmnop";
   try{
     const region={id:"region",name:"GM Secret Territory",color:"#abcdef",
-      shapes:[{type:"grid"}],
+      shapes:[{type:"grid"}],triangulation:{vertices:[0,0,100,0,100,100],indices:[0,1,2]},
       polygons:[{points:[0,0,100,0,100,100,0,100]}],
       getFlag(_module,key){return {
+        territoryAppearance:{...defaultTerritoryPresets().presets.city,fillOpacity:.4},
         playerTerritory:{schemaVersion:1,visible:true},
         publicTerritory:{schemaVersion:1,enabled:true,label:"Dirwest"},
         atlas:{schemaVersion:1,linked:true},
@@ -383,7 +385,11 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     await new Promise(resolve=>setImmediate(resolve));
     assert.deepEqual(overlay.labels.map(label=>label.text),["Dirwest 📖"],
       "Observer may see their own Journal glyph, never global access status");
+    const playerFill=fills.at(-1);
     globalThis.game.user={id:"gm",isGM:true};
+    overlay.sync(scene,entries,{playerScale:1});
+    assert.equal(playerFill,.4);
+    assert.equal(fills.at(-1),playerFill,"Players at scale 1 see the GM opacity");
     overlay.sync(scene,entries,{...options,asPlayer:true});
     await new Promise(resolve=>setImmediate(resolve));
     assert.deepEqual(overlay.labels.map(label=>label.text),["Dirwest"],

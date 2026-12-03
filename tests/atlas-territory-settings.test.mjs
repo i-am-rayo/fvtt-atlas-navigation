@@ -106,7 +106,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(action(app,"Smooth native polygon"),undefined);
     await page(app,"Appearance");
     assert.ok(control(app,"Region color"));
-    assert.ok(control(app,"Region color border"));
+    assert.ok(control(app,"Border outline"));
     assert.ok(select(app,"Banner display"));
     await page(app,"Map Markers & Roads");
     assert.equal(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length,0,"Territory directory no longer requires a search box");
@@ -529,6 +529,33 @@ test("Territory appearance combines color, component and size edits without writ
   assert.deepEqual(f.calls,[]);
   await click(action(app,"Cancel"));
   assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
+
+test("Territory opacity and border pattern stage, validate, and clear through Save",async()=>{
+ const f=fixture();
+ try{
+  f.region.update=async changes=>f.calls.push(["update",structuredClone(changes)]);
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Appearance");
+  const opacity=all(app.result,node=>node.attributes.get("aria-label")==="Opacity slider")[0];
+  assert.equal(Number(opacity.value),12);
+  opacity.value="40";opacity.listeners.get("input")();
+  await click(action(app,"Dashed"));
+  assert.equal(app.identityDraft.appearance.fillOpacity,.4);
+  assert.equal(app.identityDraft.appearance.linePattern,"dashed");
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Save Territory"));
+  const flag="flags.fvtt-atlas-navigation.territoryAppearance";
+  f.flags.territoryAppearance=f.calls[0][1][flag];
+  assert.equal(f.flags.territoryAppearance.fillOpacity,.4);
+  assert.equal(f.flags.territoryAppearance.linePattern,"dashed");
+  await app.render();
+  await click(action(app,"Use default"));await click(action(app,"Solid"));
+  await click(action(app,"Save Territory"));
+  assert.equal(f.calls[1][1][flag]["-=fillOpacity"],null);
+  assert.equal(f.calls[1][1][flag]["-=linePattern"],null);
+  assert.deepEqual(f.errors,[]);
  }finally{f.restore();}
 });
 

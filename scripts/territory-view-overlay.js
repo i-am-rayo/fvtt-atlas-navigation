@@ -253,7 +253,7 @@ export class TerritoryViewOverlay {
         vertices += count;
         const territoryAppearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
         const tierDefault=presets[entry.geography?.kind]?.fillOpacity??
-          DEFAULT_TERRITORY_FILL_OPACITY[broad?"continent":"other"];
+          DEFAULT_TERRITORY_FILL_OPACITY[entry.geography?.kind==="continent"?"continent":"other"];
         const fillOpacity=corridorPreview ? .28 :
           effectiveTerritoryFillOpacity(territoryAppearance,{tierDefault,playerScale});
         if(Number.isFinite(fillOpacity) && fillOpacity>0 && fillOpacity<=.5){
