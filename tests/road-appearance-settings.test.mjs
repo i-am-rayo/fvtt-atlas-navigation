@@ -224,8 +224,13 @@ test("Road Customization pairs numeric width/percent and previews without persis
     const name=preview.children[1].children[2];
     assert.equal(name.tag,"text","preview Road name is on the Road SVG, not below it");
     assert.equal(name.textContent,"Road name");
-    const borderPair=groups[0].children.find(child=>child.className==="atlas-road-inline-colors"&&child.children.some(row=>row.children.some(field=>field.name==="atlasRoadBorderEnabled")));
-    assert.equal(borderPair.children.length,2);
+    // Map Marker-style rows: width and opacity share one row; color, border and
+    // border color share another.
+    const rangePair=groups[0].children.find(child=>child.className==="atlas-road-range-pair");
+    assert.equal(rangePair.children.length,2);
+    const colorRow=groups[0].children.find(child=>child.className==="atlas-road-color-row");
+    assert.equal(colorRow.children.length,3);
+    assert.ok(colorRow.children.some(row=>row.children.some(field=>field.name==="atlasRoadBorderEnabled")));
     const border=fields.find(field=>field.name==="atlasRoadBorderEnabled");
     const swatch=fields.find(field=>field.name==="atlasRoadBorderColor");
     border.checked=false;swatch.value="#aaccff";form.listeners.get("change")();
@@ -247,6 +252,27 @@ test("Road Customization pairs numeric width/percent and previews without persis
     assert.throws(()=>roadAppearanceFromForm(values),/Enter a valid number/);
     values.atlasRoadOpacityPercent="105";
     assert.throws(()=>roadAppearanceFromForm(values),/between/);
+  }finally{globalThis.document=previous;}
+});
+
+test("Road settings reading order mirrors Map Marker: toggle rows then related controls",()=>{
+  const previous=globalThis.document;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    const form=roadAppearanceForm(DEFAULT_ROAD_APPEARANCE);
+    const [line,name]=form.children.filter(item=>item.tag==="fieldset");
+    const classes=group=>group.children.slice(1).map(child=>child.className);
+    assert.deepEqual(classes(line).slice(1),["atlas-road-range-pair","atlas-road-color-row"],
+      "after the pattern toggle: width and opacity, then color, border and border color");
+    assert.equal(line.children[1].className,"atlas-settings-banner-choice".length?line.children[1].className:"",
+      "the pattern choice comes first");
+    assert.ok(line.children[1].querySelectorAll("[name]").some(field=>field.name==="atlasRoadPattern"));
+    assert.ok(name.children[1].querySelectorAll("[name]").some(field=>field.name==="atlasRoadLabels"),
+      "banner display toggle is first in Road name styling");
+    const details=name.children.find(child=>child.className==="atlas-road-label-details");
+    assert.deepEqual(details.children.map(row=>row.querySelectorAll("[name]")[0].name),
+      ["atlasRoadLabelFontSize","atlasRoadTextColor","atlasRoadLabelBorderEnabled","atlasRoadTextBorderColor"],
+      "Label size, Text color, Label outline, Outline color");
   }finally{globalThis.document=previous;}
 });
 
