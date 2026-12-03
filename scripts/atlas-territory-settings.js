@@ -676,6 +676,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         stageField("appearance",readTerritoryPresets().presets[geographyDraft().kind]);
         await this.render(true);
       });
+      changePreset.appendChild(el("small","Apply appearance defaults for this geographic type.","hint"));
       overflow.appendChild(changePreset);
     }
     action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",
@@ -720,7 +721,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       this.element?.querySelector?.(".atlas-territory-settings-footer button[aria-pressed]")?.focus();
     });
     updateSharingAction();
-    footer.append(sharingAction,status,cancel,save);syncDraft();
+    footer.prepend(sharingAction);
+    footer.append(status,cancel,save);syncDraft();
     root.appendChild(footer);
     return root;
   }

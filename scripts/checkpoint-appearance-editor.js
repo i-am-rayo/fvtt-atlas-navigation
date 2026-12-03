@@ -975,6 +975,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     moreSummary.setAttribute("aria-label","More marker actions");
     const moreMenu=el("div");moreMenu.className="atlas-marker-more-menu";
     moreMenu.popover="auto";moreSummary.popoverTargetElement=moreMenu;
+    changePreset.appendChild(el("small","Choose reusable defaults for this marker."));
+    saveAsPreset.appendChild(el("small","Reuse this marker’s settings as a World preset."));
     moreMenu.append(changePreset,saveAsPreset);
     if(remove){
       remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";

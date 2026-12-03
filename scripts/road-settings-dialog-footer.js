@@ -16,6 +16,9 @@ export function arrangeRoadDialogFooter(dialog) {
   cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => dialog.close());
   if(visible)footer.insertBefore(visible,save);
+  for(const action of Array.from(bar.querySelectorAll?.("button[data-atlas-road-tool]")??[])){
+    footer.insertBefore(action,save);
+  }
   cancel.className="atlas-editor-cancel";
   footer.insertBefore(cancel,save);
   // Keep the original submit button and its form ownership authoritative.

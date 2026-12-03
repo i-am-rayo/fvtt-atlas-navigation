@@ -743,24 +743,16 @@ function actions() {
         return button;
       };
       namedAction(locateRoad,"Locate");
-      const geometry=document.createElement("fieldset");
-      geometry.className="atlas-road-detail-card";
-      const geometryLegend=document.createElement("legend");geometryLegend.textContent="Geometry & connections";
-      const geometryActions=document.createElement("div");geometryActions.className="atlas-road-context-actions";
-      geometry.append(geometryLegend,geometryActions);
       for (const [title,kind,icon] of [["Edit geometry","edit","pen-to-square"],
         ["Add connection","connection","link"]]) {
         const btn=createSettingsIconButton({icon,label:title});
         btn.dataset.atlasRoadTool=kind;
-        geometryActions.appendChild(namedAction(btn,title));
+        roadTools.appendChild(btn);
       }
-      const geometryHint=document.createElement("small");
-      geometryHint.textContent="Canvas authoring uses its own confirmation workflow.";
-      geometry.appendChild(geometryHint);
       const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       namedAction(removeRoad,"Delete Road…");
-      const more=document.createElement("button");more.type="button";more.textContent="⋯";
+      const more=document.createElement("button");more.type="button";more.textContent="☰";
       more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
       const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";
       menu.id="atlas-road-actions-"+roadDialogToken;more.setAttribute("popovertarget",menu.id);
@@ -776,7 +768,7 @@ function actions() {
       const identityLegend=document.createElement("legend");identityLegend.textContent="Details";
       identityCard.append(identityLegend,nameRow,presetRow,presetHint,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
-      panels.general.append(identityCard,journalControls,geometry);
+      panels.general.append(identityCard,journalControls);
       const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name});
       panels.style.appendChild(appearanceForm);
       const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
