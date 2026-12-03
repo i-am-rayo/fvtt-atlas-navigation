@@ -141,3 +141,9 @@
 .atlas-marker-geographic-status > strong {color:var(--atlas-marker-gold);}
 .atlas-marker-geographic-status > p {font-weight:600;}
 .atlas-marker-generated-terrain > p {color:var(--atlas-marker-muted);}
+
+/* Align the Border label baseline with adjacent marker fields; no fixed heights at enlarged text sizes. */
+.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {align-items:start;}
+.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label {margin:0;min-height:0;align-self:start;}
+.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child {align-items:start!important;}
+.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child input[type=checkbox] {margin-block:7px 0;}

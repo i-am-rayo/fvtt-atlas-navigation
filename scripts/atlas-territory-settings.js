@@ -25,6 +25,8 @@ import {readTerritoryRoadDirectory} from "./territory-road-directory.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
 import {createSettingsIconButton} from "./settings-controls.js";
+import {createCheckpointIconGlyph} from "./checkpoint-icon-control.js";
+import {resolveCheckpointAppearance} from "./checkpoint-appearance.js";
 
 const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
 const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
@@ -168,9 +170,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(this.onLocate){
       const locate=createSettingsIconButton({icon:"location-dot",label:"Locate Territory"});
       locate.appendChild(el("span","Locate"));locate.className+=" atlas-marker-labeled-action";locate.disabled=this.busy;
-      const pin=el("i",undefined,"fa-solid fa-location-dot");
-      pin.setAttribute("aria-hidden","true");
-      locate.prepend(pin);
       locate.addEventListener("click",async()=>{
         if(this.busy)return;
         try{await this.minimize?.();await this.onLocate(this.regionId);}
@@ -426,7 +425,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const list=el("dl",undefined,"atlas-territory-settings-facts");
       const fact=(term,value)=>{list.append(el("dt",term),el("dd",value));};
       const nameField=el("label","Name");
-      const nameInput=el("input");nameInput.type="text";nameInput.value=this.identityDraft?.name??baseline.name;
+      const nameInput=el("input");nameInput.type="text";nameInput.required=true;
+      nameInput.setAttribute("aria-label","Territory name");
+      nameInput.value=this.identityDraft?.name??baseline.name;
       nameInput.disabled=!editable||this.busy;nameField.appendChild(nameInput);
       general.appendChild(nameField);
       fact("Atlas",summary?.linked?"Linked":"Native only");
@@ -514,7 +515,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const previewGroup=group("Map preview");
       const sample=el("div",undefined,"atlas-territory-map-sample");
       const preview=el("p",undefined,"atlas-territory-color-preview");
-      const caption=el("span");preview.appendChild(caption);sample.appendChild(preview);
+      const iconPreview=el("span",undefined,"atlas-territory-preview-icon");
+      const caption=el("span");preview.append(iconPreview,caption);sample.appendChild(preview);
       sample.tabIndex=0;previewGroup.appendChild(sample);
       previewGroup.appendChild(el("small","Hover or focus the sample to preview hover-only labels. This sample does not change the map."));
       let refreshPreview=()=>{};
@@ -543,8 +545,18 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const journal=territoryJournalSourceFor(journalLinks,this.regionId);
           const journalLinked=journal?journalUuidFor(journalLinks,"territory",this.regionId):
             linked?journalUuidFor(journalLinks,"checkpoint",linked.id):null;
-          caption.textContent=[appearance.components.includes("icon")&&linked?"◆":"",
-            text,appearance.components.includes("journal")&&journalLinked?"▣":""].filter(Boolean).join(" ");
+          iconPreview.hidden=!appearance.components.includes("icon")||!linked;
+          if(!iconPreview.hidden){
+            const markerAppearance=resolveCheckpointAppearance(linked.appearance);
+            const glyph=markerAppearance.type==="fa"?
+              createCheckpointIconGlyph(markerAppearance.icon):createCheckpointIconGlyph("location-dot");
+            glyph.style.fontSize=appearance.iconSize+"px";
+            glyph.style.width=appearance.iconSize+"px";
+            glyph.style.height=appearance.iconSize+"px";
+            iconPreview.textContent="";
+            iconPreview.appendChild(glyph);
+          }
+          caption.textContent=[text,appearance.components.includes("journal")&&journalLinked?"▣":""].filter(Boolean).join(" ");
           caption.style.fontSize=appearance.fontSize+"px";
           caption.style.color=appearance.nameColor??"#ffffff";
           caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";

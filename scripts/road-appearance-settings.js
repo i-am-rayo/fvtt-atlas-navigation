@@ -82,12 +82,12 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   // Keep the native form control in serialized DialogV2 markup.
   const displaySelect=displayRow.children[1];
   const choices=createSettingsSegmentedChoice(displaySelect,[["off","Off"],["hover","On hover"],["always","Always"]],{
-    onChange:()=>{displaySelect.dispatchEvent(new Event("change",{bubbles:true}));}
+    onChange:()=>refreshRoadAppearancePreview(root)
   });
   const displayField=element("div");
   displayField.className="atlas-settings-banner-choice";
   displayField.append(element("span","Banner display"),choices.element);
-  if(typeof displayRow.replaceWith==="function"&&previewFirst){
+  if(typeof displayRow.replaceWith==="function"){
     displaySelect.hidden=true;
     displayField.appendChild(displaySelect);
     displayRow.replaceWith(displayField);
