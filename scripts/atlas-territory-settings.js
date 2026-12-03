@@ -177,14 +177,26 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       });headerControls.appendChild(locate);
     }
     const overflowToggle=el("button","☰");overflowToggle.type="button";
+    overflowToggle.className="atlas-territory-overflow-trigger";
     overflowToggle.setAttribute("aria-label","More Territory actions");
     const overflow=el("div",undefined,"atlas-territory-overflow");
-    overflow.hidden=true;
+    overflow.popover="auto";
+    overflow.id="atlas-territory-actions-"+this.scene.id+"-"+this.regionId;
+    overflowToggle.popoverTargetElement=overflow;
     overflowToggle.setAttribute("aria-expanded","false");
-    overflowToggle.addEventListener("click",()=>{
-      if(this.busy)return;
-      overflow.hidden=!overflow.hidden;
-      overflowToggle.setAttribute("aria-expanded",String(!overflow.hidden));
+    overflow.addEventListener("toggle",event=>{
+      overflowToggle.setAttribute("aria-expanded",String(event.newState==="open"));
+    });
+    overflow.addEventListener("click",event=>{
+      if(event.target.closest?.("button")&&overflow.matches?.(":popover-open"))
+        overflow.hidePopover();
+    });
+    overflow.addEventListener("beforetoggle",event=>{
+      if(event.newState!=="open")return;
+      const rect=overflowToggle.getBoundingClientRect();
+      overflow.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
+      overflow.style.top=rect.bottom+4+"px";
+      overflow.style.bottom="auto";
     });
     headerControls.append(overflowToggle,overflow);
     header.append(tile,copy,headerControls);root.appendChild(header);
@@ -413,10 +425,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           else if(this.rendered!==false&&!this.minimized)await this.render(true);
         }
       });
-      if(into===overflow){
-        btn.appendChild(el("small",detail,"hint"));
-        into.appendChild(btn);
-      }else if(icon)into.appendChild(btn);
+      if(into===overflow)into.appendChild(btn);
+      else if(icon)into.appendChild(btn);
       else{row.append(text,btn);into.appendChild(row);}
     };
     if(this.activePage==="Details"){
@@ -747,7 +757,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         stageField("appearance",readTerritoryPresets().presets[geographyDraft().kind]);
         await this.render(true);
       });
-      changePreset.appendChild(el("small","Apply appearance defaults for this geographic type.","hint"));
       overflow.appendChild(changePreset);
     }
     action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",

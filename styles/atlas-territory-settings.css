@@ -333,3 +333,25 @@
 .atlas-cartography .atlas-territory-preview-icon {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;line-height:1;}
 .atlas-cartography .atlas-territory-preview-icon[hidden] {display:none;}
 .atlas-cartography .atlas-territory-color-preview > span:last-child {min-width:0;overflow-wrap:anywhere;}
+
+/* Single content inset as in Map Marker Settings (no double native padding). */
+.application.atlas-cartography:has(.atlas-territory-settings) > .window-content {
+  padding:0;min-height:0;overflow:hidden;
+}
+.atlas-cartography .atlas-territory-header-controls {flex-wrap:nowrap;min-width:0;}
+.application.atlas-cartography .window-content .atlas-territory-header-controls .atlas-marker-labeled-action {
+  display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+  gap:6px;width:auto;min-width:0;min-height:32px;height:32px;
+  padding:0 10px;white-space:nowrap;line-height:1.2;
+}
+.application.atlas-cartography .window-content .atlas-territory-overflow-trigger {
+  display:grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;
+  height:32px;padding:0;margin:0;font-size:1.25rem;line-height:1;
+  border:1px solid var(--atlas-marker-edge);border-radius:5px;
+}
+.atlas-cartography .atlas-territory-overflow {
+  position:fixed;inset:auto;margin:0;width:max-content;min-width:12rem;
+  max-width:min(22rem,calc(100vw - 16px));box-shadow:0 6px 16px #0008;
+}
+.atlas-cartography .atlas-territory-overflow:not(:popover-open) {display:none;}
+.atlas-cartography .atlas-territory-overflow:popover-open {display:grid;}

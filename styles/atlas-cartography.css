@@ -172,3 +172,27 @@
 .application.atlas-cartography .window-content .atlas-world-category-tabs {display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--atlas-marker-panel);border-radius:7px;}
 .application.atlas-cartography .window-content .atlas-world-category-tabs > button[role="tab"] {flex:1 1 auto;min-height:36px;min-width:0;white-space:normal;color:var(--atlas-marker-muted);}
 .application.atlas-cartography .window-content .atlas-world-category-tabs > button[aria-selected="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
+
+/* Atlas editor typography: the Map Marker baseline is shared across record
+   editors, other Atlas-owned Cartography windows, and their native inputs. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor,
+  .atlas-checkpoint-settings-root,.atlas-marker-preset-editor,.atlas-road-editor-dock) {
+  --atlas-ui-font:system-ui,sans-serif;
+  --atlas-ui-size:13px;
+  font-family:var(--atlas-ui-font);
+  font-size:var(--atlas-ui-size);
+  line-height:1.45;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button,input,select,textarea) {font-family:inherit;font-size:inherit;}
+.application.atlas-cartography .window-content
+  :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[role="tab"] {
+  font-family:inherit;font-size:1em;font-weight:400;line-height:1.2;
+  min-height:36px;border:0!important;box-shadow:none;
+}
+.application.atlas-cartography .window-content
+  :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[aria-selected="true"] {font-weight:700;}
+.atlas-cartography :is(.atlas-territory-overflow,.atlas-road-overflow,.atlas-marker-more-menu) > button:not([hidden]) {
+  display:flex;align-items:center;gap:6px;min-height:32px;
+  padding:6px 8px;line-height:1.3;
+}

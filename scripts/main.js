@@ -754,16 +754,10 @@ function actions() {
       const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       namedAction(removeRoad,"Delete Road…");
-      const deleteRoadHelp=document.createElement("small");
-      deleteRoadHelp.textContent="Requires confirmation. Review connected Map Markers before deleting.";
-      removeRoad.appendChild(deleteRoadHelp);
       const more=document.createElement("button");more.type="button";more.textContent="☰";
       more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
       const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";
       menu.id="atlas-road-actions-"+roadDialogToken;more.setAttribute("popovertarget",menu.id);
-      const presetHelp=document.createElement("small");
-      presetHelp.textContent="Choose the travel preset to apply when you save this Road.";
-      changeRoadPreset.appendChild(presetHelp);
       changeRoadPreset.addEventListener("click",()=>{
         if(menu.matches(":popover-open"))menu.hidePopover();
         roadTabs.activate("general");
