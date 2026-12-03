@@ -5,6 +5,7 @@ import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
 import {listSceneGeography,readRegionGeography,prepareRegionGeography,GEOGRAPHY_FLAG} from "./territory-geography-storage.js";
+import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSelect} from "./settings-select.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {readTerritoryCheckpointLink,prepareTerritoryCheckpointLink,territoryCheckpointLinks} from "./territory-checkpoint-link.js";
@@ -509,7 +510,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(this.activePage==="Appearance"){
       const nameInput={value:this.identityDraft?.name??baseline.name,addEventListener(){}};
       const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
-      labels.classList.add("atlas-label-style");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
@@ -524,9 +524,16 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const preview=el("p",checkpoint?.name??nameInput.value,"atlas-territory-color-preview");
         preview.style.fontSize=value.fontSize+"px";labels.appendChild(preview);
         for(const [key,title,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
-          const field=el("label",title),input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(value[key]);input.disabled=!editable||this.busy;
-          input.addEventListener("change",()=>{try{stage({...value,[key]:Number(input.value)});}catch(error){input.value=String(value[key]);ui.notifications.error(error.message);}});
-          field.appendChild(input);labels.appendChild(field);
+          const field=el("section");
+          field.appendChild(el("span",title));
+          const range=createSettingsNumberRange(value[key],{min,max,label:title,unit:"px",
+            onInput:next=>stage({...value,[key]:next})});
+          range.slider.disabled=range.number.disabled=!editable||this.busy;
+          range.number.addEventListener("change",()=>{
+            if(!range.number.validity.valid)range.setValue(value[key]);
+          });
+          field.appendChild(range.element);
+          labels.appendChild(field);
         }
         for(const key of TERRITORY_COMPONENTS){
           const field=el("label",key==="journal"?"Journal indicator":key==="icon"?"Linked Map Marker icon":key[0].toUpperCase()+key.slice(1));
@@ -537,7 +544,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       if(geographyDraft()?.kind&&summary?.linked){
         const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
-        styleGroup.classList.add("atlas-label-style");
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{
