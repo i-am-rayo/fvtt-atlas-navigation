@@ -67,3 +67,31 @@
 - [ ] Review the complete PR diff and CI results; correct regressions without weakening tests.
 - [ ] Align package/module version and branch manifest/archive URLs for the next RC only after implementation tests are green.
 - [ ] Keep the PR draft and provide the PO a GM/non-GM live Foundry acceptance checklist. Do not claim live acceptance or release.
+## Implementation report — RC 3.35 draft
+
+The experimental General / Connections / Boundary tab UI has been replaced, not run in parallel. The new editor has Details, Appearance, Map Markers & Roads, and Visibility. Header Locate and the accessible overflow surface share the Map Marker navy/brass tokens. Persistent Paint / edit boundary lives left of Cancel and Save Territory. The overflow menu exposes native settings, conversion/recovery, GM-confirmed deletion and Save as preset. There is no Smooth native polygon action or editable Road membership override in this UI.
+
+Details stages native name, geographic kind and parent, a Change preset action and a mutually exclusive direct Journal Entry/Page versus selected Map Marker Journal source. It also retains the semantically linked Map Marker picker for labels. Appearance stages color, Region fill, Region border, label color/border, name/icon sizing, components and Off / Hover / Always banner mode. The native Region color and Atlas presentation fill color update together. Visibility supports native Region visibility and separate publication permissions. Changes render in preview before the guarded Save boundary.
+
+The Map Markers & Roads page uses the existing geometry-derived membership adapters, native details/summary collapsibles, nonempty locale-aware A–E / F–J / K–O / P–T / U–Z / # sections, search, and native Locate / Settings callbacks. No synthetic Road membership is shown when canvas geometry is unavailable. Legacy overrides may remain stored but no longer affect projection.
+
+Deletion uses Foundry's native RegionDocument.delete with explicit confirmation, current Region identity and full native snapshot checks, GM and delete permissions, dependent-child refusal, generated-Region refusal, Journey/recovery/brush/transfer guards, then clears the deleted Territory's Journal association while retaining unrelated Scene links. Scene Journal association and native Region commits are separate documents; partial failures preserve drafts and require review rather than claiming atomicity.
+
+Tests added/updated for the new shell, journal staging/save/stale data, native visible checkbox, accessible styles and alphabetical grouping. All QA status claims are commit-specific: stabilization run [1475 tests, green through all steps at source SHA 8342f3d](https://github.com/i-am-rayo/fvtt-atlas-navigation/actions/runs/47009618002) verifies implementation before the version bump. Require a fresh green run on the RC 3.35 candidate SHA for release-manifest parity; automated fixtures are not Foundry runtime acceptance.
+
+### GM and player acceptance checklist
+
+- [ ] Back up a disposable Foundry v14 World, install the branch manifest, verify version 0.3.13-rc.3.35 and open a manual native linked Territory
+- [ ] Compare Map Marker Settings and Territory Settings at 100% and 200% scaling: window navy/brass, focus, hover, enabled/disabled states and scroll
+- [ ] Verify header Locate minimizes and highlights without edits; overflow remains keyboard-accessible; footer Paint is persistent on all tabs
+- [ ] Exercise Details native name/type/parent, apply type preset, direct Journal Entry and Page UUID, Map Marker Journal, linked Map Marker picker; Cancel keeps Scene and native Region unchanged
+- [ ] Exercise Appearance four colors and borders, font/icon sizes, component toggles and Banner Off/Hover/Always over geometry and fog
+- [ ] Verify alphabet ranges include only nonempty groups, begin collapsed, search narrows entries, Locate/Open Settings work for Roads and Map Markers, and no manual Road overrides appear
+- [ ] Test stale native and Scene Journal updates against a second GM editor; ensure no blind overwrite, lost draft, or unexpected Scene write
+- [ ] Confirm Save as preset changes only the selected World geographic default and does not rewrite existing Territories
+- [ ] Confirm Delete Territory is blocked by a dependent child, generated Region, active Journey/recovery, pending transfer or stale native edit; confirmed deletion preserves Roads and Map Markers
+- [ ] Test boundary Paint, polygon conversion, restore, external adoption and native Region settings with shapes, Behaviors and fog preserved
+- [ ] Test GM vs player publication and native visibility independently, including Journal native permissions and parent/area confidentiality
+- [ ] Smoke test Journey preview/approval/movement/recovery, keeping charges, World time and Journal history unchanged by any Territory preview
+
+**Release gate:** draft PR remains open; no merge, tag, publish or PO acceptance is implied. The CI candidate is not accepted until the PO completes live tests and approves release actions.
