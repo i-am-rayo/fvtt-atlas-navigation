@@ -59,3 +59,43 @@ test("page access follows the linked Page Observer permission, independently of 
     assert.equal(await canOpenAtlasJournal(uuid,user),true);
   } finally { globalThis.foundry=old; }
 });
+
+
+import * as journalLinks from "../scripts/atlas-journal-links.js";
+test("legacy version-1 Journal records normalize an optional Territory collection without mutating source",()=>{
+  const legacy={schemaVersion:1,roads:{road1:roadUuid},checkpoints:{marker1:checkpointUuid}};
+  const original=structuredClone(legacy);
+  const normalized=journalLinks.validateAtlasJournalLinks(legacy);
+  assert.deepEqual(normalized.territories,{});
+  assert.deepEqual(legacy,original);
+  assert.equal(journalLinks.journalUuidFor(normalized,"road","road1"),roadUuid);
+  assert.equal(journalLinks.journalUuidFor(normalized,"checkpoint","marker1"),checkpointUuid);
+});
+test("Territory Journal source can be direct or inherit a selected Map Marker Journal",()=>{
+  assert.equal(typeof journalLinks.setTerritoryJournalSource,"function");
+  assert.equal(typeof journalLinks.territoryJournalSourceFor,"function");
+  let links=journalLinks.setTerritoryJournalSource(null,"region1",
+    {source:"direct",uuid:roadUuid});
+  assert.deepEqual(journalLinks.territoryJournalSourceFor(links,"region1"),
+    {source:"direct",uuid:roadUuid});
+  assert.equal(journalLinks.journalUuidFor(links,"territory","region1"),roadUuid);
+  links=journalLinks.setJournalUuid(links,"checkpoint","marker2",checkpointUuid);
+  links=journalLinks.setTerritoryJournalSource(links,"region1",
+    {source:"checkpoint",checkpointId:"marker2"});
+  assert.deepEqual(journalLinks.territoryJournalSourceFor(links,"region1"),
+    {source:"checkpoint",checkpointId:"marker2"});
+  assert.equal(journalLinks.journalUuidFor(links,"territory","region1"),checkpointUuid);
+  links=journalLinks.setTerritoryJournalSource(links,"region1",null);
+  assert.equal(journalLinks.territoryJournalSourceFor(links,"region1"),null);
+  assert.equal(journalLinks.journalUuidFor(links,"territory","region1"),null);
+});
+test("Territory Journal sources reject malformed references and preserve unrelated links",()=>{
+  assert.equal(typeof journalLinks.setTerritoryJournalSource,"function");
+  const before=journalLinks.setJournalUuid(null,"road","road1",roadUuid);
+  assert.throws(()=>journalLinks.setTerritoryJournalSource(before,"region1",
+    {source:"direct",uuid:"Actor.abcdefghijklmnop"}));
+  assert.throws(()=>journalLinks.setTerritoryJournalSource(before,"region1",
+    {source:"checkpoint",checkpointId:""}));
+  assert.deepEqual(journalLinks.setTerritoryJournalSource(before,"region1",
+    {source:"direct",uuid:checkpointUuid}).roads,before.roads);
+});
