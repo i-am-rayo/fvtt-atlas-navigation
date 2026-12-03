@@ -18,6 +18,7 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
  select.hidden=true;select.disabled=!editable;
  const stageField=(key,value)=>stage({...read(),[key]:value});
  const changeSource=next=>{
+  if(next===source())return;
   const previous=read();
   stage({...previous,iconSource:next,iconPlayerVisible:false,
     ...(next==="fa"?{iconId:previous.iconId??"location-dot"}:{}),
@@ -38,7 +39,7 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
     const FilePicker=globalThis.foundry?.applications?.apps?.FilePicker?.implementation??globalThis.FilePicker;
     if(!FilePicker)return;
     new FilePicker({type:"image",current:read().iconPath,callback:path=>{
-      if(source()!=="foundry"||!row.isConnected)return;
+      if(source()!=="foundry"||!picker.isConnected)return;
       stageField("iconPath",path);picker.title=read().iconPath;
     }}).browse();
    });row.appendChild(picker);

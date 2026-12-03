@@ -336,6 +336,7 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     destroy(){}
   }
   const fills=[];
+  let ownIcon={...defaultTerritoryPresets().presets.city,fillOpacity:.4};
   class Graphics{poly(){return this;}stroke(){return this;}fill({alpha}){fills.push(alpha);return this;}}
   class Text{
     constructor(value){this.text=value;this.position={set(){}};
@@ -356,7 +357,7 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
       shapes:[{type:"grid"}],triangulation:{vertices:[0,0,100,0,100,100],indices:[0,1,2]},
       polygons:[{points:[0,0,100,0,100,100,0,100]}],
       getFlag(_module,key){return {
-        territoryAppearance:{...defaultTerritoryPresets().presets.city,fillOpacity:.4},
+        territoryAppearance:ownIcon,
         playerTerritory:{schemaVersion:1,visible:true},
         publicTerritory:{schemaVersion:1,enabled:true,label:"Dirwest"},
         atlas:{schemaVersion:1,linked:true},
@@ -373,7 +374,8 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     globalThis.foundry={canvas:{groups:{PrimaryCanvasGroup:{SORT_LAYERS:{TILES:500}}}},
       utils:{fromUuid:async()=>({documentName:"JournalEntry",
         testUserPermission:user=>user.id==="reader"})}};
-    globalThis.PIXI={Container,Graphics,Text};
+    globalThis.PIXI={Container,Graphics,Text,Sprite:class{},
+      Assets:{cache:{has:()=>true},get:()=>({})}};
     const primary=new Container();primary.renderDirty=false;
     globalThis.canvas={scene,ready:true,primary,interface:new Container(),
       stage:{scale:{x:1}}};
@@ -386,6 +388,17 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     assert.deepEqual(overlay.labels.map(label=>label.text),["Dirwest 📖"],
       "Observer may see their own Journal glyph, never global access status");
     const playerFill=fills.at(-1);
+    ownIcon={...ownIcon,iconSource:"foundry",iconPath:"icons/svg/mystery-man.svg",iconSize:42};
+    overlay.sync(scene,entries,options);
+    assert.equal(overlay.icons.length,0,"custom icon is private by default");
+    ownIcon.iconPlayerVisible=true;
+    overlay.sync(scene,entries,options);
+    assert.equal(overlay.icons.length,1);
+    assert.equal(overlay.icons[0].appearance.size,42);
+    region.hidden=true;
+    overlay.sync(scene,entries,options);
+    assert.equal(overlay.icons.length,0,"publication cannot expose a hidden Territory");
+    region.hidden=false;
     globalThis.game.user={id:"gm",isGM:true};
     overlay.sync(scene,entries,{playerScale:1});
     assert.equal(playerFill,.4);

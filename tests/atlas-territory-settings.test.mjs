@@ -561,6 +561,33 @@ test("Territory opacity and border pattern stage, validate, and clear through Sa
  }finally{f.restore();}
 });
 
+test("Territory icon source and banner details follow staged Appearance controls",async()=>{
+ const f=fixture();
+ try{
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Appearance");
+  const iconGroup=()=>all(app.result,node=>node.attributes.get("aria-label")==="Icon source"&&node.tag==="div")[0];
+  const iconChoice=label=>buttons(iconGroup()).find(button=>button.textContent===label);
+  const row=()=>all(app.result,node=>node.className==="atlas-territory-icon-row")[0];
+  assert.equal(iconChoice("Inherit from Map Marker"),undefined);
+  assert.equal(row().hidden,true);
+  await click(iconChoice("Custom Foundry image"));
+  assert.equal(row().hidden,false);
+  assert.equal(app.identityDraft.appearance.iconSource,"foundry");
+  const publication=control(app,"Show icon to players");
+  assert.equal(publication.checked,false);
+  publication.checked=true;publication.listeners.get("change")();
+  await page(app,"Details");await page(app,"Appearance");
+  assert.equal(control(app,"Show icon to players").checked,true);
+  const bannerGroup=all(app.result,node=>node.attributes.get("aria-label")==="Banner display"&&node.tag==="div")[0];
+  await click(buttons(bannerGroup).find(button=>button.textContent==="Off"));
+  assert.equal(all(app.result,node=>node.className==="atlas-territory-banner-details")[0].hidden,true);
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Cancel"));
+  assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
+
 test("Territory Name and Locate use the shared record controls without persistence",async()=>{
   const f=fixture();
   try{
