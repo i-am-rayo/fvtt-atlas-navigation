@@ -271,10 +271,18 @@ export class TerritoryViewOverlay {
             }catch{/* Malformed association cannot publish a new label or Journal action. */}
             const custom=territoryAppearance;
             if(custom?.labelMode==="off")continue;
+            let journalSource=null,journalUuid=null;
+            try{
+              journalSource=territoryJournalSourceFor(journalLinks,region.id);
+              journalUuid=journalSource?journalUuidFor(journalLinks,"territory",region.id):
+                linkedCheckpoint?journalUuidFor(journalLinks,"checkpoint",linkedCheckpoint.id):null;
+            }catch{/* A malformed Journal source cannot create an action. */}
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
-            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint,approvedDetails:publishedTerritoryDetails(scene,region)}):null;
+            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,
+              kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint,
+              journalLinked:Boolean(journalUuid),approvedDetails:publishedTerritoryDetails(scene,region)}):null;
             if(playerLabel)labelName=playerLabel.text;
             else if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],
               parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
@@ -335,17 +343,18 @@ export class TerritoryViewOverlay {
               // Checkpoint title; suppress only genuinely duplicate labels.
               if((!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
                 labelCheckpointIds.add(linkedCheckpoint.id);
-              const hit={at,checkpointId:linkedCheckpoint.id,regionId:region.id,
-                name:labelName,fontSize,label};
-              try{
-                const uuid=journalUuidFor(readAtlasJournalLinks(scene),
-                  "checkpoint",linkedCheckpoint.id);
-                if(uuid&&!asPlayer&&(!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal")))){
-                  hitLabels.push(hit);
-                  journalLabelRequests.push({uuid,label,base:labelName,hit,
-                    at,regionId:region.id,checkpointId:linkedCheckpoint.id});
-                }
-              }catch{/* Invalid Journal mapping must not affect existing labels. */}
+            }
+            const journalEnabled=!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal"));
+            if(journalUuid&&!asPlayer&&journalEnabled){
+              const sourceKind=journalSource?.source??"legacy-checkpoint";
+              const journalCheckpointId=journalSource?.source==="checkpoint"?
+                journalSource.checkpointId:linkedCheckpoint?.id??null;
+              const hit={at,checkpointId:journalCheckpointId,regionId:region.id,
+                name:labelName,fontSize,label,journalSource:sourceKind};
+              hitLabels.push(hit);
+              journalLabelRequests.push({uuid:journalUuid,label,base:labelName,hit,
+                at,regionId:region.id,checkpointId:journalCheckpointId,
+                journalSource:sourceKind});
             }
           }
         }
