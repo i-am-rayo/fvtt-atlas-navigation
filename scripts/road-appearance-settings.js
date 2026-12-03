@@ -1,4 +1,4 @@
-import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
+import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import "./atlas-record-window-enhancements.js";
 import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
@@ -174,6 +174,18 @@ export function refreshRoadAppearancePreview(root){
   label.style.strokeWidth=fields.get("atlasRoadLabelBorderEnabled")?.checked===false?"0":"2px";
   root.dataset.atlasRoadPreviewMode=value("atlasRoadLabels");
   label.hidden=value("atlasRoadLabels")==="off";
+  // The same summaries appear on the shared collapsed bars in every record window.
+  for(const section of root.children??[]){
+    const title=section.children?.[0]?.textContent;
+    if(title==="Road line"||title==="Road settings")
+      setAppearanceSectionSummary(section,
+        [pattern,Number(value("atlasRoadWidth"))+"px",
+          Math.round(opacity*100)+"%",value("atlasRoadColor")].join(" · "));
+    else if(title==="Road name styling")
+      setAppearanceSectionSummary(section,value("atlasRoadLabels")==="off"?"Off · Hidden":
+        [value("atlasRoadLabels"),value("atlasRoadLabelFontSize")+"px",
+          value("atlasRoadTextColor")].join(" · "));
+  }
 }
 
 export function roadAppearanceFromForm(values) {

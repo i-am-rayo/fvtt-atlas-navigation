@@ -54,3 +54,22 @@
   padding-block: 16px 8px;
   margin-block: 8px;
 }
+
+/* Each collapsed Appearance bar shows its current draft, not a stale preset.
+ * The legend keeps its native keyboard/focus behavior and accessible name. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > legend {
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > legend::after {
+  content:"  ·  " attr(data-atlas-summary) "  \25B8";
+  color:var(--atlas-marker-muted);
+  font-size:var(--atlas-font-size-hint);
+  font-weight:400;
+}

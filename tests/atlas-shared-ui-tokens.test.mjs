@@ -58,3 +58,17 @@ test("shared appearance rows stack, inline related controls wrap, and collapsed 
     assert.ok(layout.split("."+group+" {")[1]?.split("}")[0].includes("flex-wrap:wrap"));
   assert.match(css("atlas-layouts-sections.css"),/fieldset\[data-atlas-collapsed="true"\]\s*\{[^}]*min-height: 48px;[^}]*margin-block: 8px;/s);
 });
+
+test("all record windows use summarized collapsible bars and the one-row icon/size layout",()=>{
+  const shared=css("atlas-layouts.css");
+  const collapsible=css("atlas-layouts-sections.css");
+  assert.match(shared,/\.atlas-settings-icon-size-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/s);
+  assert.match(collapsible,/attr\(data-atlas-summary\)/,
+    "collapsed legends display live draft summaries");
+  const source=name=>readFileSync(new URL("scripts/"+name,root),"utf8");
+  for(const name of ["atlas-territory-settings.js","checkpoint-appearance-editor.js","road-appearance-settings.js"])
+    assert.match(source(name),/setAppearanceSectionSummary/,
+      name+" must expose a one-line summary from staged controls");
+  assert.doesNotMatch(source("territory-icon-controls.js"),/Show icon to players/,
+    "the Territory Appearance editor does not expose a publication checkbox");
+});

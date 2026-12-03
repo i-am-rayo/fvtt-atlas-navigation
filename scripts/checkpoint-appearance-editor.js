@@ -8,7 +8,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow } from "./settings-layout.js";
+import { appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -573,6 +573,12 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       previewLabel.style.textShadow=checkpointLabelTextShadow({labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:labelBorderColor.value});
       previewLabel.hidden=mode.value==="off";
       preview.setAttribute("data-label-mode",mode.value);
+      setAppearanceSectionSummary(settingsSection,
+        [(type.value==="fa"?"Font Awesome":type.value==="image"?"Foundry image":"Dot"),
+          appearanceSize+"px",color.value].join(" · "));
+      setAppearanceSectionSummary(bannerSection,mode.value==="off"?"Off · Hidden":
+        [mode.value==="hover"?"On hover":"Always",labelFontSize.slider.value+"px",
+          textColor.value].join(" · "));
       refreshDraftStatus();
     };
     root.addEventListener("input",updatePreview);

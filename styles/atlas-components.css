@@ -55,7 +55,7 @@
 /* Section titles (legends) share one weight and size. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset > legend {
-  font-size: var(--atlas-font-size-body);
+  font-size: var(--atlas-font-size-title);
   font-weight: 700;
 }
 

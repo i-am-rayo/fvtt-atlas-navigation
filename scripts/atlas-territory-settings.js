@@ -1,4 +1,4 @@
-import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
+import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -585,6 +585,13 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           banner.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
           banner.style.paintOrder="stroke fill";
           sample.dataset.labelMode=appearance.labelMode;details.hidden=appearance.labelMode==="off";
+          const source=appearance.iconSource??(appearance.components.includes("icon")?"inherit":"off");
+          const sourceLabel={off:"No icon",inherit:"Inherited icon",fa:"Font Awesome",foundry:"Foundry image"}[source]??"Icon";
+          const opacity=Math.round((appearance.fillOpacity??defaultOpacity)*100);
+          setAppearanceSectionSummary(region,
+            [sourceLabel,appearance.linePattern??"solid",opacity+"%",regionColor()].join(" · "));
+          setAppearanceSectionSummary(bannerGroup,appearance.labelMode==="off"?"Off · Hidden":
+            [appearance.labelMode==="hover"?"On hover":"Always",appearance.fontSize+"px",appearance.nameColor??"#ffffff"].join(" · "));
           previewTerritoryLine(preview,appearance,regionColor(),defaultOpacity);
         };
         const stage=next=>{

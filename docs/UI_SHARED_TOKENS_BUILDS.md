@@ -31,3 +31,9 @@ Then spot-check Layers, Navigation and Workspace.
 - The component layer uses `!important` on color swatches to beat older per-window rules. Remove once those rules are deleted.
 - Preview labels intentionally keep Arial because they mimic the canvas label.
 - Road form-groups still lay out label and control in a row (Foundry native); Map Marker and Territory stack them. Changing Road to stacked fields needs its markup reviewed first.
+
+| rc.3.55 | PO-approved MagicPath Appearance layout: Territory/Map Marker use one shared icon chooser and adjacent 12–64 px slider/number; Road controls remain one per row; Banner Off hides dependent inputs without discarding drafts; shared collapsed bars show current value summaries. Territory no longer presents an icon-publication checkbox. **Stored icon publication and player secrecy rules are unchanged**; no new player access is granted. Source and automated tests only until live GM/non-GM Foundry acceptance. |
+
+### RC 3.55 acceptance gate
+
+Verify at 630 × 720 and 200% UI scale: frozen previews hide scrolled content beneath them; headings are 16px, body 13px and controls 32px; each icon variant has a usable picker beside its size; the native Foundry image picker stays inside the Map Marker icon row; Banner Off hides controls while retaining values; collapsed summaries track unsaved edits; no player sees unpublished icon/region metadata; Save/Cancel and preset switching preserve drafts. Check keyboard focus and native popover light dismiss. **Do not merge or release without PO approval.**

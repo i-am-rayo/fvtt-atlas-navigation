@@ -47,3 +47,10 @@ export function createSettingsIconSizeRow(iconControl,sizeControl){
   row.className+=" atlas-settings-icon-size-row atlas-settings-picker-size";
   return row;
 }
+
+/** Write a compact one-line summary into the existing fieldset legend.
+ * CSS displays it only when collapsed; no draft or document is mutated. */
+export function setAppearanceSectionSummary(section,summary){
+  const legend=section?.children?.[0];
+  if(legend?.dataset)legend.dataset.atlasSummary=String(summary??"");
+}
