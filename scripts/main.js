@@ -1,4 +1,4 @@
-import {registerTerritoryPresets} from "./territory-appearance-store.js";
+import {registerTerritoryPresets,readTerritoryAppearance,readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territory-preset-settings.js";
 /**
  * FVTT Atlas Navigation — Foundry v14 bootstrap.
@@ -2971,7 +2971,37 @@ Hooks.once("init", () => {
   const roadActions = actions();
   // Territory Settings delegates to existing Road/Map Marker editors and the
   // authoritative native RegionDocument. No parallel delete or preset store.
-  roadActions.openTerritoryPresets=()=>roadActions.openWorldPresetEditor("territories");
+  roadActions.saveTerritoryPreset=async(scene,regionId)=>{
+    const user=game.user;
+    if(!user?.isGM||!scene?.canUserModify?.(user,"update"))
+      throw Error("Only a Scene-authorized GM may save World Territory presets.");
+    const region=scene.regions?.get?.(regionId);
+    if(!region||region.parent?.id!==scene.id||!region.canUserModify?.(user,"update"))
+      throw Error("The Territory is no longer editable.");
+    const kind=readRegionGeography(region)?.kind;
+    const appearance=readTerritoryAppearance(region);
+    if(!kind||!appearance)
+      throw Error("Choose the Territory kind and Save its Appearance before saving a World preset.");
+    const expected=readTerritoryPresets();
+    const next={...expected,presets:{...expected.presets,[kind]:appearance}};
+    const content=document.createElement("div");
+    const paragraph=document.createElement("p");
+    paragraph.textContent="Replace the World "+kind+" Territory appearance preset with the saved Appearance of "+region.name+"? Existing Territories remain unchanged.";
+    content.appendChild(paragraph);
+    const confirm=await foundry.applications.api.DialogV2.confirm({
+      classes:["atlas-cartography"],window:{title:"Save Territory as preset"},
+      content,yes:{label:"Save World preset"},rejectClose:false,modal:true
+    });
+    if(!confirm)return false;
+    if(!game.user?.isGM||!scene.canUserModify?.(game.user,"update")||
+       scene.regions?.get?.(regionId)!==region||
+       readRegionGeography(region)?.kind!==kind||
+       JSON.stringify(readTerritoryAppearance(region))!==JSON.stringify(appearance))
+      throw Error("Territory changed during preset confirmation. Review and retry.");
+    await saveTerritoryPresets(expected,next);
+    ui.notifications.info("World "+kind+" Territory appearance preset saved.");
+    return true;
+  };
   roadActions.openRoadSettings=(scene,road,refresh)=>roadActions.editRoadAppearance(scene,road,refresh);
   roadActions.locateRoad=(scene,roadId)=>centerAtlasOn(scene,roadId);
   roadActions.deleteTerritory=async(scene,regionId,refresh)=>{

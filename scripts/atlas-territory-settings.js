@@ -436,6 +436,23 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         });
         general.appendChild(changePreset);
       }
+      const markerGroup=group("Linked Map Marker","Choose a compatible Map Marker for semantic association and Territory icon labels.");
+      const selectedMarker=(this.identityDraft??baseline).checkpointLink?.checkpointId??"";
+      const owners=territoryCheckpointLinks(this.scene);
+      const markerOptions=[["","None"],...(atlas.checkpoints??[]).filter(cp=>
+        checkpointCategory(this.scene,cp.id)===geographyDraft()?.kind&&
+        !owners.some(entry=>entry.regionId!==this.regionId&&entry.link?.checkpointId===cp.id))
+        .map(cp=>[cp.id,cp.name])];
+      if(selectedMarker&&!markerOptions.some(([id])=>id===selectedMarker))
+        markerOptions.push([selectedMarker,"Current association — review compatibility"]);
+      const markerPicker=createSettingsSelect(markerOptions,{selectedId:selectedMarker,ariaLabel:"Linked Map Marker"});
+      markerPicker.disabled=!editable||this.busy||!summary?.linked||checkpointInvalid||
+        owners.some(entry=>entry.invalid);
+      markerPicker.addEventListener("change",()=>{
+        if(this.busy||!editable)return;
+        stageField("checkpointLink",markerPicker.value?{schemaVersion:1,checkpointId:markerPicker.value}:null);
+      });
+      markerGroup.appendChild(markerPicker);
       const journalGroup=group("Journal association","Choose a direct Journal Entry/Page or the Journal of an Atlas Map Marker.");
       const effectiveJournal=this.journalDraft===undefined?savedJournal:this.journalDraft;
       const source=createSettingsSelect([["","None"],["direct","Direct Journal Entry / Page"],["checkpoint","Map Marker Journal"]],
@@ -662,9 +679,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     action(footer,"Paint / edit boundary","Edit Territory boundary on the canvas.",
       ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
       {disabled:!!draft||!!pending||batchExcluded||!canEdit});
-    action(overflow,"Save as preset…","Open Territory World preset settings.",
-      ()=>this.actions.openTerritoryPresets(this.scene),
-      {disabled:typeof this.actions.openTerritoryPresets!=="function"});
+    action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",
+      ()=>this.actions.saveTerritoryPreset(this.scene,this.regionId),
+      {disabled:typeof this.actions.saveTerritoryPreset!=="function"||!geographyDraft()?.kind});
     action(overflow,"Native Region settings","Manage native Shapes, elevation and Behaviors.",
       ()=>this.actions.configureRegion(this.scene,this.regionId));
       if(isPolygon)action(overflow,"Convert polygon to hex/grid",
