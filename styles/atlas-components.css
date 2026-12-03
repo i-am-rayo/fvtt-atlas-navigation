@@ -28,6 +28,20 @@
   line-height: 1.25;
 }
 
+/* Identity block: same padding above and below in Map Marker, Territory and Road. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-identity,.atlas-territory-identity) {
+  padding: var(--atlas-identity-padding);
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
+  padding-top: 20px;
+  padding-bottom: 8px;
+}
+/* Road tabs sit the same distance below the header as Map Marker and Territory. */
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {
+  margin-top: var(--atlas-header-to-tabs);
+}
+
 /* Identity tile: one size in every record window. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is([class*="identity-icon"],[class*="identity-tile"]) {
@@ -80,6 +94,26 @@
   font: inherit;
 }
 
+/* Labeled header actions (Locate etc.) size to their text. Some are built from
+ * the 2rem icon-button helper, whose max-width otherwise clips the label. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-labeled-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: var(--atlas-control-height);
+  min-height: var(--atlas-control-height);
+  padding: 0 10px;
+  white-space: nowrap;
+  font: inherit;
+}
+
 /* Header overflow (hamburger) buttons: same square in Map Marker, Territory and Road. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-marker-more > button,.atlas-territory-overflow-trigger,.atlas-road-overflow-trigger) {
@@ -92,11 +126,26 @@
   padding: 0;
 }
 
-/* Tabs: one height and padding in every tab strip. */
+/* Tab strips: one container and one tab style in every record window. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content button[role="tab"] {
+  .window-content [role="tablist"] {
+  box-sizing: border-box;
+  padding: var(--atlas-tablist-padding);
+  gap: var(--atlas-tab-gap);
+  border-radius: var(--atlas-panel-radius);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button[role="tab"],[role="tablist"] > button) {
+  box-sizing: border-box;
   min-height: var(--atlas-tab-height);
   padding: var(--atlas-tab-padding);
+  font: inherit;
+  font-weight: var(--atlas-tab-weight);
+  line-height: 1.2;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button[role="tab"],[role="tablist"] > button)[aria-selected="true"] {
+  font-weight: var(--atlas-tab-weight-selected);
 }
 
 /* Footers: one padding and gap. */

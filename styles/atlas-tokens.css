@@ -29,6 +29,12 @@
   /* Window structure. */
   --atlas-tab-height: 36px;
   --atlas-tab-padding: 6px 3px;
+  --atlas-tab-weight: 400;
+  --atlas-tab-weight-selected: 700;
+  --atlas-tablist-padding: 4px;
+  --atlas-tab-gap: 4px;
+  --atlas-identity-padding: 4px 0 8px;
+  --atlas-header-to-tabs: 12px;
   --atlas-panel-padding: 12px;
   --atlas-panel-radius: 7px;
   --atlas-identity-tile-size: 48px;
