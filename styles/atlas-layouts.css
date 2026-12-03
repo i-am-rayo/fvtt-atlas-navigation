@@ -1,0 +1,168 @@
+/* Atlas shared appearance layouts (loaded after legacy window styles, before
+ * atlas-components.css).
+ *
+ * One reading order for every appearance section, left to right then top to
+ * bottom, mirrored from the Map Marker editor:
+ *   row of related controls: [wide control] | [color] | [checkbox] | [color]
+ * Four equal-weight columns: the first is twice as wide for sliders and
+ * selects, the other three are equal. Transitional !important rules beat
+ * inline styles written by scripts and should go once those are removed.
+ */
+
+/* ---- Map Marker: Marker row (Size | Color | Border | Border color) ---- */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-style-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {
+  display: contents;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-style-toolbar > label:first-child {
+  grid-column: auto;
+}
+
+/* Checkbox sits level with the other controls, not stuck to the top. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields) label > input[type="checkbox"] {
+  align-self: flex-start;
+  margin-block: 8px;
+}
+
+/* ---- Map Marker: Banner (Off | On hover | Always, then Label row, then Include) ---- */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields :is(.atlas-checkpoint-banner-inline,.atlas-checkpoint-label-border-inline) {
+  display: contents;
+}
+/* 1 display choice */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline > .atlas-marker-field:first-child {
+  grid-column: 1 / -1;
+  order: 1;
+}
+/* 2 Label size | 3 Label text color | 4 Label outline | 5 Outline color */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields > label.atlas-marker-field {
+  grid-column: auto;
+  order: 2;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline > label.atlas-marker-field {
+  grid-column: auto;
+  order: 3;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields .atlas-checkpoint-label-border-inline > label {
+  order: 4;
+}
+/* 6 Include in banner: below the label row, as a 2x2 grid */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {
+  grid-column: 1 / -1;
+  order: 5;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px var(--atlas-gap-section);
+  align-items: center;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-banner-settings[hidden] {
+  display: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-banner-settings > :is(strong,small,p) {
+  grid-column: 1 / -1;
+}
+
+/* Territory choice is a plain drop-down in the fourth cell, not a disclosure. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-banner-settings > details.atlas-checkpoint-banner-territory {
+  grid-column: auto;
+  display: block;
+  min-width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content details.atlas-checkpoint-banner-territory::details-content {
+  content-visibility: visible;
+  display: block;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content details.atlas-checkpoint-banner-territory > select {
+  display: block !important;
+  width: 100%;
+  margin: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content details.atlas-checkpoint-banner-territory > summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+}
+
+@container (max-width: 440px) {
+  .atlas-marker-style-toolbar,
+  .atlas-marker-banner-fields {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .atlas-marker-style-toolbar > label:first-child,
+  .atlas-marker-banner-fields > label.atlas-marker-field {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- Road: Road line mirrors the Map Marker row ----
+ * Row 1: Line pattern | Road color | Border | Border color
+ * Row 2: Line width (two columns) | Opacity (two columns) */
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) > .atlas-road-inline-colors {
+  display: contents;
+}
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) > :not(.atlas-road-inline-colors):not(legend) {
+  grid-column: span 2;
+}
+/* Label above the control, like Map Marker fields. Scripts write inline row
+ * styles on these labels, hence !important. */
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+  min-width: 0;
+}
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group > select {
+  max-width: none !important;
+  width: 100%;
+}
+.application.atlas-cartography:has([data-atlas-road-live])
+  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group > input[type="checkbox"] {
+  align-self: flex-start;
+  margin-block: 8px;
+}
