@@ -3023,6 +3023,14 @@ Hooks.once("init", () => {
       throw Error("Reassign dependent child Territories before deleting this parent.");
     const originalName=region.name;
     const originalShapes=JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape));
+    // Compare the complete native document when its public serialization exists:
+    // concurrent color, flag, Behavior or elevation edits must not be deleted
+    // under an earlier confirmation.
+    const documentSnapshot=JSON.stringify(region.toObject?.()??{
+      name:region.name,hidden:region.hidden,color:region.color,
+      shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
+      flags:region.flags,behaviors:region.behaviors
+    });
     const content=document.createElement("div");
     for(const line of [
       "Delete native Territory: "+originalName+"?",
@@ -3038,6 +3046,11 @@ Hooks.once("init", () => {
     if(!game.user?.isGM||!scene.canUserModify?.(game.user,"update")||
        scene.regions?.get?.(regionId)!==region||region.name!==originalName||
        JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape))!==originalShapes||
+       JSON.stringify(region.toObject?.()??{
+         name:region.name,hidden:region.hidden,color:region.color,
+         shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
+         flags:region.flags,behaviors:region.behaviors
+       })!==documentSnapshot||
        !region.canUserModify?.(game.user,"delete")||readPendingTerritoryCellTransfer(scene)||
        navigation.travelSession||navigation.recoverableJourney||territoryCanvas.session||
        territoryBatchFor(scene)||listSceneGeography(scene).some(entry=>
