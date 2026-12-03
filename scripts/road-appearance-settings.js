@@ -1,3 +1,4 @@
+import {createSettingsControlPair} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import "./atlas-record-window-enhancements.js";
 import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
@@ -38,7 +39,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   const isRange=name=>name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize";
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
-    row.style.cssText="display:flex;flex-direction:column;align-items:stretch;gap:5px;";
+    row.className+=" atlas-settings-appearance-field";
     row.appendChild(element("span",label));
     let field;
     if(type==="select"){
@@ -58,7 +59,6 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
     field.style.maxWidth=isRange(name)?"none":"13rem";
-    if(type==="color")field.style.cssText="width:3.75rem;height:2.25rem;padding:2px;flex:0 0 auto;";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };
@@ -87,11 +87,11 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   const colorRow=element("div");
   colorRow.className="atlas-road-color-row";section.appendChild(colorRow);
   input("Road color","atlasRoadColor","color",current.color,{container:colorRow});
-  input("Road border","atlasRoadBorderEnabled","checkbox",current.borderEnabled,
-    {container:colorRow});
-  const borderRow=input("Border color","atlasRoadBorderColor","color",current.borderColor,
-    {container:colorRow});
-  borderRow.dataset.atlasRoadBorderColor="";
+  const roadBorder=createSettingsControlPair();
+  colorRow.appendChild(roadBorder);
+  input("Road border","atlasRoadBorderEnabled","checkbox",current.borderEnabled,{container:roadBorder});
+  input("Border color","atlasRoadBorderColor","color",current.borderColor,
+    {container:roadBorder}).dataset.atlasRoadBorderColor="";
   section=group("Road name styling");
   section.classList.add("atlas-label-style");
   segmented("Banner display","atlasRoadLabels",current.labelVisibility,ROAD_LABEL_VISIBILITY,
@@ -104,10 +104,11 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     {container:labelDetails});
   input("Text color","atlasRoadTextColor","color",current.textColor,
     {container:labelDetails});
+  const labelOutline=createSettingsControlPair();labelDetails.appendChild(labelOutline);
   input("Label outline","atlasRoadLabelBorderEnabled","checkbox",current.labelBorderEnabled!==false,
-    {container:labelDetails});
+    {container:labelOutline});
   input("Outline color","atlasRoadTextBorderColor","color",
-    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:labelDetails});
+    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:labelOutline});
 
   section=preview??group("Map preview");
   const svg=typeof document.createElementNS==="function"?

@@ -76,9 +76,7 @@ export function createCheckpointMarkerSize(value){
 }
 
 export function createCheckpointColor(value,{label}={}){
-  const control=createSettingsInput("color",value,{ariaLabel:label});
-  control.style.cssText="width:3.75rem;height:2.25rem;padding:2px;flex:0 0 auto;";
-  return control;
+  return createSettingsInput("color",value,{ariaLabel:label});
 }
 
 export function createCheckpointCheckbox(checked,{label}={}){

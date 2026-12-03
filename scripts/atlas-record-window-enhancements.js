@@ -6,7 +6,7 @@ const WINDOW_KIND = /^fvtt-atlas-(road|map-marker|territory)-settings-/;
 const TYPE_ORDER = [/dot/i, /font awesome/i, /foundry|custom|image/i];
 const COLLAPSE_STORE = "atlas-ui-collapsed-sections";
 /** A section is collapsible when it holds appearance controls. */
-const APPEARANCE_CONTROLS = 'input[type="color"], .atlas-number-range, .atlas-settings-segmented-choice, .atlas-marker-display-choices';
+const APPEARANCE_CONTROLS = 'color-picker, input[type="color"], .atlas-number-range, .atlas-settings-segmented-choice, .atlas-marker-display-choices';
 
 /** One default size for every record window, clamped to the viewport. */
 export function recordWindowSize(viewport = {
@@ -35,9 +35,9 @@ export function collapseStateKey(kind, title) {
 /** Whether a section starts collapsed.
  *   creating a new item: always open, so everything can be set up
  *   editing an existing item: the section's remembered state, else closed
- *   mode not known: the remembered state, else open (never hides anything unasked) */
+ *   mode not known: open (never hides anything unasked) */
 export function initialCollapsed({ mode, remembered } = {}) {
-  if (mode === "create") return false;
+  if (mode !== "edit") return false;
   if (typeof remembered === "boolean") return remembered;
   return mode === "edit";
 }
@@ -155,15 +155,6 @@ export function enhanceAppearanceSections(root, kind) {
   return count;
 }
 
-/** Best effort until each window states its mode itself: the Map Marker editor
- * keeps the `createDraft` it was opened with. Windows that already carry
- * `data-atlas-mode` are left alone. */
-function markMode(app, element) {
-  if (!element?.dataset || element.dataset.atlasMode) return;
-  if (windowKind(app?.id) === "map-marker" && app && "createDraft" in app)
-    element.dataset.atlasMode = app.createDraft ? "create" : "edit";
-}
-
 const observed = new WeakSet();
 
 /** Windows re-draw parts of themselves while you edit; enhance what they add. */
@@ -188,7 +179,6 @@ if (typeof Hooks !== "undefined") {
     enhanceMarkerTypeToggle(element);
     const kind = windowKind(app?.id);
     if (kind) {
-      markMode(app, element);
       enhanceAppearanceSections(element, kind);
       keepEnhanced(element, kind);
     }

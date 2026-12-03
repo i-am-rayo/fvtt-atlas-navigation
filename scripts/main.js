@@ -286,7 +286,7 @@ function openRoadDock(scene, refresh, takeSavedRoadId = null,
           ui.notifications.warn("Road saved. Reopen this Scene and use Road Settings from the directory.");
           return;
         }
-        await actions().editRoadAppearance(scene,road,refresh);
+        await actions().editRoadAppearance(scene,road,refresh,{creating:true});
       }).catch(error=>ui.notifications.error(error.message??String(error)));
     }
   });
@@ -656,7 +656,7 @@ function actions() {
       roadCanvas.refresh();
       refresh();
     },
-    async editRoadAppearance(scene, road, refresh) {
+    async editRoadAppearance(scene, road, refresh, {creating=false}={}) {
       ensureIdle(scene);
       const atlas = readAtlas(scene);
       const actual = atlas.roads?.find(item => item.id === road.id);
@@ -1244,7 +1244,7 @@ function actions() {
       let result;
       try {
         result = await openRoadSettingsWindow({
-          id:roadDialogToken,title:atlasSettingsTitle("Road",actual.name),
+          id:roadDialogToken,title:atlasSettingsTitle("Road",actual.name),creating,
           position:{left:24,width:Math.min(560,Math.max(360,window.innerWidth-60)),
             height:Math.min(740,Math.max(440,window.innerHeight-70))},
           content,onRender:renderRoadDialog,onSave:persistRoadSettings,

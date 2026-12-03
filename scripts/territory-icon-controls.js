@@ -1,3 +1,4 @@
+import {createSettingsControlPair} from "./settings-layout.js";
 import {createCheckpointIconPicker} from "./checkpoint-icon-control.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSelect} from "./settings-select.js";
@@ -30,7 +31,8 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
   const mode=visibleSource(),appearance=read();
   row.replaceChildren();row.hidden=mode==="off";
   if(row.hidden)return;
-  if(mode==="fa"&&editable)row.appendChild(createCheckpointIconPicker({compact:true,
+  const choice=createSettingsControlPair();
+  if(mode==="fa"&&editable)choice.appendChild(createCheckpointIconPicker({compact:true,
     selectedId:appearance.iconId,onChange:id=>stageField("iconId",id)}).element);
   if(mode==="foundry"){
    const picker=el("button","Choose image");picker.type="button";
@@ -42,7 +44,7 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
       if(source()!=="foundry"||!picker.isConnected)return;
       stageField("iconPath",path);picker.title=read().iconPath;
     }}).browse();
-   });row.appendChild(picker);
+   });choice.appendChild(picker);
   }
   const size=el("div","Icon size");
   const range=createSettingsNumberRange(appearance.iconSize,{min:12,max:64,label:"Icon size (px)",unit:"px",
@@ -53,8 +55,9 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
    const label=el("label","Show icon to players"),input=el("input");
    input.type="checkbox";input.checked=appearance.iconPlayerVisible===true;input.disabled=!editable;
    input.addEventListener("change",()=>stageField("iconPlayerVisible",input.checked));
-   label.appendChild(input);row.appendChild(label);
+   label.appendChild(input);choice.appendChild(label);
   }
+  if(choice.childNodes?.length??choice.children.length)row.appendChild(choice);
  };
  select.addEventListener("change",()=>changeSource(select.value));
  root.append(el("span","Icon"),select,segmented.element,row);

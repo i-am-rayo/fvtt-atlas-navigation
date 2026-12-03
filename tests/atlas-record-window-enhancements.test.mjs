@@ -46,7 +46,7 @@ test("sections start open when creating, closed when editing, and a remembered c
   assert.equal(initialCollapsed({mode:"edit",remembered:false}),false,"remembered open stays open");
   assert.equal(initialCollapsed({mode:"edit",remembered:true}),true);
   assert.equal(initialCollapsed({}),false,"unknown mode never hides anything unasked");
-  assert.equal(initialCollapsed({remembered:true}),true);
+  assert.equal(initialCollapsed({remembered:true}),false);
   assert.equal(initialCollapsed(),false);
 });
 

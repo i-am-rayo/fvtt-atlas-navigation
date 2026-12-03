@@ -229,8 +229,9 @@ test("Road Customization pairs numeric width/percent and previews without persis
     const rangePair=groups[0].children.find(child=>child.className==="atlas-road-range-pair");
     assert.equal(rangePair.children.length,2);
     const colorRow=groups[0].children.find(child=>child.className==="atlas-road-color-row");
-    assert.equal(colorRow.children.length,3);
-    assert.ok(colorRow.children.some(row=>row.children.some(field=>field.name==="atlasRoadBorderEnabled")));
+    assert.equal(colorRow.children.length,2);
+    assert.deepEqual(colorRow.children[1].querySelectorAll("[name]").map(field=>field.name),
+      ["atlasRoadBorderEnabled","atlasRoadBorderColor"]);
     const border=fields.find(field=>field.name==="atlasRoadBorderEnabled");
     const swatch=fields.find(field=>field.name==="atlasRoadBorderColor");
     border.checked=false;swatch.value="#aaccff";form.listeners.get("change")();
@@ -270,7 +271,7 @@ test("Road settings reading order mirrors Map Marker: toggle rows then related c
     assert.ok(name.children[1].querySelectorAll("[name]").some(field=>field.name==="atlasRoadLabels"),
       "banner display toggle is first in Road name styling");
     const details=name.children.find(child=>child.className==="atlas-road-label-details");
-    assert.deepEqual(details.children.map(row=>row.querySelectorAll("[name]")[0].name),
+    assert.deepEqual(details.querySelectorAll("[name]").map(field=>field.name),
       ["atlasRoadLabelFontSize","atlasRoadTextColor","atlasRoadLabelBorderEnabled","atlasRoadTextBorderColor"],
       "Label size, Text color, Label outline, Outline color");
   }finally{globalThis.document=previous;}

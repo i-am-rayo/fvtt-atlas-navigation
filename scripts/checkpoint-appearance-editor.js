@@ -106,6 +106,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
   }
 
   async _onRender(context,options) {
+    if(this.element?.dataset)this.element.dataset.atlasMode=this.createDraft?"create":"edit";
     await super._onRender?.(context,options);
     const current=this.createDraft?null:readAtlas(this.scene).checkpoints?.find(
       checkpoint=>checkpoint.id===this.checkpointId);
@@ -329,7 +330,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const borderColor = createCheckpointColor(appearance.borderColor,{label:"Map Marker border color"});
     field("Border color", borderColor);
     const borderRow=el("div");
-    borderRow.className="atlas-checkpoint-border-inline";
+    borderRow.className="atlas-checkpoint-border-inline atlas-settings-control-pair";
     borderRow.append(borderEnabled.closest("label"),borderColor.closest("label"));
     fields.appendChild(borderRow);
     const markerFields=fields;
@@ -405,7 +406,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const labelBorderEnabled=field("Label outline",createCheckpointCheckbox(appearance.labelBorderEnabled!==false,{label:"Map Marker label outline enabled"}));
     const labelBorderColor=field("Outline color",createCheckpointColor(appearance.labelBorderColor??"#000000",{label:"Map Marker label outline color"}));
     const labelBorderRow=el("div");
-    labelBorderRow.className="atlas-checkpoint-border-inline atlas-checkpoint-label-border-inline";
+    labelBorderRow.className="atlas-checkpoint-border-inline atlas-checkpoint-label-border-inline atlas-settings-control-pair";
     labelBorderRow.append(labelBorderEnabled.closest("label"),labelBorderColor.closest("label"));
     fields.appendChild(labelBorderRow);
     // One visual row, two independent labeled controls and unchanged draft state.

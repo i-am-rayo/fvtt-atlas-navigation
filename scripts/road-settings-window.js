@@ -3,7 +3,7 @@
  * This owns presentation and form collection only; the existing Road workflow
  * in main.js retains authorization, stale-write validation and persistence.
  */
-export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted}){
+export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted,creating=false}){
   if(typeof id!=="string"||!id)throw Error("Road Settings requires an editor identity.");
   const Base=foundry.applications.api.ApplicationV2;
   class RoadSettingsWindow extends Base {
@@ -55,6 +55,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
     _replaceHTML(result,element){ element.replaceChildren(result); }
 
     _onRender(...args){
+      if(this.element?.dataset)this.element.dataset.atlasMode=creating&&!this.submittedResult?"create":"edit";
       super._onRender?.(...args);
       const form=this.form;
       if(!form||form.dataset.atlasSubmissionWired)return;
@@ -78,6 +79,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
         if(onSave&&await onSave(result)!==true)return false;
         onSubmitted?.();
         this.submittedResult=result;
+        if(this.element?.dataset)this.element.dataset.atlasMode="edit";
       }catch(error){
         ui.notifications.error(error.message??String(error));
         return false;

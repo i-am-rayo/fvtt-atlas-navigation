@@ -1,3 +1,4 @@
+import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
@@ -49,9 +50,9 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
     row.appendChild(range.element);section.appendChild(row);fields[kind][key]=range.number;
    }
    const colorField=(key,label,fallback,inheritedLabel)=>{
-    const row=el("label",label),inherit=el("input"),input=el("input");
+    const row=el("label",label),inherit=el("input"),input=createSettingsInput("color",value[key]??fallback,{ariaLabel:label});
     inherit.type="checkbox";inherit.checked=value[key]===null;
-    input.type="color";input.value=value[key]??fallback;input.disabled=inherit.checked;
+    input.disabled=inherit.checked;
     inherit.addEventListener("change",()=>{input.disabled=inherit.checked;value[key]=inherit.checked?null:input.value;updatePreview();});
     input.addEventListener("input",()=>{if(!inherit.checked)value[key]=input.value;updatePreview();});
     row.append(inherit,document.createTextNode(" "+inheritedLabel),input);return row;
@@ -64,9 +65,8 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    section.appendChild(territoryLineControls({appearance:value,defaultOpacity,regionColor:value.regionColor??"#4d972b",
     regionColorField,change:(key,next)=>{value[key]=next;updatePreview();}}));
    section.appendChild(colorField("nameColor","Territory name color","#ffffff","Use geographic tier default"));
-   const nameBorder=el("label","Territory name border"),nameBorderEnabled=el("input"),nameBorderColor=el("input");
+   const nameBorder=el("label","Territory name border"),nameBorderEnabled=el("input"),nameBorderColor=createSettingsInput("color",value.nameBorderColor,{ariaLabel:"Outline color"});
    nameBorderEnabled.type="checkbox";nameBorderEnabled.checked=value.nameBorderEnabled;
-   nameBorderColor.type="color";nameBorderColor.value=value.nameBorderColor;
    nameBorderEnabled.addEventListener("change",()=>{value.nameBorderEnabled=nameBorderEnabled.checked;nameBorderColor.disabled=!value.nameBorderEnabled;updatePreview();});
    nameBorderColor.disabled=!value.nameBorderEnabled;
    nameBorderColor.addEventListener("input",()=>{value.nameBorderColor=nameBorderColor.value;updatePreview();});

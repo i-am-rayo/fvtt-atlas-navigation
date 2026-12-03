@@ -553,7 +553,10 @@ test("Territory opacity and border pattern stage, validate, and clear through Sa
   assert.equal(f.flags.territoryAppearance.fillOpacity,.4);
   assert.equal(f.flags.territoryAppearance.linePattern,"dashed");
   await app.render();
-  await click(action(app,"Use default"));await click(action(app,"Solid"));
+  const reset=action(app,"Use default");
+  assert.equal(reset.disabled,false);
+  await click(reset);assert.equal(reset.disabled,true);
+  await click(action(app,"Solid"));
   await click(action(app,"Save Territory"));
   assert.equal(f.calls[1][1][flag]["-=fillOpacity"],null);
   assert.equal(f.calls[1][1][flag]["-=linePattern"],null);

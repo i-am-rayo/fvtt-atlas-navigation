@@ -1,3 +1,5 @@
+import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
@@ -110,8 +112,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
   }
 
   async _onRender(context,options){
-    await super._onRender?.(context,options);
     const native=this.scene.regions?.get?.(this.regionId);
+    if(this.element?.dataset){
+      try{this.element.dataset.atlasMode=readRegionGeography(native)?"edit":"create";}
+      catch{this.element.dataset.atlasMode="edit";}
+    }
+    await super._onRender?.(context,options);
     if(native&&this.window?.title)
       this.window.title.textContent=atlasSettingsTitle("Territory",native.name);
   }
@@ -592,8 +598,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         };
         const disabled=!editable||this.busy;
         const field=(key,label,type)=>{
-          const wrapper=el("label",label),input=el("input");input.type=type;
-          if(type==="checkbox")input.checked=read()[key];else input.value=read()[key]??(key==="regionColor"?regionColor():"#ffffff");
+          const wrapper=el("label",label),input=createSettingsInput(type,
+            read()[key]??(key==="regionColor"?regionColor():"#ffffff"),{ariaLabel:label});
           input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
           wrapper.appendChild(input);return wrapper;
         };
@@ -613,8 +619,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         range.slider.disabled=range.number.disabled=disabled;
         size.appendChild(range.element);
         style.append(size,field("nameColor","Region name color","color"),
-          field("nameBorderEnabled","Region name color border","checkbox"),
-          field("nameBorderColor","Region name border color","color"));
+          createSettingsControlPair(field("nameBorderEnabled","Label outline","checkbox"),
+            field("nameBorderColor","Outline color","color")));
         const components=el("div",undefined,"atlas-territory-banner-components");
         for(const [key,title] of [["name","Name"],["journal","Journal indicator"],["kind","Kind"],["parent","Parent"],["area","Area"]]){
           const wrapper=el("label",title),input=el("input");

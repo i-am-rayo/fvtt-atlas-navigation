@@ -6,6 +6,13 @@
 export function createSettingsInput(type, value, {
   name=null, ariaLabel=null, min=null, max=null, step=null
 }={}) {
+  const picker=globalThis.foundry?.applications?.elements?.HTMLColorPickerElement;
+  if(type==="color"&&typeof picker?.create==="function"){
+    const color=picker.create({...(name===null?{named:false}:{name}),value:String(value??"")});
+    color.setAttribute("value",String(value??""));
+    if(ariaLabel)color.setAttribute("aria-label",ariaLabel);
+    return color;
+  }
   const input=document.createElement("input");
   input.type=type;
   if(type==="checkbox") {

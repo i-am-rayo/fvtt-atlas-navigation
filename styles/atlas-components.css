@@ -208,5 +208,21 @@
   min-width: var(--atlas-swatch-width) !important;
   height: var(--atlas-swatch-height) !important;
   min-height: var(--atlas-swatch-height);
-  padding: 3px;
+  padding: 4px;
+}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content color-picker {
+  min-height:var(--atlas-control-height);
+  max-width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content color-picker input[type="text"] {
+  width:var(--atlas-color-text-width);
+  min-width:0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-icon-trigger {
+  width:var(--atlas-icon-button-size);
+  height:var(--atlas-icon-button-size);
 }

@@ -23,3 +23,11 @@ export function appendSettingsField(parent,title,control,options){
   parent.appendChild(createSettingsFieldRow(title,control,options));
   return control;
 }
+
+/** Keep an enabling checkbox beside its related control without nesting labels. */
+export function createSettingsControlPair(...fields){
+  const pair=document.createElement("div");
+  pair.className="atlas-settings-control-pair";
+  pair.append(...fields);
+  return pair;
+}

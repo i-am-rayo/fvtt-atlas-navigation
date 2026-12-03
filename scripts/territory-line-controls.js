@@ -1,3 +1,6 @@
+import {createSettingsInput} from "./settings-input.js";
+import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsIconButton} from "./settings-controls.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {territoryLineStyle} from "./territory-appearance-model.js";
@@ -26,8 +29,8 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
     label:"Border pattern",onChange:choosePattern}).element);
   root.appendChild(patternField);
   const opacity=el("div","Opacity");
-  const reset=el("button","Use default");
-  reset.type="button";reset.disabled=disabled||appearance.fillOpacity==null;
+  const reset=createSettingsIconButton({icon:"rotate-left",label:"Use default"});
+  reset.disabled=disabled||appearance.fillOpacity==null;
   const range=createSettingsNumberRange(Math.round(effectiveTerritoryFillOpacity(appearance,{
     tierDefault:defaultOpacity})*100),{min:0,max:50,step:1,label:"Opacity",unit:"%",
     onInput:value=>{change("fillOpacity",value/100);reset.disabled=disabled;}});
@@ -35,19 +38,19 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   reset.addEventListener("click",()=>{
     change("fillOpacity",null);range.setValue(Math.round(defaultOpacity*100));reset.disabled=true;
   });
-  opacity.append(range.element,reset);
+  range.element.appendChild(reset);
+  opacity.appendChild(range.element);
   const field=(key,label,type,value)=>{
-    const wrapper=el("label",label),input=el("input");
-    input.type=type;input.disabled=disabled;
-    if(type==="checkbox")input.checked=value;
-    else input.value=value;
+    const wrapper=el("label",label),input=createSettingsInput(type,value,{ariaLabel:label});
+    input.disabled=disabled;
     input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
     wrapper.appendChild(input);
     return wrapper;
   };
   const primary=el("div",null,"atlas-territory-line-primary");
-  primary.append(regionColorField,opacity,field("lineEnabled","Border","checkbox",style.enabled),
-    field("lineColor","Border color","color",style.color??regionColor));
+  primary.append(opacity,regionColorField,createSettingsControlPair(
+    field("lineEnabled","Border","checkbox",style.enabled),
+    field("lineColor","Border color","color",style.color??regionColor)));
   root.appendChild(primary);
   return root;
 }
