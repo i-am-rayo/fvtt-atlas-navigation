@@ -24,7 +24,15 @@ import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
 
 const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
-const ALPHABET=[["A–E",/^[A-E]/i],["F–J",/^[F-J]/i],["K–O",/^[K-O]/i],["P–T",/^[P-T]/i],["U–Z",/^[U-Z]/i],["#",/^[^A-Z]/i]];
+const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
+/** Pure, locale-sensitive display grouping. Empty ranges are never rendered. */
+export function territoryAlphabetGroups(items){
+  const sorted=[...items].sort((a,b)=>(a.name??"").localeCompare(b.name??"",undefined,{sensitivity:"base"})||
+    String(a.id??"").localeCompare(String(b.id??"")));
+  const initial=item=>(item.name??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")[0]?.toUpperCase()??"#";
+  return ALPHABET.map(([range,pattern])=>({range,items:sorted.filter(item=>pattern.test(initial(item)))}))
+    .filter(group=>group.items.length);
+}
 const el=(tag,text,className)=>{
   const item=document.createElement(tag);
   if(text!==undefined)item.textContent=text;
@@ -573,12 +581,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       for(const [title,items,kind] of [["Map Markers",markerItems,"marker"],["Roads",roadItems,"road"]]){
         const field=group(title,items.length?"Expand an alphabetical range to browse.":"No records in this Territory.");
         containers.push(field);
-        for(const [range,pattern] of ALPHABET){
-          const members=items.filter(item=>pattern.test(item.name[0]??"#"));
-          if(!members.length)continue;
+        for(const {range,items:members} of territoryAlphabetGroups(items)){
           const details=el("details");
           details.appendChild(el("summary",range+" ("+members.length+")"));
-          for(const item of members.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}))){
+          for(const item of members){
             const row=el("div",undefined,"atlas-territory-settings-action");
             row.appendChild(el("span",item.name));
             if(kind==="marker"&&typeof this.actions.selectCheckpoint==="function"){

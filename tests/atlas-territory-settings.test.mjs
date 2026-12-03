@@ -16,7 +16,7 @@ class MockApplicationV2{
   async close(){this.rendered=false;return this;}
 }
 globalThis.foundry={applications:{api:{ApplicationV2:MockApplicationV2}}};
-const {AtlasTerritorySettings,openAtlasTerritorySettings}=
+const {AtlasTerritorySettings,openAtlasTerritorySettings,territoryAlphabetGroups}=
   await import("../scripts/atlas-territory-settings.js");
 const {openAtlasRegionGenerator,closeCheckpointRegionGenerator}=
   await import("../scripts/scene-config.js");
@@ -496,4 +496,14 @@ test("native Region visibility is a guarded, staged native document update",asyn
   assert.deepEqual(f.calls,[["update",{hidden:true}]]);
   assert.equal(f.region.hidden,true);
  }finally{f.restore();}
+});
+
+test("Territory directory omits empty alphabetical ranges and sorts accented names",()=>{
+  const groups=territoryAlphabetGroups([
+    {id:"z",name:"Zebra"},{id:"a",name:"Árbol"},{id:"f",name:"Fir"},
+    {id:"e",name:"Éclair"},{id:"symbol",name:"⚑ Harbor"}
+  ]);
+  assert.deepEqual(groups.map(group=>group.range),["A–E","F–J","U–Z","#"]);
+  assert.deepEqual(groups[0].items.map(item=>item.id),["a","e"]);
+  assert.deepEqual(territoryAlphabetGroups([]),[]);
 });
