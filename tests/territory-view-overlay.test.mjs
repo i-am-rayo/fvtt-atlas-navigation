@@ -409,3 +409,57 @@ test("Territory Journal hit points honor both native and manual fog, failing clo
   assert.equal(territoryLabelPointExplored(view,scene,{x:10,y:10}),false,
     "invalid overlapping Hide/Reveal metadata must never expose a label");
 });
+
+
+test("Territory appearance controls apply color and Off/Hover/Always label behavior with cleaned hover listeners",()=>{
+  const previous={canvas:globalThis.canvas,PIXI:globalThis.PIXI,game:globalThis.game};
+  class Container{
+    constructor(){this.children=[];this.handlers=new Map();this.scale={x:1};this.parent=null;}
+    addChild(item){item.parent=this;this.children.push(item);return item;}
+    removeChild(item){this.children.splice(this.children.indexOf(item),1);item.parent=null;}
+    destroy(){this.destroyed=true;}
+    on(name,handler){this.handlers.set(name,handler);}
+    off(name,handler){if(this.handlers.get(name)===handler)this.handlers.delete(name);}
+    toLocal(point){return point;}
+  }
+  class Graphics{poly(points){this.points=points;return this;}stroke(options){this.strokeOptions=options;return this;}
+    fill(){return this;}}
+  class Text{
+    constructor(text,style){this.text=text;this.style=style;this.anchor={set(){}};this.position={set(){}};this.scale={set(){}};}
+  }
+  try{
+    const appearance={schemaVersion:1,fontSize:24,iconSize:32,components:["name"],
+      regionColor:"#123456",regionBorderEnabled:false,regionBorderColor:"#abcdef",
+      nameColor:"#fedcba",nameBorderEnabled:true,nameBorderColor:"#654321",labelMode:"hover"};
+    const region={id:"r1",name:"Dirwest",color:"#aabbcc",
+      polygons:[{points:[0,0,100,0,100,100,0,100]}],
+      polygonTree:{testPoint:p=>p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100},
+      getFlag:(_module,key)=>key==="territoryAppearance"?appearance:null};
+    const scene={id:"s1",regions:new Map([["r1",region]])};
+    const stage=new Container(),interfaceGroup=new Container();
+    globalThis.PIXI={Container,Graphics,Text};
+    globalThis.game={user:{id:"gm",isGM:true},users:[]};
+    globalThis.canvas={scene,ready:true,interface:interfaceGroup,stage,
+      app:{canvas:{addEventListener(){},removeEventListener(){}}}};
+    const overlay=new TerritoryViewOverlay();
+    overlay.sync(scene,[geo("r1","Dirwest","city")],{showNames:true});
+    assert.equal(overlay.labels.length,1);
+    assert.equal(overlay.labels[0].visible,false,"hover labels start hidden");
+    assert.equal(overlay.labels[0].style.fill,"#fedcba");
+    assert.equal(overlay.labels[0].style.stroke,"#654321");
+    assert.equal(stage.handlers.has("globalpointermove"),true);
+    stage.handlers.get("globalpointermove")({global:{x:50,y:50}});
+    assert.equal(overlay.labels[0].visible,true,"native Region polygon hover reveals its label");
+    stage.handlers.get("globalpointermove")({global:{x:150,y:150}});
+    assert.equal(overlay.labels[0].visible,false,"leaving the Region hides its label");
+    overlay.clear();
+    assert.equal(stage.handlers.has("globalpointermove"),false,"clear removes the stage listener");
+    appearance.labelMode="off";
+    overlay.sync(scene,[geo("r1","Dirwest","city")],{showNames:true});
+    assert.equal(overlay.labels.length,0,"Off never mounts a label");
+    appearance.labelMode="always";
+    overlay.sync(scene,[geo("r1","Dirwest","city")],{showNames:true});
+    assert.equal(overlay.labels[0].visible,true,"Always labels are visible immediately");
+    overlay.clear();
+  }finally{Object.assign(globalThis,previous);}
+});
