@@ -140,6 +140,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     let publicDetails=null,detailsInvalid=false;
     try{publicDetails=readTerritoryDetails(native);}catch{detailsInvalid=true;}
     const baseline={publicDetails,parentPublication:eligiblePublishedParent(this.scene,this.regionId,geo?.geography?.parentRegionId),name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision,journalLinks};
+    if(this.journalDraft!==undefined&&
+        JSON.stringify(this.journalDraft)===JSON.stringify(savedJournal))
+      this.journalDraft=undefined;
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
     const draftGeo=this.identityDraft?this.identityDraft.geography:baseline.geography;
     if(!this.identityDraft&&this.journalDraft===undefined)this.identityBaseline=baseline;
@@ -153,7 +156,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       el("small",formatTerritoryArea(measureTerritoryArea(native,this.scene))));
     const headerControls=el("div",undefined,"atlas-territory-header-controls");
     if(this.onLocate){
-      const locate=el("button","Locate");locate.type="button";
+      const locate=el("button","Locate");locate.type="button";locate.disabled=this.busy;
       locate.addEventListener("click",async()=>{
         if(this.busy)return;
         try{await this.minimize?.();await this.onLocate(this.regionId);}
@@ -341,7 +344,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }catch(error){ui.notifications.error(error.message??String(error));}
       finally{this.busy=false;root.inert=false;await this.render(true);}
     });
-    footer.append(status,cancel,save);syncDraft();
+    // Footer actions are assembled below; Paint must precede status and Save.
     const stageGeography=next=>{
       if(this.busy||!editable)return;
       const candidate={...this.identityDraft??this.identityBaseline,geography:next};
@@ -680,6 +683,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     action(overflow,"Delete Territory…","Requires explicit confirmation and native permission validation.",
       ()=>this.actions.deleteTerritory(this.scene,this.regionId,this.externalRefresh),
       {disabled:typeof this.actions.deleteTerritory!=="function",danger:true});
+    footer.append(status,cancel,save);syncDraft();
     root.appendChild(footer);
     return root;
   }
