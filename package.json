@@ -1,6 +1,6 @@
 {
   "name": "fvtt-atlas-navigation",
-  "version": "0.3.13-rc.3.56",
+  "version": "0.3.13-rc.3.57",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,6 @@
     "test": "node --test"
   },
   "engines": {
-    "node": ">=20"
+    "node": "\u003e=20"
   }
 }

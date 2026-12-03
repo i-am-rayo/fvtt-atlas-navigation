@@ -4,19 +4,22 @@
  * window builders; it is transitional. */
 
 /* Frozen row, like a frozen first row in a spreadsheet: an opaque band in the
- * window's own background color (--atlas-frozen-bg, measured by the script)
- * that reaches past the box on every side, so scrolled sections never show
- * beside, above or just under the preview. They slide out of sight below it. */
+ * window's own background color (--atlas-frozen-bg, measured by the script).
+ * It reaches 16 px past the box on the left, right and top so scrolled sections
+ * never show beside or above it. Below the box it adds no cover, only a shadow:
+ * the next section's title sits on its border and overhangs upward, and cover
+ * there would cut the title off (the Region title in rc.3.56). */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset[data-atlas-section="preview"] {
   position: sticky;
   top: 0;
   z-index: 5;
-  margin-block-end: 8px;
   background: var(--atlas-frozen-bg, #0f1a2b);
   box-shadow:
-    0 0 0 16px var(--atlas-frozen-bg, #0f1a2b),
-    0 20px 14px -10px rgba(0, 0, 0, .75);
+    -16px 0 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    16px 0 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    0 -16px 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    0 14px 10px -10px rgba(0, 0, 0, .75);
 }
 
 /* Section headers: a full bar that reads as one row, not a line with a label on it. */
@@ -72,4 +75,49 @@
   color:var(--atlas-marker-muted);
   font-size:var(--atlas-font-size-hint);
   font-weight:400;
+}
+
+/* Color fields (hex text + swatch) fill their row. Foundry's color-picker
+ * element has its own width and the input background showed through the
+ * unused part of the row. The hex box takes the free space; the swatch stays
+ * fixed beside it. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker {
+  display: flex;
+  align-items: stretch;
+  gap: var(--atlas-gap-field);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker > input[type="text"] {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker > input[type="color"] {
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: var(--atlas-control-height);
+}
+
+/* A checkbox and the color it enables share a row: the checkbox keeps its own
+ * width, the color field takes the rest, so they read as one setting. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair {
+  flex-wrap: nowrap;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair > label:has(> input[type="checkbox"]) {
+  flex: 0 0 auto;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair > label:has(color-picker) {
+  flex: 1 1 0;
+  min-width: 0;
 }
