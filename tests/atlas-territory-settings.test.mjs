@@ -547,3 +547,26 @@ test("Territory Name and Locate use the shared record controls without persisten
     assert.deepEqual(f.calls,[]);
   }finally{f.restore();}
 });
+
+test("Territory menu uses native light-dismiss popover and concise accessible action names",async()=>{
+  const f=fixture();
+  try{
+    const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+    await app.render();
+    const trigger=action(app,"More Territory actions");
+    const menu=all(app.result,node=>node.className==="atlas-territory-overflow")[0];
+    assert.ok(menu,"Territory overflow exists");
+    assert.equal(menu.popover,"auto","browser dismisses on outside click or Escape");
+    assert.equal(trigger.popoverTargetElement,menu,"trigger targets its own popover");
+    assert.equal(trigger.attributes.get("aria-expanded"),"false");
+    menu.listeners.get("toggle")({newState:"open"});
+    assert.equal(trigger.attributes.get("aria-expanded"),"true");
+    menu.listeners.get("toggle")({newState:"closed"});
+    assert.equal(trigger.attributes.get("aria-expanded"),"false");
+    assert.ok(menu.children.some(node=>node.textContent==="Change preset…"));
+    assert.ok(menu.children.some(node=>node.textContent==="Delete Territory…"));
+    assert.equal(all(menu,node=>node.tag==="small").length,0,
+      "visible descriptions were removed without changing action permissions");
+    assert.deepEqual(f.calls,[]);
+  }finally{f.restore();}
+});
