@@ -1,0 +1,83 @@
+/* Atlas shared component layer (loaded after every other Atlas stylesheet).
+ *
+ * One definition for typography and form controls in all Atlas-owned windows.
+ * Per-window files may only add layout; they must not redefine font family,
+ * font size, checkbox, number-input or color-swatch dimensions.
+ * Transitional !important rules below beat legacy per-window overrides and
+ * should be deleted as those overrides are removed from their files.
+ */
+
+/* Scope: every Atlas-owned window and editor root. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor,
+  .atlas-checkpoint-settings-root,.atlas-marker-preset-editor,
+  .atlas-territory-settings,.atlas-road-editor-dock) {
+  --atlas-ui-font: var(--atlas-font-family);
+  --atlas-ui-size: var(--atlas-font-size-body);
+  font-family: var(--atlas-font-family);
+  font-size: var(--atlas-font-size-body);
+  line-height: var(--atlas-line-height);
+}
+
+/* Window titles inside content: one size for every identity header. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is([class*="identity-text"] > strong,.atlas-layers-identity strong) {
+  font-size: var(--atlas-font-size-title);
+  line-height: 1.25;
+}
+
+/* Secondary text. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(small,.hint,.notes) {
+  font-size: var(--atlas-font-size-hint);
+}
+
+/* Text fields, selects, textareas: same height, padding and radius. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select) {
+  box-sizing: border-box;
+  min-height: var(--atlas-control-height);
+  padding: var(--atlas-control-padding);
+  border-radius: var(--atlas-control-radius);
+  font: inherit;
+}
+
+/* Text buttons: same minimum height and radius. Icon buttons keep 2rem. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content button:not(.atlas-ui-icon-button) {
+  min-height: var(--atlas-control-height);
+  border-radius: var(--atlas-control-radius);
+  font: inherit;
+}
+
+/* Checkboxes and radios: identical size everywhere. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input[type=checkbox],input[type=radio]) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-checkbox-size);
+  width: var(--atlas-checkbox-size);
+  height: var(--atlas-checkbox-size);
+  min-width: var(--atlas-checkbox-size);
+  min-height: var(--atlas-checkbox-size);
+  margin: 0;
+}
+
+/* Slider + number entry: one number width, one height. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-number-range > input[type="number"] {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-number-input-width);
+  width: var(--atlas-number-input-width);
+  min-width: var(--atlas-number-input-width);
+}
+
+/* Color swatches: identical width and height in every window. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content input[type="color"] {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-swatch-width);
+  width: var(--atlas-swatch-width) !important;
+  min-width: var(--atlas-swatch-width) !important;
+  height: var(--atlas-swatch-height) !important;
+  min-height: var(--atlas-swatch-height);
+  padding: 3px;
+}

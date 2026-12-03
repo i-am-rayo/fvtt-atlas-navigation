@@ -1,7 +1,8 @@
 /* Atlas shared design tokens.
  * Single source for typography and control sizing across Atlas windows.
- * Not yet loaded: register in module.json before other styles, then migrate
- * windows to these tokens (see docs/UI_SHARED_TOKENS_CHECKLIST.md). */
+ * Loaded first (module.json); styles/atlas-components.css consumes them.
+ * Colors still live in styles/atlas-cartography.css (--atlas-marker-*) and
+ * will be renamed to --atlas-* with aliases during migration. */
 :root {
   --atlas-font-family: var(--font-body, inherit);
   --atlas-font-size-title: 16px;
@@ -15,7 +16,7 @@
   --atlas-checkbox-size: 16px;
   --atlas-number-input-width: 5rem;
   --atlas-swatch-width: 3.75rem;
-  --atlas-swatch-height: 2.25rem;
+  --atlas-swatch-height: 32px;
   --atlas-icon-button-size: 2rem;
   --atlas-icon-glyph-size: .8rem;
 
