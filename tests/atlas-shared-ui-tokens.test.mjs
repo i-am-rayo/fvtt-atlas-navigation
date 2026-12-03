@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+
+const root=new URL("../",import.meta.url);
+const manifest=JSON.parse(readFileSync(new URL("module.json",root),"utf8"));
+const css=name=>readFileSync(new URL("styles/"+name,root),"utf8");
+
+test("every stylesheet is shipped; tokens load first and components load last",()=>{
+  const files=readdirSync(new URL("styles/",root)).filter(name=>name.endsWith(".css")).map(name=>"styles/"+name);
+  for(const file of files)assert.ok(manifest.styles.includes(file),file+" must be listed in module.json");
+  assert.equal(manifest.styles[0],"styles/atlas-tokens.css");
+  assert.equal(manifest.styles.at(-1),"styles/atlas-components.css");
+});
+
+test("shared tokens hold the approved typography and control sizes",()=>{
+  const tokens=css("atlas-tokens.css");
+  const expected={
+    "--atlas-font-family":"var(--font-body, inherit)",
+    "--atlas-font-size-title":"16px",
+    "--atlas-font-size-body":"13px",
+    "--atlas-control-height":"32px",
+    "--atlas-checkbox-size":"16px",
+    "--atlas-number-input-width":"5rem",
+    "--atlas-swatch-width":"3.75rem",
+    "--atlas-swatch-height":"32px",
+    "--atlas-icon-button-size":"2rem"
+  };
+  for(const [name,value] of Object.entries(expected)){
+    const match=tokens.match(new RegExp(name+":\\s*([^;]+);"));
+    assert.ok(match,name+" must be defined");
+    assert.equal(match[1].trim(),value,name);
+  }
+});
+
+test("component layer consumes tokens instead of hard-coded sizes or fonts",()=>{
+  const components=css("atlas-components.css").replace(/\/\*[\s\S]*?\*\//g,"");
+  assert.doesNotMatch(components,/font-family:\s*(?!var\()/);
+  assert.doesNotMatch(components,/font-size:\s*(?!var\()(?!inherit)(?!1em)/);
+  for(const token of ["--atlas-checkbox-size","--atlas-number-input-width","--atlas-swatch-width","--atlas-swatch-height","--atlas-control-height"])
+    assert.ok(components.includes("var("+token+")"),"component layer must use "+token);
+});
