@@ -12,7 +12,7 @@ const { DEFAULT_ROAD_APPEARANCE, DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_CURVE_SETTI
 class Element {
   constructor(tag) {
     this.tag = tag; this.children = []; this.listeners = new Map();
-    this.style = {}; this.dataset = {}; this.value = ""; this.attributes = new Map();
+    this.style = {}; this.dataset = {}; this.value = ""; this.attributes = new Map(); this.classList={add:()=>{}};
   }
   appendChild(child) { this.children.push(child); }
   append(...children) { this.children.push(...children); }
