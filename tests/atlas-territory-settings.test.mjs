@@ -208,7 +208,7 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
     await page(app,"Visibility");
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
     await page(app,"Appearance");
-    assert.equal(action(app,"Paint / edit boundary").disabled,true);
+    assert.equal(action(app,"Edit Territory boundary").disabled,true);
     assert.equal(f.calls.length,0);
     globalThis.game.user.isGM=false;
     await assert.rejects(()=>app.render(),/GM/);
@@ -409,7 +409,7 @@ test("Territory editor uses the Map Marker shell, overflow actions and a persist
     assert.equal(action(app,"Smooth native polygon"),undefined);
     for(const tab of ["Details","Appearance","Map Markers & Roads","Visibility"]){
       await page(app,tab);
-      assert.ok(action(app,"Paint / edit boundary"),"boundary editing stays in the footer on "+tab);
+      assert.ok(action(app,"Edit Territory boundary"),"boundary editing stays in the footer on "+tab);
       assert.ok(action(app,"Cancel"));
       assert.ok(action(app,"Save Territory"));
     }
