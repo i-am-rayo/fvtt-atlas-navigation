@@ -17,7 +17,7 @@ export function defaultTerritoryPresets(){
 }
 /** Optional fields are stored only when they differ from their default, so
  * existing Territories and presets are unchanged until the GM edits them:
- *   fillOpacity  absent/null = use the Atlas Layers global value; 0..0.5 own value
+ *   fillOpacity  absent/null = the preset or built-in default; 0..0.5 own value
  *   lineEnabled  absent = the Territory border line is shown; false hides it
  *   lineColor    absent/null = the Region color
  *   linePattern  absent = solid */
@@ -59,11 +59,6 @@ export function validateTerritoryPresets(value){
  Object.keys(value.presets).length!==Object.keys(GEOGRAPHY_KINDS).length||
  Object.keys(GEOGRAPHY_KINDS).some(k=>!Object.hasOwn(value.presets,k)))throw Error("Invalid Territory presets.");
  return {schemaVersion:1,presets:Object.fromEntries(Object.keys(sizes).map(k=>[k,validateTerritoryAppearance(value.presets[k])]))};
-}
-/** The Territory's own fill opacity, else the supplied global (Atlas Layers) value. */
-export function territoryFillOpacity(appearance,fallback){
- const own=appearance?.fillOpacity;
- return Number.isFinite(own)?own:fallback;
 }
 /** Fully defaulted border line style for rendering. `color` null means the Region color. */
 export function territoryLineStyle(appearance){
