@@ -365,7 +365,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(danger)btn.classList.add("atlas-danger");
       btn.addEventListener("click",async()=>{
         if(this.busy)return;
-        if(this.identityDraft){ui.notifications.error("Save or cancel your Territory changes first.");return;}
+        if(this.identityDraft||this.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes first.");return;}
         this.busy=true;btn.disabled=true;
         try{
           await run();
@@ -380,7 +380,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           // A Locate action deliberately minimizes this window so the GM can
           // see the map. Re-rendering a minimized native v14 window is not
           // needed and must not bring it back in front of the highlight.
-          if(this.rendered!==false&&!this.minimized)await this.render(true);
+          if(!this.scene.regions?.get?.(this.regionId))await this.close();
+          else if(this.rendered!==false&&!this.minimized)await this.render(true);
         }
       });
       row.append(text,btn);into.appendChild(row);
@@ -576,10 +577,28 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
               });
               row.appendChild(locate);
             }
+            if(kind==="road"&&typeof this.actions.locateRoad==="function"){
+              const locate=el("button","Locate "+item.name);locate.type="button";
+              locate.addEventListener("click",async()=>{
+                if(this.busy)return;
+                try{await this.minimize?.();await this.actions.locateRoad(this.scene,item.id);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(locate);
+            }
+            if(kind==="road"&&typeof this.actions.openRoadSettings==="function"){
+              const open=el("button","Open settings "+item.name);open.type="button";
+              open.addEventListener("click",async()=>{
+                if(this.busy||this.identityDraft||this.journalDraft!==undefined)return;
+                try{await this.actions.openRoadSettings(this.scene,item,this.externalRefresh);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(open);
+            }
             if(kind==="marker"&&typeof this.actions.editCheckpointAppearance==="function"){
               const open=el("button","Open settings "+item.name);open.type="button";
               open.addEventListener("click",async()=>{
-                if(this.busy||this.identityDraft)return;
+                if(this.busy||this.identityDraft||this.journalDraft!==undefined)return;
                 try{await this.actions.editCheckpointAppearance(this.scene,
                   atlas.checkpoints.find(cp=>cp.id===item.id),this.externalRefresh);}
                 catch(error){ui.notifications.error(error.message??String(error));}

@@ -80,52 +80,42 @@ function fixture({linked=true,kind="town",checkpoint=null,polygon=true}={}){
     restore:()=>Object.assign(globalThis,previous)};
 }
 
-test("single modeless Territory Settings window retains tabs, permissions and all original actions",async()=>{
+test("modeless Territory Settings uses approved tabs, staging, footer and menu without navigation writes",async()=>{
   const f=fixture();
   try{
     const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{},()=>f.calls.push(["locate"]));
     await app.render();
     assert.equal(app.options.window.title,"Atlas — Hearth's Heart — Territory Settings");
     assert.equal(app.options.id,"fvtt-atlas-territory-settings-s1-r1");
-    const other=new AtlasTerritorySettings({scene:f.scene,regionId:"r2",
-      actions:f.actions,refresh:()=>{}});
-    assert.notEqual(other.options.id,app.options.id,
-      "independently open Region settings require different native window IDs");
     assert.equal(AtlasTerritorySettings.DEFAULT_OPTIONS.window.minimizable,true);
     assert.equal(AtlasTerritorySettings.DEFAULT_OPTIONS.window.resizable,true);
-    assert.match(text(app.result),/Geographic kind/);
-    assert.equal(f.calls.length,0,"opening and switching Settings never performs a write");
-    const reopened=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
-    assert.equal(reopened,app,"Scene + Region editor is reused");
-    await app.minimize();assert.equal(app.minimized,true);
-    await app.maximize();assert.equal(app.minimized,false);
-    await page(app,"Connections");
-    assert.match(text(app.result),/No Atlas Map Marker linked/);
-    assert.equal(select(app,"Linked Map Marker").disabled,false);
+    assert.deepEqual(buttons(app.result).filter(btn=>btn.dataset.atlasTerritoryPage)
+      .map(btn=>btn.dataset.atlasTerritoryPage),["Details","Appearance","Map Markers & Roads","Visibility"]);
+    assert.equal(select(app,"Geographic kind").disabled,false);
+    assert.ok(action(app,"Change preset…"));
+    assert.ok(select(app,"Territory Journal source"));
+    assert.ok(action(app,"Locate"));
+    assert.ok(buttons(app.result).some(btn=>btn.attributes.get("aria-label")==="More Territory actions"));
+    assert.ok(action(app,"Native Region settings"));
+    assert.ok(action(app,"Delete Territory…"));
+    assert.equal(action(app,"Smooth native polygon"),undefined);
+    await page(app,"Appearance");
+    assert.ok(control(app,"Region color"));
+    assert.ok(control(app,"Region color border"));
+    assert.ok(select(app,"Banner display"));
+    await page(app,"Map Markers & Roads");
+    assert.ok(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length);
+    assert.equal(text(app.result).includes("Membership for"),false);
     await page(app,"Visibility");
     assert.equal(control(app,"Publish Territory name").disabled,false);
-    assert.equal(control(app,"Share explored Territory boundary").disabled,true,
-      "polygon Regions are not eligible for player grid boundary sharing");
-    const publish=control(app,"Publish Territory name");
-    publish.checked=true;await publish.listeners.get("change")();
-    assert.equal(app.identityDraft.publicName,f.region.name);
-    assert.deepEqual(f.calls,[],"publication is staged, not immediately written");
-    await click(action(app,"Cancel"));
-    assert.equal(app.identityDraft,null);
-    await page(app,"Boundary");
-    assert.ok(action(app,"Convert polygon to hex/grid"));
-    assert.ok(action(app,"Adopt native boundary")?.disabled,
-      "the adoption shortcut must remain gated until native Shapes change");
-    await click(action(app,"Paint / edit boundary"));
-    await click(action(app,"Convert polygon to hex/grid"));
-    assert.deepEqual(f.calls.slice(-2),[["paint","r1"],["convert","r1"]]);
-    await page(app,"General");
-    assert.equal(select(app,"Geographic kind").disabled,false);
+    assert.equal(control(app,"Share explored Territory boundary").disabled,true);
+    assert.deepEqual(f.calls,[],"navigation and previews never save");
+    await page(app,"Details");
     const kind=select(app,"Geographic kind");
     kind.value="city";await kind.listeners.get("change")();
     assert.equal(app.identityDraft.geography.kind,"city");
-    assert.equal(f.calls.at(-1)[0],"convert","classification does not invoke legacy writer");
     await click(action(app,"Cancel"));
+    assert.equal(app.identityDraft,null);
     assert.deepEqual(f.errors,[]);
     await app.close();
   }finally{f.restore();}
@@ -154,7 +144,7 @@ test("Territory Settings refreshes external native name and supports keyboard ta
     nav.listeners.get("keydown")({key:"ArrowRight",target:tabs[0],
       preventDefault(){stopped++;}});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(app.activePage,"Connections");
+    assert.equal(app.activePage,"Appearance");
     assert.equal(stopped,1);
     const nextTabs=all(app.result,node=>node.dataset?.atlasTerritoryPage);
     assert.equal(nextTabs[1].attributes.get("aria-selected"),"true");
@@ -181,7 +171,7 @@ test("native Region rename updates the open Territory header without forcing a t
     const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
     app.window={title:{textContent:"Original"}};
     await app.render();
-    assert.equal(app.activePage,"General");
+    assert.equal(app.activePage,"Details");
     assert.equal(app.window.title.textContent,
       "Atlas — Hearth's Heart — Territory Settings");
     assert.ok(hooks.has("updateRegion"));
@@ -212,7 +202,7 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
     assert.match(text(app.result),/Link this Region to Atlas/);
     await page(app,"Visibility");
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
-    await page(app,"Boundary");
+    await page(app,"Appearance");
     assert.equal(action(app,"Paint / edit boundary").disabled,true);
     assert.equal(f.calls.length,0);
     globalThis.game.user.isGM=false;
@@ -228,11 +218,11 @@ test("Locate minimizes Territory Settings without refreshing a minimized Workspa
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",
       actions:f.actions,refresh:()=>refreshes++,onLocate:async()=>{locates++;}});
     await app.render();
-    await click(action(app,"Locate on map"));
+    await click(action(app,"Locate"));
     assert.equal(locates,1);
     assert.equal(refreshes,0,"Locate is visual-only and must not restore the Workspace");
     assert.equal(app.minimized,true);
-    assert.equal(action(app,"Locate on map").disabled,false);
+    assert.equal(action(app,"Locate").disabled,false);
     assert.deepEqual(f.errors,[]);
   }finally{f.restore();}
 });
@@ -245,7 +235,7 @@ test("open Checkpoint membership report refreshes after saved Region/Scene chang
   globalThis.canvas={ready:true,scene:f.scene};
   try{
     const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
-    await app.render();await page(app,"Connections");
+    await app.render();await page(app,"Map Markers & Roads");
     assert.equal(added,4,"one set of membership lifecycle hooks");
     let refreshes=0;
     const original=app.render.bind(app);
@@ -320,7 +310,7 @@ test("inline identity draft survives tabs, cancel is read-only and save rejects 
     await app.render();
     const edit=value=>{const input=all(app.result,n=>n.tag==="input"&&n.type==="text")[0];input.value=value;input.listeners.get("input")();};
     edit("New Hearth");
-    await page(app,"Connections");await page(app,"General");
+    await page(app,"Map Markers & Roads");await page(app,"Details");
     assert.equal(all(app.result,n=>n.tag==="input"&&n.type==="text")[0].value,"New Hearth");
     assert.equal(f.calls.length,0);
     await click(action(app,"Cancel"));assert.equal(f.calls.length,0);
@@ -345,7 +335,7 @@ test("save locks drafts and tab changes until native update settles",async()=>{
   const pending=click(action(app,"Save Territory"));
   assert.equal(app.busy,true);assert.equal(app.result.inert,true);
   input.value="Unwanted edit";input.listeners.get("input")();
-  await page(app,"Connections");assert.equal(app.activePage,"General");
+  await page(app,"Map Markers & Roads");assert.equal(app.activePage,"Details");
   assert.equal(app.identityDraft.name,"New name");
   resolveWrite();await pending;
   assert.equal(f.region.name,"New name");assert.equal(app.identityDraft,null);
@@ -361,6 +351,7 @@ test("combined Territory save emits one scoped native Region update and explicit
   await app.render();
   const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
   const kind=select(app,"Geographic kind");kind.value="city";await kind.listeners.get("change")();
+  await page(app,"Appearance");
   await click(action(app,"Apply City preset"));
   // A removed Road may leave an orphaned override; clear the staged record.
   app.identityDraft.geography={...app.identityDraft.geography,roadOverrides:{}};

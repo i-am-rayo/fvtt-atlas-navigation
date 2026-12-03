@@ -260,3 +260,52 @@
   .atlas-cartography .atlas-territory-identity {gap:8px;}
   .atlas-cartography .atlas-territory-identity .atlas-navigation-identity-text strong {font-size:1.1rem;}
 }
+
+/* Map Marker-style header actions and anchored secondary operations. */
+.atlas-cartography .atlas-territory-identity {position:relative;}
+.atlas-cartography .atlas-territory-header-controls {
+  display:flex;align-items:center;gap:6px;margin-inline-start:auto;
+}
+.atlas-cartography .atlas-territory-overflow {
+  position:absolute;top:calc(100% - 2px);right:0;z-index:15;
+  width:min(22rem,100%);max-height:min(70vh,34rem);overflow-y:auto;
+  padding:8px;border:1px solid var(--atlas-marker-edge);
+  border-radius:6px;background:var(--atlas-marker-panel);
+  box-shadow:0 12px 24px #0008;
+}
+.atlas-cartography .atlas-territory-overflow[hidden] {display:none!important;}
+.atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action {
+  grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 2px;
+}
+.atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action button {
+  width:100%;max-width:none;min-width:0;
+}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action {
+  display:flex;align-items:center;gap:0;border:0;padding:0;
+  margin-inline-end:auto;
+}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action>div {display:none;}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action button {
+  width:auto;max-width:none;min-width:0;
+}
+.atlas-cartography .atlas-territory-settings-body details {
+  min-width:0;border:1px solid var(--atlas-marker-edge);border-radius:6px;
+  background:var(--atlas-marker-field);
+}
+.atlas-cartography .atlas-territory-settings-body summary {
+  padding:8px 10px;cursor:pointer;color:var(--atlas-marker-gold);
+  font-weight:600;
+}
+.atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action {
+  padding:8px 10px;grid-template-columns:minmax(0,1fr) auto auto;
+}
+.atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action button {
+  min-width:0;max-width:12rem;
+}
+@container (max-width:440px) {
+  .atlas-cartography .atlas-territory-header-controls {width:100%;justify-content:flex-end;}
+  .atlas-cartography .atlas-territory-settings-footer {gap:5px;}
+  .atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
