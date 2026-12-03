@@ -373,12 +373,20 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
       syncDraft();
     };
-    const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true}={})=>{
+    const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true,icon}={})=>{
       const row=el("div",undefined,"atlas-territory-settings-action");
       const text=el("div");text.appendChild(el("strong",title));
       text.appendChild(el("p",detail,"hint"));
       const btn=el("button",title);
       btn.type="button";
+      if(icon){
+        btn.classList.add("atlas-icon-button");
+        btn.title=title;
+        btn.setAttribute("aria-label",title);
+        const glyph=el("i",undefined,`fa-solid fa-${icon}`);
+        glyph.setAttribute("aria-hidden","true");
+        btn.replaceChildren(glyph);
+      }
       btn.disabled=disabled||this.busy;
       if(danger)btn.classList.add("atlas-danger");
       btn.addEventListener("click",async()=>{
@@ -402,7 +410,11 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           else if(this.rendered!==false&&!this.minimized)await this.render(true);
         }
       });
-      row.append(text,btn);into.appendChild(row);
+      if(into===overflow){
+        btn.appendChild(el("small",detail,"hint"));
+        into.appendChild(btn);
+      }else if(icon)into.appendChild(btn);
+      else{row.append(text,btn);into.appendChild(row);}
     };
     if(this.activePage==="Details"){
       const general=group("Territory identity",
@@ -652,9 +664,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       visibility.appendChild(el("p","Area publication explicitly reveals the total measured extent, even before all cells are explored. Parent names require independent publication and boundary sharing.","hint"));
       visibility.appendChild(el("p","Published names remain unchanged until explicitly replaced. Appearance does not grant discovery or Journal access.","hint"));
     }
-    action(footer,"Paint / edit boundary","Edit Territory boundary on the canvas.",
+    action(footer,"Edit Territory boundary","Edit Territory boundary on the canvas.",
       ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
-      {disabled:!!draft||!!pending||batchExcluded||!canEdit});
+      {icon:"pen-to-square",disabled:!!draft||!!pending||batchExcluded||!canEdit});
     if(geographyDraft()?.kind){
       const changePreset=el("button","Change preset…");
       changePreset.type="button";
@@ -705,7 +717,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(sharingAction.disabled||this.busy)return;
       stageField("playerShared",!(this.identityDraft??baseline).playerShared);
       await this.render(true);
-      this.element?.querySelector?.(".atlas-territory-settings-footer .atlas-icon-button")?.focus();
+      this.element?.querySelector?.(".atlas-territory-settings-footer button[aria-pressed]")?.focus();
     });
     updateSharingAction();
     footer.append(sharingAction,status,cancel,save);syncDraft();
