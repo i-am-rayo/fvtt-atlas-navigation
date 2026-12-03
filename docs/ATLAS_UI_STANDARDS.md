@@ -36,6 +36,71 @@ const locate = createSettingsIconButton({
 
 Here `locateRecord` is the caller's existing locate adapter. A Road uses its Road ID and Road locate action. A Territory uses its native Region ID and Territory locate action. A Map Marker uses its marker ID and Map Marker locate action. Locate pans or highlights without saving the draft. Use the owning editor's existing error handling and eligibility checks.
 
+### Tabs with editor-specific panels
+
+Road Settings and World Road Appearance share [`createSettingsCategoryTabs`](../scripts/settings-category-tabs.js). The helper owns tab selection and keyboard behavior. The caller supplies its categories and panels:
+
+```js
+const tabs = createSettingsCategoryTabs({
+  id: editorId,
+  modes: [["general", "Details"], ["style", "Appearance"]],
+  active: "general"
+});
+root.appendChild(tabs.nav);
+root.appendChild(tabs.addPanel("general", detailsPanel));
+root.appendChild(tabs.addPanel("style", appearancePanel));
+```
+
+For another tabbed setting, change the editor ID, category keys and panels. Use the shared Atlas tab styling. Keep existing draft controls mounted when using this helper, and call `tabs.activate(key)` when a command needs to reveal a different panel.
+
+### Paired slider and numeric entry
+
+Road Appearance and Territory Appearance use [`createSettingsNumberRange`](../scripts/settings-number-range.js). This example uses the Territory label size bounds:
+
+```js
+const size = createSettingsNumberRange(draft.fontSize, {
+  min: 10,
+  max: 48,
+  label: "Font size",
+  unit: "px",
+  onInput: fontSize => stageAppearance({ ...draft, fontSize })
+});
+sizeField.appendChild(size.element);
+```
+
+For an icon size or opacity, substitute the model's bounds, units, and draft field. The helper synchronizes both inputs. The caller updates the draft and preview, and uses `getValue()` at its existing Save boundary if the field is read on submit.
+
+### Shared travel preset selector
+
+Road and Region settings can reuse [`createTravelPresetSelect`](../scripts/settings-controls.js). It reads and groups the World travel preset catalog:
+
+```js
+const preset = createTravelPresetSelect({
+  selectedId: road.travelPresetId,
+  name: "atlasRoadPresetId",
+  noneLabel: "None (Land fallback)"
+});
+presetRow.appendChild(preset);
+```
+
+For a Region, supply its own current preset ID, form field name, and accurate meaning for the unassigned option. The owning editor validates and saves the selected ID. For a Map Marker appearance preset, use `createCheckpointPresetSelect`, which takes the separate marker preset catalog.
+
+### Visibility with a record-specific draft
+
+Use [`createSettingsIconButton`](../scripts/settings-controls.js) as the shared presentation. Follow the [Map Marker footer](../scripts/checkpoint-appearance-editor.js) for state and placement:
+
+```js
+const visibility = createSettingsIconButton({
+  icon: shown ? "eye" : "eye-slash",
+  label: shown ? "Hide this Road from players" : "Show this Road to players",
+  onClick: stageVisibilityChange
+});
+visibility.setAttribute("aria-pressed", String(shown));
+footerActions.prepend(visibility);
+```
+
+`stageVisibilityChange` is the owning editor's existing draft action, including its confirmation and eligibility checks. On a Territory, use boundary sharing as the state and say so in the label. Refresh the glyph, accessible label, and pressed state together when the draft changes.
+
 ### Before adding a similar setting
 
 1. Find the nearest existing caller and its shared control, styling, model and write path.
