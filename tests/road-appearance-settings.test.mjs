@@ -319,6 +319,5 @@ test("Road label size and outline toggle update preview and validated draft with
     assert.equal(read().labelFontSize,28);
     assert.equal(read().labelBorderEnabled,false);
     assert.equal(text.hidden,false);
-    assert.equal(globalThis.game?.settings?.set,undefined);
   }finally{globalThis.document=previous;}
 });

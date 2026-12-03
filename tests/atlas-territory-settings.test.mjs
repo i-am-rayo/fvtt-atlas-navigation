@@ -41,7 +41,8 @@ const page=async(app,label)=>{
     button.dataset.atlasTerritoryPage===label));
   await new Promise(resolve=>setImmediate(resolve));
 };
-const action=(app,label)=>buttons(app.result).find(button=>button.textContent===label);
+const action=(app,label)=>buttons(app.result).find(button=>button.textContent===label||
+  (label==="Locate"&&button.attributes.get("aria-label")==="Locate Territory"));
 const control=(app,label)=>all(app.result,node=>node.tag==="label"&&node.textContent===label)[0]?.children.find(node=>["input","select"].includes(node.tag));
 const select=(app,label)=>all(app.result,node=>node.tag==="select"&&node.attributes.get("aria-label")===label)[0];
 
