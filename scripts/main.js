@@ -2964,7 +2964,7 @@ Hooks.once("init", () => {
   registerManualBrushSettings();
   registerWorldTravelPresets();
   registerWorldCheckpointPresets();
-  registerTerritoryPresets();
+  registerTerritoryPresets(()=>atlasLayers.refresh());
   registerTerritoryPresetMenu();
   registerWorldRoadAppearance(() => roadCanvas.refresh());
   const roadActions = actions();

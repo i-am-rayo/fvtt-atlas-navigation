@@ -9,8 +9,8 @@ export function readTerritoryAppearance(region){
 export function readTerritoryPresets(){
  return validateTerritoryPresets(globalThis.game?.settings?.get?.(MODULE_ID,TERRITORY_PRESET_SETTING)??defaultTerritoryPresets());
 }
-export function registerTerritoryPresets(){
- game.settings.register(MODULE_ID,TERRITORY_PRESET_SETTING,{name:"Atlas Territory Presets",scope:"world",config:false,type:Object,default:defaultTerritoryPresets()});
+export function registerTerritoryPresets(onChange){
+ game.settings.register(MODULE_ID,TERRITORY_PRESET_SETTING,{name:"Atlas Territory Presets",scope:"world",config:false,type:Object,default:defaultTerritoryPresets(),onChange});
 }
 
 let pendingWrite=Promise.resolve();

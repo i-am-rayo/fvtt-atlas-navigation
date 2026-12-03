@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {defaultTerritoryPresets} from "../scripts/territory-appearance-model.js";
 import {projectTerritoryView,territoryTier} from "../scripts/territory-view-model.js";
 import {readNativeTerritoryPaths,readNativeTerritoryTriangles,
   territoryLabelPointExplored,TerritoryViewOverlay}
@@ -90,8 +91,7 @@ test("GM overlay mounts above fog, draws continents first, and cleans up with no
     globalThis.canvas={scene,ready:true,interface:interfaceGroup,stage:{scale:{x:2}}};
     const overlay=new TerritoryViewOverlay();
     const result=overlay.sync(scene,[geo("small","Dirwest","city"),
-      geo("big","Valecor","continent")],{showNames:true,continentFillOpacity:.22,
-      settlementFillOpacity:.11});
+      geo("big","Valecor","continent")],{showNames:true});
     assert.deepEqual(result,{shown:2,skipped:0});
     assert.equal(interfaceGroup.children.length,1);
     assert.equal(interfaceGroup.children[0].eventMode,"none");
@@ -108,6 +108,29 @@ test("GM overlay mounts above fog, draws continents first, and cleans up with no
     assert.equal(draw.filter(item=>item.fillPoints).length,1,
       "only Regions with public, valid native triangulation receive a fill");
     assert.equal(draw.find(item=>item.fillPoints).opts.alpha,.22);
+    const presets=defaultTerritoryPresets();
+    presets.presets.continent.fillOpacity=.4;
+    globalThis.game.settings={get:(_module,key)=>key==="territoryAppearancePresets"?presets:undefined};
+    const entry=geo("big","Valecor","continent");
+    const region=regions.get("big");
+    draw.length=0;
+    overlay.sync(scene,[entry],{playerScale:.25});
+    assert.equal(draw.find(item=>item.fillPoints).opts.alpha,.1);
+    let appearance={...presets.presets.continent,fillOpacity:.2,lineEnabled:false};
+    region.getFlag=(_module,key)=>key==="territoryAppearance"?appearance:null;
+    draw.length=0;
+    overlay.sync(scene,[entry],{playerScale:.25});
+    assert.equal(draw.find(item=>item.fillPoints).opts.alpha,.05);
+    assert.equal(draw.filter(item=>item.points).length,0);
+    appearance={...appearance,lineEnabled:true,linePattern:"dashed",lineColor:"#112233"};
+    const originalPaths=region.polygons;
+    region.polygons=[{points:[0,0,1e7,0,1e7,100,0,100]}];
+    draw.length=0;
+    overlay.sync(scene,[entry]);
+    assert.ok(draw.some(item=>item.points&&item.opts.color===0x112233),
+      "over-budget dashes fall back to a solid border of the selected color");
+    region.polygons=originalPaths;delete region.getFlag;
+    overlay.sync(scene,[geo("small","Dirwest","city"),entry],{showNames:true});
     assert.deepEqual(overlay.labels.map(item=>item.text),["Valecor","Dirwest"]);
     assert.equal(overlay.labels.some(item=>item.text==="[object Object]"),false,
       "v14 positional PIXI.Text signature must receive a string");

@@ -15,17 +15,17 @@ const {ATLAS_LAYERS_SETTING,DEFAULT_ATLAS_LAYERS,validateAtlasLayers,
 test("Atlas Layers preferences have versioned, validated client-local defaults",()=>{
   assert.deepEqual(validateAtlasLayers(null),DEFAULT_ATLAS_LAYERS);
   const chosen=updateAtlasLayers(null,{roadMode:"terrain",regionMode:"combined",
-    showRegionNames:true,continentFillOpacity:.4,settlementFillOpacity:0});
+    showRegionNames:true,territoryFillScale:.4});
   assert.deepEqual(validateAtlasLayers(chosen),chosen);
   const legacy={schemaVersion:1,roadMode:"terrain",regionMode:"off",
     showRegionNames:false,continentFillOpacity:.2,settlementFillOpacity:.1};
   assert.deepEqual(validateAtlasLayers(legacy),
-    {...legacy,schemaVersion:2,roadTerritoryHover:false},
+    {...DEFAULT_ATLAS_LAYERS,roadMode:"terrain"},
     "legacy client preferences upgrade in memory, never write on read");
   assert.equal(legacy.schemaVersion,1);
   assert.equal(updateAtlasLayers(legacy,{roadTerritoryHover:true}).roadTerritoryHover,true);
   for(const change of [{roadMode:"unknown"},{regionMode:"everyone"},
-    {showRegionNames:"true"},{continentFillOpacity:-1},{settlementFillOpacity:.9},
+    {showRegionNames:"true"},{territoryFillScale:-1},{territoryFillScale:1.1},{continentFillOpacity:.2},
     {schemaVersion:2},{nativeRegions:true}])
     assert.throws(()=>updateAtlasLayers(null,change),/Invalid|Unknown/);
   assert.throws(()=>validateAtlasLayers({...chosen,schemaVersion:5}),/Unknown/);
@@ -64,12 +64,12 @@ test("GM and player map preferences remain client-local; players cannot select G
       controller.regions.labelCheckpointIds=new Set(["checkpoint1"]);
     };
     await controller.update({roadMode:"terrain",regionMode:"combined",
-      showRegionNames:true,continentFillOpacity:.33});
+      showRegionNames:true,territoryFillScale:.33});
     assert.equal(viewModes.at(-1),"terrain");
     assert.equal(regionOpts.mode,"combined");
     assert.equal(regionOpts.showNames,true);
-    assert.equal(regionOpts.continentFillOpacity,.33);
-    assert.equal(controller.read().continentFillOpacity,.33);
+    assert.equal(regionOpts.playerScale,.33);
+    assert.equal(controller.read().territoryFillScale,.33);
     assert.deepEqual(suppressed.at(-1),["checkpoint1"],
       "only currently drawn Territory labels suppress the duplicate Checkpoint Always label");
     await controller.update({roadTerritoryHover:true});
@@ -159,19 +159,19 @@ test("Atlas Layers modeless palette exposes Road/Region modes, names and fill co
     assert.deepEqual(updates[1],{roadMode:"terrain"});
     const settlements=radios.find(e=>e.value==="settlements");settlements.checked=true;settlements.listeners.get("change")();await window.updates;
     const sliders=all(root).filter(e=>e.type==="range");
-    assert.equal(sliders.length,2);
-    assert.equal(sliders[0].max,"50");
-    const numbers=all(root).filter(e=>e.type==="number"&&e.max==="50");
-    assert.equal(numbers.length,2,"GM fill opacity controls allow direct percentage entry");
+    assert.equal(sliders.length,1);
+    assert.equal(sliders[0].max,"100");
+    const numbers=all(root).filter(e=>e.type==="number"&&e.max==="100");
+    assert.equal(numbers.length,1,"GM fill opacity controls allow direct percentage entry");
     numbers[0].value="37";numbers[0].listeners.get("input")();
     assert.equal(sliders[0].value,"37");
     numbers[0].listeners.get("change")();
     await window.updates;
-    assert.deepEqual(updates.at(-1),{continentFillOpacity:.37});
-    numbers[0].value="51";numbers[0].listeners.get("input")();
+    assert.deepEqual(updates.at(-1),{territoryFillScale:.37});
+    numbers[0].value="101";numbers[0].listeners.get("input")();
     numbers[0].listeners.get("change")();
     await window.updates;
-    assert.deepEqual(updates.at(-1),{continentFillOpacity:.37},
+    assert.deepEqual(updates.at(-1),{territoryFillScale:.37},
       "out-of-range percentages cannot change the client setting");
     const names=all(root).find(e=>e.attributes?.["aria-label"]==="Show Region names");
     assert.ok(names);

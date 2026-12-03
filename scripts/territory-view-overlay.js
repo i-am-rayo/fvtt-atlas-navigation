@@ -1,5 +1,8 @@
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {readTerritoryAppearance} from "./territory-appearance-store.js";
+import {effectiveTerritoryFillOpacity,DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
+import {territoryLineStyle} from "./territory-appearance-model.js";
+import {dashSegments,linePatternMetrics} from "./territory-line-pattern.js";
+import {readTerritoryAppearance,readTerritoryPresets} from "./territory-appearance-store.js";
 import {territoryLabelText,playerTerritoryLabel} from "./territory-appearance-model.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
@@ -97,6 +100,14 @@ function outline(graphics, points, width, color, alpha) {
   } else throw Error("Atlas Territory preview requires supported Foundry Graphics.");
 }
 
+function patternedLine(graphics, segments, width, color, alpha) {
+  const style={width,color,alpha,cap:"round"};
+  const modern=typeof graphics.stroke==="function";
+  if(!modern)graphics.lineStyle(style);
+  for(const [x1,y1,x2,y2] of segments)graphics.moveTo(x1,y1).lineTo(x2,y2);
+  if(modern)graphics.stroke(style);
+}
+
 function location(region, paths) {
   // Label the largest native contour, rather than the overall bounds between
   // disconnected islands. There is only one label per Region/archipelago.
@@ -163,7 +174,7 @@ export class TerritoryViewOverlay {
   }
 
   sync(scene, entries, {mode="combined", showNames=false,asPlayer=false,
-    continentFillOpacity=0,settlementFillOpacity=0,checkpointsById=new Map()} = {}) {
+    playerScale=1,corridorPreview=false,checkpointsById=new Map()} = {}) {
     this.clear();
     const view = globalThis.canvas;
     const pixi = globalThis.PIXI;
@@ -203,7 +214,9 @@ export class TerritoryViewOverlay {
     layer.addChild(fills);
     layer.addChild(borders);
     let shown = 0, skipped = 0, vertices = 0;
-    let fillTriangles=0;
+    let fillTriangles=0,segmentsLeft=20000;
+    let presets={};
+    try{presets=readTerritoryPresets().presets;}catch{/* Use built-in opacity defaults. */}
     const labels = [],icons=[],linkedStyles=[],hitLabels=[],labelCheckpointIds=new Set();
     const journalLabelRequests=[],hoverEntries=[];
     let journalLinks=null;
@@ -238,7 +251,11 @@ export class TerritoryViewOverlay {
           skipped++;continue;
         }
         vertices += count;
-        const fillOpacity=broad?continentFillOpacity:settlementFillOpacity;
+        const territoryAppearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
+        const tierDefault=presets[entry.geography?.kind]?.fillOpacity??
+          DEFAULT_TERRITORY_FILL_OPACITY[broad?"continent":"other"];
+        const fillOpacity=corridorPreview ? .28 :
+          effectiveTerritoryFillOpacity(territoryAppearance,{tierDefault,playerScale});
         if(Number.isFinite(fillOpacity) && fillOpacity>0 && fillOpacity<=.5){
           const triangles=readNativeTerritoryTriangles(region,
             {maxTriangles:MAX_FILL_TRIANGLES-fillTriangles});
@@ -247,12 +264,19 @@ export class TerritoryViewOverlay {
             fillTriangles+=triangles.length;
           }
         }
-        const territoryAppearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
+        const style=territoryLineStyle(corridorPreview?null:territoryAppearance);
         const borderColor=nativeRegionColorNumber(territoryAppearance?.regionBorderColor)??0x0e1524;
-        for (const path of paths) {
+        const lineColor=nativeRegionColorNumber(style.color)??color;
+        const width=broad?3:4,alpha=broad?.67:1;
+        const metrics=linePatternMetrics(style.pattern,width);
+        if(style.enabled)for(const path of paths){
           if(territoryAppearance?.regionBorderEnabled!==false)
             outline(borders,path,broad?7:9,borderColor,broad?.55:.85);
-          outline(borders,path,broad?3:4,color,broad?.67:1);
+          const segments=metrics&&segmentsLeft>0&&dashSegments(path,{...metrics,maxSegments:segmentsLeft});
+          if(segments){
+            patternedLine(borders,segments,width,lineColor,alpha);
+            segmentsLeft-=segments.length;
+          }else outline(borders,path,width,lineColor,alpha);
         }
         shown++;
         if (showNames && labels.length < MAX_LABELS && pixi.Text) {

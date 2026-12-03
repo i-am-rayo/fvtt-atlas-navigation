@@ -163,11 +163,11 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
     appearance.appendChild(element("summary","Appearance settings"));
     appearance.addEventListener("toggle",()=>{this.appearanceOpen=appearance.open;});
     regions.appendChild(appearance);
-    for(const [key,title] of [["continentFillOpacity","Continent fill"],
-      ["settlementFillOpacity","Settlement fill"]]){
+    {
+      const key="territoryFillScale",title="Territory fill";
       const label=element("label",undefined,"atlas-layers-opacity");
       const control=createSettingsNumberRange(Math.round(current[key]*100),
-        {min:0,max:50,step:1,label:title+" opacity",width:"4rem",unit:"%"});
+        {min:0,max:100,step:1,label:title+" scale",width:"4rem",unit:"%"});
       const commit=()=>{
         if(control.number.disabled)return;
         try{void change({[key]:control.getValue()/100});}
@@ -355,7 +355,7 @@ export class AtlasLayersController {
           !entry.invalid&&entry.metadata?.kind==="corridor")
           .map(entry=>({id:entry.id,name:entry.name,linked:true,invalid:false,
             geography:{kind:"area"}}));
-        this.corridors.sync(scene,entries,{mode:"continents",continentFillOpacity:.28});
+        this.corridors.sync(scene,entries,{mode:"continents",corridorPreview:true});
       }
       if(this.playerPreview||settings.regionMode!=="off"){
         const atlas=readAtlas(scene);
@@ -367,8 +367,7 @@ export class AtlasLayersController {
           asPlayer:this.playerPreview,
           mode:this.playerPreview?"combined":settings.regionMode,
           showNames:this.playerPreview?true:settings.showRegionNames,
-          continentFillOpacity:settings.continentFillOpacity,
-          settlementFillOpacity:settings.settlementFillOpacity,
+          playerScale:settings.territoryFillScale,
           checkpointsById:new Map(checkpoints
             .map(checkpoint=>[checkpoint.id,checkpoint]))
         });

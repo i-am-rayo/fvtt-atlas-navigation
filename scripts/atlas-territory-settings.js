@@ -1,3 +1,5 @@
+import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
+import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
 import {validateTerritoryAppearance,TERRITORY_COMPONENTS,territoryLabelText} from "./territory-appearance-model.js";
@@ -315,7 +317,11 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         }
         if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){
           if(!summary?.linked||!next.geography||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
-          changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=validateTerritoryAppearance(next.appearance);
+          const appearance=validateTerritoryAppearance(next.appearance);
+          for(const key of ["fillOpacity","lineColor","lineEnabled","linePattern"])
+            if(Object.hasOwn(prior.appearance??{},key)&&!Object.hasOwn(appearance,key))
+              appearance["-="+key]=null;
+          changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=appearance;
         }
         const changed=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
         const flag=(key,value)=>{changes["flags."+MODULE_ID+"."+(value===null?"-=":"")+key]=value;};
@@ -534,7 +540,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       labels.classList.add("atlas-territory-label-fields");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
-        const preset=readTerritoryPresets().presets[geographyDraft().kind];
+        const {fillOpacity:presetOpacity,...preset}=readTerritoryPresets().presets[geographyDraft().kind];
+        const defaultOpacity=presetOpacity??DEFAULT_TERRITORY_FILL_OPACITY[geographyDraft().kind==="continent"?"continent":"other"];
         let value=this.identityDraft?.appearance??storedAppearance??preset;
         const currentAppearance=()=>this.identityDraft?.appearance??storedAppearance??preset;
         const stage=next=>{
@@ -584,8 +591,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           caption.style.color=appearance.nameColor??"#ffffff";
           caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
           caption.style.paintOrder="stroke fill";
-          preview.style.backgroundColor=appearance.regionColor??this.identityDraft?.color??baseline.color??"#28463d";
-          preview.style.borderColor=appearance.regionBorderEnabled?appearance.regionBorderColor:"transparent";
+          previewTerritoryLine(preview,appearance,this.identityDraft?.color??baseline.color??"#28463d",defaultOpacity);
           sample.dataset.labelMode=appearance.labelMode;
         };
         refreshPreview();
@@ -611,7 +617,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(!appearanceError&&geographyDraft()?.kind&&summary?.linked&&!summary?.invalidLink){
         const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
         styleGroup.classList.add("atlas-territory-style-fields");
-        const preset=readTerritoryPresets().presets[geographyDraft().kind];
+        const {fillOpacity:presetOpacity,...preset}=readTerritoryPresets().presets[geographyDraft().kind];
+        const defaultOpacity=presetOpacity??DEFAULT_TERRITORY_FILL_OPACITY[geographyDraft().kind==="continent"?"continent":"other"];
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{
           try{
@@ -623,8 +630,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         };
         for(const [key,label,type] of [
           ["regionColor","Region color","color"],
-          ["regionBorderEnabled","Region color border","checkbox"],
-          ["regionBorderColor","Region border color","color"],
           ["nameColor","Region name color","color"],
           ["nameBorderEnabled","Region name color border","checkbox"],
           ["nameBorderColor","Region name border color","color"]]){
@@ -632,7 +637,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           if(type==="checkbox")input.checked=selected[key];else input.value=selected[key]??(key==="regionColor"?(this.identityDraft?.color??baseline.color??"#ffffff"):"#ffffff");
           input.disabled=!editable||this.busy;
           input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-          field.appendChild(input);styleGroup.appendChild(field);
+          field.appendChild(input);
+          if(key==="regionColor")styleGroup.appendChild(territoryLineControls({
+            appearance:selected,defaultOpacity,regionColor:input.value,regionColorField:field,
+            change,disabled:!editable||this.busy
+          }));
+          else styleGroup.appendChild(field);
         }
         const mode=createSettingsSelect([["off","Off"],["hover","On hover"],["always","Always"]],
           {selectedId:selected.labelMode,ariaLabel:"Banner display"});

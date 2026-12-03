@@ -1,6 +1,6 @@
 /** Pure, versioned GM presentation preferences. Never authoritative Scene data. */
 export const ATLAS_LAYERS_SETTING = "atlasLayerPreferences";
-export const ATLAS_LAYERS_VERSION = 2;
+export const ATLAS_LAYERS_VERSION = 3;
 export const ROAD_LAYER_MODES = Object.freeze({
   roads:"Road View", terrain:"Terrain View", corridors:"Corridor View"
 });
@@ -12,7 +12,7 @@ export const DEFAULT_ATLAS_LAYERS = Object.freeze({
   schemaVersion:ATLAS_LAYERS_VERSION,
   roadMode:"roads",regionMode:"off",showRegionNames:false,
   roadTerritoryHover:false,
-  continentFillOpacity:.22,settlementFillOpacity:.12
+  territoryFillScale:1
 });
 
 export function validateAtlasLayers(value) {
@@ -21,16 +21,17 @@ export function validateAtlasLayers(value) {
     throw Error("Unknown Atlas Layers preference version. Display settings were not changed.");
   // Compatibility reader: older client preferences remain valid and are not
   // migrated or written until the user deliberately changes a control.
-  if(value.schemaVersion===1&&!Object.hasOwn(value,"roadTerritoryHover"))
-    value={...value,schemaVersion:ATLAS_LAYERS_VERSION,roadTerritoryHover:false};
+  if(value.schemaVersion===1||value.schemaVersion===2){
+    const {continentFillOpacity,settlementFillOpacity,...legacy}=value;
+    value={roadTerritoryHover:false,...legacy,schemaVersion:ATLAS_LAYERS_VERSION,territoryFillScale:1};
+  }
   if (value.schemaVersion !== ATLAS_LAYERS_VERSION ||
       Object.keys(value).some(key=>!Object.hasOwn(DEFAULT_ATLAS_LAYERS,key)) ||
       !Object.hasOwn(ROAD_LAYER_MODES,value.roadMode) ||
       !Object.hasOwn(REGION_LAYER_MODES,value.regionMode) ||
       typeof value.showRegionNames!=="boolean" ||
       typeof value.roadTerritoryHover!=="boolean" ||
-      ![value.continentFillOpacity,value.settlementFillOpacity].every(n=>
-        typeof n==="number" && Number.isFinite(n) && n>=0 && n<=.5))
+      !Number.isFinite(value.territoryFillScale)||value.territoryFillScale<0||value.territoryFillScale>1)
     throw Error("Unknown Atlas Layers preference version. Display settings were not changed.");
   return {...value};
 }
