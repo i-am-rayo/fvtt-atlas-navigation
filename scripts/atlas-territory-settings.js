@@ -13,7 +13,7 @@ import {checkpointCategory} from "./checkpoint-types.js";
 import {PUBLIC_TERRITORY_FLAG} from "./region-narration-model.js";
 import {readPlayerTerritorySharing,preparePlayerTerritorySharing,PLAYER_TERRITORY_FLAG,isGridExplorationTerritory} from "./player-territory-sharing.js";
 import {listPublicTerritorySettings,readPublicTerritory,preparePublicTerritory} from "./region-narration.js";
-import {readAtlasJournalLinks,journalUuidFor,openAtlasJournal} from "./atlas-journal-links.js";
+import {readAtlasJournalLinks,territoryJournalSourceFor,saveAtlasJournalLink,normalizeJournalUuid,validJournalUuid} from "./atlas-journal-links.js";
 import {territoryBoundaryNeedsAdoption} from "./territory-authoring.js";
 import {GRID_CONVERSION_BACKUP_FLAG} from "./territory-authoring-model.js";
 import {readPendingTerritoryCellTransfer} from "./territory-grid-transfer.js";
@@ -58,6 +58,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     this._scrollY=0;
     this.identityDraft=null;
     this.identityBaseline=null;
+    this.journalDraft=undefined;
     this._membershipHooks=[];
     this._membershipQueued=false;
   }
@@ -127,8 +128,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     catch{sharingInvalid=true;}
     const atlas=readAtlas(this.scene);
     const checkpoint=atlas.checkpoints?.find(item=>item.id===checkpointLink?.checkpointId);
-    const journal=checkpoint?journalUuidFor(readAtlasJournalLinks(this.scene),
-      "checkpoint",checkpoint.id):null;
+    const journalLinks=readAtlasJournalLinks(this.scene);
+    const savedJournal=territoryJournalSourceFor(journalLinks,this.regionId);
     const publicEntry=listPublicTerritorySettings(this.scene)
       .find(item=>item.id===this.regionId);
 
@@ -138,10 +139,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
     let publicDetails=null,detailsInvalid=false;
     try{publicDetails=readTerritoryDetails(native);}catch{detailsInvalid=true;}
-    const baseline={publicDetails,parentPublication:eligiblePublishedParent(this.scene,this.regionId,geo?.geography?.parentRegionId),name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision};
+    const baseline={publicDetails,parentPublication:eligiblePublishedParent(this.scene,this.regionId,geo?.geography?.parentRegionId),name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision,journalLinks};
     const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
     const draftGeo=this.identityDraft?this.identityDraft.geography:baseline.geography;
-    if(!this.identityDraft)this.identityBaseline=baseline;
+    if(!this.identityDraft&&this.journalDraft===undefined)this.identityBaseline=baseline;
     const header=el("header",undefined,"atlas-territory-identity");
     const tile=el("span",undefined,"atlas-navigation-identity-tile");
     const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
@@ -222,24 +223,27 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       return fieldset;
     };
     const footer=el("footer",undefined,"atlas-territory-settings-footer");
-    const status=el("small",this.identityDraft?"Unsaved changes":"No unsaved changes");
+    const isDirty=()=>Boolean(this.identityDraft)||
+      this.journalDraft!==undefined&&
+      JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(this.identityBaseline.journalLinks,this.regionId));
+    const status=el("small",isDirty()?"Unsaved changes":"No unsaved changes");
     const cancel=el("button","Cancel");cancel.type="button";
     const save=el("button","Save Territory");save.type="button";save.classList.add("atlas-territory-save");
-    const syncDraft=()=>{status.textContent=this.identityDraft?"Unsaved changes":"No unsaved changes";
-      save.disabled=!this.identityDraft||!editable||this.busy;cancel.disabled=!this.identityDraft||this.busy;};
+    const syncDraft=()=>{status.textContent=isDirty()?"Unsaved changes":"No unsaved changes";
+      save.disabled=!isDirty()||!editable||this.busy;cancel.disabled=!isDirty()||this.busy;};
     const stageIdentity=(name,color)=>{
       if(this.busy||!editable)return;
       const next={...this.identityDraft??this.identityBaseline,name,color};
       this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
       heading.textContent=name||"Unnamed Territory";syncDraft();
     };
-    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;await this.render(true);});
+    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;this.journalDraft=undefined;await this.render(true);});
     save.addEventListener("click",async()=>{
-      if(this.busy||!this.identityDraft)return;
+      if(this.busy||!isDirty())return;
       this.busy=true;root.inert=true;syncDraft();
       try{
         const current=this.scene.regions?.get?.(this.regionId);
-        const prior=this.identityBaseline,next=this.identityDraft;
+        const prior=this.identityBaseline,next=this.identityDraft??prior;
         if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
           current!==native||current.parent?.id!==this.scene.id||!current.canUserModify?.(game.user,"update")||
           this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
@@ -247,6 +251,14 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance)||
           JSON.stringify(readRegionGeography(current))!==JSON.stringify(prior.geography)||(current.hidden===true)!==prior.hidden)
           throw Error("Territory changed or is no longer editable. Cancel and review the current Region.");
+        const latestJournal=readAtlasJournalLinks(this.scene);
+        if(JSON.stringify(latestJournal)!==JSON.stringify(prior.journalLinks))
+          throw Error("Territory Journal associations changed. Cancel and review before saving.");
+        if(this.journalDraft?.source==="direct"&&!validJournalUuid(this.journalDraft.uuid))
+          throw Error("Choose a valid Journal Entry or Journal Page UUID.");
+        if(this.journalDraft?.source==="checkpoint"&&
+          !atlas.checkpoints?.some(cp=>cp.id===this.journalDraft.checkpointId))
+          throw Error("Choose an existing Map Marker for the Journal.");
         const name=next.name.trim();
         if(!name)throw Error("Enter a Territory name.");
         const changes={};
@@ -318,7 +330,14 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           flag(TERRITORY_DETAILS_FLAG,details);
         }
         if(Object.keys(changes).length)await current.update(changes);
-        this.identityDraft=null;this.externalRefresh?.();
+        if(this.journalDraft!==undefined&&
+            JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(prior.journalLinks,this.regionId))){
+          // Scene Journal links and native Region updates are separate authorities;
+          // retain the draft if the second write fails (no silent rollback).
+          await saveAtlasJournalLink(this.scene,{kind:"territory",id:this.regionId,
+            source:this.journalDraft,expected:prior.journalLinks});
+        }
+        this.identityDraft=null;this.journalDraft=undefined;this.externalRefresh?.();
       }catch(error){ui.notifications.error(error.message??String(error));}
       finally{this.busy=false;root.inert=false;await this.render(true);}
     });
@@ -412,6 +431,40 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           await this.render(true);
         });
         general.appendChild(changePreset);
+      }
+      const journalGroup=group("Journal association","Choose a direct Journal Entry/Page or the Journal of an Atlas Map Marker.");
+      const effectiveJournal=this.journalDraft===undefined?savedJournal:this.journalDraft;
+      const source=createSettingsSelect([["","None"],["direct","Direct Journal Entry / Page"],["checkpoint","Map Marker Journal"]],
+        {selectedId:effectiveJournal?.source??"",ariaLabel:"Territory Journal source"});
+      source.disabled=!editable||this.busy;
+      source.addEventListener("change",async()=>{
+        if(this.busy||!editable)return;
+        this.journalDraft=source.value==="direct"?{source:"direct",uuid:""}:
+          source.value==="checkpoint"?{source:"checkpoint",checkpointId:""}:null;
+        await this.render(true);
+      });
+      journalGroup.appendChild(source);
+      if(effectiveJournal?.source==="direct"){
+        const field=el("label","Journal Entry/Page UUID"),input=el("input");
+        input.type="text";input.value=effectiveJournal.uuid;
+        input.disabled=!editable||this.busy;
+        input.setAttribute("aria-label","Territory Journal UUID");
+        input.addEventListener("input",()=>{
+          if(this.busy||!editable)return;
+          this.journalDraft={source:"direct",uuid:normalizeJournalUuid(input.value)};
+          syncDraft();
+        });
+        field.appendChild(input);journalGroup.appendChild(field);
+      }else if(effectiveJournal?.source==="checkpoint"){
+        const picker=createSettingsSelect([["","Select Map Marker"],...(atlas.checkpoints??[]).map(cp=>[cp.id,cp.name])],
+          {selectedId:effectiveJournal.checkpointId,ariaLabel:"Journal Map Marker"});
+        picker.disabled=!editable||this.busy;
+        picker.addEventListener("change",()=>{
+          if(this.busy||!editable)return;
+          this.journalDraft=picker.value?{source:"checkpoint",checkpointId:picker.value}:null;
+          syncDraft();
+        });
+        journalGroup.appendChild(picker);
       }
     }
     if(this.activePage==="Appearance"){
@@ -632,7 +685,7 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
     const originalClose=app.close.bind(app);
     app.close=async options=>{
       if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
-      if(app.identityDraft){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
+      if(app.identityDraft||app.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
       app._unwatchMembership();
       const result=await originalClose(options);
       if(windows.get(key)===app)windows.delete(key);
