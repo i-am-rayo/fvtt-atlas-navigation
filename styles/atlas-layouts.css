@@ -83,7 +83,7 @@
   align-self: end;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content  .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {
+  .window-content .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {
   grid-column: span 2;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
@@ -271,4 +271,25 @@
 @container (max-width: 520px) {
   :is(.atlas-road-label-details,.atlas-territory-line-primary,.atlas-territory-banner-style)
     > :first-child { grid-column:1 / -1; }
+}
+
+/* Base these breaks on the editor's width, including at browser zoom. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content {
+  container-type:inline-size;
+}
+@container (max-width: 560px) {
+  :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+    .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-style-toolbar:has(> .atlas-checkpoint-icon-selector:not([hidden])),
+      .atlas-marker-banner-fields,.atlas-road-label-details,.atlas-territory-line-primary,.atlas-territory-banner-style) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields) > label:has(.atlas-number-range) {
+    grid-column:1 / -1;
+  }
+}
+@container (max-width: 440px) {
+  :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+    .window-content .atlas-road-range-pair {
+    grid-template-columns:minmax(0,1fr);
+  }
 }

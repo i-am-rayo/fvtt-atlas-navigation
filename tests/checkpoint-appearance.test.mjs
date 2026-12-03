@@ -356,7 +356,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.deepEqual(sections.map(node=>node.children[0].textContent),
       ["Marker","Banner"]);
     assert.equal(sections[0].children[3].children[0].children[0].textContent,"Size (12–64 px)");
-    const borderRow=all(root).find(node=>node.className==="atlas-checkpoint-border-inline");
+    const borderRow=all(root).find(node=>node.className?.split(" ").includes("atlas-checkpoint-border-inline"));
     assert.ok(borderRow,"Border Enabled and retained Border Color share one row");
     assert.equal(borderRow.children.length,2);
     const borderEnabled=borderRow.children[0].children[1];

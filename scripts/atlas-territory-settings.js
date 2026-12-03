@@ -59,7 +59,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     position:{width:710,height:590,left:80}
   };
 
-  constructor({scene,regionId,actions,refresh,onLocate}){
+  constructor({scene,regionId,actions,refresh,onLocate,creating=false}){
     const name=scene.regions?.get?.(regionId)?.name;
     super({id:`fvtt-atlas-territory-settings-${scene.id}-${regionId}`,
       window:{title:atlasSettingsTitle("Territory",name),minimizable:true},
@@ -67,6 +67,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         height:Math.min(700,Math.max(450,window.innerHeight-85))}});
     this.scene=scene;
     this.regionId=regionId;
+    this.creating=creating;
     this.actions=actions;
     this.externalRefresh=refresh;
     this.onLocate=onLocate;
@@ -114,7 +115,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
   async _onRender(context,options){
     const native=this.scene.regions?.get?.(this.regionId);
     if(this.element?.dataset){
-      try{this.element.dataset.atlasMode=readRegionGeography(native)?"edit":"create";}
+      try{this.element.dataset.atlasMode=this.creating&&!readRegionGeography(native)?"create":"edit";}
       catch{this.element.dataset.atlasMode="edit";}
     }
     await super._onRender?.(context,options);
