@@ -1,5 +1,9 @@
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 export const TERRITORY_COMPONENTS=Object.freeze(["name","icon","kind","parent","journal","area"]);
+/** Border line patterns, matching the Road line patterns. */
+export const TERRITORY_LINE_PATTERNS=Object.freeze(["solid","dashed","dotted"]);
+/** Region fill opacity is a fraction; 0 draws no fill. The overlay never draws above this. */
+export const TERRITORY_MAX_FILL_OPACITY=.5;
 const sizes={continent:[36,48],area:[28,40],city:[24,32],town:[20,28],village:[16,24],settlement:[14,20]};
 const DEFAULT_STYLE=Object.freeze({
   regionColor:null,regionBorderEnabled:true,regionBorderColor:"#0e1524",
@@ -11,10 +15,17 @@ export function defaultTerritoryPresets(){
   schemaVersion:1,fontSize,iconSize,components:["name","icon","journal"],...DEFAULT_STYLE
  }]))};
 }
+/** Optional fields are stored only when they differ from their default, so
+ * existing Territories and presets are unchanged until the GM edits them:
+ *   fillOpacity  absent/null = use the Atlas Layers global value; 0..0.5 own value
+ *   lineEnabled  absent = the Territory border line is shown; false hides it
+ *   lineColor    absent/null = the Region color
+ *   linePattern  absent = solid */
 export function validateTerritoryAppearance(value){
  if(!value||value.schemaVersion!==1||Object.keys(value).some(k=>![
   "schemaVersion","fontSize","iconSize","components","regionColor","regionBorderEnabled",
-  "regionBorderColor","nameColor","nameBorderEnabled","nameBorderColor","labelMode"
+  "regionBorderColor","nameColor","nameBorderEnabled","nameBorderColor","labelMode",
+  "fillOpacity","lineEnabled","lineColor","linePattern"
  ].includes(k))||
  !Number.isInteger(value.fontSize)||value.fontSize<10||value.fontSize>48||
  !Number.isInteger(value.iconSize)||value.iconSize<12||value.iconSize>64||
@@ -26,18 +37,38 @@ export function validateTerritoryAppearance(value){
     typeof style.nameBorderEnabled!=="boolean"||
     !["off","hover","always"].includes(style.labelMode))
   throw Error("Invalid Territory appearance colors or display mode.");
+ const opacityOk=value.fillOpacity===undefined||value.fillOpacity===null||
+  Number.isFinite(value.fillOpacity)&&value.fillOpacity>=0&&value.fillOpacity<=TERRITORY_MAX_FILL_OPACITY;
+ if(!opacityOk||(value.lineEnabled!==undefined&&typeof value.lineEnabled!=="boolean")||
+    (value.lineColor!==undefined&&!color(value.lineColor))||
+    (value.linePattern!==undefined&&!TERRITORY_LINE_PATTERNS.includes(value.linePattern)))
+  throw Error("Invalid Territory fill opacity or border line.");
  return {schemaVersion:1,fontSize:value.fontSize,iconSize:value.iconSize,
   regionColor:style.regionColor,regionBorderEnabled:style.regionBorderEnabled,
   regionBorderColor:style.regionBorderColor,nameColor:style.nameColor,
   nameBorderEnabled:style.nameBorderEnabled,nameBorderColor:style.nameBorderColor,
   labelMode:style.labelMode,
-  components:TERRITORY_COMPONENTS.filter(k=>value.components.includes(k))};
+  components:TERRITORY_COMPONENTS.filter(k=>value.components.includes(k)),
+  ...(value.fillOpacity==null?{}:{fillOpacity:value.fillOpacity}),
+  ...(value.lineEnabled===false?{lineEnabled:false}:{}),
+  ...(value.lineColor==null?{}:{lineColor:value.lineColor}),
+  ...(value.linePattern&&value.linePattern!=="solid"?{linePattern:value.linePattern}:{})};
 }
 export function validateTerritoryPresets(value){
  if(!value||value.schemaVersion!==1||!value.presets||Object.keys(value).some(k=>!["schemaVersion","presets"].includes(k))||
  Object.keys(value.presets).length!==Object.keys(GEOGRAPHY_KINDS).length||
  Object.keys(GEOGRAPHY_KINDS).some(k=>!Object.hasOwn(value.presets,k)))throw Error("Invalid Territory presets.");
  return {schemaVersion:1,presets:Object.fromEntries(Object.keys(sizes).map(k=>[k,validateTerritoryAppearance(value.presets[k])]))};
+}
+/** The Territory's own fill opacity, else the supplied global (Atlas Layers) value. */
+export function territoryFillOpacity(appearance,fallback){
+ const own=appearance?.fillOpacity;
+ return Number.isFinite(own)?own:fallback;
+}
+/** Fully defaulted border line style for rendering. `color` null means the Region color. */
+export function territoryLineStyle(appearance){
+ return {enabled:appearance?.lineEnabled!==false,color:appearance?.lineColor??null,
+  pattern:appearance?.linePattern??"solid"};
 }
 export function territoryLabelText(appearance,values){
  return ["name","kind","parent","area"].filter(k=>appearance.components.includes(k)&&values[k]).map(k=>values[k]).join(" · ");
