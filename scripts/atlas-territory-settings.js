@@ -424,7 +424,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         "Native Foundry Region details and Atlas geographic classification are edited separately; neither changes map geometry without confirmation.");
       const list=el("dl",undefined,"atlas-territory-settings-facts");
       const fact=(term,value)=>{list.append(el("dt",term),el("dd",value));};
-      const nameField=el("label","Name");
+      const nameField=el("label","Name");nameField.className="atlas-territory-name-field";
       const nameInput=el("input");nameInput.type="text";nameInput.required=true;
       nameInput.setAttribute("aria-label","Territory name");
       nameInput.value=this.identityDraft?.name??baseline.name;
@@ -549,10 +549,23 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           if(!iconPreview.hidden){
             const markerAppearance=resolveCheckpointAppearance(linked.appearance);
             const glyph=markerAppearance.type==="fa"?
-              createCheckpointIconGlyph(markerAppearance.icon):createCheckpointIconGlyph("location-dot");
-            glyph.style.fontSize=appearance.iconSize+"px";
-            glyph.style.width=appearance.iconSize+"px";
-            glyph.style.height=appearance.iconSize+"px";
+              createCheckpointIconGlyph(markerAppearance.icon):
+              el(markerAppearance.type==="image"?"img":"span");
+            if(markerAppearance.type==="image"){
+              glyph.src=markerAppearance.image;
+              glyph.alt="";
+            }
+            const size=appearance.iconSize+"px";
+            glyph.style.fontSize=size;
+            glyph.style.width=size;
+            glyph.style.height=size;
+            glyph.style.color=markerAppearance.color;
+            if(markerAppearance.type==="dot"){
+              glyph.style.borderRadius="50%";
+              glyph.style.backgroundColor=markerAppearance.color;
+              glyph.style.border=markerAppearance.borderEnabled?
+                "2px solid "+markerAppearance.borderColor:"none";
+            }
             iconPreview.textContent="";
             iconPreview.appendChild(glyph);
           }

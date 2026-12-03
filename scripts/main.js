@@ -669,7 +669,9 @@ function actions() {
       name.type = "text"; name.name = "atlasRoadName"; name.maxLength = 120;
       name.autofocus = true;
       name.required = true; name.value = actual.name; name.defaultValue = actual.name;
+      name.setAttribute("aria-label","Road name");
       const nameRow=createSettingsFieldRow("Name",name);
+      nameRow.className+=" atlas-road-name-field";
       const visibility = document.createElement("input");
       visibility.type = "checkbox"; visibility.name = "atlasRoadVisible";
       visibility.value = "true"; visibility.checked = actual.playerVisible === true;
@@ -752,6 +754,9 @@ function actions() {
       const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       namedAction(removeRoad,"Delete Road…");
+      const deleteRoadHelp=document.createElement("small");
+      deleteRoadHelp.textContent="Requires confirmation. Review connected Map Markers before deleting.";
+      removeRoad.appendChild(deleteRoadHelp);
       const more=document.createElement("button");more.type="button";more.textContent="☰";
       more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
       const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";

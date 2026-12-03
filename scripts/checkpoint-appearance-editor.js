@@ -976,7 +976,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     if(remove){
       remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";
       remove.style.color="";
-      remove.appendChild(el("span","Delete marker…"));moreMenu.appendChild(remove);
+      remove.appendChild(el("span","Delete marker…"));
+      remove.appendChild(el("small","Requires confirmation; review connected Roads and Journey links."));
+      moreMenu.appendChild(remove);
     }
     moreMenu.addEventListener("beforetoggle",event=>{
       if(event.newState!=="open")return;
