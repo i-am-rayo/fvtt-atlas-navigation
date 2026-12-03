@@ -1,0 +1,43 @@
+/* Sticky Map preview and collapsible appearance sections in the record
+ * windows (Map Marker, Road, Territory). Behavior: scripts/atlas-record-window-enhancements.js.
+ * The !important on the hidden state beats inline display values set by
+ * window builders; it is transitional. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="preview"] {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--atlas-marker-bg, #101a2c);
+  box-shadow: 0 8px 10px -8px rgba(0, 0, 0, .7);
+}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="collapsible"] > legend {
+  cursor: pointer;
+  user-select: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="collapsible"] > legend::after {
+  content: "\25BE";
+  margin-left: 8px;
+  opacity: .7;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > legend::after {
+  content: "\25B8";
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="collapsible"] > legend:focus-visible {
+  outline: 2px solid var(--atlas-focus-ring, currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > :not(legend) {
+  display: none !important;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] {
+  padding-block: 0;
+  min-height: 0;
+}

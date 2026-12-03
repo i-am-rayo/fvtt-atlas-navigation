@@ -32,6 +32,7 @@
     "styles/atlas-marker-editor.css",
     "styles/atlas-layouts.css",
     "styles/atlas-layouts-territory.css",
+    "styles/atlas-layouts-sections.css",
     "styles/atlas-components.css"
   ],
   "languages": [

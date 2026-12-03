@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ATLAS_RECORD_WINDOW, applyRecordWindowDefaults, isRecordWindowId, recordWindowSize
+  ATLAS_RECORD_WINDOW, applyRecordWindowDefaults, collapseStateKey,
+  enhanceAppearanceSections, isRecordWindowId, recordWindowSize, windowKind
 } from "../scripts/atlas-record-window-enhancements.js";
 
 test("Road, Map Marker and Territory settings share one default window size",()=>{
@@ -26,4 +27,21 @@ test("window size is clamped to small viewports",()=>{
   const size=recordWindowSize({width:500,height:600});
   assert.equal(size.width,460);
   assert.equal(size.height,540);
+});
+
+test("collapsible sections are remembered per window kind and section title",()=>{
+  assert.equal(windowKind("fvtt-atlas-road-settings-abc"),"road");
+  assert.equal(windowKind("fvtt-atlas-map-marker-settings-abc-def"),"map-marker");
+  assert.equal(windowKind("fvtt-atlas-territory-settings-scene-region"),"territory");
+  assert.equal(windowKind("fvtt-atlas-road-appearance"),null);
+  assert.equal(windowKind(undefined),null);
+  assert.equal(collapseStateKey("road","  Road Line "),"road:road line");
+  assert.notEqual(collapseStateKey("road","Banner"),collapseStateKey("map-marker","Banner"));
+});
+
+test("section enhancement ignores missing or unrelated roots",()=>{
+  assert.equal(enhanceAppearanceSections(null,"road"),0);
+  assert.equal(enhanceAppearanceSections({},"road"),0);
+  assert.equal(enhanceAppearanceSections({querySelectorAll:()=>[]},null),0);
+  assert.equal(enhanceAppearanceSections({querySelectorAll:()=>[]},"road"),0);
 });

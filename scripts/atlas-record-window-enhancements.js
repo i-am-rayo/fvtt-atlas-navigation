@@ -2,7 +2,11 @@
  * They never read or write documents or settings. */
 export const ATLAS_RECORD_WINDOW = { width: 630, height: 720 };
 const RECORD_WINDOW_ID = /^fvtt-atlas-(?:road-settings|map-marker-settings|territory-settings)-/;
+const WINDOW_KIND = /^fvtt-atlas-(road|map-marker|territory)-settings-/;
 const TYPE_ORDER = [/dot/i, /font awesome/i, /foundry|custom|image/i];
+const COLLAPSE_STORE = "atlas-ui-collapsed-sections";
+/** A section is collapsible when it holds appearance controls. */
+const APPEARANCE_CONTROLS = 'input[type="color"], .atlas-number-range, .atlas-settings-segmented-choice, .atlas-marker-display-choices';
 
 /** One default size for every record window, clamped to the viewport. */
 export function recordWindowSize(viewport = {
@@ -16,6 +20,16 @@ export function recordWindowSize(viewport = {
 
 export function isRecordWindowId(id) {
   return RECORD_WINDOW_ID.test(String(id ?? ""));
+}
+
+/** "road", "map-marker" or "territory" for a record window id, else null. */
+export function windowKind(id) {
+  return WINDOW_KIND.exec(String(id ?? ""))?.[1] ?? null;
+}
+
+/** Storage key for a section's collapsed state: the same section is remembered per window kind. */
+export function collapseStateKey(kind, title) {
+  return `${kind}:${String(title ?? "").trim().toLowerCase()}`;
 }
 
 /** First render only, so a window the GM resized is never reset. */
@@ -76,9 +90,85 @@ export function enhanceMarkerTypeToggle(root) {
   return true;
 }
 
+function readCollapsed() {
+  try {
+    const value = JSON.parse(globalThis.localStorage?.getItem(COLLAPSE_STORE) ?? "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch { return {}; }
+}
+
+function writeCollapsed(map) {
+  try { globalThis.localStorage?.setItem(COLLAPSE_STORE, JSON.stringify(map)); } catch { /* storage unavailable */ }
+}
+
+/** Keep the Map preview visible while scrolling, and let each appearance
+ * section collapse. Open/closed is remembered on this device only (all open
+ * the first time). Nothing is removed from the form, so hidden fields still
+ * save. Safe to call repeatedly: handled sections are marked. */
+export function enhanceAppearanceSections(root, kind) {
+  if (!root?.querySelectorAll || !kind) return 0;
+  const collapsed = readCollapsed();
+  let count = 0;
+  for (const fieldset of root.querySelectorAll("fieldset")) {
+    if (fieldset.dataset.atlasSection) continue;
+    const legend = fieldset.querySelector(":scope > legend");
+    if (!legend) continue;
+    const title = legend.textContent.trim();
+    if (/^map preview$/i.test(title)) { fieldset.dataset.atlasSection = "preview"; continue; }
+    if (fieldset.parentElement?.closest("fieldset")) continue;
+    if (!fieldset.querySelector(APPEARANCE_CONTROLS)) continue;
+    fieldset.dataset.atlasSection = "collapsible";
+    const key = collapseStateKey(kind, title);
+    const apply = value => {
+      if (value) fieldset.dataset.atlasCollapsed = "true";
+      else delete fieldset.dataset.atlasCollapsed;
+      legend.setAttribute("aria-expanded", String(!value));
+    };
+    legend.tabIndex = 0;
+    legend.setAttribute("role", "button");
+    apply(collapsed[key] === true);
+    const toggle = () => {
+      const next = fieldset.dataset.atlasCollapsed !== "true";
+      apply(next);
+      const map = readCollapsed();
+      if (next) map[key] = true; else delete map[key];
+      writeCollapsed(map);
+    };
+    legend.addEventListener("click", toggle);
+    legend.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
+    });
+    count++;
+  }
+  return count;
+}
+
+const observed = new WeakSet();
+
+/** Windows re-draw parts of themselves while you edit; enhance what they add. */
+function keepEnhanced(element, kind) {
+  if (!element || observed.has(element) || typeof MutationObserver === "undefined") return;
+  observed.add(element);
+  let pending = false;
+  new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      enhanceMarkerTypeToggle(element);
+      enhanceAppearanceSections(element, kind);
+    });
+  }).observe(element, { childList: true, subtree: true });
+}
+
 if (typeof Hooks !== "undefined") {
   Hooks.on("renderApplicationV2", (app, element, context, options) => {
     applyRecordWindowDefaults(app, options);
     enhanceMarkerTypeToggle(element);
+    const kind = windowKind(app?.id);
+    if (kind) {
+      enhanceAppearanceSections(element, kind);
+      keepEnhanced(element, kind);
+    }
   });
 }
