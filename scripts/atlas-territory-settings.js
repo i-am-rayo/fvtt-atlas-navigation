@@ -514,6 +514,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let value=this.identityDraft?.appearance??storedAppearance??preset;
+        const currentAppearance=()=>this.identityDraft?.appearance??storedAppearance??preset;
         const stage=next=>{
       if(this.busy||!editable)return;
           value=validateTerritoryAppearance(next);
@@ -527,10 +528,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const field=el("section");
           field.appendChild(el("span",title));
           const range=createSettingsNumberRange(value[key],{min,max,label:title,unit:"px",
-            onInput:next=>stage({...value,[key]:next})});
+            onInput:next=>stage({...currentAppearance(),[key]:next})});
           range.slider.disabled=range.number.disabled=!editable||this.busy;
           range.number.addEventListener("change",()=>{
-            if(!range.number.validity.valid)range.setValue(value[key]);
+            if(!range.number.validity.valid)range.setValue(currentAppearance()[key]);
           });
           field.appendChild(range.element);
           labels.appendChild(field);
@@ -538,7 +539,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         for(const key of TERRITORY_COMPONENTS){
           const field=el("label",key==="journal"?"Journal indicator":key==="icon"?"Linked Map Marker icon":key[0].toUpperCase()+key.slice(1));
           const input=el("input");input.type="checkbox";input.checked=value.components.includes(key);input.disabled=!editable||this.busy;
-          input.addEventListener("change",()=>stage({...value,components:input.checked?[...value.components,key]:value.components.filter(k=>k!==key)}));
+          input.addEventListener("change",()=>stage({...currentAppearance(),components:input.checked?[...currentAppearance().components,key]:currentAppearance().components.filter(k=>k!==key)}));
           field.appendChild(input);labels.appendChild(field);
         }
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
@@ -548,7 +549,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{
           try{
-            selected=validateTerritoryAppearance({...selected,[key]:value});
+            selected=validateTerritoryAppearance({...this.identityDraft?.appearance??storedAppearance??preset,[key]:value});
             stageField("appearance",selected);
             if(key==="regionColor")stageIdentity(this.identityDraft?.name??baseline.name,value);
           }catch(error){ui.notifications.error(error.message??String(error));}

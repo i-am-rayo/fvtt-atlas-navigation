@@ -507,3 +507,22 @@ test("Territory directory omits empty alphabetical ranges and sorts accented nam
   assert.deepEqual(groups[0].items.map(item=>item.id),["a","e"]);
   assert.deepEqual(territoryAlphabetGroups([]),[]);
 });
+
+test("Territory appearance combines color, component and size edits without writing before Save",async()=>{
+ const f=fixture();
+ try{
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Appearance");
+  const size=all(app.result,node=>node.tag==="input"&&node.attributes.get("aria-label")==="Font size (px) slider")[0];
+  size.value="30";size.listeners.get("input")();
+  const color=control(app,"Region color");color.value="#123456";color.listeners.get("change")();
+  const name=control(app,"Name");name.checked=false;name.listeners.get("change")();
+  assert.equal(app.identityDraft.appearance.fontSize,30);
+  assert.equal(app.identityDraft.appearance.regionColor,"#123456");
+  assert.equal(app.identityDraft.appearance.components.includes("name"),false);
+  assert.equal(app.identityDraft.color,"#123456");
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Cancel"));
+  assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
