@@ -458,7 +458,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const settingsSection=el("fieldset");
     settingsSection.className="atlas-checkpoint-customization-section";
     settingsSection.append(el("legend","Marker"),
-      markerRow,imageSection,markerFields);
+      markerRow,markerFields);
     const bannerSection=el("fieldset");
     bannerSection.className="atlas-checkpoint-customization-section";
     bannerSection.append(el("legend","Banner"),bannerFields);

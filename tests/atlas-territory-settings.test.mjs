@@ -579,8 +579,8 @@ test("Territory icon source and banner details follow staged Appearance controls
   assert.equal(app.identityDraft.appearance.iconSource,"foundry");
   const iconRow=row();
   assert.equal(iconRow.children.length,2,"chooser and icon size are one row");
-  assert.ok(iconRow.children[0].textContent.includes("Custom Foundry image"));
-  assert.ok(iconRow.children[1].textContent.includes("Icon size"));
+  assert.equal(iconRow.children[0].children[0].textContent,"Custom Foundry image");
+  assert.equal(iconRow.children[1].children[0].textContent,"Icon size");
   assert.equal(all(app.result,n=>n.textContent==="Show icon to players").length,0,
     "publication checkbox was intentionally removed; permissions remain model-owned");
   assert.notEqual(app.identityDraft.appearance.iconPlayerVisible,true,
