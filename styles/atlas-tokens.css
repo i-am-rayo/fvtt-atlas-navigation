@@ -26,6 +26,11 @@
   --atlas-icon-button-size: 2rem;
   --atlas-icon-glyph-size: .8rem;
 
+  /* Field labels (text above an input, select or textarea). */
+  --atlas-label-size: 12px;
+  --atlas-label-weight: 600;
+  --atlas-label-gap: 6px;
+
   /* Window structure. */
   --atlas-tab-height: 36px;
   --atlas-tab-padding: 6px 3px;
