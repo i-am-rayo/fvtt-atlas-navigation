@@ -48,8 +48,8 @@ export function assertNoDeletedTerritoryCheckpoints(scene,previous,next){
 
 /** One separately authorized Region flag write. Never change Scene atlas,
  * Region Shapes, Behaviors, visibility, Levels, or Checkpoint/Journal data. */
-export async function saveTerritoryCheckpointLink(scene,regionId,{
-  checkpointId,expected,expectedName,expectedAtlasRevision
+export function prepareTerritoryCheckpointLink(scene,regionId,{
+  checkpointId,expected,expectedName,expectedAtlasRevision,geography
 }={}){
   const gm=globalThis.game?.user;
   if(!gm?.isGM||!scene?.canUserModify?.(gm,"update"))
@@ -73,7 +73,7 @@ export async function saveTerritoryCheckpointLink(scene,regionId,{
   if(checkpointId!==null&&(!ID.test(checkpointId)||
       !atlas.checkpoints?.some(cp=>cp.id===checkpointId)))
     throw Error("Choose a Checkpoint that still exists in this Scene Atlas.");
-  if(checkpointId!==null&&readRegionGeography(region)?.kind!==checkpointCategory(scene,checkpointId))
+  if(checkpointId!==null&&(geography===undefined?readRegionGeography(region):geography)?.kind!==checkpointCategory(scene,checkpointId))
     throw Error("Checkpoint type and geographic Territory kind must match. Reopen the association editor.");
   const next=checkpointId===null?null:{schemaVersion:1,checkpointId};
   if(next){
@@ -83,6 +83,10 @@ export async function saveTerritoryCheckpointLink(scene,regionId,{
         throw Error(`Checkpoint is already associated with Territory ${entry.regionName}.`);
     }
   }
+  return {region,prior,next};
+}
+export async function saveTerritoryCheckpointLink(scene,regionId,options){
+  const {region,prior,next}=prepareTerritoryCheckpointLink(scene,regionId,{...options,geography:undefined});
   if(JSON.stringify(next)===JSON.stringify(prior))return false;
   if(next)await region.setFlag(MODULE_ID,REGION_CHECKPOINT_FLAG,next);
   else await region.unsetFlag(MODULE_ID,REGION_CHECKPOINT_FLAG);

@@ -157,6 +157,7 @@ test("Atlas Layers modeless palette exposes Road/Region modes, names and fill co
     terrain.checked=true;terrain.listeners.get("change")();
     await window.updates;
     assert.deepEqual(updates[1],{roadMode:"terrain"});
+    const settlements=radios.find(e=>e.value==="settlements");settlements.checked=true;settlements.listeners.get("change")();await window.updates;
     const sliders=all(root).filter(e=>e.type==="range");
     assert.equal(sliders.length,2);
     assert.equal(sliders[0].max,"50");
@@ -346,4 +347,39 @@ test("layer tool supersedes the one-click Road/Corridor toggle",()=>{
   assert.match(main,/name:"atlasLayers",title:"Atlas Layers"/);
   assert.match(main,/controls\.atlasPlayerLayers=\{/);
   assert.doesNotMatch(main,/atlasRoadLayerView/);
+});
+
+test("unified palette preserves role boundaries, disclosure and deliberate client reset",async()=>{
+  const previous={game:globalThis.game,document:globalThis.document,foundry:globalThis.foundry};
+  try{
+    globalThis.game={user:{isGM:true}};
+    globalThis.document={createElement:tag=>new Element(tag)};
+    let accepted=false,resetCount=0;
+    globalThis.foundry={applications:{api:{DialogV2:{confirm:async()=>accepted}}}};
+    const controller={read:()=>({...DEFAULT_ATLAS_LAYERS,regionMode:"settlements"}),update:async()=>{},reset:async()=>{resetCount++;}};
+    const window=new AtlasLayersWindow(controller);
+    const root=await window._renderHTML();
+    const nodes=all(root);
+    assert.ok(nodes.some(n=>n.className==="atlas-layers-road-grid"));
+    assert.ok(nodes.some(n=>n.className==="atlas-layers-region-grid"));
+    const details=nodes.find(n=>n.tagName==="details");
+    assert.ok(details);assert.equal(details.open,false);
+    details.open=true;details.listeners.get("toggle")();
+    assert.equal(all(await window._renderHTML()).find(n=>n.tagName==="details").open,true);
+    const reset=nodes.find(n=>n.textContent==="Reset defaults");
+    await reset.listeners.get("click")();
+    assert.equal(resetCount,0);
+    accepted=true;await reset.listeners.get("click")();
+    assert.equal(resetCount,1);
+    controller.playerPreview=true;
+    const preview=all(await window._renderHTML());
+    assert.ok(preview.filter(n=>n.type==="radio").every(n=>n.disabled));
+    assert.ok(preview.some(n=>n.textContent==="Exit Territory Preview"));
+    globalThis.game.user.isGM=false;
+    const player=all(await window._renderHTML());
+    assert.equal(player.some(n=>n.className==="atlas-layers-road-grid"),false);
+    assert.equal(player.some(n=>n.textContent==="Exit Territory Preview"),false);
+    assert.equal(player.filter(n=>n.type==="radio").length,4);
+    assert.ok(player.some(n=>n.textContent==="Show published names"));
+  }finally{Object.assign(globalThis,previous);}
 });

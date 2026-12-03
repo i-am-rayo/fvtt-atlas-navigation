@@ -3,7 +3,7 @@
  * This owns presentation and form collection only; the existing Road workflow
  * in main.js retains authorization, stale-write validation and persistence.
  */
-export function openRoadSettingsWindow({id,title,position,content,onRender,onSubmitted}){
+export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted}){
   if(typeof id!=="string"||!id)throw Error("Road Settings requires an editor identity.");
   const Base=foundry.applications.api.ApplicationV2;
   class RoadSettingsWindow extends Base {
@@ -29,7 +29,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSub
     }
 
     async close(options){
-      if(this.closePending)return this;
+      if(this.closePending||this.savePending)return this;
       this.closePending=true;
       try{
         if(this.closeGuard&&!await this.closeGuard())return this;
@@ -61,22 +61,37 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSub
       form.dataset.atlasSubmissionWired="true";
       form.addEventListener("submit",event=>{
         event.preventDefault();
-        if(!form.reportValidity())return;
-        try{
-          const result=new foundry.applications.ux.FormDataExtended(form).object;
-          onSubmitted?.();
-          this.resolveResult?.(result);
-          this.resolveResult=null;
-          void this.close();
-        }catch(error){
-          ui.notifications.error(error.message??String(error));
-        }
+        void this.submitDraft();
       });
       onRender?.(null,this);
     }
 
+    /** Collect the native form once; never close on failed persistence. */
+    async submitDraft({close=true}={}){
+      const form=this.form;
+      if(this.savePending||this.submittedResult||!form?.reportValidity())return false;
+      this.savePending=true;
+      form.inert=true;
+      form.setAttribute("aria-busy","true");
+      try{
+        const result=new foundry.applications.ux.FormDataExtended(form).object;
+        if(onSave&&await onSave(result)!==true)return false;
+        onSubmitted?.();
+        this.submittedResult=result;
+      }catch(error){
+        ui.notifications.error(error.message??String(error));
+        return false;
+      }finally{
+        this.savePending=false;
+        form.inert=false;
+        form.setAttribute("aria-busy","false");
+      }
+      if(close)await this.close();
+      return true;
+    }
+
     _onClose(...args){
-      this.resolveResult?.(null);
+      this.resolveResult?.(this.submittedResult??null);
       this.resolveResult=null;
       return super._onClose?.(...args);
     }

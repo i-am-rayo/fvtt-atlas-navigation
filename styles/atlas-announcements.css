@@ -12,6 +12,8 @@
 
 .atlas-announcement {
   --atlas-announcement-accent: #d9af6a;
+  font-family:var(--atlas-ui-font,system-ui,sans-serif);
+  font-size:var(--atlas-ui-size,13px);
   --atlas-announcement-soft: rgba(217, 175, 106, .24);
   position: relative;
   display: flex;

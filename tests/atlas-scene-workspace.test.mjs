@@ -879,11 +879,12 @@ test("Map Directory metadata layout wraps without moving actions ahead of counts
   assert.match(css,/\.atlas-map-directory \.atlas-directory-actions\s*\{[^}]*margin-inline-start:auto/s);
 });
 
-test("Workspace Presets opens four existing GM-only World editors without Scene writes",async()=>{
+test("Workspace Presets opens five GM-only World editors without Scene writes",async()=>{
   const ctx=context();
+  let ws;
   try{
     ctx.actions.openWorldPresetEditor=kind=>ctx.calls.push(["world-preset",kind]);
-    const ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
+    ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
     await enter(ws,"Settings");
     await enter(ws,"Presets");
     assert.equal(ws.activeSection,"presets");
@@ -891,10 +892,10 @@ test("Workspace Presets opens four existing GM-only World editors without Scene 
       node.className==="atlas-workspace-preset-shortcuts")[0];
     assert.ok(choices);
     assert.deepEqual(buttons(choices).map(node=>node.textContent),
-      ["Map Marker Presets","Transportation Presets","Surface Presets","Road Appearance"]);
+      ["Map Marker Presets","Territory Presets","Transportation Presets","Surface Presets","Road Appearance"]);
     assert.deepEqual(ctx.calls,[],"opening World shortcuts never saves a Scene");
     for(const [kind,label] of [
-      ["markers","Map Marker Presets"],["transport","Transportation Presets"],
+      ["markers","Map Marker Presets"],["territories","Territory Presets"],["transport","Transportation Presets"],
       ["surfaces","Surface Presets"],["roads","Road Appearance"]
     ]){
       const control=buttons(choices).find(node=>node.textContent===label);
@@ -906,23 +907,23 @@ test("Workspace Presets opens four existing GM-only World editors without Scene 
         "opening a World editor must leave the Workspace on Presets");
       assert.equal(ws.rendered,true);
     }
-    assert.equal(ctx.calls.length,4);
+    assert.equal(ctx.calls.length,5);
     assert.equal(ctx.scene.id,"scene-1");
     const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
     assert.ok(source.includes("roadActions.openWorldPresetEditor=async kind=>"));
     assert.ok(source.includes('if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.")'));
     assert.ok(source.includes('roadActions.openWorldTravelSettings=()=>'),
       "legacy Transportation shortcut routes through same editor opener");
-    await ws.close();
-  }finally{ctx.restore();}
+  }finally{try{await ws?.close();}finally{ctx.restore();}}
 });
 
 
 test("Map Directory tools retain batch, recovery entry and contextual native management without Advanced disclosure",async()=>{
   const ctx=context();
+  let ws;
   try{
     ctx.actions.startTerritoryBatch=()=>ctx.calls.push(["batch"]);
-    const ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
+    ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
     await enter(ws,"Settings");
     assert.equal(walk(ws.result,node=>node.className==="atlas-workspace-advanced-management").length,0);
     assert.doesNotMatch(text(ws.result),/Advanced map operations/);
@@ -940,14 +941,14 @@ test("Map Directory tools retain batch, recovery entry and contextual native man
     assert.ok(!buttons(ws.result).some(item=>/^(Territory|Road|Map Marker) tools$/.test(item.textContent)));
     assert.deepEqual(ctx.calls,[["batch"]],
       "changing directory views never writes, starts drawing or advances Journeys");
-    await ws.close();
-  }finally{ctx.restore();}
+  }finally{try{await ws?.close();}finally{ctx.restore();}}
 });
 
 
 
 test("Map Directory shows authored colors/icons, transportation methods and only meaningful disclosures",async()=>{
   const ctx=context();
+  let ws;
   try{
     globalThis.game.system={id:"dnd5e"};
     const {DEFAULT_CHECKPOINT_APPEARANCE}=await import("../scripts/checkpoint-appearance.js");
@@ -980,7 +981,7 @@ test("Map Directory shows authored colors/icons, transportation methods and only
       {methodId:"coach-hire",mode:"land",overrides:{}}]}};
     ctx.scene.getFlag=(_scope,key)=>key==="atlas"?graph:
       key==="checkpointTransportOffers"?offers:null;
-    const ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
+    ws=await openAtlasSceneWorkspace(ctx.scene,ctx.actions);
     await enter(ws,"Map directory");
     assert.ok(!buttons(ws.result).some(item=>/^(Territory|Road|Map Marker) tools$/.test(item.textContent)));
     await enter(ws,"All Roads");
@@ -1024,8 +1025,7 @@ test("Map Directory shows authored colors/icons, transportation methods and only
     const dot=walk(plain,item=>item.className==="atlas-directory-color-dot")[0];
     assert.equal(dot.style.backgroundColor,DEFAULT_CHECKPOINT_APPEARANCE.color);
     assert.deepEqual(ctx.calls,[],"all indicators and transport summaries are read-only");
-    await ws.close();
-  }finally{ctx.restore();}
+  }finally{try{await ws?.close();}finally{ctx.restore();}}
 });
 
 test("Milestone 01 Workspace icon targets use one shared 2rem action sizing rule",()=>{

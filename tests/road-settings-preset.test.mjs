@@ -76,14 +76,15 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
     const {createRoadTravelPresetRow}=await import("../scripts/road-settings-preset-view.js");
     const current=presets.find(item=>item.id==="land-stone");
     assert.ok(current);
-    const {row,hint,select}=createRoadTravelPresetRow(current.id);
+    const {row,hint,select,change}=createRoadTravelPresetRow(current.id);
     assert.equal(row.tag,"div","button never nests inside a label");
     assert.equal(row.className,"form-group atlas-road-preset-row",
       "Road preset has an explicit horizontal row regardless of native form-group defaults");
     assert.equal(row.children[0].textContent,"Travel preset");
     const controls=row.children[1];
     assert.equal(controls.className,"atlas-road-preset-controls");
-    const [name,originalSelect,change]=controls.children;
+    const [name,originalSelect]=controls.children;
+    assert.equal(controls.children.length,2,"Change preset belongs to the hamburger menu, not the form row");
     assert.equal(select,originalSelect);
     assert.equal(name.textContent,current.name,"current saved preset is visible");
     assert.equal(name.attrs.get("aria-live"),"polite");
@@ -105,7 +106,7 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
     assert.equal(stage.handle({target:select}),true);
     assert.equal(stage.value,"land-gravel");
     assert.equal(name.textContent,presets.find(p=>p.id==="land-gravel").name);
-    assert.equal(change.focused,true,"valid choice returns keyboard focus to Change");
+    assert.equal(change.hidden,false,"Change remains available through the hamburger menu");
     assert.equal(select.hidden,true);
     assert.equal(writes,0,"selecting a Road preset edits no World/Scene/Region");
     change.fire("click");
@@ -127,11 +128,12 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
   }finally{Object.assign(globalThis,before);}
 });
 
-test("Road Settings places the World preset control above Road name in General",()=>{
+test("Road Settings groups name and World preset in Details; distance is identity metadata only",()=>{
   const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   assert.match(main,
-    /panels\.general\.append\(presetRow,presetHint,nameRow,distanceRow,distanceHint,\s*visibilityRow,journalControls\);/,
-    "the existing native form keeps Travel preset before Road name and now adds read-only distance below it");
+    /identityCard\.append\(identityLegend,nameRow,presetRow,presetHint,visibilityRow\);/,
+    "the native form groups editable name and preset, not duplicate distance");
+  assert.match(main,/explanation\.append\(presetSummary,distanceOutput\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.ok(css.includes("display:flex;flex-direction:row;align-items:center;") &&
     css.includes("justify-content:space-between;flex-wrap:wrap;"),

@@ -90,7 +90,7 @@ import {buildJourneyTargets,assessJourneyAnchor,captureJourneyAnchor,
 import {renderNavigationFooter} from "./navigation-footer.js";
 import {NAVIGATION_STAGES,resolveNavigationStage} from "./navigation-stage-model.js";
 import {createNavigationStageShell,renderNavigationStageIntro,
-  renderNavigationCompletedOverview} from "./navigation-stage-view.js";
+  renderNavigationCompletedOverview,renderNavigationIdentity,renderNavigationUnavailablePanel} from "./navigation-stage-view.js";
 import {renderNavigationTravelMethodSelector,renderNavigationTravelMethodButtons}
   from "./navigation-selection-view.js";
 import {renderRecoveredVoyageOperation,renderCurrentTransferMethodSelector}
@@ -149,7 +149,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     classes:["atlas-cartography"],
     id: "fvtt-atlas-navigation-panel",
     window: { title: "Atlas — Navigation", resizable: true },
-    position: { width: 900, height: 665, left: 70, top: 50 }
+    position: { width: 900, height: 480, left: 70, top: 50 }
   };
 
   constructor({ canvasProvider = () => globalThis.canvas,
@@ -352,6 +352,16 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     void prompt?.close?.();
     if(this.active)void this.maximize().catch(error=>
       atlasWarn("navigation","Could not restore Navigation from map selection",error));
+  }
+
+  expandDestinationWindow(){
+    if(this.result?.status!=="ok"||!this.end||this.travelSession)return;
+    const viewport=globalThis.window;
+    const maxHeight=Math.max(1,(viewport?.innerHeight??900)-90);
+    const desired=Math.min(900,maxHeight);
+    const current=Number(this.position?.height);
+    if(!Number.isFinite(current)||current<desired)
+      this.setPosition?.({height:desired});
   }
 
   completeMapDestinationPick(){
@@ -2061,14 +2071,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     this.calculateRoute(view,atlas);
     this.draw();
     this.completeMapDestinationPick();
-    void this.render(true);
-    if (this.result?.status === "ok") {
-      const viewport = globalThis.window;
-      this.setPosition?.({
-        width: Math.min(640, Math.max(380, (viewport?.innerWidth ?? 1000) - 64)),
-        height: Math.min(665, Math.max(350, (viewport?.innerHeight ?? 900) - 90))
-      });
-    }
+    void Promise.resolve(this.render(true)).then(()=>this.expandDestinationWindow()).catch(error=>
+      atlasWarn("navigation","Could not refresh destination preview",error));
   }
 
   draw() {
@@ -3417,6 +3421,35 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       await new Promise(resolve=>{session.resumeWaiter=resolve;});
       session.resumeWaiter=null;
     }
+  }
+
+  /** Only the explicit GM footer action can request a World unpause. */
+  async requestGuidedTravel(){
+    if(!game.paused)return this.startGuidedTravel();
+    if(this.pauseReviewPending)return false;
+    const scene=this.scene,route=this.result,revision=this.routeRevision;
+    const valid=()=>game.user?.isGM&&scene?.canUserModify?.(game.user,"update")&&
+      this.scene===scene&&this.result===route&&route?.status==="ok"&&
+      this.routeRevision===revision&&this.canvasProvider()?.ready&&
+      this.canvasProvider()?.scene?.id===scene.id&&
+      this.atlasProvider(scene).revision===revision&&
+      !this.travelSession&&!this.journalStarting&&!this.suspendedNativeSession&&
+      !this.pendingTransfer&&!this.completedRoute;
+    if(!valid())throw Error("A GM must review a valid route on the active Scene before unpausing.");
+    this.pauseReviewPending=true;
+    try{
+      const accepted=await foundry.applications.api.DialogV2.confirm({
+        classes:["atlas-cartography"],window:{title:"Foundry is paused"},
+        content:"<p>Unpause the World for all connected players and continue to journey review?</p><p>Normal travel approval and recovery safeguards still apply.</p>",
+        rejectClose:false,modal:true,
+        yes:{label:"Unpause & Continue"},no:{label:"Cancel"}
+      });
+      if(!accepted)return false;
+      if(!valid())throw Error("The GM, Scene or route changed during pause confirmation. Review again.");
+      if(game.paused)game.togglePause(false,{broadcast:true});
+      if(game.paused)throw Error("Foundry remains paused. Travel was not started.");
+      return await this.startGuidedTravel();
+    }finally{this.pauseReviewPending=false;}
   }
 
   /** Execute the already-previewed curve through Foundry's native movement pipeline. */
@@ -5356,6 +5389,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const {root,body}=createNavigationStageShell();
     const partyMode=this.sourceMode==="party";
     const session=this.travelSession;
+    const explorer=partyMode?this.getPartyToken()?.name:null;
+    root.append(renderNavigationIdentity({title:explorer||"Journey",subtitle:stage===NAVIGATION_STAGES.CHECKPOINT?"Checkpoint reached":stage===NAVIGATION_STAGES.COMPLETED?"Confirmed history":"Active journey"}));
     if(stage===NAVIGATION_STAGES.CHECKPOINT){
       const checkpoint=this.pendingTransfer?.checkpoint;
       body.append(...renderNavigationStageIntro({title:"Checkpoint decision",
@@ -5371,7 +5406,9 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       if(game.user?.isGM&&this.recoveryRecord?.routeTargets)
         body.append(renderJourneyTargets(this.recoveryRecord.routeTargets));
       body.append(el("p","Continue retains the saved Point B and lets the GM choose the next eligible transportation method. Complete is available only at the confirmed final destination."));
-      root.append(body,renderNavigationFooter(this,{partyMode}));
+      root.append(renderNavigationJourneyTabs({active:"journey",journey:body,
+        directions:renderNavigationUnavailablePanel("The confirmed checkpoint and saved destination are shown in Journey. Open the Journey Journal for the recorded route."),
+        onTabChange:value=>{this.journeyTab=value;}}),renderNavigationFooter(this,{partyMode}));
       return root;
     }
     if(stage===NAVIGATION_STAGES.COMPLETED){
@@ -5417,7 +5454,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(stage!==NAVIGATION_STAGES.JOURNEY||!session)
       throw Error("The Navigation stage is no longer available.");
 
-    const directionsTab=el("div"),speedTab=el("div");
+    const directionsTab=el("div");
     const leg=session.transportLeg??this.result;
     const approvedLeg=session.journeyRecord?.legs?.at(-1);
     const approved=approvedLeg?.transport??session.transportLeg?.transport;
@@ -5443,6 +5480,18 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     }));
     const context=this.approvedRouteContext(session.journeyRecord);
     if(context)body.append(renderNavigationRouteContext(context));
+    const approvedMethod=approvedLeg?.convoy?"Mixed transportation":
+      approved?.methodName??approvedLeg?.travelMethod?.name;
+    if(approvedMethod){
+      const methodCard=el("section");methodCard.className="atlas-navigation-card";
+      methodCard.append(el("h3","Approved current leg"),el("strong",approvedMethod));
+      const travelers=describeConfirmedTravelers(approvedLeg?.convoy);
+      if(travelers.length){
+        const list=el("ul");for(const traveler of travelers)list.append(el("li",traveler.label));
+        methodCard.append(list);
+      }
+      body.append(methodCard);
+    }
     const summary=renderNavigationSummaryMetrics({metrics:[
       {label:"Current Leg Distance",value:showDistance(leg?.distance??this.result?.distance??0)},
       {label:"Travel Time",value:formatGuidedWorldTime(Math.round(hours*3600))},
@@ -5514,7 +5563,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       canAdjustLiveJourneyVisuals(session));
     const remainingHours=Math.max(0,session.schedule.travelHours-
       session.schedule.completedHours);
-    speedTab.append(renderNavigationActivePlayback({
+    body.append(renderNavigationActivePlayback({
       model:remainingHours>0?{
         travelHours:remainingHours,
         dailyHours:session.schedule.rules.dailyHours,
@@ -5532,8 +5581,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       onError:message=>globalThis.ui?.notifications?.warn?.(message)
     }));
     root.append(renderNavigationJourneyTabs({
-      active:this.journeyTab,journey:body,directions:directionsTab,
-      speed:speedTab,onTabChange:value=>{this.journeyTab=value;}
+      active:this.journeyTab==="directions"?"directions":"journey",journey:body,directions:directionsTab,
+      onTabChange:value=>{this.journeyTab=value;}
     }),renderNavigationFooter(this,{partyMode}));
     return root;
   }
@@ -5563,13 +5612,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
   }
 
   async renderDestinationStage() {
-    const root=el("section");
-    root.style.cssText="display:flex;flex-direction:column;height:100%;max-height:100%;min-height:0;overflow:hidden;";
-    const body=el("div");
+    const {root,body}=createNavigationStageShell();
     const playbackTab=el("div"),directionsTab=el("div");
-    body.append(...renderNavigationStageIntro({title:"1 · Where are we going?",
-      description:"Choose a checkpoint or pick a point on the map."}));
     const partyMode=this.sourceMode==="party";
+    const explorer=partyMode?this.getPartyToken()?.name:null;
+    root.append(renderNavigationIdentity({title:explorer||"Plan a journey",subtitle:this.recoverableJourney||this.recoveryRecord?"Saved journey review":partyMode?"Party explorer":"Map route planning"}));
+    const destinationCard=el("section");destinationCard.className="atlas-navigation-card";
+    destinationCard.append(...renderNavigationStageIntro({title:"1 · Where are we going?"}));
+    body.append(destinationCard);
     const status=this.pendingTransfer?
       "Checkpoint reached at "+this.pendingTransfer.checkpoint.name+
         ". Choose Continue, Complete Journey (if final), or Stop and replan.":
@@ -5600,14 +5650,24 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(!partyMode&&!this.start){
       const missing=el("p","Assign a party explorer Token in Atlas to start a journey.");
       missing.style.cssText="margin:0;font-size:.85em;";
-      body.appendChild(missing);
+      destinationCard.appendChild(missing);
     }
+    const origin=el("p",this.start?(partyMode?"Origin · Party explorer (Point A)":"Origin · Selected map point (Point A)"):(partyMode?"Origin · Party location unavailable":"Origin · Select Point A on the map"));
+    origin.className="atlas-navigation-origin";destinationCard.append(origin);
     const destination = checkpointDestinationControl(this);
-    if (destination) body.appendChild(destination);
+    if(destination){
+      if(this.result?.status==="ok"&&!this.recoveryRecord&&!this.recoverableJourney&&!this.notice){
+        const details=el("details");details.className="atlas-navigation-disclosure";
+        details.open=true;details.setAttribute?.("data-atlas-navigation-disclosure","destination");
+        const summary=el("summary","Change destination");
+        summary.setAttribute?.("data-atlas-travel-focus","destination-disclosure");
+        details.append(summary,destination);destinationCard.append(details);
+      }else destinationCard.appendChild(destination);
+    }
     if(!recoveredPlanError&&(!this.recoverableJourney||this.recoveryRecord)){
       const context=this.routeReviewContext(this.result,{next:transferPlan?.hasTransitions?
         transferPlan.legs[0]?.end:this.result?.end});
-      if(context)body.append(renderNavigationRouteContext(context));
+      if(context)destinationCard.append(renderNavigationRouteContext(context));
     }
     // An unresolved native checkpoint is still an approved Journal leg. Do
     // not present the default Walking selection or an unrelated recalculated
@@ -5908,11 +5968,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     }
     if(this.result?.status!=="ok"||this.pendingTransfer||this.notice){
       const statusLabel=el("p",status);
-      statusLabel.style.cssText="margin:0;font-weight:600;flex:1;min-width:0;";
-      body.appendChild(statusLabel);
+      statusLabel.className="atlas-navigation-status";
+      statusLabel.style.cssText="margin:0;font-weight:600;min-width:0;";
+      if(this.start||this.notice||this.pendingTransfer||partyMode)destinationCard.appendChild(statusLabel);
     }
     if(game.paused||this.travelNotice){
       const message=el("p",game.paused?"Paused by Foundry.":this.travelNotice);
+      message.className="atlas-navigation-status";
       message.style.cssText="margin:0;font-size:.85em;opacity:.85;";
       body.appendChild(message);
     }
@@ -5963,12 +6025,12 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       }
     }
     if(this.recoverableJourney&&!this.travelSession&&!this.recoveryRecord){
-      const recovery=el("div");
-      recovery.style.cssText="border:1px solid #b18b54;border-radius:8px;padding:.75rem;display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;";
+      const recovery=el("section");recovery.className="atlas-navigation-card atlas-navigation-recovery";
+      recovery.append(el("h3","Saved Journey recovery"));
       const description=el("span","A saved Atlas journey is available. Recover its destination from the party token's current location.");
-      description.style.cssText="flex:1;min-width:12rem;font-size:.85em;";
+      description.style.cssText="min-width:0;font-size:.85em;";
       const recover=el("button","Recover Saved Journey");
-      recover.type="button";
+      recover.type="button";recover.className="atlas-navigation-recover";
       recover.title="Recalculate the remaining journey from the party token without moving it";
       if(canReconcileNative){
         description.textContent=nativeArrival?
@@ -5998,7 +6060,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         const intent=pendingNativeReview.pendingNativeMove;
         const document=this.getPartyToken();
         const details=el("details");
-        details.style.cssText="flex-basis:100%;";
+        details.className="atlas-navigation-evidence";
+        details.setAttribute?.("data-atlas-navigation-disclosure","recovery-evidence");
         details.append(el("summary","Review Saved Journey"));
         const position=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)?
           `${p.x}, ${p.y}`:"Unavailable";
@@ -6032,7 +6095,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         recovery.append(details);
       }
       const forget=el("button","Forget Saved Journey");
-      forget.type="button";
+      forget.type="button";forget.className="atlas-navigation-danger";
       forget.title="GM confirmation: end recovery for this Journey and retain its historical Journal";
       forget.disabled=Boolean(this.journalStarting);
       forget.addEventListener("click",()=>void this.forgetSavedJourney().catch(error=>
@@ -6043,7 +6106,9 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(pendingNativeReview){
       // No Walking-based summary, fare, route Directions or enabled Travel
       // control may be shown while the saved native movement is ambiguous.
-      root.append(body,renderNavigationFooter(this,{partyMode,pendingNativeReview:true}));
+      root.append(renderNavigationPlannerTabs({active:"travel",travel:body,
+        directions:renderNavigationUnavailablePanel("Review the saved Journey Journal. Unconfirmed native movement cannot be presented as a new route.")}),
+        renderNavigationFooter(this,{partyMode,pendingNativeReview:true}));
       return root;
     }
     const {sceneUnit,travel}=this.resolveTravel();
@@ -6616,21 +6681,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         formatHours:value=>formatGuidedWorldTime(Math.round(value*3600)),
         rows}));
     } else {
-      const hint=el("p",this.pendingTransfer?
-        (this.isAtJourneyDestination()?
-          "Complete the saved Journey here, or Continue to choose a new onward destination.":
-          "Continue from this checkpoint toward the saved journey destination.") :
-        this.result?.status==="ok"?
-          `Travel estimates will use ${travelSource}.`:
-          "Choose Point B by clicking the map or selecting a checkpoint to see journey estimates.");
-      hint.style.cssText="margin:0;opacity:.8;font-size:.9em;";body.appendChild(hint);
+      // The origin/destination card already states the next required decision.
     }
-    if(!playbackTab.children?.length)
-      playbackTab.append(el("p","Choose a destination and travel method to set trip playback."));
+    if(playbackTab.children?.length)body.append(playbackTab);
     if(!directionsTab.children?.length)
       directionsTab.append(el("p","Choose a destination to review turn-by-turn directions."));
     const tabs=renderNavigationPlannerTabs({
-      active:this.navigationTab,travel:body,playback:playbackTab,
+      active:this.navigationTab==="directions"?"directions":"travel",travel:body,
       directions:directionsTab,
       onTabChange:value=>{this.navigationTab=value;}
     });
@@ -6646,11 +6703,19 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     const before=[...(content.querySelectorAll?.("[role=tabpanel]")??[])].map(panel=>({
       id:panel.id,top:panel.scrollTop,left:panel.scrollLeft
     }));
+    const disclosures=[...(content.querySelectorAll?.("details[data-atlas-navigation-disclosure]")??[])].map(node=>({
+      key:node.getAttribute?.("data-atlas-navigation-disclosure"),open:node.open
+    }));
     const top=content.scrollTop;
     const focused=globalThis.document?.activeElement;
     const focusKey=focused&&content.contains?.(focused)?
       focused.getAttribute?.("data-atlas-travel-focus"):null;
     content.replaceChildren(result);
+    for(const node of content.querySelectorAll?.("details[data-atlas-navigation-disclosure]")??[]){
+      const key=node.getAttribute?.("data-atlas-navigation-disclosure");
+      const saved=key&&disclosures.find(item=>item.key===key);
+      if(saved)node.open=saved.open;
+    }
     for(const {id,top:scrollTop,left} of before){
       if(!id)continue;
       const panel=content.querySelector?.('[id="'+id+'"]');
@@ -6661,7 +6726,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(focusKey){
       const matching=[...(content.querySelectorAll?.("[data-atlas-travel-focus]")??[])]
         .filter(node=>node.getAttribute("data-atlas-travel-focus")===focusKey&&
-          !node.disabled&&!node.closest?.("[hidden]"));
+          !node.disabled&&!node.closest?.("[hidden]")&&
+          (!node.closest?.("details:not([open])")||node.tagName==="SUMMARY"));
       // Only restore a unique, visible draft control. Never focus another app
       // or fall back to an unrelated action after a Journey becomes locked.
       if(matching.length===1)matching[0].focus?.({preventScroll:true});

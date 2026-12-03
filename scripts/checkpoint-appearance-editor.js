@@ -1,3 +1,4 @@
+import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
 import { resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize,
   validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner,checkpointLabelTextShadow } from "./checkpoint-appearance.js";
@@ -174,8 +175,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       presetName.textContent=chosen?.name??"No preset";
       presetPicker.hidden=Boolean(chosen);changePreset.hidden=!chosen;
     };
-    changePreset.addEventListener("click",()=>{presetPicker.hidden=false;changePreset.hidden=true;presetPicker.focus();});
-    presetControls.append(presetName,presetPicker,changePreset);
+    changePreset.addEventListener("click",()=>{
+      moreMenu.hidePopover();
+      root.querySelector('[role="tab"]')?.click();
+      presetPicker.hidden=false;
+      presetPicker.focus();
+    });
+    presetControls.append(presetName,presetPicker);
     field("Preset",presetControls);
     const presetHint=el("small","Apply reusable defaults, then customize. Save marker applies your changes to this place.");
     fields.appendChild(presetHint);
@@ -409,14 +415,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     fields.prepend(bannerInline);
     const bannerFields=fields;
     bannerFields.className="atlas-marker-banner-fields";
-    const displayChoices=el("div");displayChoices.className="atlas-marker-display-choices";
-    displayChoices.setAttribute("role","group");displayChoices.setAttribute("aria-label","Banner display");
-    const displayButtons=new Map();
-    for(const [value,label] of [["off","Off"],["hover","On hover"],["always","Always"]]){
-      const button=el("button",label);button.type="button";
-      button.addEventListener("click",()=>{mode.value=value;updatePreview();});
-      displayButtons.set(value,button);displayChoices.appendChild(button);
-    }
+    const bannerChoiceControl=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{onChange:()=>updatePreview()});
+    const displayChoices=bannerChoiceControl.element;
     mode.hidden=true;
     const displayLabel=mode.closest("label");
     const displayField=el("div");displayField.className="atlas-marker-field";
@@ -468,7 +468,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
-      for(const [value,button] of displayButtons)button.setAttribute("aria-pressed",String(mode.value===value));
+      bannerChoiceControl.sync();
       identityName.textContent=name.value.trim()||"Unnamed marker";
       identityType.textContent=CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value;
       labelBorderColor.disabled=!labelBorderEnabled.checked;
@@ -966,15 +966,16 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     }
     if(elevationRow)pageTerrain.prepend(elevationRow);
     const more=el("div");more.className="atlas-marker-more";
-    const moreSummary=el("button","⋯");moreSummary.type="button";
+    const moreSummary=el("button","☰");moreSummary.type="button";
     moreSummary.setAttribute("aria-label","More marker actions");
     const moreMenu=el("div");moreMenu.className="atlas-marker-more-menu";
     moreMenu.popover="auto";moreSummary.popoverTargetElement=moreMenu;
-    moreMenu.appendChild(saveAsPreset);
+    moreMenu.append(changePreset,saveAsPreset);
     if(remove){
       remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";
       remove.style.color="";
-      remove.appendChild(el("span","Delete marker…"));moreMenu.appendChild(remove);
+      remove.replaceChildren(el("span","Delete marker…"));
+      moreMenu.appendChild(remove);
     }
     moreMenu.addEventListener("beforetoggle",event=>{
       if(event.newState!=="open")return;

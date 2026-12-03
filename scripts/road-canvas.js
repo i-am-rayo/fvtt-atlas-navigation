@@ -26,7 +26,7 @@ import { readWorldRoadAppearance, resolveRoadAppearance,
   smoothRoadPath, roadCurveNeighbors } from "./road-appearance.js";
 import { defaultTravelPresets, validateTravelPresets,
   TRAVEL_PRESET_SETTING } from "./travel-preset-model.js";
-import { validateRoadAppearance } from "./road-appearance.js";
+import { validateRoadAppearance, DEFAULT_ROAD_TEXT_BORDER_COLOR } from "./road-appearance.js";
 import { sceneRoadSurfaces, roadSurfaceSpans, roadSurfaceAtPoint } from "./road-surface-overlay.js";
 import {gmRoadTerritoryAtPoint} from "./road-territory-hover.js";
 import { RoadOverlayObservability } from "./road-overlay-observability.js";
@@ -1517,20 +1517,23 @@ export class RoadCanvasController {
   }
 
   #addLabel(graphics, name, point, textColor, anchorX = 0.5, zoom = 1,
-    opacity = 1, subtitle = null, territorySubtitle = null) {
+    opacity = 1, subtitle = null, territorySubtitle = null,
+    textBorderColor = DEFAULT_ROAD_TEXT_BORDER_COLOR, labelFontSize = 16, labelBorderEnabled = true) {
     if (!globalThis.PIXI?.Text || !graphics.addChild) return;
     const major = Number.parseInt(PIXI.VERSION ?? "7", 10);
     const color = Number.parseInt(textColor.slice(1), 16);
+    const textStroke = Number.parseInt(textBorderColor.slice(1), 16);
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
-    const fontSize = Math.max(12, Math.min(22, 16 * Math.sqrt(scale))) / scale;
+    const fontSize = Math.max(12, Math.min(22, 16 * Math.sqrt(scale))) / scale * (labelFontSize / 16);
+    const strokeWidth = labelBorderEnabled ? 2 / scale : 0;
     const common = { fontFamily: "Arial", fontSize,
       fill: color, align: "center" };
     // Pixi v7 and v8 both accept a positional string; the v8 options-object
     // signature can become '[object Object]' on Foundry's older Text runtime.
     // Use the cross-version text-first form until v14 runtime capability is verified.
     const style = major >= 8
-      ? { ...common, stroke: { color: 0x000000, width: 2 / scale } }
-      : { ...common, stroke: 0x000000, strokeThickness: 2 / scale };
+      ? { ...common, stroke: { color: textStroke, width: strokeWidth } }
+      : { ...common, stroke: textStroke, strokeThickness: strokeWidth };
     const label = new PIXI.Text(String(name), style);
     sharpenText(label, zoom);
     label.anchor?.set?.(anchorX, 0.5);
@@ -1542,8 +1545,8 @@ export class RoadCanvasController {
     this.labels.push(label);
     if(subtitle){
       const smallStyle=major>=8
-        ?{...common,fontSize:fontSize*.73,stroke:{color:0x000000,width:2/scale}}
-        :{...common,fontSize:fontSize*.73,stroke:0x000000,strokeThickness:2/scale};
+        ?{...common,fontSize:fontSize*.73,stroke:{color:textStroke,width:strokeWidth}}
+        :{...common,fontSize:fontSize*.73,stroke:textStroke,strokeThickness:strokeWidth};
       const small=new PIXI.Text(String(subtitle),smallStyle);
       sharpenText(small,zoom);
       small.anchor?.set?.(anchorX,.5);
@@ -1553,8 +1556,8 @@ export class RoadCanvasController {
     }
     if(territorySubtitle){
       const smallStyle=major>=8
-        ?{...common,fontSize:fontSize*.73,stroke:{color:0x000000,width:2/scale}}
-        :{...common,fontSize:fontSize*.73,stroke:0x000000,strokeThickness:2/scale};
+        ?{...common,fontSize:fontSize*.73,stroke:{color:textStroke,width:strokeWidth}}
+        :{...common,fontSize:fontSize*.73,stroke:textStroke,strokeThickness:strokeWidth};
       const small=new PIXI.Text(String(territorySubtitle),smallStyle);
       sharpenText(small,zoom);
       small.anchor?.set?.(anchorX,.5);
@@ -1847,7 +1850,7 @@ export class RoadCanvasController {
               presets.find(p=>p.id===item.road.travelPresetId)?.name:null;
           if (point && opacity > 0) this.#addLabel(graphics, item.road.name +
             (this.#journalCanView(journalUuidFor(journals,"road",roadId)) ? " 📖" : ""),
-            { x: point.x, y: point.y - 18 / zoom }, item.style.textColor, 0.5, zoom, opacity,surface);
+            { x: point.x, y: point.y - 18 / zoom }, item.style.textColor, 0.5, zoom, opacity,surface,null,item.style.textBorderColor,item.style.labelFontSize,item.style.labelBorderEnabled);
       }
     }
     const markers = visible.checkpoints.flatMap(checkpoint => {
@@ -2224,7 +2227,7 @@ export class RoadCanvasController {
         if (opacity > 0) this.#addLabel(labelLayer??g, item.road.name +
           (journalUuidFor(gmJournals,"road",roadId) ? " 📖" : ""),
           { x: point.x, y: point.y - 18 / zoom }, item.style.textColor,
-          0.5, zoom, opacity,surface,territory);
+          0.5, zoom, opacity,surface,territory,item.style.textBorderColor,item.style.labelFontSize,item.style.labelBorderEnabled);
       }
     }
     const checkpointMarkers = [];

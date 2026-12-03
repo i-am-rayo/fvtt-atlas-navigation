@@ -235,3 +235,28 @@ test("v0.2.25 checkpoint-split sections share a continuous road bend", () => {
   assert.equal(split.nodes.length, original.nodes.length + 1,
     "the only new graph node is the deliberately created checkpoint junction");
 });
+
+
+test("Road text border color is optional, strict and independent from line border",()=>{
+  const legacy={...custom};
+  const explicit={...legacy,textBorderColor:"#AABBCC"};
+  assert.deepEqual(validateRoadAppearance(legacy),legacy);
+  assert.deepEqual(validateRoadAppearance({...legacy,textBorderColor:"#000000"}),legacy);
+  assert.equal(validateRoadAppearance(explicit).textBorderColor,"#aabbcc");
+  assert.equal(resolveRoadAppearance({appearance:explicit}).textBorderColor,"#aabbcc");
+  assert.equal(resolveRoadAppearance({appearance:explicit}).borderColor,legacy.borderColor);
+  assert.throws(()=>validateRoadAppearance({...legacy,textBorderColor:"red"}),/text border color/);
+  const defaults=structuredClone(DEFAULT_WORLD_ROAD_APPEARANCE);
+  defaults.profiles.air.textBorderColor="#112233";
+  assert.equal(resolveRoadAppearance({},defaults,"air").textBorderColor,"#112233");
+});
+
+test("Road label size and outline are independent optional appearance overrides",()=>{
+  const custom={...DEFAULT_ROAD_APPEARANCE,labelFontSize:30,labelBorderEnabled:false,textBorderColor:"#123456"};
+  assert.deepEqual(validateRoadAppearance(custom),custom);
+  assert.deepEqual(resolveRoadAppearance({appearance:custom}),custom);
+  assert.deepEqual(validateRoadAppearance({...DEFAULT_ROAD_APPEARANCE,labelFontSize:16,labelBorderEnabled:true}),DEFAULT_ROAD_APPEARANCE);
+  for(const labelFontSize of [7,41,8.5,"16",null])
+    assert.throws(()=>validateRoadAppearance({...custom,labelFontSize}));
+  assert.throws(()=>validateRoadAppearance({...custom,labelBorderEnabled:"false"}));
+});

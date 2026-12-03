@@ -1,72 +1,357 @@
-/* One modeless GM settings surface replaces the per-row Territory icon bar. */
-.atlas-territory-settings {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  padding: 0.8rem;
-  gap: 0.7rem;
+/* Territory Settings shares the accepted Map Marker navy/brass editor system.
+ * Keep task-specific content and native Region authority; only presentation is shared. */
+.atlas-cartography .atlas-territory-settings {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  max-height:calc(100vh - 5rem);
+  min-width:0;
+  min-height:0;
+  padding:16px;
+  gap:12px;
+  background:var(--atlas-marker-bg);
+  color:var(--atlas-marker-text);
+  font-family:system-ui,sans-serif;
+  font-size:13px;
+  line-height:1.45;
+  container-type:inline-size;
 }
-.atlas-territory-settings-tabs {
-  display: grid;
+.atlas-cartography .atlas-territory-settings *,
+.atlas-cartography .atlas-territory-settings *::before,
+.atlas-cartography .atlas-territory-settings *::after {box-sizing:border-box;}
+
+.atlas-cartography .atlas-territory-identity {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex:0 0 auto;
+  min-width:0;
+  padding:2px 0 8px;
+  flex-wrap:wrap;
+}
+.atlas-cartography .atlas-territory-identity .atlas-navigation-identity-tile {
+  display:grid;
+  place-items:center;
+  flex:0 0 48px;
+  width:48px;
+  height:48px;
+  border-radius:8px;
+  background:var(--atlas-identity-bg);
+  color:var(--atlas-marker-gold);
+  font-size:1.35rem;
+}
+.atlas-cartography .atlas-territory-identity .atlas-navigation-identity-text {
+  display:grid;
+  flex:1 1 12rem;
+  gap:4px;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.atlas-cartography .atlas-territory-identity .atlas-navigation-identity-text strong {
+  color:var(--atlas-marker-text);
+  font-size:1.35rem;
+  line-height:1.2;
+}
+.atlas-cartography .atlas-territory-identity .atlas-navigation-identity-text small {
+  color:var(--atlas-marker-muted);
+}
+
+/* Same compact, persistent tab strip as Map Marker Settings. */
+.atlas-cartography .atlas-territory-settings-tabs {
+  display:grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr));
-  gap: 0.45rem;
-  flex: 0 0 auto;
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid var(--color-border-light-tertiary,#777);
+  gap:4px;
+  flex:0 0 auto;
+  min-width:0;
+  padding:4px;
+  border:0;
+  border-radius:7px;
+  background:var(--atlas-marker-panel);
 }
-.atlas-territory-settings-tabs button {
-  min-width: 0;
-  white-space: normal;
-  font-weight: 600;
-  padding: 0.5rem 0.35rem;
+.atlas-cartography .atlas-territory-settings-tabs button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:36px;
+  margin:0;
+  padding:6px 3px;
+  border:0;
+  border-radius:5px;
+  background:var(--atlas-marker-panel);
+  color:var(--atlas-marker-muted);
+  font:inherit;
+  font-weight:600;
+  line-height:1.2;
+  text-align:center;
+  white-space:normal;
 }
-.atlas-territory-settings-tabs button[aria-selected="true"] {
-  background: var(--color-cool-4,#3d315a);
-  border-color: var(--color-border-highlight,#a590dc);
+.application.atlas-cartography .window-content .atlas-territory-settings-tabs button[aria-selected="true"] {
+  background:var(--atlas-marker-active);
+  color:var(--atlas-marker-gold);
+  border-color:var(--atlas-marker-edge);
+  font-weight:700;
 }
-.atlas-territory-settings-tabs button:focus-visible {
-  outline: 2px solid var(--color-focus,#b49bfa);
-  outline-offset: 2px;
+.application.atlas-cartography .window-content .atlas-territory-settings-tabs button:focus-visible {
+  outline:2px solid var(--atlas-marker-gold);
+  outline-offset:2px;
 }
-.atlas-territory-settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 0.35rem;
+
+/* The body alone scrolls; identity, tabs and Save/Cancel remain in place. */
+.atlas-cartography .atlas-territory-settings-body {
+  display:grid;
+  align-content:start;
+  flex:1 1 auto;
+  gap:16px;
+  min-width:0;
+  min-height:0;
+  overflow-y:auto;
+  padding:2px 2px 8px;
+  scrollbar-width:thin;
+  scrollbar-color:var(--atlas-marker-edge) transparent;
 }
-.atlas-territory-settings-body fieldset {
-  margin: 0 0 0.85rem;
-  padding: 0.75rem;
-  min-width: 0;
+.atlas-cartography .atlas-territory-settings-body fieldset {
+  display:grid;
+  gap:10px;
+  margin:0;
+  padding:12px;
+  min-width:0;
+  border:1px solid var(--atlas-marker-edge);
+  border-radius:7px;
+  background:var(--atlas-marker-panel);
 }
-.atlas-territory-settings-body legend {
-  font-weight: 700;
-  padding-inline: 0.25rem;
+.atlas-cartography .atlas-territory-settings-body legend {
+  padding-inline:4px;
+  color:var(--atlas-marker-gold);
+  font-weight:700;
 }
-.atlas-territory-settings-body .hint {
-  opacity: 0.82;
-  margin: 0.1rem 0 0.6rem;
+.atlas-cartography .atlas-territory-settings-body p {margin:0;}
+.atlas-cartography .atlas-territory-settings-body .hint {
+  margin:2px 0 6px;
+  color:var(--atlas-marker-muted);
+  line-height:1.4;
 }
-.atlas-territory-settings-action {
-  display: grid;
+.atlas-cartography .atlas-territory-settings-body label {
+  display:grid;
+  gap:6px;
+  min-width:0;
+  margin-bottom:8px;
+  color:var(--atlas-marker-muted);
+}
+.atlas-cartography .atlas-territory-settings-body label :is(input,select) {min-width:0;max-width:100%;}
+.atlas-cartography .atlas-territory-color-preview {
+  padding:1rem;
+  border:2px solid;
+  border-radius:6px;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+
+/* Linked records and contextual actions retain their existing task hierarchy. */
+.atlas-cartography .atlas-territory-settings-action {
+  display:grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0;
-  border-top: 1px solid var(--color-border-light-tertiary,#555);
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  padding:10px 0;
+  border-top:1px solid var(--atlas-marker-edge);
 }
-.atlas-territory-settings-action strong { display: block; }
-.atlas-territory-settings-action .hint { margin: 0.2rem 0 0; }
-.atlas-territory-settings-action button { min-width: 9rem; max-width: 13rem; }
-.atlas-territory-settings-facts {
-  display: grid;
-  grid-template-columns: minmax(7.5rem,0.4fr) minmax(0,1fr);
-  gap: 0.25rem 0.75rem;
-  margin: 0.4rem 0 0.9rem;
+.atlas-cartography .atlas-territory-settings-action strong {
+  display:block;
+  color:var(--atlas-marker-text);
 }
-.atlas-territory-settings-facts dt { opacity: 0.8; }
-.atlas-territory-settings-facts dd { margin: 0; overflow-wrap: anywhere; }
-/* Layout follows actual editor width, not the Foundry browser viewport.
- * At high UI scale narrow modeless windows still wrap tabs/actions. */
+.atlas-cartography .atlas-territory-settings-action .hint {
+  margin:3px 0 0;
+  color:var(--atlas-marker-muted);
+}
+.atlas-cartography .atlas-territory-settings-action button {
+  justify-self:start;
+  width:auto;
+  min-width:9rem;
+  max-width:13rem;
+}
+.atlas-cartography .atlas-territory-settings-facts {
+  display:grid;
+  grid-template-columns:minmax(7.5rem,.4fr) minmax(0,1fr);
+  gap:4px 12px;
+  margin:6px 0 12px;
+}
+.atlas-cartography .atlas-territory-settings-facts dt {color:var(--atlas-marker-muted);}
+.atlas-cartography .atlas-territory-settings-facts dd {margin:0;overflow-wrap:anywhere;}
+
+/* Map Marker-equivalent button, field, hover, focus and disabled states. */
+.application.atlas-cartography .window-content .atlas-territory-settings :is(button,select,input:not([type=checkbox]):not([type=range]),textarea) {
+  min-height:32px;
+  border:1px solid var(--atlas-marker-edge);
+  border-radius:5px;
+  font:inherit;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings button {
+  padding:4px 8px;
+  background:var(--atlas-marker-panel);
+  color:var(--atlas-marker-text);
+}
+.application.atlas-cartography .window-content .atlas-territory-settings input:not([type=checkbox]):not([type=range]),
+.application.atlas-cartography .window-content .atlas-territory-settings select,
+.application.atlas-cartography .window-content .atlas-territory-settings textarea {
+  padding:4px 8px;
+  background:var(--atlas-marker-field);
+  color:var(--atlas-marker-text);
+}
+.application.atlas-cartography .window-content .atlas-territory-settings :is(input[type=checkbox],input[type=range]) {
+  accent-color:var(--atlas-marker-gold);
+}
+.application.atlas-cartography .window-content .atlas-territory-settings button:not(:disabled):hover {
+  border-color:var(--atlas-marker-gold);
+  filter:brightness(1.12);
+}
+.application.atlas-cartography .window-content .atlas-territory-settings :is(button,input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--atlas-marker-gold);
+  outline-offset:2px;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings :is(button,input,select,textarea):disabled {
+  opacity:.55;
+  cursor:not-allowed;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings .atlas-danger {
+  color:var(--atlas-marker-danger);
+}
+
+/* Persistent footer mirrors the Map Marker editor's neutral/primary hierarchy. */
+.atlas-cartography .atlas-territory-settings-footer {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex:0 0 auto;
+  gap:8px;
+  flex-wrap:wrap;
+  min-width:0;
+  margin:0;
+  padding:8px;
+  border-top:1px solid var(--atlas-marker-edge);
+  border-radius:6px;
+  background:var(--atlas-marker-panel);
+}
+.atlas-cartography .atlas-territory-settings-footer small {
+  margin-inline-end:auto;
+  color:var(--atlas-marker-muted);
+  line-height:1.2;
+}
+.atlas-cartography .atlas-territory-settings-footer button {
+  width:auto;
+  min-height:32px;
+  padding:6px 12px;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings-footer .atlas-territory-save {
+  background:var(--atlas-marker-save);
+  color:var(--atlas-marker-ink);
+  border-color:var(--atlas-marker-save);
+  font-weight:700;
+}
+
+/* Keep the editor usable in a narrow modeless window and at enlarged UI scale. */
+@container (max-width:440px) {
+  .atlas-cartography .atlas-territory-settings-action {grid-template-columns:minmax(0,1fr);}
+  .atlas-cartography .atlas-territory-settings-action button {width:auto;max-width:100%;}
+  .atlas-cartography .atlas-territory-settings-facts {grid-template-columns:minmax(0,1fr);}
+  .atlas-cartography .atlas-territory-identity {gap:8px;}
+  .atlas-cartography .atlas-territory-identity .atlas-navigation-identity-text strong {font-size:1.1rem;}
+}
+
+/* Map Marker-style header actions and anchored secondary operations. */
+.atlas-cartography .atlas-territory-identity {position:relative;}
+.atlas-cartography .atlas-territory-header-controls {
+  display:flex;align-items:center;gap:6px;margin-inline-start:auto;
+}
+.atlas-cartography .atlas-territory-overflow {
+  position:absolute;top:calc(100% - 2px);right:0;z-index:15;
+  width:min(22rem,100%);max-height:min(70vh,34rem);overflow-y:auto;
+  padding:8px;border:1px solid var(--atlas-marker-edge);
+  border-radius:6px;background:var(--atlas-marker-panel);
+  box-shadow:0 12px 24px #0008;
+}
+.atlas-cartography .atlas-territory-overflow[hidden] {display:none!important;}
+.atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action {
+  grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 2px;
+}
+.atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action button {
+  width:100%;max-width:none;min-width:0;
+}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action {
+  display:flex;align-items:center;gap:0;border:0;padding:0;
+  margin-inline-end:auto;
+}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action>div {display:none;}
+.atlas-cartography .atlas-territory-settings-footer .atlas-territory-settings-action button {
+  width:auto;max-width:none;min-width:0;
+}
+.atlas-cartography .atlas-territory-settings-body details {
+  min-width:0;border:1px solid var(--atlas-marker-edge);border-radius:6px;
+  background:var(--atlas-marker-field);
+}
+.atlas-cartography .atlas-territory-settings-body summary {
+  padding:8px 10px;cursor:pointer;color:var(--atlas-marker-gold);
+  font-weight:600;
+}
+.atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action {
+  padding:8px 10px;grid-template-columns:minmax(0,1fr) auto auto;
+}
+.atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action button {
+  min-width:0;max-width:12rem;
+}
+@container (max-width:440px) {
+  .atlas-cartography .atlas-territory-header-controls {width:100%;justify-content:flex-end;}
+  .atlas-cartography .atlas-territory-settings-footer {gap:5px;}
+  .atlas-cartography .atlas-territory-settings-body details .atlas-territory-settings-action {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+/* Appearance shares the map-sample palette and compact responsive field layout. */
+.atlas-cartography .atlas-territory-map-sample {
+  display:grid;place-items:center;min-height:112px;padding:16px;
+  background:repeating-linear-gradient(0deg,transparent 0 23px,var(--atlas-map-sample-grid) 23px 24px),
+    repeating-linear-gradient(90deg,transparent 0 23px,var(--atlas-map-sample-grid) 23px 24px),var(--atlas-map-sample-bg);
+  border-radius:6px;overflow-wrap:anywhere;
+}
+.atlas-cartography .atlas-territory-map-sample .atlas-territory-color-preview {width:85%;min-height:72px;display:grid;place-items:center;}
+.atlas-cartography .atlas-territory-map-sample[data-label-mode="off"] span,
+.atlas-cartography .atlas-territory-map-sample[data-label-mode="hover"]:not(:hover):not(:focus-within) span {visibility:hidden;}
+.atlas-cartography .atlas-territory-settings-body .atlas-territory-style-fields,
+.atlas-cartography .atlas-territory-settings-body .atlas-territory-label-fields {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));align-items:start;
+}
+.atlas-cartography .atlas-territory-label-fields > :is(section,p),
+.atlas-cartography .atlas-territory-style-fields > p {grid-column:1/-1;}
+.atlas-cartography .atlas-territory-style-fields input[type=color] {width:3.75rem;height:2.25rem;padding:2px;}
+
+/* Territory preview uses the same icon assets and font glyphs as the Map Marker editor. */
+.atlas-cartography .atlas-territory-map-sample .atlas-territory-color-preview {display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;flex-wrap:wrap;}
+.atlas-cartography .atlas-territory-preview-icon {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;line-height:1;}
+.atlas-cartography .atlas-territory-preview-icon[hidden] {display:none;}
+.atlas-cartography .atlas-territory-color-preview > span:last-child {min-width:0;overflow-wrap:anywhere;}
+
+/* Single content inset as in Map Marker Settings (no double native padding). */
+.application.atlas-cartography:has(.atlas-territory-settings) > .window-content {
+  padding:0;min-height:0;overflow:hidden;
+}
+.atlas-cartography .atlas-territory-header-controls {flex-wrap:nowrap;min-width:0;}
+.application.atlas-cartography .window-content .atlas-territory-header-controls .atlas-marker-labeled-action {
+  display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+  gap:6px;width:auto;min-width:0;min-height:32px;height:32px;
+  padding:0 10px;white-space:nowrap;line-height:1.2;
+}
+.application.atlas-cartography .window-content .atlas-territory-overflow-trigger {
+  display:grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;
+  height:32px;padding:0;margin:0;font-size:1.25rem;line-height:1;
+  border:1px solid var(--atlas-marker-edge);border-radius:5px;
+}
+.atlas-cartography .atlas-territory-overflow {
+  position:fixed;inset:auto;margin:0;width:max-content;min-width:12rem;
+  max-width:min(22rem,calc(100vw - 16px));box-shadow:0 6px 16px #0008;
+}
+.atlas-cartography .atlas-territory-overflow:not(:popover-open) {display:none;}
+.atlas-cartography .atlas-territory-overflow:popover-open {display:grid;}

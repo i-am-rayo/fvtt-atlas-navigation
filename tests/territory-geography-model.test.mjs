@@ -52,7 +52,7 @@ test("a Settlement is a first-class Road directory child without modifying sourc
   assert.deepEqual(territories,original);
 });
 
-test("Roads are many-to-many; continent includes descendant Roads; overrides win",()=>{
+test("Roads are many-to-many; continent includes descendant Roads; legacy overrides do not override geometry",()=>{
   const territories=[territory("valecor","Valecor","continent"),
     territory("dirwest","Dirwest","city","valecor",{road2:"include"}),
     territory("millstone","Millstone","city","valecor",{road2:"exclude"}),
@@ -66,15 +66,15 @@ test("Roads are many-to-many; continent includes descendant Roads; overrides win
     t.id==="millstone"&&p.x<=2 || t.id==="eyrie"&&p.x===200;
   const result=buildTerritoryRoadDirectory({territories,roads,roadSamples:samples,contains});
   const valecor=result.tree.find(t=>t.id==="valecor");
-  assert.deepEqual(new Set(valecor.roadIds),new Set(["road1","road2"]));
-  assert.deepEqual(valecor.children.find(t=>t.id==="dirwest").roadIds,["road1","road2"]);
+  assert.deepEqual(new Set(valecor.roadIds),new Set(["road1"]));
+  assert.deepEqual(valecor.children.find(t=>t.id==="dirwest").roadIds,["road1"]);
   assert.deepEqual(valecor.children.find(t=>t.id==="millstone").roadIds,["road1"]);
   assert.deepEqual(result.tree.find(t=>t.id==="reshara").roadIds,["road3"]);
-  assert.deepEqual(result.unclassifiedRoadIds,["road4"]);
+  assert.deepEqual(result.unclassifiedRoadIds,["road2","road4"]);
   const unavailable=buildTerritoryRoadDirectory({territories,roads,roadSamples:samples,
     contains,geometryAvailable:false});
-  assert.deepEqual(unavailable.tree.find(t=>t.id==="valecor").roadIds,["road2"]);
-  assert.deepEqual(unavailable.unclassifiedRoadIds,["road1","road3","road4"]);
+  assert.deepEqual(unavailable.tree.find(t=>t.id==="valecor").roadIds,[]);
+  assert.deepEqual(unavailable.unclassifiedRoadIds,["road1","road2","road3","road4"]);
 });
 
 test("image-relative Road graph sampling is bounded and non-mutating",()=>{

@@ -16,7 +16,7 @@ const fixture=()=>{
   const nav={result:{status:"ok"},travelSession:null,pendingTransfer:null,
     journalStarting:false,journeyJournal:null,active:false,
     startNewRoute:async()=>{calls.push("clear");calls.push("refresh");return true;},
-    startGuidedTravel:async()=>{calls.push("travel");return true;},
+    requestGuidedTravel:async()=>{calls.push("travel");return true;},
     pauseGuidedTravel:()=>{calls.push("pause");return true;},
     resumeGuidedTravel:()=>{calls.push("resume");return true;},
     choosePausedTravelRest:async action=>{calls.push(action);return true;},
@@ -98,6 +98,7 @@ test("blocked native recovery offers New Route but not unchecked Travel",()=>{
       methodAssessment:{guided:true}});
     assert.equal(button(row,"New Route").disabled,false);
     assert.equal(button(row,"Travel Route").disabled,true);
+    assert.equal(button(row,"Travel Route").children[1].textContent,"Travel Route unavailable — recovery required");
     assert.ok(button(row,"Open Journey Journal"));
     nav.journalStarting=true;
     assert.equal(button(renderNavigationFooter(nav,{pendingNativeReview:true}),
@@ -180,4 +181,20 @@ test("disabled Play states the verified animal accommodation blocker without wea
     assert.equal(go.disabled,false,"a verified transport leg is no longer blocked");
     assert.equal(approved.children.find(n=>n.id==="atlas-navigation-play-blocker"),undefined);
   }finally{restore();}
+});
+
+
+test("Cartography footer exposes readable action labels without invoking approval",()=>{
+ const restore=mockDOM();
+ try{
+  const {nav,calls}=fixture();
+  const row=renderNavigationFooter(nav,{methodAssessment:{guided:true}});
+  const review=button(row,"Travel Route");
+  assert.ok(review.className.includes("atlas-navigation-primary"));
+  assert.equal(review.children[1].textContent,"Travel Route");
+  nav.travelMethod="mounted";
+  assert.equal(button(renderNavigationFooter(nav,{methodAssessment:{guided:true}}),"Travel Route").children[1].textContent,"Travel Route — review");
+  assert.equal(button(row,"New Route").children[1].textContent,"New Route");
+  assert.deepEqual(calls,[]);
+ }finally{restore();}
 });

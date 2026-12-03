@@ -31,7 +31,7 @@ export function renderNavigationTravelRoster({travelers=[],selectedIds=[],
     const grid=css(el("div"),"display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.35rem;");
     for(const t of travelers){
       const label=css(el("label"),"display:flex;align-items:center;gap:.4rem;"+
-        "padding:.45rem .6rem;border:1px solid var(--color-border-light-tertiary,#555);"+
+        "padding:.45rem .6rem;border:1px solid var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));"+
         "border-radius:6px;cursor:pointer;min-width:0;");
       const check=el("input");check.type="checkbox";check.checked=selected.has(t.id);
       check.disabled=disabled||Boolean(t.fixed);
@@ -50,8 +50,8 @@ export function renderNavigationTravelRoster({travelers=[],selectedIds=[],
     const card=t=>{
       const pill=css(el("div"),"display:flex;align-items:center;gap:.35rem;"+
         "flex-wrap:wrap;padding:.4rem .45rem;border-radius:5px;"+
-        "border:1px solid var(--color-border-light-tertiary,#555);"+
-        "background:var(--color-bg-option,#23212b);min-width:0;");
+        "border:1px solid var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));"+
+        "background:var(--atlas-marker-field,var(--color-bg-option,#23212b));min-width:0;");
       pill.draggable=!disabled&&!t.fixed;
       pill.setAttribute?.("aria-label",t.name+(t.fixed?", crew assigned to operating unit":", draggable traveler"));
       pill.addEventListener("dragstart",event=>{
@@ -115,7 +115,7 @@ export function renderNavigationTravelRoster({travelers=[],selectedIds=[],
       const used=assigned.reduce((n,t)=>n+t.seats,0);
       const limit=method.capacity??null;
       const column=css(el("div"),"display:grid;align-content:start;gap:.3rem;"+
-        "min-width:0;min-height:5.6rem;border:1px solid var(--color-border-light-tertiary,#555);"+
+        "min-width:0;min-height:5.6rem;border:1px solid var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));"+
         "border-radius:8px;padding:.5rem;");
       column.className="atlas-navigation-travel-column";
       column.setAttribute?.("aria-label",method.name+" travelers");
@@ -168,7 +168,7 @@ export function renderNavigationTravelRoster({travelers=[],selectedIds=[],
     // behind. Both drop and keyboard Move share the same include callback.
     const waiting=travelers.filter(t=>!selected.has(t.id));
     const stay=css(el("div"),"display:grid;align-content:start;gap:.3rem;"+
-      "min-width:0;min-height:5.6rem;border:1px dashed var(--color-border-light-tertiary,#555);"+
+      "min-width:0;min-height:5.6rem;border:1px dashed var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));"+
       "border-radius:8px;padding:.5rem;");
     stay.className="atlas-navigation-travel-column atlas-navigation-not-traveling";
     stay.setAttribute?.("aria-label","Not traveling");
@@ -220,7 +220,7 @@ export function renderNavigationPaceChoice({methods=[],selected=null,unit="mph",
   const choices=css(el("div"),"display:flex;flex-wrap:wrap;gap:.4rem;");
   const opt=(value,name,checked)=>{
     const label=css(el("label"),"display:flex;align-items:center;gap:.25rem;"+
-      "border:1px solid var(--color-border-light-tertiary,#555);"+
+      "border:1px solid var(--atlas-marker-edge,var(--color-border-light-tertiary,#555));"+
       "border-radius:6px;padding:.35rem .5rem;cursor:pointer;");
     const radio=el("input");radio.type="radio";radio.name="atlas-travel-shared-pace";
     radio.checked=checked;radio.disabled=disabled;

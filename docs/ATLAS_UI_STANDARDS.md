@@ -6,14 +6,116 @@ Owner-approved direction, recorded 2026-11-17. Applies to the upcoming beta.8.55
 
 Use these standards for Atlas-owned applications, dialogs, directories, settings and contextual controls. Reuse existing ApplicationV2/DialogV2 lifecycle, shared controls, validation, draft state and persistence handlers. Do not override unrelated Foundry or other-module UI. The November 24 #518 action order below supersedes the older far-right Delete rule, including historical handoffs and AGENTS.md. Existing permission, dirty-close, validation and explicit-confirmation protections remain.
 
+## Shared component recipes
+
+These recipes apply throughout Atlas. Use the existing helper or adapter at the point of use. Where a recurring pattern still has several implementations, consolidate equivalent callers as part of the same change. Keep editor-specific data and commit behavior in the caller.
+
+| Need | Source to reuse | Caller configuration |
+| --- | --- | --- |
+| Atlas window and theme | Native ApplicationV2 or DialogV2 with `atlas-cartography`. [Cartography stylesheet](../styles/atlas-cartography.css) for tokens and shared layouts. | Window title, content, and lifecycle callbacks. Scope rules to Atlas-owned windows. |
+| Header Locate or list pin | [Settings icon button](../scripts/settings-controls.js) and [shared icon CSS](../styles/atlas-ui.css). Use the [Map Marker header](../scripts/checkpoint-appearance-editor.js) as the named Locate reference. | Use `location-dot`, an accessible label identifying the record, and the existing locate callback for its stable Scene and record identity. Add visible **Locate** in a record header; list pins may stay icon-only. |
+| Record overflow menus | [Shared menu styling](../styles/atlas-cartography.css) with the record editors as examples. | Use the hamburger trigger and **action labels only** in Road, Map Marker and Territory menus, per 2026-12-03 live feedback. Retain native light dismiss/Escape, accessible labels, preset, confirmation and permission handlers. |
+| Visibility, edit and move | [Settings icon button](../scripts/settings-controls.js). | Use eye/eye-slash for current visibility and the existing edit or move glyph for contextual actions. Footer order is Show/Hide, other contextual actions, then Cancel and Save. Territory Show/Hide stages player boundary sharing. |
+| Settings categories | [Settings category tabs](../scripts/settings-category-tabs.js) and shared segmented tab styling. | Supply a unique editor ID, ordered categories, initial selection and the activation callback. Keep draft state and reachable keyboard focus. |
+| Fields, grouped choices and presets | [Field layout](../scripts/settings-layout.js), [select controls](../scripts/settings-select.js) and [settings controls](../scripts/settings-controls.js). | Pass field labels, selected IDs, and choices from the existing catalog. Use **Name** when the editor already identifies the record type. |
+| Bounded size or numeric setting | [Paired range and number control](../scripts/settings-number-range.js). | Pass bounds, step, units and the draft callback. Validate numeric input at the existing commit boundary. |
+
+### Locate example
+
+The shared helper supplies the pin, accessible name, tooltip and compact icon styling. This example is for a settings row. A record header uses the visible Locate treatment linked above. Preserve the button helper's classes for icon-only use.
+
+```js
+import {createSettingsIconButton} from "./settings-controls.js";
+
+const locate = createSettingsIconButton({
+  icon: "location-dot",
+  label: `Locate ${record.name}`,
+  onClick: () => locateRecord(scene, record.id)
+});
+```
+
+Here `locateRecord` is the caller's existing locate adapter. A Road uses its Road ID and Road locate action. A Territory uses its native Region ID and Territory locate action. A Map Marker uses its marker ID and Map Marker locate action. Locate pans or highlights without saving the draft. Use the owning editor's existing error handling and eligibility checks.
+
+### Tabs with editor-specific panels
+
+Road Settings and World Road Appearance share [`createSettingsCategoryTabs`](../scripts/settings-category-tabs.js). The helper owns tab selection and keyboard behavior. The caller supplies its categories and panels:
+
+```js
+const tabs = createSettingsCategoryTabs({
+  id: editorId,
+  modes: [["general", "Details"], ["style", "Appearance"]],
+  active: "general"
+});
+root.appendChild(tabs.nav);
+root.appendChild(tabs.addPanel("general", detailsPanel));
+root.appendChild(tabs.addPanel("style", appearancePanel));
+```
+
+For another tabbed setting, change the editor ID, category keys and panels. Use the shared Atlas tab styling. Keep existing draft controls mounted when using this helper, and call `tabs.activate(key)` when a command needs to reveal a different panel.
+
+### Paired slider and numeric entry
+
+Road Appearance and Territory Appearance use [`createSettingsNumberRange`](../scripts/settings-number-range.js). This example uses the Territory label size bounds:
+
+```js
+const size = createSettingsNumberRange(draft.fontSize, {
+  min: 10,
+  max: 48,
+  label: "Font size",
+  unit: "px",
+  onInput: fontSize => stageAppearance({ ...draft, fontSize })
+});
+sizeField.appendChild(size.element);
+```
+
+For an icon size or opacity, substitute the model's bounds, units, and draft field. The helper synchronizes both inputs. The caller updates the draft and preview, and uses `getValue()` at its existing Save boundary if the field is read on submit.
+
+### Shared travel preset selector
+
+Road and Region settings can reuse [`createTravelPresetSelect`](../scripts/settings-controls.js). It reads and groups the World travel preset catalog:
+
+```js
+const preset = createTravelPresetSelect({
+  selectedId: road.travelPresetId,
+  name: "atlasRoadPresetId",
+  noneLabel: "None (Land fallback)"
+});
+presetRow.appendChild(preset);
+```
+
+For a Region, supply its own current preset ID, form field name, and accurate meaning for the unassigned option. The owning editor validates and saves the selected ID. For a Map Marker appearance preset, use `createCheckpointPresetSelect`, which takes the separate marker preset catalog.
+
+### Visibility with a record-specific draft
+
+Use [`createSettingsIconButton`](../scripts/settings-controls.js) as the shared presentation. Follow the [Map Marker footer](../scripts/checkpoint-appearance-editor.js) for state and placement:
+
+```js
+const visibility = createSettingsIconButton({
+  icon: shown ? "eye" : "eye-slash",
+  label: shown ? "Hide this Road from players" : "Show this Road to players",
+  onClick: stageVisibilityChange
+});
+visibility.setAttribute("aria-pressed", String(shown));
+footerActions.prepend(visibility);
+```
+
+`stageVisibilityChange` is the owning editor's existing draft action, including its confirmation and eligibility checks. On a Territory, use boundary sharing as the state and say so in the label. Refresh the glyph, accessible label, and pressed state together when the draft changes.
+
+### Before adding a similar setting
+
+1. Find the nearest existing caller and its shared control, styling, model and write path.
+2. Reuse those sources and pass the new record identity, options and callbacks through the existing boundaries.
+3. If multiple equivalent callers require a presentation change, migrate them together. Keep user-facing labels, tab behavior, focus, and confirms consistent.
+4. Verify the equivalent settings side by side. Record any intentional exception and why it is needed.
+
 ## Action vocabulary and order
 
 Use consistent bundled monochrome icons (existing Font Awesome Free assets where available), not platform-dependent emoji artwork. The owner's emoji describe meaning. Contextual actions use shared icons with tooltips and accessible names that identify the item. Safe primary actions and Cancel/Back use visible labels. Section, tab, field and navigation labels remain text.
 
 | Action | Icon meaning | Placement and behavior |
 | --- | --- | --- |
-| Locate / Show on map | Map pin | First left action, available from every applicable item settings/list surface; transient pan/highlight only |
-| Visibility | Eye when shown; eye-slash when hidden | Second left action; icon indicates current state |
+| Locate / Show on map | Map pin | Named in record headers and first in applicable contextual lists. Transient pan/highlight only |
+| Visibility | Eye when shown; eye-slash when hidden | First contextual action in record editor footers. In contextual lists it follows Locate. |
 | Settings | Gear | Third left action; opens configuration |
 | Edit / Paint / Modify in Scene / Move / Change | Pencil | Fourth left action; invokes existing edit workflow |
 | Save | Floppy disk + visible action name | Final safe primary action on the right, after Cancel/Back |
@@ -161,3 +263,16 @@ PO requested the in-chat navy/brass Option A appearance. The placed marker edito
 ## Atlas Cartography shared theme (RC 3.27)
 
 Use the shared palette and common window/control rules in `styles/atlas-cartography.css` for Atlas-owned ApplicationV2 and DialogV2 windows. Opt in at the call site with the public `classes` option; never patch Foundry prototypes or style unrelated windows by their title. Specialized layouts remain in their own stylesheets. Text-bearing buttons must not use the fixed-size icon-only control classes. Native auto popovers provide light dismissal and Escape. Geographic Territory association, selected banner Territory label, and Atlas-generated travel terrain are independent and must be presented separately.
+
+## 2026-12-02 — module-wide Cartography editor contract
+
+The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-standard-2026-12-02) records the PO-approved shared palette, editor shell, tab behavior, spacing targets, action hierarchy and accessibility/verification requirements. It supersedes conflicting historical presentation-only rules for redesigned record editors. The CSS source of truth is `styles/atlas-cartography.css`; do not copy palette values into per-editor files. Accepted Map Marker RC 3.27 is the visual baseline. Road Settings Option A (#550), including single distance metadata and independent label outline color, is approved but not yet live accepted. Apply these standards prospectively throughout Atlas without altering native authority or claiming legacy screens already conform.
+
+
+### 2026-12-03 — PO live review corrections (RC 3.39)
+
+**Menu names only** supersedes the previous show-help-under-each-menu-label rule for Road, Territory and Map Marker. Keep contextual help inside forms, accessible control names, dangerous-action confirmation dialogs and native `popover="auto"` light-dismiss and Escape.
+
+**Module typography:** All Atlas-owned interactive editors, Workspace, exploration palette and Atlas-authored Journey presentation share the accepted Map Marker baseline: `system-ui, sans-serif`, `13px` body text and approximately `1.45` line height. Use `--atlas-ui-font` and `--atlas-ui-size` with scoped Atlas selectors. Semantic heading sizes, user-configured PIXI/map labels, Font Awesome icon faces and native Foundry/third-party applications deliberately retain their respective typography.
+
+**Record editors:** Shared 48px identity tile, 1.35rem title, 13px metadata and named Locate; 32px hamburger, regular-weight inactive tabs with a bold selected tab and no extra Road separator, single outer content inset, persistent Map Marker-style boxed footer. Hide duplicated Road Details legend visually but preserve the accessible fieldset name. Verify narrow and 200% zoom behavior plus staged Save/Cancel, menu dismissal, keyboard/focus, player secrecy and GM permissions in live Foundry.

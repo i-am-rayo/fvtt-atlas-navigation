@@ -12,12 +12,13 @@ const { DEFAULT_ROAD_APPEARANCE, DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_CURVE_SETTI
 class Element {
   constructor(tag) {
     this.tag = tag; this.children = []; this.listeners = new Map();
-    this.style = {}; this.dataset = {}; this.value = "";
+    this.style = {}; this.dataset = {}; this.value = ""; this.attributes = new Map(); this.classList={add:()=>{}};
   }
   appendChild(child) { this.children.push(child); }
   append(...children) { this.children.push(...children); }
   get lastElementChild() { return this.children.at(-1); }
   addEventListener(name, callback) { this.listeners.set(name, callback); }
+  setAttribute(name,value) { this.attributes.set(name,String(value)); }
   querySelector(selector) {
     if(selector!=="svg")return null;
     const search=node=>node.tag==="svg"?node:
@@ -223,7 +224,7 @@ test("Road Customization pairs numeric width/percent and previews without persis
     const name=preview.children[1].children[2];
     assert.equal(name.tag,"text","preview Road name is on the Road SVG, not below it");
     assert.equal(name.textContent,"Road name");
-    const borderPair=groups[0].children.find(child=>child.className==="atlas-road-inline-colors");
+    const borderPair=groups[0].children.find(child=>child.className==="atlas-road-inline-colors"&&child.children.some(row=>row.children.some(field=>field.name==="atlasRoadBorderEnabled")));
     assert.equal(borderPair.children.length,2);
     const border=fields.find(field=>field.name==="atlasRoadBorderEnabled");
     const swatch=fields.find(field=>field.name==="atlasRoadBorderColor");
@@ -272,5 +273,54 @@ test("Road Settings preview opens with native read-only SVG className",()=>{
     assert.equal(text.style.fill,DEFAULT_ROAD_APPEARANCE.textColor);
     assert.throws(()=>{text.className="incorrect";},TypeError,
       "regression mock must reject the formerly crashing assignment");
+  }finally{globalThis.document=previous;}
+});
+
+
+test("Road editor preview-first layout keeps independent text fill and border drafts",()=>{
+  const previous=globalThis.document;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    const form=roadAppearanceForm({...DEFAULT_ROAD_APPEARANCE,textBorderColor:"#112233"},
+      {previewFirst:true,roadName:"Millstone-Eyrie Road"});
+    assert.deepEqual(form.children.map(group=>group.children[0].textContent),
+      ["Map preview","Road line","Road name styling"]);
+    const label=form.querySelector("svg").children[2];
+    assert.equal(label.textContent,"Millstone-Eyrie Road");
+    assert.equal(label.style.stroke,"#112233");
+    const fields=form.querySelectorAll("[name]");
+    fields.find(field=>field.name==="atlasRoadTextColor").value="#abcdef";
+    fields.find(field=>field.name==="atlasRoadTextBorderColor").value="#445566";
+    form.listeners.get("input")();
+    assert.equal(label.style.fill,"#abcdef");
+    assert.equal(label.style.stroke,"#445566");
+    const result=roadAppearanceFromForm(Object.fromEntries(fields.map(field=>
+      [field.name,field.type==="checkbox"?field.checked:field.value])));
+    assert.equal(result.textColor,"#abcdef");
+    assert.equal(result.textBorderColor,"#445566");
+    assert.equal(result.borderColor,DEFAULT_ROAD_APPEARANCE.borderColor);
+  }finally{globalThis.document=previous;}
+});
+
+test("Road label size and outline toggle update preview and validated draft without persistence",()=>{
+  const previous=globalThis.document;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    const root=roadAppearanceForm(DEFAULT_ROAD_APPEARANCE);
+    const fields=root.querySelectorAll("[name]");
+    const size=fields.find(field=>field.name==="atlasRoadLabelFontSize");
+    const outlined=fields.find(field=>field.name==="atlasRoadLabelBorderEnabled");
+    const text=root.querySelector("svg").children[2];
+    size.value="28";outlined.checked=false;root.listeners.get("input")();
+    assert.equal(text.style.fontSize,"28px");
+    assert.equal(text.style.strokeWidth,"0");
+    const read=()=>roadAppearanceFromForm(Object.fromEntries(fields.map(field=>
+      [field.name,field.type==="checkbox"?field.checked:field.value])));
+    assert.equal(read().labelFontSize,28);
+    assert.equal(read().labelBorderEnabled,false);
+    assert.equal(text.hidden,true,"off is the default Road label mode");
+    fields.find(field=>field.name==="atlasRoadLabels").value="always";
+    root.listeners.get("change")();
+    assert.equal(text.hidden,false,"always displays the Road preview label");
   }finally{globalThis.document=previous;}
 });

@@ -19,7 +19,7 @@ export function listPublicTerritorySettings(scene){
 
 /** One explicit GM write scoped to Atlas's public-name Region flag. The
  * caller supplies the exact snapshot seen when the GM opened the editor. */
-export async function savePublicTerritory(scene,regionId,{enabled,label="",
+export function preparePublicTerritory(scene,regionId,{enabled,label="",
   expected,expectedName,expectedHidden}={}){
   const me=globalThis.game?.user;
   if(!me?.isGM||!scene?.canUserModify?.(me,"update"))
@@ -40,8 +40,13 @@ export async function savePublicTerritory(scene,regionId,{enabled,label="",
       throw Error("Unhide this native Region before publishing a territory label.");
     const next={schemaVersion:1,enabled:true,
       label:validatedPublicTerritoryLabel(label.trim())};
-    if(JSON.stringify(next)!==JSON.stringify(prior))
-      await region.setFlag(MODULE_ID,PUBLIC_TERRITORY_FLAG,next);
-  }else if(prior)await region.unsetFlag(MODULE_ID,PUBLIC_TERRITORY_FLAG);
+    return {region,prior,next};
+  }
+  return {region,prior,next:null};
+}
+export async function savePublicTerritory(scene,regionId,options){
+  const {region,prior,next}=preparePublicTerritory(scene,regionId,options);
+  if(next&&JSON.stringify(next)!==JSON.stringify(prior))await region.setFlag(MODULE_ID,PUBLIC_TERRITORY_FLAG,next);
+  else if(!next&&prior)await region.unsetFlag(MODULE_ID,PUBLIC_TERRITORY_FLAG);
   return true;
 }

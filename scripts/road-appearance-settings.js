@@ -1,10 +1,11 @@
 import { MODULE_ID } from "./atlas-storage.js";
-import { DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
+import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
   ROAD_LINE_PATTERNS, ROAD_LABEL_VISIBILITY, ROAD_APPEARANCE_MODES,
   ROAD_CURVE_SETTING, ROAD_CURVE_PRESETS, DEFAULT_ROAD_CURVE_PRESET,
   validateRoadAppearance, validateWorldRoadAppearance }
   from "./road-appearance.js";
 import { createSettingsSelect } from "./settings-select.js";
+import { createSettingsSegmentedChoice } from "./settings-segmented-choice.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createSettingsInput, settingsFormValues } from "./settings-input.js";
 import { createSettingsNumberRange,parseBoundedRangeDraft } from "./settings-number-range.js";
@@ -16,7 +17,7 @@ const element = (tag, value = "") => {
 };
 
 /** Reused by the world editor and one-road override; plain DOM for DialogV2. */
-export function roadAppearanceForm(appearance) {
+export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name" } = {}) {
   const current=validateRoadAppearance(appearance);
   const root=element("div");
   root.className="atlas-road-customization";
@@ -28,7 +29,8 @@ export function roadAppearanceForm(appearance) {
     root.appendChild(section);
     return section;
   };
-  let section=group("Road settings");
+  const preview=previewFirst?group("Map preview"):null;
+  let section=group(previewFirst?"Road line":"Road settings");
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
     row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:1rem;";
@@ -37,11 +39,12 @@ export function roadAppearanceForm(appearance) {
     if(type==="select"){
       field=createSettingsSelect(options.choices.map(choice=>
         [choice,choice.charAt(0).toUpperCase()+choice.slice(1)]),{selectedId:value,name});
-    }else if(name==="atlasRoadWidth"||name==="atlasRoadOpacity"){
+    }else if(name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize"){
       const percent=name==="atlasRoadOpacity";
+      const font=name==="atlasRoadLabelFontSize";
       const range=createSettingsNumberRange(percent?value*100:value,{
-        min:percent?10:1,max:percent?100:16,step:percent?5:.5,
-        numberStep:"any",label,unit:percent?"%":"px"
+        min:font?8:percent?10:1,max:font?40:percent?100:16,step:font?1:percent?5:.5,
+        numberStep:font?1:"any",label,unit:percent?"%":"px"
       });
       range.number.name=percent?"atlasRoadOpacityPercent":name;
       range.number.defaultValue=range.number.value;
@@ -49,12 +52,16 @@ export function roadAppearanceForm(appearance) {
       field=range.element;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
-    field.style.maxWidth=(name==="atlasRoadWidth"||name==="atlasRoadOpacity")?"20rem":"13rem";
+    field.style.maxWidth=(name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize")?"20rem":"13rem";
     if(type==="color")field.style.cssText="width:3.75rem;height:2.25rem;padding:2px;flex:0 0 auto;";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };
-  input("Road color","atlasRoadColor","color",current.color);
+  const linePair=element("div");
+  linePair.className="atlas-road-inline-colors";section.appendChild(linePair);
+  input("Line pattern","atlasRoadPattern","select",current.pattern,
+    {choices:ROAD_LINE_PATTERNS,container:linePair});
+  input("Road color","atlasRoadColor","color",current.color,{container:linePair});
   const borderPair=element("div");
   borderPair.className="atlas-road-inline-colors";
   section.appendChild(borderPair);
@@ -65,18 +72,37 @@ export function roadAppearanceForm(appearance) {
   borderRow.dataset.atlasRoadBorderColor="";
   input("Line width","atlasRoadWidth","number",current.width);
   input("Opacity","atlasRoadOpacity","number",current.opacity);
-  input("Line pattern","atlasRoadPattern","select",current.pattern,
-    {choices:ROAD_LINE_PATTERNS});
   section=group("Road name styling");
+  section.classList.add("atlas-label-style");
   const namePair=element("div");
   namePair.className="atlas-road-inline-colors";
   section.appendChild(namePair);
-  input("Road name labels","atlasRoadLabels","select",current.labelVisibility,
+  const displayRow=input("Banner display","atlasRoadLabels","select",current.labelVisibility,
     {choices:ROAD_LABEL_VISIBILITY,container:namePair});
+  // Keep the native form control in serialized DialogV2 markup.
+  const displaySelect=displayRow.children[1];
+  const choices=createSettingsSegmentedChoice(displaySelect,[["off","Off"],["hover","On hover"],["always","Always"]],{
+    onChange:()=>refreshRoadAppearancePreview(root)
+  });
+  const displayField=element("div");
+  displayField.className="atlas-settings-banner-choice";
+  displayField.append(element("span","Banner display"),choices.element);
+  if(typeof displayRow.replaceWith==="function"){
+    displaySelect.hidden=true;
+    displayField.appendChild(displaySelect);
+    displayRow.replaceWith(displayField);
+  }
+  const textPair=element("div");textPair.className="atlas-road-inline-colors";
+  section.appendChild(textPair);
   input("Text color","atlasRoadTextColor","color",current.textColor,
-    {container:namePair});
+    {container:textPair});
+  input("Label outline","atlasRoadLabelBorderEnabled","checkbox",current.labelBorderEnabled!==false,
+    {container:textPair});
+  input("Outline color","atlasRoadTextBorderColor","color",
+    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:textPair});
+  input("Label size","atlasRoadLabelFontSize","number",current.labelFontSize??16);
 
-  section=group("Map preview");
+  section=preview??group("Map preview");
   const svg=typeof document.createElementNS==="function"?
     document.createElementNS("http://www.w3.org/2000/svg","svg"):element("svg");
   svg.setAttribute?.("viewBox","0 0 300 100");
@@ -92,7 +118,7 @@ export function roadAppearanceForm(appearance) {
   }
   const label=typeof document.createElementNS==="function"?
     document.createElementNS("http://www.w3.org/2000/svg","text"):element("text");
-  label.textContent="Road name";
+  label.textContent=roadName;
   label.setAttribute?.("class","atlas-road-preview-name");
   label.setAttribute?.("x","150");
   label.setAttribute?.("y","37");
@@ -131,6 +157,10 @@ export function refreshRoadAppearancePreview(root){
   outline.style.strokeWidth=(width+3)+"px";
   outline.style.opacity=fields.get("atlasRoadBorderEnabled")?.checked?String(opacity):"0";
   label.style.fill=value("atlasRoadTextColor");
+  label.style.stroke=value("atlasRoadTextBorderColor")??DEFAULT_ROAD_TEXT_BORDER_COLOR;
+  const size=Number(value("atlasRoadLabelFontSize"));
+  if(Number.isInteger(size)&&size>=8&&size<=40)label.style.fontSize=size+"px";
+  label.style.strokeWidth=fields.get("atlasRoadLabelBorderEnabled")?.checked===false?"0":"2px";
   root.dataset.atlasRoadPreviewMode=value("atlasRoadLabels");
   label.hidden=value("atlasRoadLabels")==="off";
 }
@@ -141,6 +171,11 @@ export function roadAppearanceFromForm(values) {
     borderColor: String(values.atlasRoadBorderColor ?? ""),
     borderEnabled: values.atlasRoadBorderEnabled === true || values.atlasRoadBorderEnabled === "true",
     textColor: String(values.atlasRoadTextColor ?? ""),
+    ...(values.atlasRoadTextBorderColor===undefined?{}:{
+      textBorderColor: String(values.atlasRoadTextBorderColor)
+    }),
+    ...(values.atlasRoadLabelFontSize===undefined?{}:{labelFontSize:parseBoundedRangeDraft(values.atlasRoadLabelFontSize,{min:8,max:40,step:1})}),
+    ...(values.atlasRoadLabelBorderEnabled===undefined?{}:{labelBorderEnabled:values.atlasRoadLabelBorderEnabled===true||values.atlasRoadLabelBorderEnabled==="true"}),
     width: parseBoundedRangeDraft(values.atlasRoadWidth,{min:1,max:16,step:"any"}),
     opacity:values.atlasRoadOpacityPercent===undefined?
       Number(values.atlasRoadOpacity):

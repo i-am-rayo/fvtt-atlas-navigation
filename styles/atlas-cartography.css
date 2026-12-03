@@ -6,6 +6,8 @@
   --atlas-marker-gold:#d7b77c; --atlas-marker-active:#40382e;
   --atlas-marker-save:#c9aa72; --atlas-marker-ink:#172332;
   --atlas-marker-danger:#e2a09b;
+  --atlas-identity-bg:#243d3d; --atlas-map-sample-bg:#28463d;
+  --atlas-map-sample-road:#bd9f56; --atlas-map-sample-grid:#77948628;
   color:var(--atlas-marker-text);color-scheme:dark;
 }
 :is(.atlas-cartography,.atlas-map-marker-editor) > .window-content,:is(.atlas-cartography,.atlas-map-marker-editor) > .window-header {background:var(--atlas-marker-bg);color:var(--atlas-marker-text);}
@@ -15,7 +17,8 @@
 .application.atlas-cartography {background:var(--atlas-marker-bg);border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-header {border-color:var(--atlas-marker-edge);color:var(--atlas-marker-text);}
 .application.atlas-cartography > .window-content {color:var(--atlas-marker-text);}
-.application.atlas-cartography .window-content :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
+/* Use :where so the input exclusions do not raise specificity for every button. */
+.application.atlas-cartography .window-content :where(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea) {
   background:var(--atlas-marker-field);color:var(--atlas-marker-text);border-color:var(--atlas-marker-edge);border-radius:5px;
 }
 .application.atlas-cartography .window-content button {background:var(--atlas-marker-panel);}
@@ -27,3 +30,153 @@
 .application.atlas-cartography.dialog .form-footer {display:flex;flex-wrap:wrap;gap:8px;}
 .application.atlas-cartography.dialog .form-footer button {flex:1 1 auto;width:auto;min-width:0;min-height:32px;height:auto;white-space:normal;padding:6px 10px;}
 .application.atlas-cartography.dialog .form-footer button[data-action=save] {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}
+
+/* Navigation: shared Cartography shell; no gameplay authority in presentation. */
+.atlas-cartography .atlas-navigation-shell {min-width:0;gap:0;}
+.atlas-cartography .atlas-navigation-identity {display:flex;align-items:center;gap:12px;padding:12px 16px 8px;flex:none;min-width:0;}
+.atlas-cartography .atlas-navigation-identity-tile {display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:8px;background:var(--atlas-identity-bg);color:var(--atlas-marker-gold);font-size:1.35rem;}
+.atlas-cartography .atlas-navigation-identity-text {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-identity-text strong {font-size:1.35rem;color:var(--atlas-marker-text);}
+.atlas-cartography .atlas-navigation-tab-bar {gap:4px!important;padding:4px 12px!important;flex:none;}
+.atlas-cartography .atlas-navigation-tab-bar button {min-height:36px;height:auto;white-space:normal;border-radius:5px!important;color:var(--atlas-marker-muted);}
+.application.atlas-cartography .window-content .atlas-navigation-tab-bar button[aria-selected="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);border-color:var(--atlas-marker-edge);font-weight:700;}
+.atlas-cartography .atlas-navigation-tabs [role="tabpanel"] {gap:16px!important;padding:12px!important;align-content:start;min-width:0;}
+.atlas-cartography .atlas-navigation-card {display:grid;gap:10px;padding:12px;border-radius:7px;background:var(--atlas-marker-panel);min-width:0;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-origin,.atlas-cartography .atlas-navigation-status {margin:0;line-height:1.4;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-status {color:var(--atlas-marker-gold);padding:8px;background:var(--atlas-marker-panel);border-radius:5px;}
+.atlas-cartography .atlas-navigation-route-context,.atlas-cartography .atlas-navigation-metric {background:var(--atlas-marker-field);border-color:var(--atlas-marker-edge)!important;}
+.atlas-cartography .atlas-navigation-methods {background:var(--atlas-marker-panel);border:0!important;border-radius:7px!important;padding:12px!important;gap:10px!important;}
+.atlas-cartography .atlas-navigation-method-card {background:var(--atlas-marker-field);min-height:44px;}
+.atlas-cartography .atlas-navigation-method-card:has(input:checked) {background:var(--atlas-marker-active);border-color:var(--atlas-marker-gold)!important;}
+.atlas-cartography .atlas-navigation-method-card.atlas-navigation-method-warning {border-color:var(--atlas-marker-danger)!important;}
+.atlas-cartography .atlas-navigation-traveler-deck,.atlas-cartography .atlas-navigation-pace-choice {background:var(--atlas-marker-panel);border-radius:7px;padding:12px;min-width:0;}
+.atlas-cartography .atlas-navigation-travel-column {background:var(--atlas-marker-bg);}
+.atlas-cartography .atlas-navigation-footer {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--atlas-marker-edge);background:var(--atlas-marker-panel);flex:none;min-width:0;}
+.atlas-cartography .atlas-navigation-footer .atlas-navigation-action {display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 1 auto;min-width:0;width:auto;max-width:100%;height:auto;min-height:32px;white-space:normal;line-height:1.25;padding:6px 10px;overflow-wrap:anywhere;}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-primary {margin-inline-start:auto;background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-danger {color:var(--atlas-marker-danger);}
+.application.atlas-cartography .window-content .atlas-navigation-footer .atlas-navigation-primary:disabled {background:var(--atlas-marker-field);color:var(--atlas-marker-muted);border-color:var(--atlas-marker-edge);}
+.atlas-cartography .atlas-navigation-destination-choice label {min-width:min(100%,13rem)!important;}
+
+/* Navigation disclosure and saved-evidence panels. */
+.atlas-cartography .atlas-navigation-tabs [role="tabpanel"] > * {flex-shrink:0;}
+.atlas-cartography .atlas-navigation-disclosure > summary,.atlas-cartography .atlas-navigation-evidence > summary {cursor:pointer;color:var(--atlas-marker-gold);font-weight:700;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-navigation-disclosure[open] > summary {margin-bottom:10px;}
+.atlas-cartography .atlas-navigation-disclosure > :not(summary) {margin-top:8px;}
+.atlas-cartography .atlas-navigation-recovery {border:1px solid var(--atlas-marker-gold);}
+.atlas-cartography .atlas-navigation-recovery > button {width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:32px;}
+.atlas-cartography .atlas-navigation-evidence {min-width:0;overflow-wrap:anywhere;}
+.application.atlas-cartography .window-content .atlas-navigation-recovery .atlas-navigation-danger {color:var(--atlas-marker-danger);}
+.application.atlas-cartography .window-content .atlas-navigation-recover:not(:disabled) {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);}
+.atlas-cartography .atlas-transport-approval-table {table-layout:fixed;width:100%;}
+.atlas-cartography .atlas-transport-approval-table :is(td,th) {overflow-wrap:anywhere;}
+.atlas-cartography .atlas-transport-approval-metric {background:var(--atlas-marker-field);border-color:var(--atlas-marker-edge);}
+.atlas-cartography .atlas-transport-approval-fares {padding:10px;background:var(--atlas-marker-panel);border-radius:7px;}
+.atlas-cartography .atlas-navigation-footer {max-height:45%;overflow-y:auto;}
+
+/* Playback projection: shared by preparation and active Journey; presentation only. */
+.atlas-cartography .atlas-navigation-playback {gap:10px;background:var(--atlas-marker-panel);border:1px solid var(--atlas-marker-edge);}
+.atlas-cartography .atlas-playback-heading {color:var(--atlas-marker-gold);font-size:1rem;}
+.atlas-cartography .atlas-playback-total,.atlas-cartography .atlas-playback-metric {display:grid;gap:4px;padding:10px;background:var(--atlas-marker-field);border-radius:6px;min-width:0;}
+.atlas-cartography .atlas-playback-total > strong {font-size:.86em;color:var(--atlas-marker-muted);}
+.atlas-cartography .atlas-playback-total > output {font-size:1.65rem;font-weight:700;color:var(--atlas-marker-gold);font-variant-numeric:tabular-nums;}
+.atlas-cartography .atlas-playback-speed {display:grid;gap:6px;font-size:.86em;}
+.atlas-cartography .atlas-playback-breakdown {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;}
+.atlas-cartography .atlas-playback-metric > strong {font-size:1.15rem;font-variant-numeric:tabular-nums;}
+.atlas-cartography .atlas-playback-alternative {padding:8px 0;border-bottom:1px solid var(--atlas-marker-edge);font-size:.86em;}
+.atlas-cartography .atlas-playback-alternative[hidden] {display:none;}
+.atlas-cartography .atlas-playback-caveat {line-height:1.4;}
+
+/* Atlas Layers Option A: compact, role-aware client display palette. */
+.atlas-cartography.atlas-layers-window .atlas-layers-palette {display:flex;flex-direction:column;gap:8px;height:100%;max-height:100%;overflow:hidden;padding:0;}
+.atlas-cartography .atlas-layers-palette > .atlas-layers-note {padding:8px 12px 0;}
+.atlas-cartography .atlas-layers-body {display:grid;align-content:start;gap:12px;overflow-y:auto;min-height:0;flex:1;padding:8px 12px;}
+.atlas-cartography .atlas-layers-identity {display:flex;align-items:center;gap:10px;min-width:0;}
+.atlas-cartography .atlas-layers-body fieldset {display:grid;gap:8px;background:var(--atlas-marker-panel);border:1px solid var(--atlas-marker-edge);padding:10px;border-radius:7px;min-width:0;}
+.atlas-cartography .atlas-layers-body legend {color:var(--atlas-marker-gold);}
+.atlas-cartography .atlas-layers-road-grid,.atlas-cartography .atlas-layers-region-grid {display:grid;gap:6px;min-width:0;}
+.atlas-cartography .atlas-layers-road-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr));}
+.atlas-cartography .atlas-layers-region-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));}
+.atlas-cartography .atlas-layers-road-grid .atlas-layers-choice {display:grid;grid-template-columns:auto 1fr;align-content:start;gap:6px;padding:8px;min-width:0;}
+.atlas-cartography .atlas-layers-road-grid .atlas-layers-sample {grid-column:2;display:block;width:100%;min-width:0;}
+.atlas-cartography .atlas-layers-road-grid .atlas-layers-choice-copy {grid-column:1/-1;overflow-wrap:anywhere;}
+.atlas-cartography .atlas-layers-road-grid .atlas-layers-choice,.atlas-cartography .atlas-layers-region-grid .atlas-layers-choice {background:var(--atlas-marker-field);border:1px solid var(--atlas-marker-edge);border-radius:5px;min-height:36px;}
+.atlas-cartography .atlas-layers-body .atlas-layers-choice:has(input:checked) {background:var(--atlas-marker-active);border-color:var(--atlas-marker-gold);}
+.atlas-cartography .atlas-layers-body .atlas-layers-choice:has(input:focus-visible) {outline:2px solid var(--atlas-marker-gold);outline-offset:2px;}
+.atlas-cartography .atlas-layers-body .atlas-layers-choice:has(input:disabled) {opacity:.65;cursor:default;}
+.atlas-cartography .atlas-layers-appearance {border-top:1px solid var(--atlas-marker-edge);padding-top:8px;min-width:0;}
+.atlas-cartography .atlas-layers-appearance summary {color:var(--atlas-marker-gold);cursor:pointer;padding:6px 0;font-weight:600;}
+.atlas-cartography .atlas-layers-appearance .atlas-layers-opacity {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:8px 0;}
+.atlas-cartography .atlas-layers-appearance .atlas-number-range {min-width:0;}
+.atlas-cartography .atlas-layers-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--atlas-marker-panel);border-top:1px solid var(--atlas-marker-edge);}
+.atlas-cartography .atlas-layers-footer button {width:auto;height:auto;min-height:32px;padding:6px 10px;}
+
+/* Record popovers intentionally show concise action labels only. */
+/* Shared segmented navigation for Atlas record editors. */
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) {
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:0;
+  border-radius:7px;
+  background:var(--atlas-marker-panel);
+}
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[role="tab"] {
+  flex:1 1 0;
+  min-width:0;
+  min-height:32px;
+  height:auto;
+  border:0;
+  background:transparent;
+  color:var(--atlas-marker-text);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[aria-selected="true"] {
+  background:var(--atlas-marker-active);
+  color:var(--atlas-marker-gold);
+}
+.atlas-cartography .atlas-checkpoint-border-inline { align-items:start; }
+.atlas-cartography .atlas-label-style {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  align-items:start;
+  gap:8px 12px;
+}
+.atlas-cartography .atlas-label-style > :is(p,div) { grid-column:1/-1; }
+
+/* Banner visibility choices use the same segmented presentation across editors. */
+.atlas-cartography .atlas-settings-banner-choice {display:grid;gap:6px;min-width:0;color:var(--atlas-marker-muted);}
+.atlas-cartography .atlas-settings-banner-choice > select[hidden] {display:none!important;}
+.atlas-cartography .atlas-settings-segmented-choice {display:flex;gap:4px;flex-wrap:wrap;min-width:0;}
+.atlas-cartography .atlas-settings-segmented-choice > button {flex:1 1 auto;min-height:32px;width:auto;white-space:normal;}
+.application.atlas-cartography .window-content .atlas-settings-segmented-choice > button[aria-pressed="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
+
+/* Catalog tabs follow the same selected-state and target-size contract. */
+.application.atlas-cartography .window-content .atlas-world-category-tabs {display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--atlas-marker-panel);border-radius:7px;}
+.application.atlas-cartography .window-content .atlas-world-category-tabs > button[role="tab"] {flex:1 1 auto;min-height:36px;min-width:0;white-space:normal;color:var(--atlas-marker-muted);}
+.application.atlas-cartography .window-content .atlas-world-category-tabs > button[aria-selected="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
+
+/* Atlas editor typography: the Map Marker baseline is shared across record
+   editors, other Atlas-owned Cartography windows, and their native inputs. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor,
+  .atlas-checkpoint-settings-root,.atlas-marker-preset-editor,.atlas-road-editor-dock) {
+  --atlas-ui-font:system-ui,sans-serif;
+  --atlas-ui-size:13px;
+  font-family:var(--atlas-ui-font);
+  font-size:var(--atlas-ui-size);
+  line-height:1.45;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button,input,select,textarea) {font-family:inherit;font-size:inherit;}
+.application.atlas-cartography .window-content
+  :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[role="tab"] {
+  font-family:inherit;font-size:1em;font-weight:400;line-height:1.2;
+  min-height:36px;border:0!important;box-shadow:none;
+}
+.application.atlas-cartography .window-content
+  :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[aria-selected="true"] {font-weight:700;}
+.atlas-cartography :is(.atlas-territory-overflow,.atlas-road-overflow,.atlas-marker-more-menu) > button:not([hidden]) {
+  display:flex;align-items:center;gap:6px;min-height:32px;
+  padding:6px 8px;line-height:1.3;
+}

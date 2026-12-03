@@ -10,7 +10,8 @@
   grid-template-columns: minmax(165px, 205px) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  font-size: var(--font-size-14, 14px);
+  font-family:var(--atlas-ui-font,system-ui,sans-serif);
+  font-size:var(--atlas-ui-size,13px);
 }
 
 .atlas-scene-workspace .atlas-workspace-nav {

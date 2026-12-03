@@ -21,8 +21,10 @@ test("Map Marker Settings, Territory links and World presets use public-facing n
   assert.match(marker,/Save marker applies your changes to this place/);
   assert.match(source("checkpoint-editor-layout.js"),/Map Marker settings sections/);
   assert.match(preset,/Atlas — Edit Map Marker Preset/);
-  assert.match(territory,/Map Marker & Journal/);
-  assert.match(territory,/Link or unlink Map Marker/);
+  // The approved Details UI exposes a mutually exclusive direct/Map Marker Journal source.
+  assert.match(territory,/group\("Journal association"/);
+  assert.match(territory,/ariaLabel:"Territory Journal source"/);
+  assert.match(territory,/ariaLabel:"Journal Map Marker"/);
   assert.match(transport,/ at this Map Marker/);
   assert.doesNotMatch(marker,/Save Checkpoint applies your changes/);
   assert.doesNotMatch(territory,/Link or unlink Checkpoint/);

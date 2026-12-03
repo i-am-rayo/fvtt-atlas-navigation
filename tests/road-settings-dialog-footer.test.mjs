@@ -34,8 +34,8 @@ test("Road Settings keeps the original ApplicationV2 form submit in the footer",
     {tag,className:"",attrs:{},setAttribute(k,v){this.attrs[k]=v;}}:tag==="span"?{tag}:cancel},querySelector:()=>bar},
     form:{querySelector:()=>footer}, close:()=>closed++};
   assert.equal(arrangeRoadDialogFooter(dialog),save);
-  assert.deepEqual(footer.nodes,[locate,visible,edit,connection,remove,cancel,save],
-    "Delete is outside the Cancel/Save primary cluster in DOM order");
+  assert.deepEqual(footer.nodes,[visible,cancel,save],
+    "Only visibility and safe commit actions occupy the persistent footer");
   assert.equal(bar.style.display,"none");
   assert.equal(cancel.type,"button");
   assert.equal(cancel.textContent,"Cancel");
@@ -51,7 +51,7 @@ test("Road Settings keeps the original ApplicationV2 form submit in the footer",
 });
 
 test("missing native footer leaves Road Settings controls untouched",()=>{
-  const dialog={element:{querySelector:()=>({style:{},querySelector:()=>null})},
+  const dialog={element:{querySelector:()=>null},
     form:{querySelector:()=>null}};
   assert.equal(arrangeRoadDialogFooter(dialog),null);
 });

@@ -1,20 +1,43 @@
+import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
+import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
+import {validateTerritoryAppearance,TERRITORY_COMPONENTS,territoryLabelText} from "./territory-appearance-model.js";
+import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
-import {listSceneGeography} from "./territory-geography-storage.js";
+import {listSceneGeography,readRegionGeography,prepareRegionGeography,GEOGRAPHY_FLAG} from "./territory-geography-storage.js";
+import {createSettingsNumberRange} from "./settings-number-range.js";
+import {createSettingsSelect} from "./settings-select.js";
+import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
-import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
-import {readPlayerTerritorySharing} from "./player-territory-sharing.js";
-import {listPublicTerritorySettings} from "./region-narration.js";
-import {readAtlasJournalLinks,journalUuidFor,openAtlasJournal} from "./atlas-journal-links.js";
+import {readTerritoryCheckpointLink,prepareTerritoryCheckpointLink,territoryCheckpointLinks} from "./territory-checkpoint-link.js";
+import {REGION_CHECKPOINT_FLAG} from "./region-atlas.js";
+import {checkpointCategory} from "./checkpoint-types.js";
+import {PUBLIC_TERRITORY_FLAG} from "./region-narration-model.js";
+import {readPlayerTerritorySharing,preparePlayerTerritorySharing,PLAYER_TERRITORY_FLAG,isGridExplorationTerritory} from "./player-territory-sharing.js";
+import {listPublicTerritorySettings,readPublicTerritory,preparePublicTerritory} from "./region-narration.js";
+import {readAtlasJournalLinks,journalUuidFor,territoryJournalSourceFor,saveAtlasJournalLink,normalizeJournalUuid,validJournalUuid} from "./atlas-journal-links.js";
 import {territoryBoundaryNeedsAdoption} from "./territory-authoring.js";
 import {GRID_CONVERSION_BACKUP_FLAG} from "./territory-authoring-model.js";
 import {readPendingTerritoryCellTransfer} from "./territory-grid-transfer.js";
 import {atlasSettingsTitle} from "./atlas-settings-title.js";
 import {inspectCheckpointTerritoryMembership} from "./territory-checkpoint-membership.js";
+import {readTerritoryRoadDirectory} from "./territory-road-directory.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
+import {createSettingsIconButton} from "./settings-controls.js";
+import {createCheckpointIconGlyph} from "./checkpoint-icon-control.js";
+import {resolveCheckpointAppearance} from "./checkpoint-appearance.js";
 
-const pages=["General","Map Marker & Journal","Map & Visibility","Boundary & Native"];
+const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
+const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
+/** Pure, locale-sensitive display grouping. Empty ranges are never rendered. */
+export function territoryAlphabetGroups(items){
+  const sorted=[...items].sort((a,b)=>(a.name??"").localeCompare(b.name??"",undefined,{sensitivity:"base"})||
+    String(a.id??"").localeCompare(String(b.id??"")));
+  const initial=item=>(item.name??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")[0]?.toUpperCase()??"#";
+  return ALPHABET.map(([range,pattern])=>({range,items:sorted.filter(item=>pattern.test(initial(item)))}))
+    .filter(group=>group.items.length);
+}
 const el=(tag,text,className)=>{
   const item=document.createElement(tag);
   if(text!==undefined)item.textContent=text;
@@ -23,7 +46,8 @@ const el=(tag,text,className)=>{
 };
 
 /** One settings surface for every action formerly scattered across the Territory row.
- * Native Region writes remain exclusively in the existing preview/confirmation actions. */
+ * Metadata is staged and saved as one native Region update; geometry actions
+ * retain their independent preview/confirmation workflows. */
 export class AtlasTerritorySettings extends foundry.applications.api.ApplicationV2{
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
@@ -42,9 +66,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     this.actions=actions;
     this.externalRefresh=refresh;
     this.onLocate=onLocate;
-    this.activePage="General";
+    this.activePage="Details";
     this.busy=false;
     this._scrollY=0;
+    this.identityDraft=null;
+    this.identityBaseline=null;
+    this.journalDraft=undefined;
     this._membershipHooks=[];
     this._membershipQueued=false;
   }
@@ -57,13 +84,13 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       if(this.rendered&&doc?.id===this.regionId&&
           doc?.parent?.id===this.scene.id&&this.window?.title)
         this.window.title.textContent=atlasSettingsTitle("Territory",doc.name);
-      if(this.activePage!=="Map Marker & Journal"||!this.rendered||
+      if(this.busy||this.activePage!=="Map Markers & Roads"||!this.rendered||
           (doc?.id!==this.scene.id&&doc?.parent?.id!==this.scene.id)||
           this._membershipQueued)return;
       this._membershipQueued=true;
       queueMicrotask(()=>{
         this._membershipQueued=false;
-        if(this.rendered&&this.activePage==="Map Marker & Journal"&&
+        if(!this.busy&&this.rendered&&this.activePage==="Map Markers & Roads"&&
             globalThis.canvas?.scene?.id===this.scene.id)
           void Promise.resolve(this.render(true)).catch(error=>
             console.warn("Atlas membership refresh failed",error));
@@ -114,20 +141,72 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     catch{sharingInvalid=true;}
     const atlas=readAtlas(this.scene);
     const checkpoint=atlas.checkpoints?.find(item=>item.id===checkpointLink?.checkpointId);
-    const journal=checkpoint?journalUuidFor(readAtlasJournalLinks(this.scene),
-      "checkpoint",checkpoint.id):null;
+    const journalLinks=readAtlasJournalLinks(this.scene);
+    const savedJournal=territoryJournalSourceFor(journalLinks,this.regionId);
     const publicEntry=listPublicTerritorySettings(this.scene)
       .find(item=>item.id===this.regionId);
 
     const root=el("section",undefined,"atlas-territory-settings");
     root.setAttribute("data-atlas-territory-settings",this.regionId);
+    let storedAppearance=null,appearanceError=null;
+    try{storedAppearance=readTerritoryAppearance(native);}catch(error){appearanceError=error;}
+    let publicDetails=null,detailsInvalid=false;
+    try{publicDetails=readTerritoryDetails(native);}catch{detailsInvalid=true;}
+    const baseline={publicDetails,parentPublication:eligiblePublishedParent(this.scene,this.regionId,geo?.geography?.parentRegionId),name:native.name,color:nativeRegionColorHex(native.color),appearance:storedAppearance,geography:geo?.geography??null,hidden:native.hidden===true,checkpointLink,publicName:publicEntry?.label??null,playerShared,atlasRevision:atlas.revision,journalLinks};
+    if(this.journalDraft!==undefined&&
+        JSON.stringify(this.journalDraft)===JSON.stringify(savedJournal))
+      this.journalDraft=undefined;
+    const editable=!!native.canUserModify?.(game.user,"update")&&!draft&&!pending;
+    const draftGeo=this.identityDraft?this.identityDraft.geography:baseline.geography;
+    if(!this.identityDraft&&this.journalDraft===undefined)this.identityBaseline=baseline;
+    const header=el("header",undefined,"atlas-territory-identity");
+    const tile=el("span",undefined,"atlas-navigation-identity-tile");
+    const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
+    const copy=el("div",undefined,"atlas-navigation-identity-text");
+    const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
+    const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
+    copy.append(heading,el("small",`${kindLabel} · ${formatTerritoryArea(measureTerritoryArea(native,this.scene))}`));
+    const headerControls=el("div",undefined,"atlas-territory-header-controls");
+    if(this.onLocate){
+      const locate=createSettingsIconButton({icon:"location-dot",label:"Locate Territory"});
+      locate.appendChild(el("span","Locate"));locate.className+=" atlas-marker-labeled-action";locate.disabled=this.busy;
+      locate.addEventListener("click",async()=>{
+        if(this.busy)return;
+        try{await this.minimize?.();await this.onLocate(this.regionId);}
+        catch(error){ui.notifications.error(error.message??String(error));}
+      });headerControls.appendChild(locate);
+    }
+    const overflowToggle=el("button","☰");overflowToggle.type="button";
+    overflowToggle.className="atlas-territory-overflow-trigger";
+    overflowToggle.setAttribute("aria-label","More Territory actions");
+    const overflow=el("div",undefined,"atlas-territory-overflow");
+    overflow.popover="auto";
+    overflow.id="atlas-territory-actions-"+this.scene.id+"-"+this.regionId;
+    overflowToggle.popoverTargetElement=overflow;
+    overflowToggle.setAttribute("aria-expanded","false");
+    overflow.addEventListener("toggle",event=>{
+      overflowToggle.setAttribute("aria-expanded",String(event.newState==="open"));
+    });
+    overflow.addEventListener("click",event=>{
+      if(event.target.closest?.("button")&&overflow.matches?.(":popover-open"))
+        overflow.hidePopover();
+    });
+    overflow.addEventListener("beforetoggle",event=>{
+      if(event.newState!=="open")return;
+      const rect=overflowToggle.getBoundingClientRect();
+      overflow.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
+      overflow.style.top=rect.bottom+4+"px";
+      overflow.style.bottom="auto";
+    });
+    headerControls.append(overflowToggle,overflow);
+    header.append(tile,copy,headerControls);root.appendChild(header);
     const tabBar=el("nav",undefined,"atlas-territory-settings-tabs");
     tabBar.setAttribute("role","tablist");
     tabBar.setAttribute("aria-label","Territory settings sections");
     // This editor renders one active page into a stable panel on each selection.
     const tabPrefix=`atlas-territory-${this.scene.id}-${this.regionId}`;
     const switchPage=(page,restoreFocus=false)=>{
-      if(this.activePage===page)return;
+      if(this.busy||this.activePage===page)return;
       this.activePage=page;
       this._scrollY=0;
       void this.render(true).then(()=>{
@@ -137,7 +216,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     };
     for(const [index,page] of pages.entries()){
       const tab=el("button",page);
-      tab.type="button";
+      tab.type="button";tab.disabled=this.busy;
       tab.id=tabPrefix+"-tab-"+index;
       tab.dataset.atlasTerritoryPage=page;
       tab.setAttribute("role","tab");
@@ -171,16 +250,163 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       body.appendChild(fieldset);
       return fieldset;
     };
-    const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true}={})=>{
+    const footer=el("footer",undefined,"atlas-territory-settings-footer");
+    const isDirty=()=>Boolean(this.identityDraft)||
+      this.journalDraft!==undefined&&
+      JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(this.identityBaseline.journalLinks,this.regionId));
+    const status=el("small",isDirty()?"Unsaved changes":"No unsaved changes");
+    const cancel=el("button","Cancel");cancel.type="button";
+    const save=el("button","Save Territory");save.type="button";save.classList.add("atlas-territory-save");
+    const syncDraft=()=>{status.textContent=isDirty()?"Unsaved changes":"No unsaved changes";
+      save.disabled=!isDirty()||!editable||this.busy;cancel.disabled=!isDirty()||this.busy;};
+    const stageIdentity=(name,color)=>{
+      if(this.busy||!editable)return;
+      const next={...this.identityDraft??this.identityBaseline,name,color};
+      this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
+      heading.textContent=name||"Unnamed Territory";syncDraft();
+    };
+    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;this.journalDraft=undefined;await this.render(true);});
+    save.addEventListener("click",async()=>{
+      if(this.busy||!isDirty())return;
+      this.busy=true;root.inert=true;syncDraft();
+      try{
+        const current=this.scene.regions?.get?.(this.regionId);
+        const prior=this.identityBaseline,next=this.identityDraft??prior;
+        if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
+          current!==native||current.parent?.id!==this.scene.id||!current.canUserModify?.(game.user,"update")||
+          this.actions.draft(this.scene)||readPendingTerritoryCellTransfer(this.scene)||
+          current.name!==prior.name||nativeRegionColorHex(current.color)!==prior.color||
+          JSON.stringify(readTerritoryAppearance(current))!==JSON.stringify(prior.appearance)||
+          JSON.stringify(readRegionGeography(current))!==JSON.stringify(prior.geography)||(current.hidden===true)!==prior.hidden)
+          throw Error("Territory changed or is no longer editable. Cancel and review the current Region.");
+        const latestJournal=readAtlasJournalLinks(this.scene);
+        if(JSON.stringify(latestJournal)!==JSON.stringify(prior.journalLinks))
+          throw Error("Territory Journal associations changed. Cancel and review before saving.");
+        if(this.journalDraft?.source==="direct"&&!validJournalUuid(this.journalDraft.uuid))
+          throw Error("Choose a valid Journal Entry or Journal Page UUID.");
+        if(this.journalDraft?.source==="checkpoint"&&
+          !atlas.checkpoints?.some(cp=>cp.id===this.journalDraft.checkpointId))
+          throw Error("Choose an existing Map Marker for the Journal.");
+        const name=next.name.trim();
+        if(!name)throw Error("Enter a Territory name.");
+        const changes={};
+        if(next.hidden!==prior.hidden){
+          if(prior.hidden&&!next.hidden&&(prior.publicName||prior.playerShared))
+            throw Error("Revoke existing player publication before making this hidden Region visible.");
+          changes.hidden=next.hidden;
+        }
+        if(name!==prior.name)changes.name=name;
+        if(next.color!==prior.color){
+          const color=nativeRegionColorHex(next.color);
+          if(!color)throw Error("Choose a valid Region color.");
+          changes.color=color;
+        }
+        if(JSON.stringify(next.geography)!==JSON.stringify(prior.geography)){
+          const {target}=prepareRegionGeography(this.scene,this.regionId,{next:next.geography,expected:prior.geography,expectedName:prior.name,expectedHidden:prior.hidden});
+          const prefix="flags."+MODULE_ID+".";
+          if(target){
+            // Keep a single patch per flag. Foundry recursively merges objects;
+            // deletion markers must accompany the retained Road overrides.
+            const roadOverrides={...target.roadOverrides};
+            for(const id of Object.keys(prior.geography?.roadOverrides??{}))
+              if(!Object.hasOwn(target.roadOverrides,id))roadOverrides["-="+id]=null;
+            changes[prefix+GEOGRAPHY_FLAG]={...target,roadOverrides};
+          }else changes[prefix+"-="+GEOGRAPHY_FLAG]=null;
+        }
+        if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){
+          if(!summary?.linked||!next.geography||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
+          changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=validateTerritoryAppearance(next.appearance);
+        }
+        const changed=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
+        const flag=(key,value)=>{changes["flags."+MODULE_ID+"."+(value===null?"-=":"")+key]=value;};
+        const expected={expectedName:prior.name,expectedHidden:prior.hidden};
+        if(checkpointInvalid||sharingInvalid||publicEntry?.invalid)throw Error("Resolve unsupported publication or association metadata first.");
+        if(changed(readTerritoryCheckpointLink(current),prior.checkpointLink)||
+          (readPublicTerritory(current)?.label??null)!==prior.publicName||
+          Boolean(readPlayerTerritorySharing(current))!==prior.playerShared||detailsInvalid||changed(readTerritoryDetails(current),prior.publicDetails))
+          throw Error("Territory connections or publication changed. Review and retry.");
+        if(changed(next.checkpointLink,prior.checkpointLink)||changed(next.geography,prior.geography)&&next.checkpointLink){
+          const result=prepareTerritoryCheckpointLink(this.scene,this.regionId,{...expected,
+            checkpointId:next.checkpointLink?.checkpointId??null,expected:prior.checkpointLink,
+            expectedAtlasRevision:prior.atlasRevision,geography:next.geography});
+          if(changed(result.next,result.prior))flag(REGION_CHECKPOINT_FLAG,result.next);
+        }
+        if(next.publicName!==prior.publicName){
+          const result=preparePublicTerritory(this.scene,this.regionId,{...expected,
+            enabled:next.publicName!==null,label:next.publicName??"",
+            expected:prior.publicName?{schemaVersion:1,enabled:true,label:prior.publicName}:null});
+          if(next.publicName!==null){
+            const latest=readAtlas(this.scene);
+            const marker=latest.checkpoints?.find(cp=>cp.id===next.checkpointLink?.checkpointId);
+            if(latest.revision!==prior.atlasRevision||next.publicName!==(marker?.name??name).trim())
+              throw Error("The proposed published name changed. Review and explicitly publish again.");
+          }
+          flag(PUBLIC_TERRITORY_FLAG,result.next);
+        }
+        if(next.playerShared!==prior.playerShared||changed(next.geography,prior.geography)&&next.playerShared){
+          const result=preparePlayerTerritorySharing(this.scene,this.regionId,{...expected,visible:next.playerShared,
+            expected:prior.playerShared?{schemaVersion:1,visible:true}:null,geography:next.geography});
+          if(changed(result.next,result.prior))flag(PLAYER_TERRITORY_FLAG,result.next);
+        }
+        let details=validateTerritoryDetails(next.publicDetails);
+        if(!next.publicName||!next.playerShared)details=null;
+        if(details?.parent){
+          const parentName=eligiblePublishedParent(this.scene,this.regionId,next.geography?.parentRegionId);
+          if(next.geography?.parentRegionId!==prior.geography?.parentRegionId)
+            throw Error("Disable parent publication before changing the parent Territory.");
+          if(!prior.publicDetails?.parent&&(!parentName||parentName!==prior.parentPublication))
+            throw Error("Parent publication changed or is unavailable. Cancel and review the current parent.");
+        }
+        if(changed(details,prior.publicDetails)){
+          if((details?.parent||details?.area)&&(!next.publicName||!next.playerShared||current.hidden===true))
+            throw Error("Publish the name and share the boundary before publishing additional details.");
+          flag(TERRITORY_DETAILS_FLAG,details);
+        }
+        if(Object.keys(changes).length)await current.update(changes);
+        if(this.journalDraft!==undefined&&
+            JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(prior.journalLinks,this.regionId))){
+          // Scene Journal links and native Region updates are separate authorities;
+          // retain the draft if the second write fails (no silent rollback).
+          await saveAtlasJournalLink(this.scene,{kind:"territory",id:this.regionId,
+            source:this.journalDraft,expected:prior.journalLinks});
+        }
+        this.identityDraft=null;this.journalDraft=undefined;this.externalRefresh?.();
+      }catch(error){ui.notifications.error(error.message??String(error));}
+      finally{this.busy=false;root.inert=false;await this.render(true);}
+    });
+    // Footer actions are assembled below; Paint must precede status and Save.
+    const stageGeography=next=>{
+      if(this.busy||!editable)return;
+      const candidate={...this.identityDraft??this.identityBaseline,geography:next};
+      this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
+      syncDraft();
+    };
+    const geographyDraft=()=>this.identityDraft?this.identityDraft.geography:baseline.geography;
+    const stageField=(key,value)=>{
+      if(this.busy||!editable)return;
+      const candidate={...(this.identityDraft??this.identityBaseline),[key]:value};
+      this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
+      syncDraft();
+    };
+    const action=(into,title,detail,run,{disabled=false,danger=false,refresh=true,icon}={})=>{
       const row=el("div",undefined,"atlas-territory-settings-action");
       const text=el("div");text.appendChild(el("strong",title));
       text.appendChild(el("p",detail,"hint"));
       const btn=el("button",title);
       btn.type="button";
+      if(icon){
+        btn.classList.add("atlas-icon-button");
+        btn.title=title;
+        btn.setAttribute("aria-label",title);
+        const glyph=el("i",undefined,`fa-solid fa-${icon}`);
+        glyph.setAttribute("aria-hidden","true");
+        btn.replaceChildren(glyph);
+      }
       btn.disabled=disabled||this.busy;
       if(danger)btn.classList.add("atlas-danger");
       btn.addEventListener("click",async()=>{
         if(this.busy)return;
+        if(this.identityDraft||this.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes first.");return;}
         this.busy=true;btn.disabled=true;
         try{
           await run();
@@ -195,173 +421,389 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           // A Locate action deliberately minimizes this window so the GM can
           // see the map. Re-rendering a minimized native v14 window is not
           // needed and must not bring it back in front of the highlight.
-          if(this.rendered!==false&&!this.minimized)await this.render(true);
+          if(!this.scene.regions?.get?.(this.regionId))await this.close();
+          else if(this.rendered!==false&&!this.minimized)await this.render(true);
         }
       });
-      row.append(text,btn);into.appendChild(row);
+      if(into===overflow)into.appendChild(btn);
+      else if(icon)into.appendChild(btn);
+      else{row.append(text,btn);into.appendChild(row);}
     };
-    if(this.activePage==="General"){
+    if(this.activePage==="Details"){
       const general=group("Territory identity",
         "Native Foundry Region details and Atlas geographic classification are edited separately; neither changes map geometry without confirmation.");
       const list=el("dl",undefined,"atlas-territory-settings-facts");
       const fact=(term,value)=>{list.append(el("dt",term),el("dd",value));};
-      fact("Name",native.name??"Unnamed Region");
+      const nameField=el("label","Name");nameField.className="atlas-territory-name-field";
+      const nameInput=el("input");nameInput.type="text";nameInput.required=true;
+      nameInput.setAttribute("aria-label","Territory name");
+      nameInput.value=this.identityDraft?.name??baseline.name;
+      nameInput.disabled=!editable||this.busy;nameField.appendChild(nameInput);
+      general.appendChild(nameField);
       fact("Atlas",summary?.linked?"Linked":"Native only");
       fact("Geographic kind",geo?.invalid?"Unsupported flag":
         GEOGRAPHY_KINDS[geo?.geography?.kind]??"Unclassified");
       const parent=this.scene.regions?.get?.(geo?.geography?.parentRegionId);
       fact("Parent",parent?.name??"None");
       general.appendChild(list);
-      action(general,"Native Region settings","Rename, native color, Shapes and Behaviors in Foundry's Region editor.",
-        ()=>this.actions.configureRegion(this.scene,this.regionId));
-      const originalColor=nativeRegionColorHex(native.color);
-      if(originalColor){
-        const appearance=group("Appearance","Region color controls the Territory fill and outline.");
-        action(appearance,"Edit Region color","Preview the color before saving it.",async()=>{
-          const content=el("div");
-          const picker=el("input");picker.type="color";picker.name="color";picker.value=originalColor;
-          const field=el("label","Region color ");field.appendChild(picker);
-          const sample=el("p",native.name??"Territory");
-          sample.style.cssText="padding:.65rem;border:2px solid;border-radius:.3rem;";
-          const preview=()=>{sample.style.borderColor=picker.value;
-            sample.style.backgroundColor=picker.value+"33";};
-          picker.addEventListener("input",preview);preview();content.append(field,sample);
-          const submitted=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-            window:{title:"Territory appearance"},content,rejectClose:false,
-            ok:{label:"Save Region color"}
-          });
-          if(!submitted)return;
-          const current=this.scene.regions?.get?.(this.regionId);
-          if(!game.user?.isGM||!this.scene.canUserModify?.(game.user,"update")||
-              current!==native||!current.canUserModify?.(game.user,"update")||
-              nativeRegionColorHex(current.color)!==originalColor)
-            throw Error("The native Region changed or is no longer editable. Reopen Territory Settings.");
-          const color=nativeRegionColorHex(submitted.color);
-          if(!color)throw Error("Choose a valid Region color.");
-          if(color!==originalColor)await current.update({color});
-        },{disabled:!!draft||!!pending||!native.canUserModify?.(game.user,"update")});
-      }
-      action(general,"Geographic classification","Set geographic kind, parent Territory and Road membership.",
-        ()=>this.actions.configureGeography(this.scene,this.externalRefresh,this.regionId),
-        {disabled:!!draft||!canEdit||!!geo?.invalid});
+      nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,this.identityDraft?.color??baseline.color));
+      const classification=group("Geographic classification","Classification does not publish information or change native boundaries.");
+      if(summary?.linked&&!geo?.invalid&&!summary?.invalidLink){
+        const current=geographyDraft();
+        const kind=createSettingsSelect([["","Unclassified"],...Object.entries(GEOGRAPHY_KINDS)],{selectedId:current?.kind??"",ariaLabel:"Geographic kind"});
+        const parents=listSceneGeography(this.scene).filter(item=>item.id!==this.regionId&&item.linked&&!item.invalid&&["continent","area"].includes(item.geography?.kind));
+        const choices=[["","Automatic / none"],...parents.map(item=>[item.id,item.name])];
+        if(current?.parentRegionId&&!parents.some(item=>item.id===current.parentRegionId))choices.push([current.parentRegionId,"Unavailable parent — review"]);
+        const parent=createSettingsSelect(choices,{selectedId:current?.parentRegionId??"",ariaLabel:"Parent Territory"});
+        kind.disabled=!editable||this.busy;parent.disabled=kind.disabled||!current||current.kind==="continent";
+        kind.addEventListener("change",async()=>{
+      if(this.busy||!editable)return;
+          const prior=geographyDraft();
+          stageGeography(kind.value?{schemaVersion:1,kind:kind.value,parentRegionId:kind.value==="continent"?null:prior?.parentRegionId??null,roadOverrides:prior?.roadOverrides??{}}:null);
+          await this.render(true);
+        });
+        parent.addEventListener("change",()=>{const prior=geographyDraft();if(prior)stageGeography({...prior,parentRegionId:parent.value||null});});
+        for(const [label,control] of [["Geographic kind",kind],["Parent Territory",parent]]){const field=el("label",label);field.appendChild(control);classification.appendChild(field);}
+      }else classification.appendChild(el("p","Link this Region to Atlas and resolve invalid metadata before classifying.","hint"));
       action(general,summary?.linked?"Remove Atlas link":"Link to Atlas",
         "Keep the native Region and its Shapes. Existing Map Marker associations are protected.",
         ()=>this.actions.setNativeRegionLink(this.scene,this.regionId,!summary?.linked,this.externalRefresh),
         {disabled:!!draft||!!summary?.invalidLink,danger:!!summary?.linked});
-      if(this.onLocate)action(general,"Locate on map",
-        "Fit the whole native Territory, then highlight and pulse its boundary for 30 seconds. " +
-        "The temporary outline works even when Atlas Regions are Hidden.",
-        async()=>{
-          await this.minimize?.();
-          await this.onLocate(this.regionId);
-        },{refresh:false});
-    }
-    if(this.activePage==="Map Marker & Journal"){
-      const membership=inspectCheckpointTerritoryMembership(this.scene);
-      const spatial=group("Map Marker geographic membership — read-only",
-        "Derived from each saved Map Marker node's native Scene grid cell, not from names. " +
-        "A semantic Map Marker link remains separate and takes no automatic action.");
-      if(!membership.available)spatial.appendChild(el("p",membership.reason,"hint"));
-      else{
-        const rows=membership.items.filter(item=>item.regionId===this.regionId);
-        for(const issue of (membership.issues??[]).filter(item=>item.regionId===this.regionId))
-          spatial.appendChild(el("p",`Review: ${issue.description}`,"hint"));
-        if(membership.unsupported)spatial.appendChild(el("p",
-          `${membership.unsupported} linked Territories use unsupported/mixed native Shapes; no membership is inferred for those.`,"hint"));
-        if(!rows.length)spatial.appendChild(el("p","No Map Marker occupies these native grid cells.","hint"));
-        for(const item of rows.slice(0,100)){
-          const flags=[item.contains?"Inside native cells":"Outside native cells",
-            item.explicit?"Explicitly linked":"Spatial only",
-            ...(item.overlap==="peer"?["Peer overlap: review ownership"]:[]),
-            ...(item.overlap==="cross-tier"?["Cross-tier overlap: review hierarchy"]:[]),
-            ...(item.explicit&&!item.contains?["Link outside boundary: review"]:[]),
-            ...(item.invalid?["Invalid link metadata"]:[])];
-          const row=el("div",undefined,"atlas-territory-settings-action");
-          row.appendChild(el("p",`${item.checkpointName} — ${flags.join(" · ")}`,"hint"));
-          if(typeof this.actions.selectCheckpoint==="function"){
-            const locate=createAtlasIconButton({icon:"location-dot",
-              label:`Locate Map Marker ${item.checkpointName}`});
-            locate.addEventListener("click",async()=>{
-              try{await this.minimize?.();await this.actions.selectCheckpoint(this.scene,item.checkpointId);}
-              catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
-            });
-            row.appendChild(locate);
-          }
-          spatial.appendChild(row);
-        }
-        if(rows.some(item=>item.ambiguous||item.explicit&&!item.contains)||
-            membership.issues?.some(item=>item.regionId===this.regionId))
-          action(spatial,"Review semantic association",
-            "Use the existing GM-confirmed link picker; spatial membership will not change by itself.",
-            ()=>this.actions.configureTerritoryCheckpoint(this.scene,this.regionId,this.externalRefresh),
-            {disabled:!!draft||!!pending||!canEdit||checkpointInvalid});
+      const markerGroup=group("Linked Map Marker","Choose a compatible Map Marker for semantic association and Territory icon labels.");
+      const selectedMarker=(this.identityDraft??baseline).checkpointLink?.checkpointId??"";
+      const owners=territoryCheckpointLinks(this.scene);
+      const markerOptions=[["","None"],...(atlas.checkpoints??[]).filter(cp=>
+        checkpointCategory(this.scene,cp.id)===geographyDraft()?.kind&&
+        !owners.some(entry=>entry.regionId!==this.regionId&&entry.link?.checkpointId===cp.id))
+        .map(cp=>[cp.id,cp.name])];
+      if(selectedMarker&&!markerOptions.some(([id])=>id===selectedMarker))
+        markerOptions.push([selectedMarker,"Current association — review compatibility"]);
+      const markerPicker=createSettingsSelect(markerOptions,{selectedId:selectedMarker,ariaLabel:"Linked Map Marker"});
+      markerPicker.disabled=!editable||this.busy||!summary?.linked||checkpointInvalid||
+        owners.some(entry=>entry.invalid);
+      markerPicker.addEventListener("change",()=>{
+        if(this.busy||!editable)return;
+        stageField("checkpointLink",markerPicker.value?{schemaVersion:1,checkpointId:markerPicker.value}:null);
+      });
+      markerGroup.appendChild(markerPicker);
+      const journalGroup=group("Journal association","Choose a direct Journal Entry/Page or the Journal of an Atlas Map Marker.");
+      const effectiveJournal=this.journalDraft===undefined?savedJournal:this.journalDraft;
+      const source=createSettingsSelect([["","None"],["direct","Direct Journal Entry / Page"],["checkpoint","Map Marker Journal"]],
+        {selectedId:effectiveJournal?.source??"",ariaLabel:"Territory Journal source"});
+      source.disabled=!editable||this.busy;
+      source.addEventListener("change",async()=>{
+        if(this.busy||!editable)return;
+        this.journalDraft=source.value==="direct"?{source:"direct",uuid:""}:
+          source.value==="checkpoint"?{source:"checkpoint",checkpointId:""}:null;
+        await this.render(true);
+      });
+      journalGroup.appendChild(source);
+      if(effectiveJournal?.source==="direct"){
+        const field=el("label","Journal Entry/Page UUID"),input=el("input");
+        input.type="text";input.value=effectiveJournal.uuid;
+        input.disabled=!editable||this.busy;
+        input.setAttribute("aria-label","Territory Journal UUID");
+        input.addEventListener("input",()=>{
+          if(this.busy||!editable)return;
+          this.journalDraft={source:"direct",uuid:normalizeJournalUuid(input.value)};
+          syncDraft();
+        });
+        field.appendChild(input);journalGroup.appendChild(field);
+      }else if(effectiveJournal?.source==="checkpoint"){
+        const picker=createSettingsSelect([["","Select Map Marker"],...(atlas.checkpoints??[]).map(cp=>[cp.id,cp.name])],
+          {selectedId:effectiveJournal.checkpointId,ariaLabel:"Journal Map Marker"});
+        picker.disabled=!editable||this.busy;
+        picker.addEventListener("change",()=>{
+          if(this.busy||!editable)return;
+          this.journalDraft=picker.value?{source:"checkpoint",checkpointId:picker.value}:null;
+          syncDraft();
+        });
+        journalGroup.appendChild(picker);
       }
-      const linked=group("Linked Map Marker",
-        checkpointInvalid?"Unsupported Map Marker association — resolve the existing flag before editing.":
-          checkpoint?`Linked to ${checkpoint.name}.`:
-            "No Atlas Map Marker linked. The picker displays compatible kinds and their availability.");
-      action(linked,"Link or unlink Map Marker",
-        "Review a compatible Map Marker and confirm changes to the Territory association.",
-        ()=>this.actions.configureTerritoryCheckpoint(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!!pending||!canEdit||checkpointInvalid});
-      const journals=group("Map Marker Journal",
-        checkpoint?journal?`Journal attached to ${checkpoint.name}.`:
-          `${checkpoint.name} has no linked Journal.`:
-          "Link an Atlas Map Marker above to use its Journal here. No second Journal copy is created.");
-      if(journal)action(journals,"Open linked Journal",
-        "Open the existing Map Marker Journal or Journal page with Foundry permissions.",
-        ()=>openAtlasJournal(journal));
-      action(journals,"Edit Map Marker & Journal",
-        "Open Map Marker Settings to change its Journal connection and appearance.",
-        ()=>this.actions.editCheckpointAppearance(this.scene,checkpoint,this.externalRefresh),
-        {disabled:!checkpoint||typeof this.actions.editCheckpointAppearance!=="function"});
     }
-    if(this.activePage==="Map & Visibility"){
+    if(this.activePage==="Appearance"){
+      const previewGroup=group("Map preview");
+      const sample=el("div",undefined,"atlas-territory-map-sample");
+      const preview=el("p",undefined,"atlas-territory-color-preview");
+      const iconPreview=el("span",undefined,"atlas-territory-preview-icon");
+      const caption=el("span");preview.append(iconPreview,caption);sample.appendChild(preview);
+      sample.tabIndex=0;previewGroup.appendChild(sample);
+      previewGroup.appendChild(el("small","Hover or focus the sample to preview hover-only labels. This sample does not change the map."));
+      let refreshPreview=()=>{};
+      const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
+      labels.classList.add("atlas-territory-label-fields");
+      if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
+      else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
+        const preset=readTerritoryPresets().presets[geographyDraft().kind];
+        let value=this.identityDraft?.appearance??storedAppearance??preset;
+        const currentAppearance=()=>this.identityDraft?.appearance??storedAppearance??preset;
+        const stage=next=>{
+      if(this.busy||!editable)return;
+          value=validateTerritoryAppearance(next);
+          const candidate={...this.identityDraft??this.identityBaseline,appearance:value};
+          this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
+          syncDraft();refreshPreview();
+        };
+        refreshPreview=()=>{
+          const appearance=currentAppearance();
+          const linked=atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
+          const name=linked?.name??this.identityDraft?.name??baseline.name;
+          const geography=geographyDraft();
+          const text=territoryLabelText(appearance,{name,kind:GEOGRAPHY_KINDS[geography.kind],
+            parent:this.scene.regions?.get?.(geography.parentRegionId)?.name,
+            area:formatTerritoryArea(measureTerritoryArea(native,this.scene))});
+          const journal=territoryJournalSourceFor(journalLinks,this.regionId);
+          const journalLinked=journal?journalUuidFor(journalLinks,"territory",this.regionId):
+            linked?journalUuidFor(journalLinks,"checkpoint",linked.id):null;
+          iconPreview.hidden=!appearance.components.includes("icon")||!linked;
+          if(!iconPreview.hidden){
+            const markerAppearance=resolveCheckpointAppearance(linked.appearance);
+            const glyph=markerAppearance.type==="fa"?
+              createCheckpointIconGlyph(markerAppearance.icon):
+              el(markerAppearance.type==="image"?"img":"span");
+            if(markerAppearance.type==="image"){
+              glyph.src=markerAppearance.image;
+              glyph.alt="";
+            }
+            const size=appearance.iconSize+"px";
+            glyph.style.fontSize=size;
+            glyph.style.width=size;
+            glyph.style.height=size;
+            glyph.style.color=markerAppearance.color;
+            if(markerAppearance.type==="dot"){
+              glyph.style.borderRadius="50%";
+              glyph.style.backgroundColor=markerAppearance.color;
+              glyph.style.border=markerAppearance.borderEnabled?
+                "2px solid "+markerAppearance.borderColor:"none";
+            }
+            iconPreview.textContent="";
+            iconPreview.appendChild(glyph);
+          }
+          caption.textContent=[text,appearance.components.includes("journal")&&journalLinked?"▣":""].filter(Boolean).join(" ");
+          caption.style.fontSize=appearance.fontSize+"px";
+          caption.style.color=appearance.nameColor??"#ffffff";
+          caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
+          caption.style.paintOrder="stroke fill";
+          preview.style.backgroundColor=appearance.regionColor??this.identityDraft?.color??baseline.color??"#28463d";
+          preview.style.borderColor=appearance.regionBorderEnabled?appearance.regionBorderColor:"transparent";
+          sample.dataset.labelMode=appearance.labelMode;
+        };
+        refreshPreview();
+        for(const [key,title,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
+          const field=el("section");
+          field.appendChild(el("span",title));
+          const range=createSettingsNumberRange(value[key],{min,max,label:title,unit:"px",
+            onInput:next=>stage({...currentAppearance(),[key]:next})});
+          range.slider.disabled=range.number.disabled=!editable||this.busy;
+          range.number.addEventListener("change",()=>{
+            if(!range.number.validity.valid)range.setValue(currentAppearance()[key]);
+          });
+          field.appendChild(range.element);
+          labels.appendChild(field);
+        }
+        for(const key of TERRITORY_COMPONENTS){
+          const field=el("label",key==="journal"?"Journal indicator":key==="icon"?"Linked Map Marker icon":key[0].toUpperCase()+key.slice(1));
+          const input=el("input");input.type="checkbox";input.checked=value.components.includes(key);input.disabled=!editable||this.busy;
+          input.addEventListener("change",()=>stage({...currentAppearance(),components:input.checked?[...currentAppearance().components,key]:currentAppearance().components.filter(k=>k!==key)}));
+          field.appendChild(input);labels.appendChild(field);
+        }
+      }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
+      if(!appearanceError&&geographyDraft()?.kind&&summary?.linked&&!summary?.invalidLink){
+        const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
+        styleGroup.classList.add("atlas-territory-style-fields");
+        const preset=readTerritoryPresets().presets[geographyDraft().kind];
+        let selected=this.identityDraft?.appearance??storedAppearance??preset;
+        const change=(key,value)=>{
+          try{
+            selected=validateTerritoryAppearance({...this.identityDraft?.appearance??storedAppearance??preset,[key]:value});
+            stageField("appearance",selected);
+            if(key==="regionColor")stageIdentity(this.identityDraft?.name??baseline.name,value);
+            refreshPreview();
+          }catch(error){ui.notifications.error(error.message??String(error));}
+        };
+        for(const [key,label,type] of [
+          ["regionColor","Region color","color"],
+          ["regionBorderEnabled","Region color border","checkbox"],
+          ["regionBorderColor","Region border color","color"],
+          ["nameColor","Region name color","color"],
+          ["nameBorderEnabled","Region name color border","checkbox"],
+          ["nameBorderColor","Region name border color","color"]]){
+          const field=el("label",label),input=el("input");input.type=type;
+          if(type==="checkbox")input.checked=selected[key];else input.value=selected[key]??(key==="regionColor"?(this.identityDraft?.color??baseline.color??"#ffffff"):"#ffffff");
+          input.disabled=!editable||this.busy;
+          input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
+          field.appendChild(input);styleGroup.appendChild(field);
+        }
+        const mode=createSettingsSelect([["off","Off"],["hover","On hover"],["always","Always"]],
+          {selectedId:selected.labelMode,ariaLabel:"Banner display"});
+        mode.disabled=!editable||this.busy;
+        mode.addEventListener("change",()=>change("labelMode",mode.value));
+        const field=el("div",undefined,"atlas-settings-banner-choice");
+        field.appendChild(el("span","Banner display"));
+        const choices=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{
+          onChange:value=>change("labelMode",value)
+        });
+        mode.hidden=true;field.append(mode,choices.element);styleGroup.appendChild(field);
+      }
+    }
+    if(this.activePage==="Map Markers & Roads"){
+      const report=inspectCheckpointTerritoryMembership(this.scene);
+      const markerItems=report.available?(report.items??[]).filter(item=>item.regionId===this.regionId&&item.contains)
+        .map(item=>({id:item.checkpointId,name:item.checkpointName})):[];
+      const directory=readTerritoryRoadDirectory(this.scene,atlas);
+      const branch=(nodes)=>{
+        for(const node of nodes){
+          if(node.id===this.regionId)return node;
+          const child=branch(node.children??[]);if(child)return child;
+        }
+        return null;
+      };
+      const roadIds=new Set(branch(directory.tree??[])?.roadIds??[]);
+      const roadItems=directory.geometryAvailable?(atlas.roads??[]).filter(road=>roadIds.has(road.id)):[];
+      for(const [title,items,kind] of [["Map Markers",markerItems,"marker"],["Roads",roadItems,"road"]]){
+        const field=group(title,items.length?"Expand an alphabetical range to browse.":"No records in this Territory.");
+        for(const {range,items:members} of territoryAlphabetGroups(items)){
+          const details=el("details");
+          details.appendChild(el("summary",range+" ("+members.length+")"));
+          for(const item of members){
+            const row=el("div",undefined,"atlas-territory-settings-action");
+            row.appendChild(el("span",item.name));
+            if(kind==="marker"&&typeof this.actions.selectCheckpoint==="function"){
+              const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+item.name});
+              locate.addEventListener("click",async()=>{
+                if(this.busy)return;
+                try{await this.minimize?.();await this.actions.selectCheckpoint(this.scene,item.id);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(locate);
+            }
+            if(kind==="road"&&typeof this.actions.locateRoad==="function"){
+              const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+item.name});
+              locate.addEventListener("click",async()=>{
+                if(this.busy)return;
+                try{await this.minimize?.();await this.actions.locateRoad(this.scene,item.id);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(locate);
+            }
+            if(kind==="road"&&typeof this.actions.openRoadSettings==="function"){
+              const open=el("button","Open settings "+item.name);open.type="button";
+              open.addEventListener("click",async()=>{
+                if(this.busy||this.identityDraft||this.journalDraft!==undefined)return;
+                try{await this.actions.openRoadSettings(this.scene,item,this.externalRefresh);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(open);
+            }
+            if(kind==="marker"&&typeof this.actions.editCheckpointAppearance==="function"){
+              const open=el("button","Open settings "+item.name);open.type="button";
+              open.addEventListener("click",async()=>{
+                if(this.busy||this.identityDraft||this.journalDraft!==undefined)return;
+                try{await this.actions.editCheckpointAppearance(this.scene,
+                  atlas.checkpoints.find(cp=>cp.id===item.id),this.externalRefresh);}
+                catch(error){ui.notifications.error(error.message??String(error));}
+              });
+              row.appendChild(open);
+            }
+            details.appendChild(row);
+          }
+          field.appendChild(details);
+        }
+      }
+      if(!report.available)body.appendChild(el("p",report.reason,"hint"));
+      if(!directory.geometryAvailable)body.appendChild(el("p","Open this Scene canvas to calculate Road membership.","hint"));
+    }
+    if(this.activePage==="Visibility"){
       const visibility=group("Territory presentation",
         "Public Journey names and player-visible boundary geometry are separate GM permissions. " +
         "Foundry Fog of War still masks unexplored boundaries.");
-      const status=el("p",`Native: ${summary?.hidden?"Hidden":"Visible"} · `+
+      const status=el("p",`Native: ${(this.identityDraft??baseline).hidden?"Hidden":"Visible"} · `+
         `Journey: ${publicEntry?.label?`Public (${publicEntry.label})`:"Private"} · `+
-        `Player boundary: ${sharingInvalid?"Unsupported":playerShared?"Shared":"Hidden"}`,"hint");
+        `Player boundary: ${sharingInvalid?"Unsupported":(this.identityDraft??baseline).playerShared?"Shared":"Hidden"}`,"hint");
       visibility.appendChild(status);
-      action(visibility,"Public Journey name",
-        "Choose whether the Territory name may appear in destination and border banners.",
-        ()=>this.actions.configurePublicTerritory(this.scene,this.externalRefresh,this.regionId),
-        {disabled:!!draft});
-      action(visibility,"Player boundary sharing",
-        "Allow players to see explored Territory grids; unvisited geometry stays obscured by Fog of War.",
-        ()=>this.actions.configureTerritorySharing(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!!pending||sharingInvalid||
-          (!playerShared&&(!canEdit||summary?.hidden||!!geo?.invalid))});
+      const value=this.identityDraft??baseline;
+      const proposed=(atlas.checkpoints?.find(cp=>cp.id===value.checkpointLink?.checkpointId)?.name??value.name).trim();
+      const toggle=(label,checked,disabled,handler)=>{
+        const field=el("label",label),input=el("input");input.type="checkbox";input.checked=checked;input.disabled=disabled;
+        input.addEventListener("change",async()=>{if(this.busy||!editable)return;handler(input.checked);await this.render(true);});field.appendChild(input);visibility.appendChild(field);
+      };
+      toggle("Native Region visible",!value.hidden,!editable||this.busy,
+        checked=>stageField("hidden",!checked));
+      toggle("Publish Territory name",value.publicName!==null,!editable||this.busy||publicEntry?.invalid||(!value.publicName&&native.hidden===true),
+        checked=>stageField("publicName",checked?proposed:null));
+      visibility.appendChild(el("p",value.publicName?"Published name: "+value.publicName:"Name to publish: "+proposed,"hint"));
+      if(value.publicName&&value.publicName!==proposed){
+        const replace=el("button","Publish current name instead");replace.type="button";replace.disabled=!editable||this.busy||native.hidden===true;
+        replace.addEventListener("click",async()=>{stageField("publicName",proposed);await this.render(true);});visibility.appendChild(replace);
+      }
+      visibility.appendChild(el("p","Use the footer eye button to share or hide explored boundaries. Save Territory applies the change.","hint"));
+      const details=value.publicDetails??{schemaVersion:1,parent:false,area:false};
+      for(const [key,label] of [["parent","Publish parent Territory (public name only)"],["area","Publish total Territory area (reveals full extent)"]]){
+        toggle(label,details[key],!editable||this.busy||detailsInvalid||(!details[key]&&(!value.publicName||!value.playerShared||(key==="parent"&&!eligiblePublishedParent(this.scene,this.regionId,value.geography?.parentRegionId)))),
+          checked=>{const latest=(this.identityDraft??baseline).publicDetails??{schemaVersion:1,parent:false,area:false};stageField("publicDetails",{...latest,[key]:checked});});
+      }
+      visibility.appendChild(el("p","Area publication explicitly reveals the total measured extent, even before all cells are explored. Parent names require independent publication and boundary sharing.","hint"));
+      visibility.appendChild(el("p","Published names remain unchanged until explicitly replaced. Appearance does not grant discovery or Journal access.","hint"));
     }
-    if(this.activePage==="Boundary & Native"){
-      const editing=group("Atlas boundary editor",
-        "Paint or edit Territory boundary controls. Atlas preserves native Region Behaviors.");
-      action(editing,"Paint / edit boundary","Launch the canvas editor; minimize this window while painting.",
-        ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!!pending||batchExcluded||!canEdit});
-      const native=group("Native Region geometry",
-        "Every operation has its own review and confirmation. Backups and recovery plans remain available.");
-      if(isPolygon)action(native,"Convert polygon to hex/grid",
+    action(footer,"Edit Territory boundary","Edit Territory boundary on the canvas.",
+      ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
+      {icon:"pen-to-square",disabled:!!draft||!!pending||batchExcluded||!canEdit});
+    if(geographyDraft()?.kind){
+      const changePreset=el("button","Change preset…");
+      changePreset.type="button";
+      changePreset.disabled=!editable||this.busy;
+      changePreset.addEventListener("click",async()=>{
+        if(!editable||this.busy)return;
+        stageField("appearance",readTerritoryPresets().presets[geographyDraft().kind]);
+        await this.render(true);
+      });
+      overflow.appendChild(changePreset);
+    }
+    action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",
+      ()=>this.actions.saveTerritoryPreset(this.scene,this.regionId),
+      {disabled:typeof this.actions.saveTerritoryPreset!=="function"||!geographyDraft()?.kind});
+    action(overflow,"Native Region settings","Manage native Shapes, elevation and Behaviors.",
+      ()=>this.actions.configureRegion(this.scene,this.regionId));
+      if(isPolygon)action(overflow,"Convert polygon to hex/grid",
         "Preview the selected native polygon as grid cells before applying.",
         ()=>this.actions.previewTerritoryGridConversion(this.scene,this.regionId,this.externalRefresh),
         {disabled:!!draft||!canEdit});
-      if(hasBackup)action(native,"Restore original polygon",
+      if(hasBackup)action(overflow,"Restore original polygon",
         "Recover the backed-up polygon created before grid conversion.",
         ()=>this.actions.restoreTerritoryPolygon(this.scene,this.regionId,this.externalRefresh),
         {disabled:!!draft||!summary?.linked||!!summary?.invalidLink});
-      action(native,"Adopt native boundary",
+      action(overflow,"Adopt native boundary",
         boundaryStale?"Import externally changed native Shapes into Atlas boundary controls.":
           "Available after native Shapes change outside Atlas.",
         ()=>this.actions.adoptNativeTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
         {disabled:!!draft||!canEdit||!boundaryStale});
-      action(native,"Smooth native polygon",
-        "Review a rounded polygon preview; paired borders may require additional work.",
-        ()=>this.actions.smoothNativeRegion(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!!summary?.invalidLink||hasSource});
-      if(pending)native.appendChild(el("p",
-        "An interrupted multi-Territory cell transfer requires recovery from the Workspace.","hint"));
-    }
+    action(overflow,"Delete Territory…","Requires explicit confirmation and native permission validation.",
+      ()=>this.actions.deleteTerritory(this.scene,this.regionId,this.externalRefresh),
+      {disabled:typeof this.actions.deleteTerritory!=="function",danger:true});
+    const sharingAction=el("button",undefined,"atlas-icon-button");
+    sharingAction.type="button";
+    const updateSharingAction=()=>{
+      const value=this.identityDraft??baseline;
+      const shown=value.playerShared;
+      sharingAction.title=shown?"Hide Territory boundary from players":"Share explored Territory boundary with players";
+      sharingAction.setAttribute("aria-label",sharingAction.title);
+      sharingAction.setAttribute("aria-pressed",String(shown));
+      sharingAction.disabled=!editable||this.busy||sharingInvalid||
+        (!shown&&(!summary?.linked||!geographyDraft()||native.hidden===true||!isGridExplorationTerritory(native)));
+      const icon=el("i",undefined,shown?"fa-solid fa-eye":"fa-solid fa-eye-slash");
+      icon.setAttribute("aria-hidden","true");
+      sharingAction.replaceChildren(icon);
+    };
+    sharingAction.addEventListener("click",async()=>{
+      if(sharingAction.disabled||this.busy)return;
+      stageField("playerShared",!(this.identityDraft??baseline).playerShared);
+      await this.render(true);
+      this.element?.querySelector?.(".atlas-territory-settings-footer button[aria-pressed]")?.focus();
+    });
+    updateSharingAction();
+    footer.prepend(sharingAction);
+    footer.append(status,cancel,save);syncDraft();
+    root.appendChild(footer);
     return root;
   }
 
@@ -384,6 +826,8 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
     windows.set(key,app);
     const originalClose=app.close.bind(app);
     app.close=async options=>{
+      if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
+      if(app.identityDraft||app.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
       app._unwatchMembership();
       const result=await originalClose(options);
       if(windows.get(key)===app)windows.delete(key);
@@ -392,6 +836,6 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
   }else{
     app.actions=actions;app.externalRefresh=refresh;app.onLocate=onLocate;
   }
-  void app.render(true);
+  if(!app.busy)void app.render(true);
   return app;
 }

@@ -20,7 +20,7 @@ export function renderNavigationDirections({
   const directionCount=condensed.filter(r=>r.kind==="direction").length;
   const eventCount=condensed.filter(r=>r.kind==="route-marker").length;
   const root=el("section");
-  root.className="atlas-navigation-directions";
+  root.className="atlas-navigation-directions atlas-navigation-card";
   root.style.cssText="display:grid;gap:.7rem;min-width:0;";
   const headline=el("h3",
     (transfer?"Directions to next decision":"Directions")+" · "+
