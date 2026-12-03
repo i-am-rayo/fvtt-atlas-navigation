@@ -60,12 +60,12 @@ export function buildTerritoryRoadDirectory({ territories, roads, roadSamples,
   const direct = new Map(classified.map(t => [t.id, new Set()]));
   for (const territory of classified) {
     for (const road of roads) {
-      const overrides=territory.geography.roadOverrides ?? {};
-      const override=Object.hasOwn(overrides,road.id)?overrides[road.id]:null;
+      // Road membership is geometry-derived. Legacy roadOverrides remain
+      // readable in their stored Region flag but no longer override this
+      // projection; the editor no longer offers manual membership controls.
       const points = roadSamples.get(road.id) ?? [];
       const inferred = geometryAvailable && points.some(point => contains(territory, point));
-      if (override === "include" || (override !== "exclude" && inferred))
-        direct.get(territory.id).add(road.id);
+      if (inferred) direct.get(territory.id).add(road.id);
     }
   }
   const byId = new Map(classified.map(t => [t.id, t]));
