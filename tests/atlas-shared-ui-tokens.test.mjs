@@ -35,8 +35,9 @@ test("shared tokens hold the approved typography and control sizes",()=>{
 
 test("component layer consumes tokens instead of hard-coded sizes or fonts",()=>{
   const components=css("atlas-components.css").replace(/\/\*[\s\S]*?\*\//g,"");
-  assert.doesNotMatch(components,/font-family:\s*(?!var\()/);
-  assert.doesNotMatch(components,/font-size:\s*(?!var\()(?!inherit)(?!1em)/);
+  // (?!\s|...) stops \s* from backtracking to zero spaces and flagging var(...).
+  assert.doesNotMatch(components,/font-family:\s*(?!\s|var\()/);
+  assert.doesNotMatch(components,/(?<![-\w])font-size:\s*(?!\s|var\()(?!inherit)(?!1em)/);
   for(const token of ["--atlas-checkbox-size","--atlas-number-input-width","--atlas-swatch-width","--atlas-swatch-height","--atlas-control-height"])
     assert.ok(components.includes("var("+token+")"),"component layer must use "+token);
 });
