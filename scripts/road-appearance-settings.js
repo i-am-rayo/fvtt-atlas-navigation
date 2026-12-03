@@ -1,4 +1,4 @@
-import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import "./atlas-record-window-enhancements.js";
 import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
@@ -29,7 +29,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   root.style.cssText="display:grid;gap:.7rem;min-width:0;";
   const group=title=>{
     const section=element("fieldset");
-    section.className="atlas-road-customization-section";
+    section.className="atlas-road-customization-section atlas-settings-rows";
     section.appendChild(element("legend",title));
     root.appendChild(section);
     return section;
@@ -80,12 +80,12 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   };
   segmented("Line pattern","atlasRoadPattern",current.pattern,ROAD_LINE_PATTERNS,
     [["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]],section);
-  const rangePair=element("div");
-  rangePair.className="atlas-road-range-pair";section.appendChild(rangePair);
+  const rangePair=createSettingsRows();
+  rangePair.className+=" atlas-road-range-pair";section.appendChild(rangePair);
   input("Line width","atlasRoadWidth","number",current.width,{container:rangePair});
   input("Opacity","atlasRoadOpacity","number",current.opacity,{container:rangePair});
-  const colorRow=element("div");
-  colorRow.className="atlas-road-color-row";section.appendChild(colorRow);
+  const colorRow=createSettingsRows();
+  colorRow.className+=" atlas-road-color-row";section.appendChild(colorRow);
   input("Road color","atlasRoadColor","color",current.color,{container:colorRow});
   const roadBorder=createSettingsControlPair();
   colorRow.appendChild(roadBorder);
@@ -96,8 +96,8 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   section.classList.add("atlas-label-style");
   segmented("Banner display","atlasRoadLabels",current.labelVisibility,ROAD_LABEL_VISIBILITY,
     [["off","Off"],["hover","On hover"],["always","Always"]],section);
-  const labelDetails=element("div");
-  labelDetails.className="atlas-road-label-details";
+  const labelDetails=createSettingsRows();
+  labelDetails.className+=" atlas-road-label-details";
   labelDetails.dataset.atlasRoadLabelDetails="";
   section.appendChild(labelDetails);
   input("Label size","atlasRoadLabelFontSize","number",current.labelFontSize??16,

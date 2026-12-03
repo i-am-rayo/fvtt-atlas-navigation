@@ -571,7 +571,7 @@ test("Territory icon source and banner details follow staged Appearance controls
   await app.render();await page(app,"Appearance");
   const iconGroup=()=>all(app.result,node=>node.attributes.get("aria-label")==="Icon source"&&node.tag==="div")[0];
   const iconChoice=label=>buttons(iconGroup()).find(button=>button.textContent===label);
-  const row=()=>all(app.result,node=>node.className==="atlas-territory-icon-row")[0];
+  const row=()=>all(app.result,node=>node.className?.split(" ").includes("atlas-territory-icon-row"))[0];
   assert.equal(iconChoice("Inherit from Map Marker"),undefined);
   assert.equal(row().hidden,true);
   await click(iconChoice("Custom Foundry image"));
@@ -584,7 +584,7 @@ test("Territory icon source and banner details follow staged Appearance controls
   assert.equal(control(app,"Show icon to players").checked,true);
   const bannerGroup=all(app.result,node=>node.attributes.get("aria-label")==="Banner display"&&node.tag==="div")[0];
   await click(buttons(bannerGroup).find(button=>button.textContent==="Off"));
-  assert.equal(all(app.result,node=>node.className==="atlas-territory-banner-details")[0].hidden,true);
+  assert.equal(all(app.result,node=>node.className?.split(" ").includes("atlas-territory-banner-details"))[0].hidden,true);
   assert.deepEqual(f.calls,[]);
   await click(action(app,"Cancel"));
   assert.equal(app.identityDraft,null);

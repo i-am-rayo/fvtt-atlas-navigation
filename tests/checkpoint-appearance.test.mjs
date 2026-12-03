@@ -303,9 +303,10 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const markerRow=all(root).find(node=>node.className==="atlas-checkpoint-marker-row");
     const markerControls=markerRow?.children?.[1];
     assert.equal(markerControls?.className,"atlas-checkpoint-marker-controls");
-    assert.equal(markerControls.children[0].className.includes("atlas-checkpoint-icon-selector"),true,
-      "icon chooser precedes the marker dropdown");
-    assert.equal(markerControls.children[1].tag,"select");
+    assert.equal(markerControls.children[0].tag,"select");
+    const pickerSizeRow=all(root).find(node=>node.className?.split(" ").includes("atlas-settings-picker-size"));
+    assert.ok(pickerSizeRow.children[0].className.includes("atlas-checkpoint-icon-selector"));
+    assert.equal(pickerSizeRow.children[1].children[0].textContent,"Size (12–64 px)");
     assert.equal(markerRow.children[0].textContent,"Icon");
     const regionPanel=all(root).find(node=>node.className==="atlas-checkpoint-terrain-actions");
     assert.deepEqual(regionPanel?.children.map(node=>node.textContent),
@@ -355,7 +356,6 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(sections.length,2);
     assert.deepEqual(sections.map(node=>node.children[0].textContent),
       ["Marker","Banner"]);
-    assert.equal(sections[0].children[3].children[0].children[0].textContent,"Size (12–64 px)");
     const borderRow=all(root).find(node=>node.className?.split(" ").includes("atlas-checkpoint-border-inline"));
     assert.ok(borderRow,"Border Enabled and retained Border Color share one row");
     assert.equal(borderRow.children.length,2);
@@ -383,34 +383,22 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const labelPreview=sample.children[1];
     const bannerSettings=all(root).find(node=>
       node.className==="atlas-checkpoint-banner-settings");
-    const showRoad=bannerSettings.children[1].children[0];
-    const labelMode=all(root).find(node=>node.tag==="select"&&node.value==="off");
-    assert.ok(showRoad&&labelMode);
-    const inlineBanner=all(root).find(node=>
-      node.className==="atlas-checkpoint-banner-inline");
-    assert.ok(inlineBanner,"display and color share one banner row");
-    assert.equal(sections[1].children[1].children[0],inlineBanner,
-      "banner row is the first field inside the existing Banner information section");
-    assert.equal(inlineBanner.children.length,2,
-      "display and text color retain separate native labels and tab stops");
-    assert.equal(inlineBanner.children[0].children[0].textContent,"Banner display");
-    assert.equal(inlineBanner.children[1].children[0].textContent,"Label text color");
-    assert.equal(inlineBanner.children[0].children[1],labelMode);
-    const bannerTextColor=inlineBanner.children[1].children[1];
+    const components=bannerSettings.children[1];
+    assert.equal(components.className,"atlas-settings-checklist");
+    const [showRoad,bannerType,bannerElevation]=components.children.map(row=>row.children[0]);
+    const bannerTerritory=bannerSettings.children[2].children[1];
+    const bannerRows=sections[1].children[1];
+    const [displayRow,labelSizeRow,colorRow]=bannerRows.children;
+    assert.equal(displayRow.children[0].textContent,"Banner display");
+    assert.equal(labelSizeRow.children[0].textContent,"Label size (px)");
+    assert.equal(colorRow.children[0].textContent,"Label text color");
+    const labelMode=displayRow.children[1],bannerTextColor=colorRow.children[1];
+    assert.equal(labelMode.tag,"select");
     assert.equal(bannerTextColor.type,"color");
     assert.equal(Boolean(bannerTextColor.disabled),false,
-      "Label color is editable for linked Territories even when the marker banner is off");
+      "Label color is available to linked Territories even when the marker banner is off");
     const originalBannerColor=bannerTextColor.value;
-    const css=readFileSync(new URL("../styles/atlas-ui.css",import.meta.url),"utf8");
-    assert.ok(css.includes(".atlas-checkpoint-banner-inline {")&&
-      css.includes("display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;"),
-      "the two labeled controls share a responsive horizontal row");
-    assert.ok(bannerSettings);
-    assert.equal(bannerSettings.children[1].hidden,false,
-      "Road-connected checkpoint offers Road name in the banner");
-    const bannerType=bannerSettings.children[2].children[0];
-    const bannerElevation=bannerSettings.children[3].children[0];
-    const bannerTerritory=bannerSettings.children[4].children[1];
+    assert.equal(components.children[0].hidden,false);
     assert.equal(showRoad.disabled,true,"Banner Off disables subordinate Road option");
     assert.equal(bannerType.disabled,true);
     assert.equal(bannerElevation.disabled,true);

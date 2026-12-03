@@ -65,101 +65,7 @@
   flex: 0 0 auto;
 }
 
-/* ---- Map Marker: Marker row ([picker] | Size | Color | Border | Border color) ---- */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-/* The icon picker button joins the row only when the icon type uses one. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar:has(> .atlas-checkpoint-icon-selector:not([hidden])) {
-  grid-template-columns: auto minmax(0,2fr) repeat(3,minmax(0,1fr));
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar > .atlas-checkpoint-icon-selector {
-  align-self: end;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {
-  grid-column: span 2;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar > label:first-of-type {
-  grid-column: auto;
-}
-/* Icon type toggle takes the whole row. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-checkpoint-marker-controls {
-  flex: 1 1 auto;
-  max-width: none;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-checkpoint-marker-controls > .atlas-select-toggle {
-  flex: 1 1 12rem;
-  width: auto;
-}
-
-/* Checkbox sits level with the other controls, not stuck to the top. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields,.atlas-road-customization-section) label > input[type="checkbox"] {
-  align-self: flex-start;
-  margin-block: 8px;
-}
-
-/* ---- Map Marker: Banner (Off | On hover | Always, then Label row, then Include) ---- */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields {
-  display: grid;
-  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline {
-  display: contents;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline > .atlas-marker-field:first-child {
-  grid-column: 1 / -1;
-  order: 1;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields > label.atlas-marker-field {
-  grid-column: auto;
-  order: 2;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline > label.atlas-marker-field {
-  grid-column: auto;
-  order: 3;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields .atlas-checkpoint-label-border-inline {
-  grid-column: span 2;
-  order: 4;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {
-  grid-column: 1 / -1;
-  order: 5;
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 8px var(--atlas-gap-section);
-  align-items: center;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-checkpoint-banner-settings[hidden] {
-  display: none;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-checkpoint-banner-settings > :is(strong,small,p) {
-  grid-column: 1 / -1;
-}
-
-/* Territory choice is a plain drop-down in the fourth cell, not a disclosure. */
+/* Territory choice is a drop-down on its own row, not a disclosure. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-checkpoint-banner-settings > details.atlas-checkpoint-banner-territory {
   grid-column: auto;
@@ -190,106 +96,65 @@
   white-space: nowrap;
 }
 
-/* ---- Road: same structure as Map Marker ----
- * Road line:  pattern toggle | width, opacity | color, border, border color
- * Road name:  banner toggle  | label size, text color, outline, outline color */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-customization-section {
-  display: grid;
-  gap: var(--atlas-gap-section);
-  min-width: 0;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-customization-section label.form-group {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--atlas-label-gap);
-  min-width: 0;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-customization-section label.form-group > span {
-  font-size: var(--atlas-label-size);
-  font-weight: var(--atlas-label-weight);
-  color: var(--atlas-marker-muted);
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-range-pair {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-color-row {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,2fr);
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-label-details {
-  display: grid;
-  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-road-label-details[hidden] {
-  display: none;
-}
 
-@container (max-width: 520px) {
-  .atlas-marker-style-toolbar,
-  .atlas-marker-banner-fields {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-  .atlas-marker-style-toolbar > label:first-of-type,
-  .atlas-marker-banner-fields > label.atlas-marker-field {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 540px) {
-  .atlas-road-range-pair,
-  .atlas-road-color-row {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-  .atlas-road-label-details {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-}
-
-.atlas-settings-control-pair {
+/* Full-width rows share spacing. Related controls are the only inline groups. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-rows {
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--atlas-gap-field);
+  min-width:0;
   align-items:start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) > :is(label,.atlas-settings-captioned-control) {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:var(--atlas-label-gap);
+  min-width:0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) > label > span {
+  font-size:var(--atlas-label-size);
+  font-weight:var(--atlas-label-weight);
+  color:var(--atlas-marker-muted);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) > label:has(.atlas-number-range) {
+  align-items:stretch;
+}
+.atlas-settings-control-pair {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:end;
   gap:var(--atlas-gap-field);
 }
-:is(.atlas-road-label-details,.atlas-territory-line-primary,.atlas-territory-banner-style)
-  > .atlas-settings-control-pair { grid-column:span 2; }
-
-@container (max-width: 520px) {
-  :is(.atlas-road-label-details,.atlas-territory-line-primary,.atlas-territory-banner-style)
-    > :first-child { grid-column:1 / -1; }
+.atlas-settings-control-pair > label:has(> input[type="checkbox"]) > input {
+  align-self:start;
+  margin-block:calc((var(--atlas-control-height) - var(--atlas-checkbox-size)) / 2);
 }
-
-/* Base these breaks on the editor's width, including at browser zoom. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content {
-  container-type:inline-size;
+.atlas-settings-picker-size > :last-child {
+  flex:1 1 var(--atlas-slider-min-width);
+  min-width:0;
 }
-@container (max-width: 560px) {
-  :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-    .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-style-toolbar:has(> .atlas-checkpoint-icon-selector:not([hidden])),
-      .atlas-marker-banner-fields,.atlas-road-label-details,.atlas-territory-line-primary,.atlas-territory-banner-style) {
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-  :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields) > label:has(.atlas-number-range) {
-    grid-column:1 / -1;
-  }
+.atlas-settings-checklist {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--atlas-gap-field) var(--atlas-gap-page);
 }
-@container (max-width: 440px) {
-  :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-    .window-content .atlas-road-range-pair {
-    grid-template-columns:minmax(0,1fr);
-  }
+.atlas-settings-checklist > label {
+  display:inline-flex;
+  flex-direction:row;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+  white-space:normal;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-settings-checklist,
+      .atlas-checkpoint-banner-settings,.atlas-checkpoint-icon-selector) [hidden],
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-checkpoint-banner-settings)[hidden] {
+  display:none;
 }

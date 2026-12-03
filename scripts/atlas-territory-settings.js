@@ -1,4 +1,4 @@
-import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
 import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -553,7 +553,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const marker=()=>atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
         const regionColor=()=>this.identityDraft?.color??baseline.color??"#28463d";
         const region=group("Region"),bannerGroup=group("Banner");
-        const details=el("div",undefined,"atlas-territory-banner-details");
+        const details=createSettingsRows();details.className+=" atlas-territory-banner-details";
         const refreshPreview=()=>{
           const appearance=read(),linked=marker(),geography=geographyDraft();
           const icon=territoryIconAppearance(appearance,linked);
@@ -614,23 +614,23 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const choices=createSettingsSegmentedChoice(mode,modes,{onChange:value=>change("labelMode",value)});
         const display=el("div",undefined,"atlas-settings-banner-choice");
         display.append(el("span","Banner display"),mode,choices.element);
-        const style=el("div",undefined,"atlas-territory-banner-style"),size=el("div","Label size");
+        const size=el("div","Label size","atlas-settings-captioned-control");
         const range=createSettingsNumberRange(read().fontSize,{min:10,max:48,label:"Font size (px)",unit:"px",
           onInput:value=>change("fontSize",value)});
         range.slider.disabled=range.number.disabled=disabled;
         size.appendChild(range.element);
-        style.append(size,field("nameColor","Region name color","color"),
+        details.append(size,field("nameColor","Region name color","color"),
           createSettingsControlPair(field("nameBorderEnabled","Label outline","checkbox"),
             field("nameBorderColor","Outline color","color")));
-        const components=el("div",undefined,"atlas-territory-banner-components");
+        const components=el("div",undefined,"atlas-settings-checklist");
         for(const [key,title] of [["name","Name"],["journal","Journal indicator"],["kind","Kind"],["parent","Parent"],["area","Area"]]){
           const wrapper=el("label",title),input=el("input");
           input.type="checkbox";input.checked=read().components.includes(key);input.disabled=disabled;
           input.addEventListener("change",()=>change("components",input.checked?
             [...read().components,key]:read().components.filter(value=>value!==key)));
-          wrapper.appendChild(input);components.appendChild(wrapper);
+          wrapper.prepend(input);components.appendChild(wrapper);
         }
-        details.append(style,components);bannerGroup.append(display,details);refreshPreview();
+        details.appendChild(components);bannerGroup.append(display,details);refreshPreview();
       }else previewGroup.appendChild(el("p","Link and classify this Territory to customize its appearance.","hint"));
     }
     if(this.activePage==="Map Markers & Roads"){

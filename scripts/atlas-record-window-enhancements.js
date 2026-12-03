@@ -70,8 +70,7 @@ export function applyRecordWindowDefaults(app, options) {
 
 /** Replace the three-choice Map Marker icon type drop-down with toggle buttons.
  * The native select stays in the form and receives change events, so the
- * editor's own handlers, drafts and Save are unchanged. The icon picker button
- * moves into the Marker row (picker | Size | Color | Border | Border color). */
+ * editor's own handlers, drafts and Save are unchanged. */
 export function enhanceMarkerTypeToggle(root) {
   const select = root?.querySelector?.("select#atlas-checkpoint-marker-type");
   if (!select || select.dataset.atlasToggle) return false;
@@ -111,10 +110,6 @@ export function enhanceMarkerTypeToggle(root) {
   select.dataset.atlasToggle = "1";
   select.hidden = true;
   select.after(group);
-  // The picker keeps its own visibility logic; only its position changes.
-  const picker = root.querySelector(".atlas-checkpoint-icon-selector");
-  const toolbar = root.querySelector(".atlas-marker-style-toolbar");
-  if (picker && toolbar && !toolbar.contains(picker)) toolbar.prepend(picker);
   sync();
   return true;
 }

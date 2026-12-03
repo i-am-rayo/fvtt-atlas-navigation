@@ -8,7 +8,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { appendSettingsField } from "./settings-layout.js";
+import { appendSettingsField,createSettingsRows,createSettingsControlPair } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -317,11 +317,16 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     });
     imageSection.append(image, browse);
 
-    fields = el("div");
+    fields = createSettingsRows();
     pageMarker.appendChild(fields);
     const markerSize=createCheckpointMarkerSize(appearance.size);
     const size=markerSize.input;
     field("Size (12–64 px)", markerSize.element);
+    const sizeRow=markerSize.element.closest("label");
+    const pickerSizeRow=createSettingsControlPair();
+    pickerSizeRow.className+=" atlas-settings-picker-size";
+    fields.appendChild(pickerSizeRow);
+    pickerSizeRow.append(iconSection,sizeRow);
     const color = createCheckpointColor(appearance.color,{label:"Map Marker color"});
     field("Color", color);
     const borderEnabled=createCheckpointCheckbox(appearance.borderEnabled!==false,
@@ -334,8 +339,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     borderRow.append(borderEnabled.closest("label"),borderColor.closest("label"));
     fields.appendChild(borderRow);
     const markerFields=fields;
-    markerFields.className="atlas-marker-style-toolbar";
-    fields = el("div");
+    markerFields.className+=" atlas-marker-style-toolbar";
+    fields = createSettingsRows();
     pageMarker.appendChild(fields);
     const mode = field("Banner display", createCheckpointChoice(CHECKPOINT_LABEL_MODES,appearance.labelMode));
     const showRoad=createCheckpointCheckbox(appearance.showRoadName,
@@ -347,9 +352,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const bannerGroup=el("fieldset");
     bannerGroup.className="atlas-checkpoint-banner-settings";
     bannerGroup.appendChild(el("legend","Include in banner"));
+    const bannerComponents=el("div");bannerComponents.className="atlas-settings-checklist";
+    bannerGroup.appendChild(bannerComponents);
     const bannerChoice=(title,input)=>{
       const row=el("label");
-      row.append(input,el("span",title));bannerGroup.appendChild(row);
+      row.append(input,el("span",title));bannerComponents.appendChild(row);
       return row;
     };
     const showRoadRow=bannerChoice("Road name",showRoad);
@@ -397,7 +404,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       "Choose one native geographic Territory, including a containing Continent. "+
       "The selected name may appear to players when this Map Marker is shown. "+
       "Atlas does not publish native Region boundaries or Journal access."));
-    fields.appendChild(bannerGroup);
     const textColor = createCheckpointColor(appearance.textColor,{label:"Map Marker label text color"});
     field("Label text color",textColor);
     const labelFontSize=createCheckpointRange(appearance.labelFontSize,
@@ -408,23 +414,17 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const labelBorderRow=el("div");
     labelBorderRow.className="atlas-checkpoint-border-inline atlas-checkpoint-label-border-inline atlas-settings-control-pair";
     labelBorderRow.append(labelBorderEnabled.closest("label"),labelBorderColor.closest("label"));
-    fields.appendChild(labelBorderRow);
-    // One visual row, two independent labeled controls and unchanged draft state.
-    const bannerInline=el("div");
-    bannerInline.className="atlas-checkpoint-banner-inline";
-    bannerInline.append(mode.closest("label"),textColor.closest("label"));
-    fields.prepend(bannerInline);
     const bannerFields=fields;
-    bannerFields.className="atlas-marker-banner-fields";
+    bannerFields.className+=" atlas-marker-banner-fields";
     const bannerChoiceControl=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{onChange:()=>updatePreview()});
     const displayChoices=bannerChoiceControl.element;
     mode.hidden=true;
     const displayLabel=mode.closest("label");
     const displayField=el("div");displayField.className="atlas-marker-field";
     displayField.append(...displayLabel.children,displayChoices);
-    bannerInline.replaceChildren(displayField,textColor.closest("label"));
-    // The icon picker is a separate action BEFORE the marker-type selector.
-    // Avoid nesting a button inside an HTML label; keep native keyboard order.
+    bannerFields.replaceChildren(displayField,labelFontSize.element.closest("label"),
+      textColor.closest("label"),labelBorderRow,bannerGroup);
+    // The type toggle is separate from the picker and size controls.
     const markerRow=el("div");
     markerRow.className="atlas-checkpoint-marker-row";
     const markerCaption=el("label","Icon");
@@ -432,7 +432,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const markerControls=el("div");
     markerControls.className="atlas-checkpoint-marker-controls";
     iconSection.className+=" atlas-checkpoint-icon-selector";
-    markerControls.append(iconSection,type);
+    markerControls.appendChild(type);
     markerRow.append(markerCaption,markerControls);
     pageMarker.appendChild(markerRow);
     pageMarker.appendChild(imageSection);

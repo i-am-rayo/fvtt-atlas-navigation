@@ -50,3 +50,11 @@ test("component layer consumes tokens instead of hard-coded sizes or fonts",()=>
     "--atlas-identity-tile-size","--atlas-footer-padding","--atlas-footer-gap"])
     assert.ok(components.includes("var("+token+")"),"component layer must use "+token);
 });
+
+test("shared appearance rows stack, inline related controls wrap, and collapsed bars keep their clearance",()=>{
+  const layout=css("atlas-layouts.css");
+  assert.match(layout,/\.atlas-settings-rows\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/s);
+  for(const group of ["atlas-settings-control-pair","atlas-settings-checklist"])
+    assert.ok(layout.split("."+group+" {")[1]?.split("}")[0].includes("flex-wrap:wrap"));
+  assert.match(css("atlas-layouts-sections.css"),/fieldset\[data-atlas-collapsed="true"\]\s*\{[^}]*min-height: 48px;[^}]*margin-block: 8px;/s);
+});

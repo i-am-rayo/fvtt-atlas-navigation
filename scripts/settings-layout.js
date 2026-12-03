@@ -31,3 +31,11 @@ export function createSettingsControlPair(...fields){
   pair.append(...fields);
   return pair;
 }
+
+/** Shared appearance stack. Each child owns a full row. */
+export function createSettingsRows(...fields){
+  const rows=document.createElement("div");
+  rows.className="atlas-settings-rows";
+  rows.append(...fields);
+  return rows;
+}

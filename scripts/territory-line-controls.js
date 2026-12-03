@@ -1,5 +1,5 @@
 import {createSettingsInput} from "./settings-input.js";
-import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
 import {createSettingsIconButton} from "./settings-controls.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
@@ -14,9 +14,9 @@ const el=(tag,text,className)=>{
 };
 
 export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false}){
-  const root=el("div",null,"atlas-territory-line-controls");
+  const root=createSettingsRows();root.className+=" atlas-territory-line-controls";
   const style=territoryLineStyle(appearance);
-  const patternField=el("div","Border pattern");
+  const patternField=el("div","Border pattern","atlas-settings-captioned-control");
   const select=el("select");
   const patterns=[["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]];
   for(const [id,text] of patterns){
@@ -28,7 +28,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   patternField.append(select,createSettingsSegmentedChoice(select,patterns,{
     label:"Border pattern",onChange:choosePattern}).element);
   root.appendChild(patternField);
-  const opacity=el("div","Opacity");
+  const opacity=el("div","Opacity","atlas-settings-captioned-control");
   const reset=createSettingsIconButton({icon:"rotate-left",label:"Use default"});
   reset.disabled=disabled||appearance.fillOpacity==null;
   const range=createSettingsNumberRange(Math.round(effectiveTerritoryFillOpacity(appearance,{
@@ -47,11 +47,9 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
     wrapper.appendChild(input);
     return wrapper;
   };
-  const primary=el("div",null,"atlas-territory-line-primary");
-  primary.append(opacity,regionColorField,createSettingsControlPair(
+  root.append(opacity,regionColorField,createSettingsControlPair(
     field("lineEnabled","Border","checkbox",style.enabled),
     field("lineColor","Border color","color",style.color??regionColor)));
-  root.appendChild(primary);
   return root;
 }
 
