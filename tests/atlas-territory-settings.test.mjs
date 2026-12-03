@@ -480,3 +480,20 @@ test("invalid or stale Territory Journal draft cannot commit or override Scene l
   assert.equal(app.journalDraft.uuid,"not-a-journal","failure preserves unsaved draft");
  }finally{f.restore();}
 });
+
+test("native Region visibility is a guarded, staged native document update",async()=>{
+ const f=fixture();
+ try{
+  f.region.update=async changes=>{f.calls.push(["update",changes]);Object.assign(f.region,changes);};
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Visibility");
+  const visible=control(app,"Native Region visible");
+  assert.equal(visible.checked,true);
+  visible.checked=false;await visible.listeners.get("change")();
+  assert.equal(app.identityDraft.hidden,true);
+  assert.deepEqual(f.calls,[],"visibility preview does not mutate RegionDocument");
+  await click(action(app,"Save Territory"));
+  assert.deepEqual(f.calls,[["update",{hidden:true}]]);
+  assert.equal(f.region.hidden,true);
+ }finally{f.restore();}
+});

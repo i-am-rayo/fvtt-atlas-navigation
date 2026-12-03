@@ -265,6 +265,11 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const name=next.name.trim();
         if(!name)throw Error("Enter a Territory name.");
         const changes={};
+        if(next.hidden!==prior.hidden){
+          if(prior.hidden&&!next.hidden&&(prior.publicName||prior.playerShared))
+            throw Error("Revoke existing player publication before making this hidden Region visible.");
+          changes.hidden=next.hidden;
+        }
         if(name!==prior.name)changes.name=name;
         if(next.color!==prior.color){
           const color=nativeRegionColorHex(next.color);
@@ -636,7 +641,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const visibility=group("Territory presentation",
         "Public Journey names and player-visible boundary geometry are separate GM permissions. " +
         "Foundry Fog of War still masks unexplored boundaries.");
-      const status=el("p",`Native: ${summary?.hidden?"Hidden":"Visible"} · `+
+      const status=el("p",`Native: ${(this.identityDraft??baseline).hidden?"Hidden":"Visible"} · `+
         `Journey: ${publicEntry?.label?`Public (${publicEntry.label})`:"Private"} · `+
         `Player boundary: ${sharingInvalid?"Unsupported":playerShared?"Shared":"Hidden"}`,"hint");
       visibility.appendChild(status);
@@ -646,6 +651,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const field=el("label",label),input=el("input");input.type="checkbox";input.checked=checked;input.disabled=disabled;
         input.addEventListener("change",async()=>{if(this.busy||!editable)return;handler(input.checked);await this.render(true);});field.appendChild(input);visibility.appendChild(field);
       };
+      toggle("Native Region visible",!value.hidden,!editable||this.busy,
+        checked=>stageField("hidden",!checked));
       toggle("Publish Territory name",value.publicName!==null,!editable||this.busy||publicEntry?.invalid||(!value.publicName&&native.hidden===true),
         checked=>stageField("publicName",checked?proposed:null));
       visibility.appendChild(el("p",value.publicName?"Published name: "+value.publicName:"Name to publish: "+proposed,"hint"));
