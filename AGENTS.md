@@ -2,6 +2,14 @@
 
 **Authority:** PO-accepted Map Marker RC 3.27 (draft PR #549) is the visual baseline. Road Settings Option A and its amendments (issue #550) are approved design requirements, not yet live-accepted implementation. These rules govern every new or redesigned Atlas-owned window, dialog, list and editor, including Road, Map Marker, Territory, presets, transportation, Workspace and Journey tools. Migrate existing layouts deliberately; do not claim all older screens already conform. This section supersedes historical layout rules when they conflict; permissions, integrity, recovery and native ownership are never superseded. Read [Atlas UI standards](docs/ATLAS_UI_STANDARDS.md) and the actual shared stylesheet before editing.
 
+## Reuse across Atlas
+
+- Start with the [shared component recipes](docs/ATLAS_UI_STANDARDS.md#shared-component-recipes). Find the existing Atlas implementation for the same user action before adding a control, stylesheet rule, data lookup, or save path.
+- Reuse the shared control and its Atlas CSS. Configure each caller with its own stable record ID, label, enabled state, and existing action callback. Keep document-specific validation and persistence with the owning feature.
+- When equivalent controls already diverge, consolidate their shared behavior in one implementation and update applicable callers together. Check record editors, World settings and presets, Scene Workspace, and contextual lists for equivalent controls. An exception needs a reason tied to a different user task or ownership boundary.
+- Keep one source for each decision. The UI standards own component recipes. Shared CSS owns tokens and styling. Existing models, stores, and adapters own data validation, permissions, and writes. Link to those sources instead of copying them.
+- In review, identify the shared implementation, the callers updated, and any remaining legacy callers. Verify appearance, keyboard order, focus, and state across the affected settings together.
+
 ## Shared CSS palette (source of truth)
 
 Use `styles/atlas-cartography.css` and the existing custom properties below. The legacy `--atlas-marker-*` names are deliberately retained for compatibility; their semantic roles are shared by all Atlas windows. Do not copy hex values into each editor. Update the shared stylesheet and this table together when a palette change is explicitly approved.

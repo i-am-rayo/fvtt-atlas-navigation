@@ -6,14 +6,51 @@ Owner-approved direction, recorded 2026-11-17. Applies to the upcoming beta.8.55
 
 Use these standards for Atlas-owned applications, dialogs, directories, settings and contextual controls. Reuse existing ApplicationV2/DialogV2 lifecycle, shared controls, validation, draft state and persistence handlers. Do not override unrelated Foundry or other-module UI. The November 24 #518 action order below supersedes the older far-right Delete rule, including historical handoffs and AGENTS.md. Existing permission, dirty-close, validation and explicit-confirmation protections remain.
 
+## Shared component recipes
+
+These recipes apply throughout Atlas. Use the existing helper or adapter at the point of use. Where a recurring pattern still has several implementations, consolidate equivalent callers as part of the same change. Keep editor-specific data and commit behavior in the caller.
+
+| Need | Source to reuse | Caller configuration |
+| --- | --- | --- |
+| Atlas window and theme | Native ApplicationV2 or DialogV2 with `atlas-cartography`. [Cartography stylesheet](../styles/atlas-cartography.css) for tokens and shared layouts. | Window title, content, and lifecycle callbacks. Scope rules to Atlas-owned windows. |
+| Header Locate or list pin | [Settings icon button](../scripts/settings-controls.js) and [shared icon CSS](../styles/atlas-ui.css). Use the [Map Marker header](../scripts/checkpoint-appearance-editor.js) as the named Locate reference. | Use `location-dot`, an accessible label identifying the record, and the existing locate callback for its stable Scene and record identity. Add visible **Locate** in a record header; list pins may stay icon-only. |
+| Hamburger and action help | [Shared menu styling](../styles/atlas-cartography.css) with the record editors as examples. | Use the hamburger trigger and put short help below each action label. Keep the existing preset, confirmation and permission handlers. |
+| Visibility, edit and move | [Settings icon button](../scripts/settings-controls.js). | Use eye/eye-slash for current visibility and the existing edit or move glyph for contextual actions. Footer order is Show/Hide, other contextual actions, then Cancel and Save. Territory Show/Hide stages player boundary sharing. |
+| Settings categories | [Settings category tabs](../scripts/settings-category-tabs.js) and shared segmented tab styling. | Supply a unique editor ID, ordered categories, initial selection and the activation callback. Keep draft state and reachable keyboard focus. |
+| Fields, grouped choices and presets | [Field layout](../scripts/settings-layout.js), [select controls](../scripts/settings-select.js) and [settings controls](../scripts/settings-controls.js). | Pass field labels, selected IDs, and choices from the existing catalog. Use **Name** when the editor already identifies the record type. |
+| Bounded size or numeric setting | [Paired range and number control](../scripts/settings-number-range.js). | Pass bounds, step, units and the draft callback. Validate numeric input at the existing commit boundary. |
+
+### Locate example
+
+The shared helper supplies the pin, accessible name, tooltip and compact icon styling. This example is for a settings row. A record header uses the visible Locate treatment linked above. Preserve the button helper's classes for icon-only use.
+
+```js
+import {createSettingsIconButton} from "./settings-controls.js";
+
+const locate = createSettingsIconButton({
+  icon: "location-dot",
+  label: `Locate ${record.name}`,
+  onClick: () => locateRecord(scene, record.id)
+});
+```
+
+Here `locateRecord` is the caller's existing locate adapter. A Road uses its Road ID and Road locate action. A Territory uses its native Region ID and Territory locate action. A Map Marker uses its marker ID and Map Marker locate action. Locate pans or highlights without saving the draft. Use the owning editor's existing error handling and eligibility checks.
+
+### Before adding a similar setting
+
+1. Find the nearest existing caller and its shared control, styling, model and write path.
+2. Reuse those sources and pass the new record identity, options and callbacks through the existing boundaries.
+3. If multiple equivalent callers require a presentation change, migrate them together. Keep user-facing labels, tab behavior, focus, and confirms consistent.
+4. Verify the equivalent settings side by side. Record any intentional exception and why it is needed.
+
 ## Action vocabulary and order
 
 Use consistent bundled monochrome icons (existing Font Awesome Free assets where available), not platform-dependent emoji artwork. The owner's emoji describe meaning. Contextual actions use shared icons with tooltips and accessible names that identify the item. Safe primary actions and Cancel/Back use visible labels. Section, tab, field and navigation labels remain text.
 
 | Action | Icon meaning | Placement and behavior |
 | --- | --- | --- |
-| Locate / Show on map | Map pin | First left action, available from every applicable item settings/list surface; transient pan/highlight only |
-| Visibility | Eye when shown; eye-slash when hidden | Second left action; icon indicates current state |
+| Locate / Show on map | Map pin | Named in record headers and first in applicable contextual lists. Transient pan/highlight only |
+| Visibility | Eye when shown; eye-slash when hidden | First contextual action in record editor footers. In contextual lists it follows Locate. |
 | Settings | Gear | Third left action; opens configuration |
 | Edit / Paint / Modify in Scene / Move / Change | Pencil | Fourth left action; invokes existing edit workflow |
 | Save | Floppy disk + visible action name | Final safe primary action on the right, after Cancel/Back |
