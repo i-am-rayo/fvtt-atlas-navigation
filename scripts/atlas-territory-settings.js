@@ -490,19 +490,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     }
     if(this.activePage==="Appearance"){
       const nameInput={value:this.identityDraft?.name??baseline.name,addEventListener(){}};
-      let colorInput=null;
-      if(baseline.color){
-        const appearance=group("Appearance","Native Region color controls the Territory fill and outline.");
-        const field=el("label","Region color");
-        colorInput=el("input");colorInput.type="color";colorInput.value=this.identityDraft?.color??baseline.color;
-        colorInput.disabled=!editable||this.busy;field.appendChild(colorInput);
-        const sample=el("p",nameInput.value,"atlas-territory-color-preview");
-        const preview=()=>{sample.textContent=nameInput.value;sample.style.borderColor=colorInput.value;
-          sample.style.backgroundColor=colorInput.value+"33";};
-        const changed=()=>{stageIdentity(nameInput.value,colorInput.value);preview();};
-        colorInput.addEventListener("input",changed);nameInput.addEventListener("input",changed);
-        preview();appearance.append(field,sample);
-      }else nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,null));
       const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
@@ -528,16 +515,17 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           input.addEventListener("change",()=>stage({...value,components:input.checked?[...value.components,key]:value.components.filter(k=>k!==key)}));
           field.appendChild(input);labels.appendChild(field);
         }
-        const apply=el("button","Apply "+GEOGRAPHY_KINDS[geographyDraft().kind]+" preset");apply.type="button";apply.disabled=!editable||this.busy;
-        apply.addEventListener("click",async()=>{stage(preset);await this.render(true);});labels.appendChild(apply);
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       if(geographyDraft()?.kind&&summary?.linked){
         const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{
-          try{selected=validateTerritoryAppearance({...selected,[key]:value});stageField("appearance",selected);}
-          catch(error){ui.notifications.error(error.message??String(error));}
+          try{
+            selected=validateTerritoryAppearance({...selected,[key]:value});
+            stageField("appearance",selected);
+            if(key==="regionColor")stageIdentity(this.identityDraft?.name??baseline.name,value);
+          }catch(error){ui.notifications.error(error.message??String(error));}
         };
         for(const [key,label,type] of [
           ["regionColor","Region color","color"],
@@ -547,7 +535,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           ["nameBorderEnabled","Region name color border","checkbox"],
           ["nameBorderColor","Region name border color","color"]]){
           const field=el("label",label),input=el("input");input.type=type;
-          if(type==="checkbox")input.checked=selected[key];else input.value=selected[key]??(key==="regionColor"?baseline.color:"#ffffff");
+          if(type==="checkbox")input.checked=selected[key];else input.value=selected[key]??(key==="regionColor"?(this.identityDraft?.color??baseline.color??"#ffffff"):"#ffffff");
           input.disabled=!editable||this.busy;
           input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
           field.appendChild(input);styleGroup.appendChild(field);

@@ -351,8 +351,8 @@ test("combined Territory save emits one scoped native Region update and explicit
   await app.render();
   const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
   const kind=select(app,"Geographic kind");kind.value="city";await kind.listeners.get("change")();
+  await click(action(app,"Change preset…"));
   await page(app,"Appearance");
-  await click(action(app,"Apply City preset"));
   // A removed Road may leave an orphaned override; clear the staged record.
   app.identityDraft.geography={...app.identityDraft.geography,roadOverrides:{}};
   await page(app,"Visibility");
