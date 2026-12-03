@@ -127,3 +127,36 @@
   color:var(--atlas-marker-muted);
   line-height:1.35;
 }
+
+/* Shared segmented navigation for Atlas record editors. */
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) {
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:0;
+  border-radius:7px;
+  background:var(--atlas-marker-panel);
+}
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[role="tab"] {
+  flex:1 1 0;
+  min-width:0;
+  min-height:32px;
+  height:auto;
+  border:0;
+  background:transparent;
+  color:var(--atlas-marker-text);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) > button[aria-selected="true"] {
+  background:var(--atlas-marker-active);
+  color:var(--atlas-marker-gold);
+}
+.atlas-cartography .atlas-checkpoint-border-inline { align-items:start; }
+.atlas-cartography .atlas-label-style {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  align-items:start;
+  gap:8px 12px;
+}
+.atlas-cartography .atlas-label-style > :is(p,div) { grid-column:1/-1; }

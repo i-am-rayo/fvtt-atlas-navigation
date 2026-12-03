@@ -509,6 +509,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(this.activePage==="Appearance"){
       const nameInput={value:this.identityDraft?.name??baseline.name,addEventListener(){}};
       const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
+      labels.classList.add("atlas-label-style");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
@@ -536,6 +537,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
       if(geographyDraft()?.kind&&summary?.linked){
         const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
+        styleGroup.classList.add("atlas-label-style");
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{

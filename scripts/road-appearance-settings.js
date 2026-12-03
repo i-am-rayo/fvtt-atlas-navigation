@@ -55,6 +55,8 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };
+  input("Line pattern","atlasRoadPattern","select",current.pattern,
+    {choices:ROAD_LINE_PATTERNS});
   input("Road color","atlasRoadColor","color",current.color);
   const borderPair=element("div");
   borderPair.className="atlas-road-inline-colors";
@@ -66,19 +68,18 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   borderRow.dataset.atlasRoadBorderColor="";
   input("Line width","atlasRoadWidth","number",current.width);
   input("Opacity","atlasRoadOpacity","number",current.opacity);
-  input("Line pattern","atlasRoadPattern","select",current.pattern,
-    {choices:ROAD_LINE_PATTERNS});
   section=group("Road name styling");
+  section.classList.add("atlas-label-style");
   const namePair=element("div");
   namePair.className="atlas-road-inline-colors";
   section.appendChild(namePair);
-  input("Road name labels","atlasRoadLabels","select",current.labelVisibility,
+  input("Banner display","atlasRoadLabels","select",current.labelVisibility,
     {choices:ROAD_LABEL_VISIBILITY,container:namePair});
   const textPair=element("div");textPair.className="atlas-road-inline-colors";
   section.appendChild(textPair);
   input("Text color","atlasRoadTextColor","color",current.textColor,
     {container:textPair});
-  input("Text border color","atlasRoadTextBorderColor","color",
+  input("Outline color","atlasRoadTextBorderColor","color",
     current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:textPair});
 
   section=preview??group("Map preview");

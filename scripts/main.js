@@ -669,7 +669,7 @@ function actions() {
       name.type = "text"; name.name = "atlasRoadName"; name.maxLength = 120;
       name.autofocus = true;
       name.required = true; name.value = actual.name; name.defaultValue = actual.name;
-      const nameRow=createSettingsFieldRow("Road name",name);
+      const nameRow=createSettingsFieldRow("Name",name);
       const visibility = document.createElement("input");
       visibility.type = "checkbox"; visibility.name = "atlasRoadVisible";
       visibility.value = "true"; visibility.checked = actual.playerVisible === true;
@@ -699,7 +699,7 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
-      const {row:presetRow,hint:presetHint,select:presetSelect}=
+      const {row:presetRow,hint:presetHint,select:presetSelect,change:changeRoadPreset}=
         createRoadTravelPresetRow(actual.travelPresetId);
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
@@ -756,7 +756,15 @@ function actions() {
       more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
       const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";
       menu.id="atlas-road-actions-"+roadDialogToken;more.setAttribute("popovertarget",menu.id);
-      menu.appendChild(removeRoad);
+      const presetHelp=document.createElement("small");
+      presetHelp.textContent="Choose the travel preset to apply when you save this Road.";
+      changeRoadPreset.appendChild(presetHelp);
+      changeRoadPreset.addEventListener("click",()=>{
+        if(menu.matches(":popover-open"))menu.hidePopover();
+        roadTabs.activate("general");
+        presetSelect.focus();
+      });
+      menu.append(changeRoadPreset,removeRoad);
       menu.addEventListener("beforetoggle",event=>{
         if(event.newState!=="open")return;
         const rect=more.getBoundingClientRect();

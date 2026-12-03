@@ -43,13 +43,16 @@ export function createRoadTravelPresetRow(initialId){
   });
   select.addEventListener("change",()=>{
     update();
-    if(select.hidden)change.focus();
+    if(select.hidden){
+      const menu=change.closest("[popover]");
+      if(menu)menu.ownerDocument.querySelector(`[popovertarget="${menu.id}"]`)?.focus();
+    }
   });
-  controls.append(current,select,change);
+  controls.append(current,select);
   const row=createSettingsFieldRow("Travel preset",controls,{variant:"native-div"});
   row.className+=" atlas-road-preset-row";
   const hint=document.createElement("small");
   hint.className="atlas-road-preset-hint";
   hint.textContent="Applies to this Road when saved. World presets and native Region Behaviors are unchanged.";
-  return {row,hint,select};
+  return {row,hint,select,change};
 }
