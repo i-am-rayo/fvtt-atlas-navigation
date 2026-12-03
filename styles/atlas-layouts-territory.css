@@ -1,0 +1,71 @@
+/* Territory Settings > Appearance, in the same reading order as Map Marker.
+ *
+ * Region and label colors:
+ *   Banner display toggle (full width)
+ *   Region color | Region color border | Region border color | (reserved: opacity)
+ *   Region name color | Name color border | Name border color
+ * Map label:
+ *   Font size | Icon size            (two sliders in one row)
+ *   Name | Linked Map Marker icon | Kind / Parent | Journal indicator | Area
+ *   (three checkboxes per row)
+ */
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-style-fields {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-style-fields > p {
+  grid-column: 1 / -1;
+  order: -2;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-style-fields > .atlas-settings-banner-choice {
+  grid-column: 1 / -1;
+  order: -1;
+}
+/* The name colors start their own row, under the region colors. */
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-style-fields > label:nth-of-type(4) {
+  grid-column-start: 1;
+}
+
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-label-fields {
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-label-fields > :is(p,section) {
+  grid-column: 1 / -1;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-label-fields > label:has(.atlas-number-range) {
+  grid-column: span 3;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-label-fields > label:has(> input[type="checkbox"]) {
+  grid-column: span 2;
+}
+
+/* Checkboxes sit level with the swatches and sliders beside them. */
+.application.atlas-cartography .window-content .atlas-territory-settings
+  :is(.atlas-territory-style-fields,.atlas-territory-label-fields) label > input[type="checkbox"] {
+  align-self: start;
+  margin-block: 8px;
+}
+
+@container (max-width: 440px) {
+  .atlas-territory-style-fields {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .atlas-territory-label-fields {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .atlas-territory-label-fields > label:has(.atlas-number-range),
+  .atlas-territory-label-fields > label:has(> input[type="checkbox"]) {
+    grid-column: span 1;
+  }
+}
