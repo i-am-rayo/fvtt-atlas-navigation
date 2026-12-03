@@ -24,14 +24,55 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
   const fields={};
   for(const [kind,value] of Object.entries(this.draft.presets)){
    const section=el("fieldset");section.appendChild(el("legend",GEOGRAPHY_KINDS[kind]));
-   const preview=el("p",GEOGRAPHY_KINDS[kind]);preview.style.fontSize=value.fontSize+"px";
+   const preview=el("p",GEOGRAPHY_KINDS[kind]);preview.className="atlas-territory-color-preview";
+   preview.style.fontSize=value.fontSize+"px";
    section.appendChild(preview);
    fields[kind]={};
+   const updatePreview=()=>{
+    preview.style.color=value.nameColor??(kind==="continent"?"#f4e0b4":"#ffffff");
+    preview.style.backgroundColor=value.regionColor??"transparent";
+    preview.style.borderColor=value.regionBorderEnabled?value.regionBorderColor:"transparent";
+    preview.style.textShadow=value.nameBorderEnabled?
+      "-1px -1px 0 "+value.nameBorderColor+",1px -1px 0 "+value.nameBorderColor+
+      ",-1px 1px 0 "+value.nameBorderColor+",1px 1px 0 "+value.nameBorderColor:"none";
+   };
    for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
     const row=el("label",label),input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.required=true;input.value=String(value[key]);
     input.addEventListener("input",()=>{value[key]=input.valueAsNumber;if(key==="fontSize"&&input.validity.valid)preview.style.fontSize=input.value+"px";});
     row.appendChild(input);section.appendChild(row);fields[kind][key]=input;
    }
+   const colorField=(key,label,fallback,inheritedLabel)=>{
+    const row=el("label",label),inherit=el("input"),input=el("input");
+    inherit.type="checkbox";inherit.checked=value[key]===null;
+    input.type="color";input.value=value[key]??fallback;input.disabled=inherit.checked;
+    inherit.addEventListener("change",()=>{input.disabled=inherit.checked;value[key]=inherit.checked?null:input.value;updatePreview();});
+    input.addEventListener("input",()=>{if(!inherit.checked)value[key]=input.value;updatePreview();});
+    row.append(inherit,document.createTextNode(" "+inheritedLabel),input);section.appendChild(row);
+   };
+   colorField("regionColor","Region color","#4d972b","Use each native Region color");
+   const regionBorder=el("label","Region border"),regionBorderEnabled=el("input"),regionBorderColor=el("input");
+   regionBorderEnabled.type="checkbox";regionBorderEnabled.checked=value.regionBorderEnabled;
+   regionBorderColor.type="color";regionBorderColor.value=value.regionBorderColor;
+   regionBorderEnabled.addEventListener("change",()=>{value.regionBorderEnabled=regionBorderEnabled.checked;regionBorderColor.disabled=!value.regionBorderEnabled;updatePreview();});
+   regionBorderColor.disabled=!value.regionBorderEnabled;
+   regionBorderColor.addEventListener("input",()=>{value.regionBorderColor=regionBorderColor.value;updatePreview();});
+   regionBorder.append(regionBorderEnabled,document.createTextNode(" Enable outline "),regionBorderColor);section.appendChild(regionBorder);
+   colorField("nameColor","Territory name color","#ffffff","Use geographic tier default");
+   const nameBorder=el("label","Territory name border"),nameBorderEnabled=el("input"),nameBorderColor=el("input");
+   nameBorderEnabled.type="checkbox";nameBorderEnabled.checked=value.nameBorderEnabled;
+   nameBorderColor.type="color";nameBorderColor.value=value.nameBorderColor;
+   nameBorderEnabled.addEventListener("change",()=>{value.nameBorderEnabled=nameBorderEnabled.checked;nameBorderColor.disabled=!value.nameBorderEnabled;updatePreview();});
+   nameBorderColor.disabled=!value.nameBorderEnabled;
+   nameBorderColor.addEventListener("input",()=>{value.nameBorderColor=nameBorderColor.value;updatePreview();});
+   nameBorder.append(nameBorderEnabled,document.createTextNode(" Enable outline "),nameBorderColor);section.appendChild(nameBorder);
+   const display=el("label","Territory name display"),displaySelect=el("select");
+   for(const [id,label] of [["off","Off"],["hover","On hover"],["always","Always"]]){
+    const option=el("option",label);option.value=id;displaySelect.appendChild(option);
+   }
+   displaySelect.value=value.labelMode;
+   displaySelect.addEventListener("change",()=>{value.labelMode=displaySelect.value;});
+   display.appendChild(displaySelect);section.appendChild(display);
+   updatePreview();
    const choices=el("div");choices.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;";
    for(const key of TERRITORY_COMPONENTS){
     const row=el("label"),input=el("input");input.type="checkbox";input.checked=value.components.includes(key);
