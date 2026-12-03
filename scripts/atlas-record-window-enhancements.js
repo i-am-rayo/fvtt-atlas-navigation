@@ -6,7 +6,7 @@ const WINDOW_KIND = /^fvtt-atlas-(road|map-marker|territory)-settings-/;
 const TYPE_ORDER = [/dot/i, /font awesome/i, /foundry|custom|image/i];
 const COLLAPSE_STORE = "atlas-ui-collapsed-sections";
 /** A section is collapsible when it holds appearance controls. */
-const APPEARANCE_CONTROLS = 'color-picker, input[type="color"], .atlas-number-range, .atlas-settings-segmented-choice, .atlas-marker-display-choices';
+const APPEARANCE_CONTROLS = 'input[type="color"], .atlas-number-range, .atlas-settings-segmented-choice, .atlas-marker-display-choices';
 
 /** One default size for every record window, clamped to the viewport. */
 export function recordWindowSize(viewport = {
@@ -35,11 +35,30 @@ export function collapseStateKey(kind, title) {
 /** Whether a section starts collapsed.
  *   creating a new item: always open, so everything can be set up
  *   editing an existing item: the section's remembered state, else closed
- *   mode not known: open (never hides anything unasked) */
+ *   mode not known: the remembered state, else open (never hides anything unasked) */
 export function initialCollapsed({ mode, remembered } = {}) {
-  if (mode !== "edit") return false;
+  if (mode === "create") return false;
   if (typeof remembered === "boolean") return remembered;
   return mode === "edit";
+}
+
+/** True when a computed CSS color is see-through (so the next ancestor decides). */
+export function isTransparentColor(color) {
+  const value = String(color ?? "").trim().toLowerCase();
+  if (!value || value === "transparent") return true;
+  const match = /^rgba?\(([^)]*)\)$/.exec(value);
+  if (!match) return false;
+  const parts = match[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length >= 4 && Number.parseFloat(parts[3]) === 0;
+}
+
+/** The first opaque background color found going up from an element. */
+function frozenBackground(element) {
+  for (let node = element?.parentElement; node; node = node.parentElement) {
+    const color = globalThis.getComputedStyle?.(node)?.backgroundColor;
+    if (color && !isTransparentColor(color)) return color;
+  }
+  return null;
 }
 
 /** First render only, so a window the GM resized is never reset. */
@@ -111,11 +130,11 @@ function writeCollapsed(map) {
   try { globalThis.localStorage?.setItem(COLLAPSE_STORE, JSON.stringify(map)); } catch { /* storage unavailable */ }
 }
 
-/** Keep the Map preview visible while scrolling, and let each appearance
- * section collapse. The window's `data-atlas-mode` ("create" or "edit") and the
- * last choice remembered on this device decide the starting state
- * (see `initialCollapsed`). Nothing is removed from the form, so hidden fields
- * still save. Safe to call repeatedly: handled sections are marked. */
+/** Freeze the Map preview like a spreadsheet's first row, and let each
+ * appearance section collapse. The window's `data-atlas-mode` ("create" or
+ * "edit") and the last choice remembered on this device decide the starting
+ * state (see `initialCollapsed`). Nothing is removed from the form, so hidden
+ * fields still save. Safe to call repeatedly: handled sections are marked. */
 export function enhanceAppearanceSections(root, kind) {
   if (!root?.querySelectorAll || !kind) return 0;
   const mode = root.dataset?.atlasMode;
@@ -126,7 +145,12 @@ export function enhanceAppearanceSections(root, kind) {
     const legend = fieldset.querySelector(":scope > legend");
     if (!legend) continue;
     const title = legend.textContent.trim();
-    if (/^map preview$/i.test(title)) { fieldset.dataset.atlasSection = "preview"; continue; }
+    if (/^map preview$/i.test(title)) {
+      fieldset.dataset.atlasSection = "preview";
+      const background = frozenBackground(fieldset);
+      if (background) fieldset.style.setProperty("--atlas-frozen-bg", background);
+      continue;
+    }
     if (fieldset.parentElement?.closest("fieldset")) continue;
     if (!fieldset.querySelector(APPEARANCE_CONTROLS)) continue;
     fieldset.dataset.atlasSection = "collapsible";
@@ -155,6 +179,15 @@ export function enhanceAppearanceSections(root, kind) {
   return count;
 }
 
+/** Best effort until each window states its mode itself: the Map Marker editor
+ * keeps the `createDraft` it was opened with. Windows that already carry
+ * `data-atlas-mode` are left alone. */
+function markMode(app, element) {
+  if (!element?.dataset || element.dataset.atlasMode) return;
+  if (windowKind(app?.id) === "map-marker" && app && "createDraft" in app)
+    element.dataset.atlasMode = app.createDraft ? "create" : "edit";
+}
+
 const observed = new WeakSet();
 
 /** Windows re-draw parts of themselves while you edit; enhance what they add. */
@@ -179,6 +212,7 @@ if (typeof Hooks !== "undefined") {
     enhanceMarkerTypeToggle(element);
     const kind = windowKind(app?.id);
     if (kind) {
+      markMode(app, element);
       enhanceAppearanceSections(element, kind);
       keepEnhanced(element, kind);
     }

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ATLAS_RECORD_WINDOW, applyRecordWindowDefaults, collapseStateKey,
-  enhanceAppearanceSections, initialCollapsed, isRecordWindowId, recordWindowSize, windowKind
+  enhanceAppearanceSections, initialCollapsed, isRecordWindowId, isTransparentColor,
+  recordWindowSize, windowKind
 } from "../scripts/atlas-record-window-enhancements.js";
 
 test("Road, Map Marker and Territory settings share one default window size",()=>{
@@ -46,8 +47,18 @@ test("sections start open when creating, closed when editing, and a remembered c
   assert.equal(initialCollapsed({mode:"edit",remembered:false}),false,"remembered open stays open");
   assert.equal(initialCollapsed({mode:"edit",remembered:true}),true);
   assert.equal(initialCollapsed({}),false,"unknown mode never hides anything unasked");
-  assert.equal(initialCollapsed({remembered:true}),false);
+  assert.equal(initialCollapsed({remembered:true}),true);
   assert.equal(initialCollapsed(),false);
+});
+
+test("the frozen preview takes the first opaque background above it",()=>{
+  assert.equal(isTransparentColor("rgba(0, 0, 0, 0)"),true);
+  assert.equal(isTransparentColor("transparent"),true);
+  assert.equal(isTransparentColor(""),true);
+  assert.equal(isTransparentColor(undefined),true);
+  assert.equal(isTransparentColor("rgb(15, 26, 43)"),false);
+  assert.equal(isTransparentColor("rgba(15, 26, 43, 0.5)"),false);
+  assert.equal(isTransparentColor("rgb(15 26 43 / 0)"),true);
 });
 
 test("section enhancement ignores missing or unrelated roots",()=>{

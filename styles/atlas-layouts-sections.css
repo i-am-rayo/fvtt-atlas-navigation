@@ -1,16 +1,25 @@
-/* Sticky Map preview and collapsible appearance sections in the record
+/* Frozen Map preview and collapsible appearance sections in the record
  * windows (Map Marker, Road, Territory). Behavior: scripts/atlas-record-window-enhancements.js.
  * The !important on the hidden state beats inline display values set by
  * window builders; it is transitional. */
+
+/* Frozen row, like a frozen first row in a spreadsheet: an opaque band in the
+ * window's own background color (--atlas-frozen-bg, measured by the script)
+ * that reaches past the box on every side, so scrolled sections never show
+ * beside, above or just under the preview. They slide out of sight below it. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset[data-atlas-section="preview"] {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--atlas-marker-bg, #101a2c);
-  box-shadow: 0 8px 10px -8px rgba(0, 0, 0, .7);
+  margin-block-end: 8px;
+  background: var(--atlas-frozen-bg, #0f1a2b);
+  box-shadow:
+    0 0 0 16px var(--atlas-frozen-bg, #0f1a2b),
+    0 20px 14px -10px rgba(0, 0, 0, .75);
 }
 
+/* Section headers: a full bar that reads as one row, not a line with a label on it. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset[data-atlas-section="collapsible"] > legend {
   cursor: pointer;
@@ -36,8 +45,12 @@
   .window-content fieldset[data-atlas-collapsed="true"] > :not(legend) {
   display: none !important;
 }
+/* Collapsed: a 48 px bar with room above for the title that sits on the
+ * border, and 8 px of air so neighbouring bars do not touch. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset[data-atlas-collapsed="true"] {
-  padding-block: 0;
-  min-height: 0;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding-block: 16px 8px;
+  margin-block: 8px;
 }
