@@ -393,3 +393,40 @@ test("stale detail publication rejects unrelated identity save without dropping 
   assert.equal(app.identityDraft.name,"Renamed");
  }finally{f.restore();}
 });
+
+
+test("Territory editor uses the Map Marker shell, overflow actions and a persistent boundary footer",async()=>{
+  const f=fixture();
+  try{
+    const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{},()=>f.calls.push(["locate"]));
+    await app.render();
+    assert.deepEqual(buttons(app.result).filter(button=>button.dataset.atlasTerritoryPage)
+      .map(button=>button.dataset.atlasTerritoryPage),
+      ["Details","Appearance","Map Markers & Roads","Visibility"]);
+    assert.ok(action(app,"Locate"),"Locate is a named header action");
+    assert.ok(buttons(app.result).some(button=>button.attributes.get("aria-label")==="More Territory actions"));
+    assert.ok(action(app,"Save as preset…"));
+    assert.ok(action(app,"Native Region settings"));
+    assert.ok(action(app,"Convert polygon to hex/grid"));
+    assert.ok(action(app,"Adopt native boundary"));
+    assert.ok(action(app,"Delete Territory…"));
+    assert.equal(action(app,"Smooth native polygon"),undefined);
+    for(const tab of ["Details","Appearance","Map Markers & Roads","Visibility"]){
+      await page(app,tab);
+      assert.ok(action(app,"Paint / edit boundary"),"boundary editing stays in the footer on "+tab);
+      assert.ok(action(app,"Cancel"));
+      assert.ok(action(app,"Save Territory"));
+    }
+  }finally{f.restore();}
+});
+test("Territory Map Markers & Roads page exposes search and does not show manual Road overrides",async()=>{
+  const f=fixture();
+  try{
+    const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
+    await app.render();await page(app,"Map Markers & Roads");
+    assert.ok(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length);
+    assert.equal(text(app.result).includes("Membership for"),false);
+    assert.equal(text(app.result).includes("Include Road"),false);
+    assert.equal(text(app.result).includes("Exclude Road"),false);
+  }finally{f.restore();}
+});
