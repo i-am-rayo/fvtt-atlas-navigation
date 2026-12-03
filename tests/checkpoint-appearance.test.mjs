@@ -448,7 +448,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const independentRoot=await independentEditor._renderHTML();
     const independentBanner=all(independentRoot).find(node=>
       node.className==="atlas-checkpoint-banner-settings");
-    assert.equal(independentBanner.children[1].hidden,true,
+    assert.equal(independentBanner.children[1].children[0].hidden,true,
       "Standalone Checkpoints hide Road name without erasing its preference");
     const draftFooter=all(independentRoot).find(node=>
       node.className==="atlas-checkpoint-form-actions");
