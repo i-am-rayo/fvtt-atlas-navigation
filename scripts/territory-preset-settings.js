@@ -1,4 +1,6 @@
 import {MODULE_ID} from "./atlas-storage.js";
+import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
+import {createSettingsNumberRange} from "./settings-number-range.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {TERRITORY_COMPONENTS,defaultTerritoryPresets} from "./territory-appearance-model.js";
 import {readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
@@ -37,9 +39,11 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
       ",-1px 1px 0 "+value.nameBorderColor+",1px 1px 0 "+value.nameBorderColor:"none";
    };
    for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
-    const row=el("label",label),input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.required=true;input.value=String(value[key]);
-    input.addEventListener("input",()=>{value[key]=input.valueAsNumber;if(key==="fontSize"&&input.validity.valid)preview.style.fontSize=input.value+"px";});
-    row.appendChild(input);section.appendChild(row);fields[kind][key]=input;
+    const row=el("div",label);
+    const range=createSettingsNumberRange(value[key],{min,max,label,unit:"px",
+      onInput:next=>{value[key]=next;if(key==="fontSize")preview.style.fontSize=next+"px";}});
+    range.number.required=true;
+    row.appendChild(range.element);section.appendChild(row);fields[kind][key]=range.number;
    }
    const colorField=(key,label,fallback,inheritedLabel)=>{
     const row=el("label",label),inherit=el("input"),input=el("input");
@@ -71,7 +75,10 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    }
    displaySelect.value=value.labelMode;
    displaySelect.addEventListener("change",()=>{value.labelMode=displaySelect.value;});
-   display.appendChild(displaySelect);section.appendChild(display);
+   const segmented=createSettingsSegmentedChoice(displaySelect,[["off","Off"],["hover","On hover"],["always","Always"]],{onChange:next=>{value.labelMode=next;preview.dataset.labelMode=next;}});
+   const displayField=el("div","Banner display");displayField.className="atlas-settings-banner-choice";
+   displaySelect.hidden=true;displayField.append(displaySelect,segmented.element);section.appendChild(displayField);
+   preview.dataset.labelMode=value.labelMode;
    updatePreview();
    const choices=el("div");choices.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;";
    for(const key of TERRITORY_COMPONENTS){

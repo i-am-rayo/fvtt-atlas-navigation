@@ -1,3 +1,4 @@
+import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
 import { resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize,
   validateCheckpointAppearance,resolveCheckpointBanner,withCheckpointBanner,checkpointLabelTextShadow } from "./checkpoint-appearance.js";
@@ -414,14 +415,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     fields.prepend(bannerInline);
     const bannerFields=fields;
     bannerFields.className="atlas-marker-banner-fields";
-    const displayChoices=el("div");displayChoices.className="atlas-marker-display-choices";
-    displayChoices.setAttribute("role","group");displayChoices.setAttribute("aria-label","Banner display");
-    const displayButtons=new Map();
-    for(const [value,label] of [["off","Off"],["hover","On hover"],["always","Always"]]){
-      const button=el("button",label);button.type="button";
-      button.addEventListener("click",()=>{mode.value=value;updatePreview();});
-      displayButtons.set(value,button);displayChoices.appendChild(button);
-    }
+    const bannerChoiceControl=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{onChange:()=>updatePreview()});
+    const displayChoices=bannerChoiceControl.element;
     mode.hidden=true;
     const displayLabel=mode.closest("label");
     const displayField=el("div");displayField.className="atlas-marker-field";
@@ -473,7 +468,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
-      for(const [value,button] of displayButtons)button.setAttribute("aria-pressed",String(mode.value===value));
+      bannerChoiceControl.sync();
       identityName.textContent=name.value.trim()||"Unnamed marker";
       identityType.textContent=CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value;
       labelBorderColor.disabled=!labelBorderEnabled.checked;

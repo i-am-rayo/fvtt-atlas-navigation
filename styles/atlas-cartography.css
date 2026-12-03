@@ -167,3 +167,8 @@
 .atlas-cartography .atlas-settings-segmented-choice {display:flex;gap:4px;flex-wrap:wrap;min-width:0;}
 .atlas-cartography .atlas-settings-segmented-choice > button {flex:1 1 auto;min-height:32px;width:auto;white-space:normal;}
 .application.atlas-cartography .window-content .atlas-settings-segmented-choice > button[aria-pressed="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
+
+/* Catalog tabs follow the same selected-state and target-size contract. */
+.application.atlas-cartography .window-content .atlas-world-category-tabs {display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--atlas-marker-panel);border-radius:7px;}
+.application.atlas-cartography .window-content .atlas-world-category-tabs > button[role="tab"] {flex:1 1 auto;min-height:36px;min-width:0;white-space:normal;color:var(--atlas-marker-muted);}
+.application.atlas-cartography .window-content .atlas-world-category-tabs > button[aria-selected="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
