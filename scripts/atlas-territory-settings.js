@@ -508,8 +508,15 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }
     }
     if(this.activePage==="Appearance"){
-      const nameInput={value:this.identityDraft?.name??baseline.name,addEventListener(){}};
+      const previewGroup=group("Map preview");
+      const sample=el("div",undefined,"atlas-territory-map-sample");
+      const preview=el("p",undefined,"atlas-territory-color-preview");
+      const caption=el("span");preview.appendChild(caption);sample.appendChild(preview);
+      sample.tabIndex=0;previewGroup.appendChild(sample);
+      previewGroup.appendChild(el("small","Hover or focus the sample to preview hover-only labels. This sample does not change the map."));
+      let refreshPreview=()=>{};
       const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
+      labels.classList.add("atlas-territory-label-fields");
       if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
@@ -520,10 +527,26 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           value=validateTerritoryAppearance(next);
           const candidate={...this.identityDraft??this.identityBaseline,appearance:value};
           this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
-          syncDraft();preview.textContent=(checkpoint?.name??nameInput.value);preview.style.fontSize=value.fontSize+"px";
+          syncDraft();refreshPreview();
         };
-        const preview=el("p",checkpoint?.name??nameInput.value,"atlas-territory-color-preview");
-        preview.style.fontSize=value.fontSize+"px";labels.appendChild(preview);
+        refreshPreview=()=>{
+          const appearance=currentAppearance();
+          const name=checkpoint?.name??this.identityDraft?.name??baseline.name;
+          caption.textContent=[
+            appearance.components.includes("name")?name:"",
+            appearance.components.includes("kind")?geographyDraft().kind:"",
+            appearance.components.includes("icon")&&checkpoint?"◆":"",
+            appearance.components.includes("journal")?"":""
+          ].filter(Boolean).join(" · ");
+          caption.style.fontSize=appearance.fontSize+"px";
+          caption.style.color=appearance.nameColor??"#ffffff";
+          caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
+          caption.style.paintOrder="stroke fill";
+          preview.style.backgroundColor=appearance.regionColor??this.identityDraft?.color??baseline.color??"#28463d";
+          preview.style.borderColor=appearance.regionBorderEnabled?appearance.regionBorderColor:"transparent";
+          sample.dataset.labelMode=appearance.labelMode;
+        };
+        refreshPreview();
         for(const [key,title,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
           const field=el("section");
           field.appendChild(el("span",title));
@@ -543,8 +566,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           field.appendChild(input);labels.appendChild(field);
         }
       }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
-      if(geographyDraft()?.kind&&summary?.linked){
+      if(!appearanceError&&geographyDraft()?.kind&&summary?.linked&&!summary?.invalidLink){
         const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
+        styleGroup.classList.add("atlas-territory-style-fields");
         const preset=readTerritoryPresets().presets[geographyDraft().kind];
         let selected=this.identityDraft?.appearance??storedAppearance??preset;
         const change=(key,value)=>{
@@ -552,6 +576,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             selected=validateTerritoryAppearance({...this.identityDraft?.appearance??storedAppearance??preset,[key]:value});
             stageField("appearance",selected);
             if(key==="regionColor")stageIdentity(this.identityDraft?.name??baseline.name,value);
+            refreshPreview();
           }catch(error){ui.notifications.error(error.message??String(error));}
         };
         for(const [key,label,type] of [

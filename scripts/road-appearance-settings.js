@@ -51,14 +51,16 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
       field=range.element;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
-    field.style.maxWidth=(name==="atlasRoadWidth"||name==="atlasRoadOpacity")?"20rem":"13rem";
+    field.style.maxWidth=(name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize")?"20rem":"13rem";
     if(type==="color")field.style.cssText="width:3.75rem;height:2.25rem;padding:2px;flex:0 0 auto;";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };
+  const linePair=element("div");
+  linePair.className="atlas-road-inline-colors";section.appendChild(linePair);
   input("Line pattern","atlasRoadPattern","select",current.pattern,
-    {choices:ROAD_LINE_PATTERNS});
-  input("Road color","atlasRoadColor","color",current.color);
+    {choices:ROAD_LINE_PATTERNS,container:linePair});
+  input("Road color","atlasRoadColor","color",current.color,{container:linePair});
   const borderPair=element("div");
   borderPair.className="atlas-road-inline-colors";
   section.appendChild(borderPair);
