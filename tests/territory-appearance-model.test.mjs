@@ -35,3 +35,27 @@ test("explicitly approved details are filtered by appearance and never substitut
  assert.equal(playerTerritoryLabel(a,{approvedDetails}).text,"");
  assert.equal(playerTerritoryLabel({...a,components:["name"]},{publicName:"City",approvedDetails}).text,"City");
 });
+
+
+test("legacy Territory appearances normalize new color, outline and display controls in memory",()=>{
+ const legacy={schemaVersion:1,fontSize:24,iconSize:32,components:["name","journal"]};
+ const normalized=validateTerritoryAppearance(legacy);
+ assert.equal(normalized.regionColor,null);
+ assert.equal(normalized.regionBorderEnabled,true);
+ assert.equal(normalized.regionBorderColor,"#0e1524");
+ assert.equal(normalized.nameColor,null);
+ assert.equal(normalized.nameBorderEnabled,true);
+ assert.equal(normalized.nameBorderColor,"#121827");
+ assert.equal(normalized.labelMode,"always");
+ assert.deepEqual(legacy,{schemaVersion:1,fontSize:24,iconSize:32,components:["name","journal"]});
+});
+test("Territory appearance accepts explicit colors, independent outlines and Off/Hover/Always",()=>{
+ const base=defaultTerritoryPresets().presets.city;
+ const styled={...base,regionColor:"#123456",regionBorderEnabled:false,
+  regionBorderColor:"#abcdef",nameColor:"#fedcba",nameBorderEnabled:true,
+  nameBorderColor:"#654321",labelMode:"hover"};
+ assert.deepEqual(validateTerritoryAppearance(styled),styled);
+ for(const patch of [{regionColor:"red"},{regionBorderColor:"#abc"},
+   {nameColor:"#12345g"},{nameBorderEnabled:1},{labelMode:"sometimes"}])
+   assert.throws(()=>validateTerritoryAppearance({...base,...patch}));
+});
