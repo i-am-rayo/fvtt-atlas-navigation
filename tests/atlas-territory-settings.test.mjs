@@ -44,8 +44,10 @@ const page=async(app,label)=>{
   await new Promise(resolve=>setImmediate(resolve));
 };
 const action=(app,label)=>buttons(app.result).find(button=>button.textContent===label||
+  button.attributes.get("aria-label")===label||
   (label==="Locate"&&button.attributes.get("aria-label")==="Locate Territory"));
-const control=(app,label)=>all(app.result,node=>node.tag==="label"&&node.textContent===label)[0]?.children.find(node=>["input","select"].includes(node.tag));
+const control=(app,label)=>all(app.result,node=>node.tag==="label"&&node.textContent===label)[0]?.children.find(node=>["input","select"].includes(node.tag))??
+  buttons(app.result).find(node=>node.attributes.get("aria-label")?.startsWith(label));
 const select=(app,label)=>all(app.result,node=>node.tag==="select"&&node.attributes.get("aria-label")===label)[0];
 
 function fixture({linked=true,kind="town",checkpoint=null,polygon=true}={}){
