@@ -28,29 +28,30 @@ PO decisions:
 - **Inherit from Map Marker** is shown only when the Territory has a linked Map Marker. Without one the toggle is Off | Font Awesome Free icon | Custom Foundry image.
 - **Icon size stays available** for every source except Off, including Inherit. An inherited icon can still be sized for the Territory. The slider is hidden only when the source is Off.
 - **Off** draws no icon.
+- **Player visibility of the Territory's own icon is a GM checkbox**, "Show icon to players", shown only for Font Awesome Free icon and Custom Foundry image. It is unchecked by default, so nothing is published until the GM ticks it. An inherited icon keeps today's rule (the linked marker must be authorized for players) and has no checkbox.
 
 Model (`scripts/territory-appearance-model.js`, sparse optional fields like the border fields):
 
 - `iconSource`: `off`, `inherit`, `fa` or `foundry`.
 - `iconId`: Font Awesome icon id, same catalog and validator as the Map Marker (`checkpointFontIcon`).
 - `iconPath`: Foundry image path, same validation as the Map Marker custom image.
+- `iconPlayerVisible`: boolean, stored only when `true`. Valid only with `fa` or `foundry`; reject or drop it for other sources.
 - `iconSource` is the single source of truth. Keep `components` in sync for compatibility: it contains `icon` exactly when `iconSource` is not `off`. Readers of `components.includes("icon")` (the player label, the overlay, the Journal hit test) must keep working.
 - Existing Territories with no `iconSource`: derive it. `components` contains `icon` gives `inherit` (shown only while a Map Marker is linked, else nothing); `components` without `icon` gives `off`. Do not rewrite stored data until the GM saves.
-- Presets carry `iconSource` too; the default preset value is `inherit`. Validate that `fa` has an `iconId` and `foundry` has an `iconPath`, and drop the unused field when the source changes.
+- Presets carry `iconSource` too; the default preset value is `inherit`. Validate that `fa` has an `iconId` and `foundry` has an `iconPath`, and drop the unused fields when the source changes. Presets never carry `iconPlayerVisible` as `true` by default.
 
 UI (`scripts/atlas-territory-settings.js`, Region section after item 4):
 
 - Row 1, full width: the Icon toggle above.
-- Row 2 (only when the source is not Off): [picker or file selector, only for Font Awesome or Foundry image] | Icon size slider. The picker is the Map Marker one (`createCheckpointIconPicker`, plus the Foundry file picker), placed as in the Map Marker Marker row.
+- Row 2 (only when the source is not Off): [picker or file selector, only for Font Awesome or Foundry image] | Icon size slider | [Show icon to players checkbox, only for Font Awesome or Foundry image]. The picker is the Map Marker one (`createCheckpointIconPicker`, plus the Foundry file picker), placed as in the Map Marker Marker row.
 - Remove the old Linked Map Marker icon checkbox and the Icon size slider from "Map label".
-- Changing the source stages like every other field; Cancel discards it.
+- Changing the source or the checkbox stages like every other field; Cancel discards it.
 
 Overlay (`scripts/territory-view-overlay.js`):
 
 - `inherit`: current behavior, using the linked Map Marker's icon, sized by the Territory's `iconSize`.
-- `fa` and `foundry`: draw the Territory's own icon, sized by `iconSize`.
+- `fa` and `foundry`: draw the Territory's own icon, sized by `iconSize`. The GM always sees it. A player sees it only when `iconPlayerVisible` is `true` **and** the Territory's public name is shown to that player (the existing publication rules still apply; the checkbox never publishes a hidden Territory).
 - `off`: no icon.
-- Players: an inherited icon keeps today's rule (the linked marker must be authorized for players). **Assumption to confirm with the PO:** a Territory's own icon (`fa` or `foundry`) is shown to players whenever the Territory's public name is shown, because it is not tied to a private marker. Do not change this rule without asking.
 
 ### 3. Preview line order (annotation 5)
 
@@ -82,6 +83,6 @@ Goal: fewer empty spaces and less scrolling at the 630 x 720 default size.
 
 - Outline controls are gone and the outline is not drawn.
 - Icon source: Inherit hidden without a linked Map Marker; each source draws the right icon at the Territory's icon size; Off draws none; derivation for old data; `components` stays in sync; presets validate.
-- Players: an inherited icon needs an authorized marker; the assumption above for own icons.
+- Players: an inherited icon needs an authorized marker; an own icon is hidden from players by default, shown only with `iconPlayerVisible` and a published name, and never for a hidden or unshared Territory.
 - Preview line order and Banner display behavior.
 - Section order, and that nothing is lost when switching tabs.
