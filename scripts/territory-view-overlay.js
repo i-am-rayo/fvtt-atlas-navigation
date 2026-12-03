@@ -22,7 +22,7 @@ import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {readRegionAtlasLink} from "./region-atlas.js";
 import {readRegionGeography} from "./territory-geography-storage.js";
-import {readAtlasJournalLinks,journalUuidFor,openAtlasJournal} from "./atlas-journal-links.js";
+import {readAtlasJournalLinks,journalUuidFor,territoryJournalSourceFor,openAtlasJournal} from "./atlas-journal-links.js";
 import {readManualFog} from "./atlas-manual-fog-storage.js";
 import {OverlayJournalStatusCache,attachOverlayJournalSuffix}
   from "./overlay-journal-label.js";
@@ -128,9 +128,15 @@ export class TerritoryViewOverlay {
   constructor() { this.layer = null; this.labelLayer=null;this.view = null; this.labels = [];
     this.labelCheckpointIds=new Set();this.hitLabels=[];
     this.journalStatuses=new OverlayJournalStatusCache();
-    this.journalCanvasElement=null;this.journalDoubleClickHandler=null; }
+    this.journalCanvasElement=null;this.journalDoubleClickHandler=null;
+    this.hoverLabels=[];this.hoverStage=null;this.hoverHandler=null;
+    this.hoverCanvasElement=null;this.hoverLeaveHandler=null; }
 
   clear() {
+    this.hoverStage?.off?.("globalpointermove",this.hoverHandler);
+    this.hoverCanvasElement?.removeEventListener?.("pointerleave",this.hoverLeaveHandler);
+    this.hoverStage=null;this.hoverHandler=null;this.hoverCanvasElement=null;this.hoverLeaveHandler=null;
+    this.hoverLabels=[];
     this.journalCanvasElement?.removeEventListener?.("dblclick",this.journalDoubleClickHandler,true);
     this.journalCanvasElement=null;this.journalDoubleClickHandler=null;
     const layer = this.layer;
@@ -199,7 +205,9 @@ export class TerritoryViewOverlay {
     let shown = 0, skipped = 0, vertices = 0;
     let fillTriangles=0;
     const labels = [],icons=[],linkedStyles=[],hitLabels=[],labelCheckpointIds=new Set();
-    const journalLabelRequests=[];
+    const journalLabelRequests=[],hoverEntries=[];
+    let journalLinks=null;
+    try{journalLinks=readAtlasJournalLinks(scene);}catch{/* Invalid links cannot create Journal actions. */}
     try {
       const authorizedMarkers=playerProjection?new Set(playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene)).checkpoints.map(cp=>cp.id)):null;
       for (const entry of projected) {
@@ -239,8 +247,11 @@ export class TerritoryViewOverlay {
             fillTriangles+=triangles.length;
           }
         }
+        const appearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
+        const borderColor=nativeRegionColorNumber(appearance?.regionBorderColor)??0x0e1524;
         for (const path of paths) {
-          outline(borders,path,broad?7:9,0x0e1524,broad?.55:.85);
+          if(appearance?.regionBorderEnabled!==false)
+            outline(borders,path,broad?7:9,borderColor,broad?.55:.85);
           outline(borders,path,broad?3:4,color,broad?.67:1);
         }
         shown++;
@@ -258,8 +269,8 @@ export class TerritoryViewOverlay {
               const link=readTerritoryCheckpointLink(region);
               linkedCheckpoint=link&&(!playerProjection||authorizedMarkers.has(link.checkpointId))?checkpointsById.get(link.checkpointId)??null:null;
             }catch{/* Malformed association cannot publish a new label or Journal action. */}
-            let custom=null;
-            try{custom=readTerritoryAppearance(region);}catch{/* Preserve legacy rendering for unsupported appearance. */}
+            const custom=appearance;
+            if(custom?.labelMode==="off")continue;
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
@@ -271,17 +282,23 @@ export class TerritoryViewOverlay {
             let appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
             if(custom&&appearance)appearance={...appearance,size:custom.iconSize,labelFontSize:custom.fontSize};
             const fontSize=custom?.fontSize??appearance?.labelFontSize??(broad?17:20);
+            const labelMode=custom?.labelMode??"always";
             // Foundry v14's PIXI.Text expects (text, style). Passing a single
             // options object is rendered literally as "[object Object]".
             const label = new pixi.Text(labelName,
               {fontFamily:appearance?"Arial":"Signika, sans-serif",fontSize,
-                fontWeight:"bold",fill:appearance?.textColor??(broad?"#f4e0b4":"#ffffff"),
-                stroke:"#121827",strokeThickness:5});
+                fontWeight:"bold",fill:custom?.nameColor??appearance?.textColor??(broad?"#f4e0b4":"#ffffff"),
+                stroke:custom?.nameBorderColor??"#121827",
+                strokeThickness:custom?.nameBorderEnabled===false?0:5});
             label.eventMode = "none";
+            label.visible=labelMode!=="hover";
             label.anchor?.set?.(.5,.5);
             label.position?.set?.(at.x,at.y);
             (labelLayer??layer).addChild(label);
             labels.push(label);
+            const hoverEntry=labelMode==="hover"?{region,label,priority:
+              ["continent","area","city","town","village","settlement"].indexOf(entry.geography?.kind),icons:[]}:null;
+            if(hoverEntry)hoverEntries.push(hoverEntry);
             if(linkedCheckpoint){
               linkedStyles.push({label,appearance});
               const font=appearance.type==="fa"?checkpointFontIcon(appearance.icon):null;
@@ -290,7 +307,9 @@ export class TerritoryViewOverlay {
                 icon.anchor?.set?.(1,.5);
                 icon.eventMode="none";
                 (labelLayer??layer).addChild(icon);
+                icon.visible=label.visible;
                 icons.push({icon,label,at,appearance,sprite});
+                if(hoverEntry)hoverEntry.icons.push(icon);
               };
               const attachTexture=texture=>{
                 if(!texture||!pixi.Sprite)return;
