@@ -8,7 +8,7 @@ test("Atlas record windows share a scoped font family and baseline size",()=>{
   assert.match(shared,/--atlas-ui-font:system-ui,sans-serif/);
   assert.match(shared,/--atlas-ui-size:13px/);
   assert.match(shared,/\.atlas-road-settings-tabs,\.atlas-territory-settings-tabs/);
-  for(const file of ["atlas-scene-workspace.css","atlas-manual-fog.css","atlas-journey-journal.css"])
+  for(const file of ["atlas-scene-workspace.css","atlas-manual-fog.css","atlas-journey-journal.css","atlas-announcements.css"])
     assert.match(css(file),/font-family:var\(--atlas-ui-font,system-ui,sans-serif\)/,
       file+" must follow the shared Atlas base family");
   assert.match(css("atlas-marker-editor.css"),/font-family:system-ui,sans-serif;font-size:13px/,

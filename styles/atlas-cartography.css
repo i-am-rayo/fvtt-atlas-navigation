@@ -111,23 +111,7 @@
 .atlas-cartography .atlas-layers-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--atlas-marker-panel);border-top:1px solid var(--atlas-marker-edge);}
 .atlas-cartography .atlas-layers-footer button {width:auto;height:auto;min-height:32px;padding:6px 10px;}
 
-/* Keep help below the action label in Atlas record menus. */
-.atlas-cartography :is(.atlas-territory-overflow,.atlas-road-overflow,.atlas-marker-more-menu) > button:not([hidden]) {
-  display:grid;
-  justify-items:start;
-  gap:4px;
-  width:100%;
-  height:auto;
-  min-height:2rem;
-  padding:6px 8px;
-  text-align:left;
-  white-space:normal;
-}
-.atlas-cartography :is(.atlas-territory-overflow,.atlas-road-overflow,.atlas-marker-more-menu) > button > small {
-  color:var(--atlas-marker-muted);
-  line-height:1.35;
-}
-
+/* Record popovers intentionally show concise action labels only. */
 /* Shared segmented navigation for Atlas record editors. */
 .application.atlas-cartography .window-content :is(.atlas-marker-tabs,.atlas-road-settings-tabs,.atlas-territory-settings-tabs) {
   display:flex;
