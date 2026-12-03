@@ -421,3 +421,62 @@ test("Territory Map Markers & Roads page exposes search and does not show manual
     assert.equal(text(app.result).includes("Exclude Road"),false);
   }finally{f.restore();}
 });
+
+test("Territory Journal source stages without writes and commits through the Scene Journal authority",async()=>{
+ const f=fixture();
+ const previousUtils=globalThis.foundry.utils;
+ try{
+  const uuid="JournalEntry.1234567890123456";
+  let links=null;
+  f.scene.getFlag=(_module,key)=>key==="atlasJournalLinks"?links:null;
+  f.scene.setFlag=async(_module,key,value)=>{
+   assert.equal(key,"atlasJournalLinks");links=value;f.calls.push(["journal",structuredClone(value)]);
+  };
+  globalThis.foundry.utils={fromUuid:async id=>id===uuid?
+    {documentName:"JournalEntry",sheet:{render:async()=>{}}}:null};
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();
+  const source=select(app,"Territory Journal source");
+  source.value="direct";await source.listeners.get("change")();
+  const input=all(app.result,n=>n.tag==="input"&&n.attributes.get("aria-label")==="Territory Journal UUID")[0];
+  assert.ok(input,"direct source shows native UUID input");
+  input.value=uuid;input.listeners.get("input")();
+  assert.deepEqual(f.calls,[],"journal edits remain transient until Save Territory");
+  assert.equal(action(app,"Save Territory").disabled,false);
+  await click(action(app,"Save Territory"));
+  assert.deepEqual(f.errors,[]);
+  assert.equal(f.calls.length,1,"Journal-only Save does not update the native Region");
+  assert.deepEqual(links.territories.r1,{source:"direct",uuid});
+  assert.equal(app.identityDraft,null);
+  assert.equal(app.journalDraft,undefined);
+  const change=select(app,"Territory Journal source");
+  change.value="";await change.listeners.get("change")();
+  assert.equal(f.calls.length,1,"clearing a Journal link is a staged operation");
+  await click(action(app,"Save Territory"));
+  assert.deepEqual(links.territories,{},"removal clears only the Territory association");
+  assert.equal(f.calls.length,2);
+ }finally{globalThis.foundry.utils=previousUtils;f.restore();}
+});
+test("invalid or stale Territory Journal draft cannot commit or override Scene links",async()=>{
+ const f=fixture();
+ try{
+  let links=null;
+  f.scene.getFlag=(_module,key)=>key==="atlasJournalLinks"?links:null;
+  f.scene.setFlag=async()=>f.calls.push(["unexpected-journal-write"]);
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();
+  const source=select(app,"Territory Journal source");source.value="direct";
+  await source.listeners.get("change")();
+  const input=all(app.result,n=>n.attributes?.get("aria-label")==="Territory Journal UUID")[0];
+  input.value="not-a-journal";input.listeners.get("input")();
+  await click(action(app,"Save Territory"));
+  assert.match(f.errors.at(-1),/valid Journal/);
+  assert.deepEqual(f.calls,[]);
+  links={schemaVersion:1,roads:{},checkpoints:{},territories:{
+    other:{source:"direct",uuid:"JournalEntry.1111111111111111"}}};
+  await click(action(app,"Save Territory"));
+  assert.match(f.errors.at(-1),/associations changed/);
+  assert.deepEqual(f.calls,[]);
+  assert.equal(app.journalDraft.uuid,"not-a-journal","failure preserves unsaved draft");
+ }finally{f.restore();}
+});
