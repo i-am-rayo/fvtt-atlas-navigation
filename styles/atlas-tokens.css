@@ -2,13 +2,18 @@
  * Single source for typography and control sizing across Atlas windows.
  * Loaded first (module.json); styles/atlas-components.css consumes them.
  * Colors still live in styles/atlas-cartography.css (--atlas-marker-*) and
- * will be renamed to --atlas-* with aliases during migration. */
+ * will be renamed to --atlas-* during migration. */
 :root {
   --atlas-font-family: var(--font-body, inherit);
   --atlas-font-size-title: 16px;
   --atlas-font-size-body: 13px;
   --atlas-font-size-hint: 12px;
   --atlas-line-height: 1.45;
+
+  /* Consumed by Workspace, Journey Journal, Fog and Announcements, which sit
+   * outside the Cartography window scope. */
+  --atlas-ui-font: var(--atlas-font-family);
+  --atlas-ui-size: var(--atlas-font-size-body);
 
   --atlas-control-height: 32px;
   --atlas-control-radius: 5px;

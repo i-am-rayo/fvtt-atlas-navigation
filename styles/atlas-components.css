@@ -18,11 +18,21 @@
   line-height: var(--atlas-line-height);
 }
 
-/* Window titles inside content: one size for every identity header. */
+/* Window titles inside content: one size for every identity header
+ * (Map Marker, Territory, Layers, Navigation, Road and the Road canvas dock). */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content :is([class*="identity-text"] > strong,.atlas-layers-identity strong) {
+  .window-content :is([class*="identity-text"] > strong,.atlas-layers-identity strong),
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading h3,
+.atlas-road-editor-dock .atlas-road-editor-heading {
   font-size: var(--atlas-font-size-title);
   line-height: 1.25;
+}
+
+/* Section titles (legends) share one weight and size. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset > legend {
+  font-size: var(--atlas-font-size-body);
+  font-weight: 700;
 }
 
 /* Secondary text. */
