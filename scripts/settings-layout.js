@@ -39,3 +39,11 @@ export function createSettingsRows(...fields){
   rows.append(...fields);
   return rows;
 }
+
+/** Icon source and icon size are one related control row in every record editor.
+ * This is presentation-only: callers retain staging, validation and authority. */
+export function createSettingsIconSizeRow(iconControl,sizeControl){
+  const row=createSettingsControlPair(iconControl,sizeControl);
+  row.className+=" atlas-settings-icon-size-row atlas-settings-picker-size";
+  return row;
+}

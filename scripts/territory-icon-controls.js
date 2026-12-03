@@ -1,4 +1,4 @@
-import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
+import {createSettingsIconSizeRow,createSettingsRows} from "./settings-layout.js";
 import {createCheckpointIconPicker} from "./checkpoint-icon-control.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSelect} from "./settings-select.js";
@@ -8,9 +8,12 @@ import {territoryIconSource} from "./territory-appearance-model.js";
 const el=(tag,text)=>{
  const node=document.createElement(tag);if(text)node.textContent=text;return node;
 };
-export function territoryIconControls({read,stage,linked,editable,allowPublication=false}){
- const root=createSettingsRows(),row=createSettingsControlPair();
- row.className+=" atlas-settings-picker-size atlas-territory-icon-row";
+export function territoryIconControls({read,stage,linked,linkedMarker=null,editable}){
+ const root=createSettingsRows();
+ const choice=el("div");choice.className="atlas-settings-captioned-control atlas-territory-icon-choice";
+ const size=el("div");size.className="atlas-settings-captioned-control";
+ const row=createSettingsIconSizeRow(choice,size);
+ row.className+=" atlas-territory-icon-row";
  const items=[["off","Off"],...(linked?[["inherit","Inherit from Map Marker"]]:[]),
   ["fa","Font Awesome Free icon"],["foundry","Custom Foundry image"]];
  const source=()=>territoryIconSource(read());
@@ -27,45 +30,45 @@ export function territoryIconControls({read,stage,linked,editable,allowPublicati
   renderRow();
  };
  const segmented=createSettingsSegmentedChoice(select,items,{label:"Icon source",onChange:changeSource});
- const publication=el("div");publication.className="atlas-settings-checklist";
  const renderRow=()=>{
   const mode=visibleSource(),appearance=read();
-  row.replaceChildren();row.hidden=mode==="off";
-  publication.replaceChildren();publication.hidden=true;
+  row.hidden=mode==="off";
+  choice.replaceChildren();size.replaceChildren();
   if(row.hidden)return;
-  const choice=el("div");
-  if(mode==="fa"&&editable)choice.appendChild(createCheckpointIconPicker({compact:true,
-    selectedId:appearance.iconId,onChange:id=>stageField("iconId",id)}).element);
-  if(mode==="foundry"){
+  const caption=el("span",mode==="fa"?"Font Awesome icon":
+    mode==="foundry"?"Custom Foundry image":"Inherited Map Marker icon");
+  choice.appendChild(caption);
+  if(mode==="inherit"){
+   const inherited=el("div","From "+(linkedMarker?.name??"linked Map Marker"));
+   inherited.className="atlas-territory-icon-inherited";
+   inherited.setAttribute("aria-label","Inherited from linked Map Marker");
+   choice.appendChild(inherited);
+  }else if(mode==="fa"){
+   const picker=createCheckpointIconPicker({compact:true,selectedId:appearance.iconId,
+     onChange:id=>stageField("iconId",id)}).element;
+   if(!editable)for(const button of picker.querySelectorAll?.("button")??[])button.disabled=true;
+   choice.appendChild(picker);
+  }else if(mode==="foundry"){
    const picker=el("button","Choose image");picker.type="button";
    picker.disabled=!editable;picker.title=appearance.iconPath;
    picker.addEventListener("click",()=>{
     const FilePicker=globalThis.foundry?.applications?.apps?.FilePicker?.implementation??globalThis.FilePicker;
     if(!FilePicker)return;
     new FilePicker({type:"image",current:read().iconPath,callback:path=>{
-      if(source()!=="foundry"||!picker.isConnected)return;
-      stageField("iconPath",path);picker.title=read().iconPath;
+     if(source()!=="foundry"||!picker.isConnected)return;
+     stageField("iconPath",path);picker.title=read().iconPath;
     }}).browse();
-   });choice.appendChild(picker);
+   });
+   choice.appendChild(picker);
   }
-  const size=el("div","Icon size");size.className="atlas-settings-captioned-control";
+  size.appendChild(el("span","Icon size"));
   const range=createSettingsNumberRange(appearance.iconSize,{min:12,max:64,label:"Icon size (px)",unit:"px",
     onInput:value=>stageField("iconSize",value)});
   range.slider.disabled=range.number.disabled=!editable;
   size.appendChild(range.element);
-  if(choice.children.length)row.appendChild(choice);
-  row.appendChild(size);
-  if(allowPublication&&(mode==="fa"||mode==="foundry")){
-   const label=el("label","Show icon to players"),input=el("input");
-   input.type="checkbox";input.checked=appearance.iconPlayerVisible===true;input.disabled=!editable;
-   input.addEventListener("change",()=>stageField("iconPlayerVisible",input.checked));
-   label.prepend(input);publication.appendChild(label);
-   publication.hidden=false;
-  }
-
  };
  select.addEventListener("change",()=>changeSource(select.value));
- root.append(el("span","Icon"),select,segmented.element,row,publication);
+ root.append(el("span","Icon source"),select,segmented.element,row);
  renderRow();
  return root;
 }

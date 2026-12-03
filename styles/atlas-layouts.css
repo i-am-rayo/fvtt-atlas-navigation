@@ -158,3 +158,50 @@
   .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-checkpoint-banner-settings)[hidden] {
   display:none;
 }
+
+/* Shared Icon picker + Icon size row (Territory and Map Marker).
+ * Keep the slider with its number and unit, and the picker at 32px.
+ * One related setting spans two columns; all other appearance rows are stacked. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-icon-size-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:end;
+  gap:var(--atlas-gap-page);
+  min-width:0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-icon-size-row > :is(div,label) {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:var(--atlas-label-gap);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-icon-size-row > :is(div,label) > :first-child:not(.atlas-number-range) {
+  max-width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-icon-size-row .atlas-number-range {
+  min-width:0;
+  width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-territory-icon-inherited {
+  display:flex;
+  align-items:center;
+  min-height:var(--atlas-control-height);
+  padding:var(--atlas-control-padding);
+  background:var(--atlas-marker-field);
+  border:1px solid var(--atlas-marker-edge);
+  border-radius:var(--atlas-control-radius);
+  color:var(--atlas-marker-text);
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+@media(max-width:480px){
+  :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+    .window-content .atlas-settings-icon-size-row{grid-template-columns:minmax(0,1fr);}
+}
