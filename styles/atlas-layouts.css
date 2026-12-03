@@ -3,11 +3,67 @@
  *
  * One reading order for every appearance section, left to right then top to
  * bottom, mirrored from the Map Marker editor:
+ *   toggle row (full width)
  *   row of related controls: [wide control] | [color] | [checkbox] | [color]
- * Four equal-weight columns: the first is twice as wide for sliders and
- * selects, the other three are equal. Transitional !important rules beat
- * inline styles written by scripts and should go once those are removed.
+ * Four columns: the first is twice as wide for sliders, the other three are equal.
+ * Rules marked transitional beat inline styles or legacy per-window rules.
  */
+
+/* ---- Toggle buttons (segmented choices): full width, equal buttons ---- */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-banner-choice {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-banner-choice > span {
+  font-size: var(--atlas-label-size);
+  font-weight: var(--atlas-label-weight);
+  color: var(--atlas-marker-muted);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-segmented-choice,.atlas-marker-display-choices) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 3px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--atlas-control-radius);
+  background: var(--atlas-marker-bg);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-segmented-choice,.atlas-marker-display-choices) > button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  white-space: normal;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content select[hidden] {
+  display: none !important;
+}
+
+/* ---- Slider + number: never wrap the unit or number below the slider ---- */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-number-range {
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-number-range > input[type="range"] {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-number-range > .atlas-number-range-unit {
+  flex: 0 0 auto;
+}
 
 /* ---- Map Marker: Marker row (Size | Color | Border | Border color) ---- */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
@@ -25,10 +81,21 @@
   .window-content .atlas-marker-style-toolbar > label:first-child {
   grid-column: auto;
 }
+/* Icon type toggle takes the whole row; the picker button follows it. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-marker-controls {
+  flex: 1 1 auto;
+  max-width: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-marker-controls > .atlas-select-toggle {
+  flex: 1 1 12rem;
+  width: auto;
+}
 
 /* Checkbox sits level with the other controls, not stuck to the top. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields) label > input[type="checkbox"] {
+  .window-content :is(.atlas-marker-style-toolbar,.atlas-marker-banner-fields,.atlas-road-customization-section) label > input[type="checkbox"] {
   align-self: flex-start;
   margin-block: 8px;
 }
@@ -45,13 +112,11 @@
   .window-content .atlas-marker-banner-fields :is(.atlas-checkpoint-banner-inline,.atlas-checkpoint-label-border-inline) {
   display: contents;
 }
-/* 1 display choice */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-marker-banner-fields .atlas-checkpoint-banner-inline > .atlas-marker-field:first-child {
   grid-column: 1 / -1;
   order: 1;
 }
-/* 2 Label size | 3 Label text color | 4 Label outline | 5 Outline color */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-marker-banner-fields > label.atlas-marker-field {
   grid-column: auto;
@@ -66,7 +131,6 @@
   .window-content .atlas-marker-banner-fields .atlas-checkpoint-label-border-inline > label {
   order: 4;
 }
-/* 6 Include in banner: below the label row, as a 2x2 grid */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {
   grid-column: 1 / -1;
@@ -116,6 +180,55 @@
   white-space: nowrap;
 }
 
+/* ---- Road: same structure as Map Marker ----
+ * Road line:  pattern toggle | width, opacity | color, border, border color
+ * Road name:  banner toggle  | label size, text color, outline, outline color */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-customization-section {
+  display: grid;
+  gap: var(--atlas-gap-section);
+  min-width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-customization-section label.form-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-customization-section label.form-group > span {
+  font-size: var(--atlas-label-size);
+  font-weight: var(--atlas-label-weight);
+  color: var(--atlas-marker-muted);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-range-pair {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-color-row {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-label-details {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
+  gap: var(--atlas-gap-section);
+  align-items: start;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-label-details[hidden] {
+  display: none;
+}
+
 @container (max-width: 440px) {
   .atlas-marker-style-toolbar,
   .atlas-marker-banner-fields {
@@ -126,43 +239,12 @@
     grid-column: 1 / -1;
   }
 }
-
-/* ---- Road: Road line mirrors the Map Marker row ----
- * Row 1: Line pattern | Road color | Border | Border color
- * Row 2: Line width (two columns) | Opacity (two columns) */
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) {
-  display: grid;
-  grid-template-columns: minmax(0,2fr) repeat(3,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) > .atlas-road-inline-colors {
-  display: contents;
-}
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) > :not(.atlas-road-inline-colors):not(legend) {
-  grid-column: span 2;
-}
-/* Label above the control, like Map Marker fields. Scripts write inline row
- * styles on these labels, hence !important. */
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  justify-content: flex-start !important;
-  gap: 5px !important;
-  min-width: 0;
-}
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group > select {
-  max-width: none !important;
-  width: 100%;
-}
-.application.atlas-cartography:has([data-atlas-road-live])
-  .atlas-road-customization-section:has(select[name="atlasRoadPattern"]) label.form-group > input[type="checkbox"] {
-  align-self: flex-start;
-  margin-block: 8px;
+@media (max-width: 540px) {
+  .atlas-road-range-pair,
+  .atlas-road-color-row {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .atlas-road-label-details {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
 }

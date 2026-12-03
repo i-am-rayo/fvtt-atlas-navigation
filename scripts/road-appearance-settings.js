@@ -1,4 +1,5 @@
 import { MODULE_ID } from "./atlas-storage.js";
+import "./atlas-record-window-enhancements.js";
 import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
   ROAD_LINE_PATTERNS, ROAD_LABEL_VISIBILITY, ROAD_APPEARANCE_MODES,
   ROAD_CURVE_SETTING, ROAD_CURVE_PRESETS, DEFAULT_ROAD_CURVE_PRESET,
@@ -16,7 +17,10 @@ const element = (tag, value = "") => {
   return result;
 };
 
-/** Reused by the world editor and one-road override; plain DOM for DialogV2. */
+/** Reused by the world editor and one-road override; plain DOM for DialogV2.
+ * Reading order mirrors the Map Marker editor:
+ *   Line:  pattern toggle | width, opacity | color, border, border color
+ *   Name:  banner toggle  | (when not Off) size, text color, outline, outline color */
 export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name" } = {}) {
   const current=validateRoadAppearance(appearance);
   const root=element("div");
@@ -31,15 +35,16 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   };
   const preview=previewFirst?group("Map preview"):null;
   let section=group(previewFirst?"Road line":"Road settings");
+  const isRange=name=>name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize";
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
-    row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:1rem;";
+    row.style.cssText="display:flex;flex-direction:column;align-items:stretch;gap:5px;";
     row.appendChild(element("span",label));
     let field;
     if(type==="select"){
       field=createSettingsSelect(options.choices.map(choice=>
         [choice,choice.charAt(0).toUpperCase()+choice.slice(1)]),{selectedId:value,name});
-    }else if(name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize"){
+    }else if(isRange(name)){
       const percent=name==="atlasRoadOpacity";
       const font=name==="atlasRoadLabelFontSize";
       const range=createSettingsNumberRange(percent?value*100:value,{
@@ -52,55 +57,57 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
       field=range.element;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
-    field.style.maxWidth=(name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize")?"20rem":"13rem";
+    field.style.maxWidth=isRange(name)?"none":"13rem";
     if(type==="color")field.style.cssText="width:3.75rem;height:2.25rem;padding:2px;flex:0 0 auto;";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };
-  const linePair=element("div");
-  linePair.className="atlas-road-inline-colors";section.appendChild(linePair);
-  input("Line pattern","atlasRoadPattern","select",current.pattern,
-    {choices:ROAD_LINE_PATTERNS,container:linePair});
-  input("Road color","atlasRoadColor","color",current.color,{container:linePair});
-  const borderPair=element("div");
-  borderPair.className="atlas-road-inline-colors";
-  section.appendChild(borderPair);
+  // Native select stays in serialized DialogV2 markup; toggle buttons drive it.
+  const segmented=(label,name,value,list,items,container)=>{
+    const row=input(label,name,"select",value,{choices:list,container});
+    const select=row.children[1];
+    const choices=createSettingsSegmentedChoice(select,items,{label,
+      onChange:()=>refreshRoadAppearancePreview(root)});
+    const field=element("div");
+    field.className="atlas-settings-banner-choice";
+    field.append(element("span",label),choices.element);
+    if(typeof row.replaceWith==="function"){
+      select.hidden=true;
+      field.appendChild(select);
+      row.replaceWith(field);
+    }
+    return field;
+  };
+  segmented("Line pattern","atlasRoadPattern",current.pattern,ROAD_LINE_PATTERNS,
+    [["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]],section);
+  const rangePair=element("div");
+  rangePair.className="atlas-road-range-pair";section.appendChild(rangePair);
+  input("Line width","atlasRoadWidth","number",current.width,{container:rangePair});
+  input("Opacity","atlasRoadOpacity","number",current.opacity,{container:rangePair});
+  const colorRow=element("div");
+  colorRow.className="atlas-road-color-row";section.appendChild(colorRow);
+  input("Road color","atlasRoadColor","color",current.color,{container:colorRow});
   input("Road border","atlasRoadBorderEnabled","checkbox",current.borderEnabled,
-    {container:borderPair});
+    {container:colorRow});
   const borderRow=input("Border color","atlasRoadBorderColor","color",current.borderColor,
-    {container:borderPair});
+    {container:colorRow});
   borderRow.dataset.atlasRoadBorderColor="";
-  input("Line width","atlasRoadWidth","number",current.width);
-  input("Opacity","atlasRoadOpacity","number",current.opacity);
   section=group("Road name styling");
   section.classList.add("atlas-label-style");
-  const namePair=element("div");
-  namePair.className="atlas-road-inline-colors";
-  section.appendChild(namePair);
-  const displayRow=input("Banner display","atlasRoadLabels","select",current.labelVisibility,
-    {choices:ROAD_LABEL_VISIBILITY,container:namePair});
-  // Keep the native form control in serialized DialogV2 markup.
-  const displaySelect=displayRow.children[1];
-  const choices=createSettingsSegmentedChoice(displaySelect,[["off","Off"],["hover","On hover"],["always","Always"]],{
-    onChange:()=>refreshRoadAppearancePreview(root)
-  });
-  const displayField=element("div");
-  displayField.className="atlas-settings-banner-choice";
-  displayField.append(element("span","Banner display"),choices.element);
-  if(typeof displayRow.replaceWith==="function"){
-    displaySelect.hidden=true;
-    displayField.appendChild(displaySelect);
-    displayRow.replaceWith(displayField);
-  }
-  const textPair=element("div");textPair.className="atlas-road-inline-colors";
-  section.appendChild(textPair);
+  segmented("Banner display","atlasRoadLabels",current.labelVisibility,ROAD_LABEL_VISIBILITY,
+    [["off","Off"],["hover","On hover"],["always","Always"]],section);
+  const labelDetails=element("div");
+  labelDetails.className="atlas-road-label-details";
+  labelDetails.dataset.atlasRoadLabelDetails="";
+  section.appendChild(labelDetails);
+  input("Label size","atlasRoadLabelFontSize","number",current.labelFontSize??16,
+    {container:labelDetails});
   input("Text color","atlasRoadTextColor","color",current.textColor,
-    {container:textPair});
+    {container:labelDetails});
   input("Label outline","atlasRoadLabelBorderEnabled","checkbox",current.labelBorderEnabled!==false,
-    {container:textPair});
+    {container:labelDetails});
   input("Outline color","atlasRoadTextBorderColor","color",
-    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:textPair});
-  input("Label size","atlasRoadLabelFontSize","number",current.labelFontSize??16);
+    current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:labelDetails});
 
   section=preview??group("Map preview");
   const svg=typeof document.createElementNS==="function"?
@@ -140,6 +147,9 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
 export function refreshRoadAppearancePreview(root){
   const fields=new Map([...root.querySelectorAll("[name]")].map(field=>[field.name,field]));
   const value=name=>fields.get(name)?.value;
+  // Label details apply only when the banner is shown; values stay in the form.
+  const details=root.querySelector?.("[data-atlas-road-label-details]");
+  if(details)details.hidden=value("atlasRoadLabels")==="off";
   const svg=root.querySelector("svg");
   if(!svg)return;
   const [outline,line,label]=svg.children;
