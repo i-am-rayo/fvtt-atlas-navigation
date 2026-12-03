@@ -1,6 +1,6 @@
 import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
-import {validateTerritoryAppearance,TERRITORY_COMPONENTS} from "./territory-appearance-model.js";
+import {validateTerritoryAppearance,TERRITORY_COMPONENTS,territoryLabelText} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
@@ -15,7 +15,7 @@ import {checkpointCategory} from "./checkpoint-types.js";
 import {PUBLIC_TERRITORY_FLAG} from "./region-narration-model.js";
 import {readPlayerTerritorySharing,preparePlayerTerritorySharing,PLAYER_TERRITORY_FLAG,isGridExplorationTerritory} from "./player-territory-sharing.js";
 import {listPublicTerritorySettings,readPublicTerritory,preparePublicTerritory} from "./region-narration.js";
-import {readAtlasJournalLinks,territoryJournalSourceFor,saveAtlasJournalLink,normalizeJournalUuid,validJournalUuid} from "./atlas-journal-links.js";
+import {readAtlasJournalLinks,journalUuidFor,territoryJournalSourceFor,saveAtlasJournalLink,normalizeJournalUuid,validJournalUuid} from "./atlas-journal-links.js";
 import {territoryBoundaryNeedsAdoption} from "./territory-authoring.js";
 import {GRID_CONVERSION_BACKUP_FLAG} from "./territory-authoring-model.js";
 import {readPendingTerritoryCellTransfer} from "./territory-grid-transfer.js";
@@ -24,6 +24,7 @@ import {inspectCheckpointTerritoryMembership} from "./territory-checkpoint-membe
 import {readTerritoryRoadDirectory} from "./territory-road-directory.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
+import {createSettingsIconButton} from "./settings-controls.js";
 
 const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
 const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
@@ -165,7 +166,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     copy.append(heading,el("small",`${kindLabel} · ${formatTerritoryArea(measureTerritoryArea(native,this.scene))}`));
     const headerControls=el("div",undefined,"atlas-territory-header-controls");
     if(this.onLocate){
-      const locate=el("button","Locate");locate.type="button";locate.disabled=this.busy;
+      const locate=createSettingsIconButton({icon:"location-dot",label:"Locate Territory"});
+      locate.appendChild(el("span","Locate"));locate.className+=" atlas-marker-labeled-action";locate.disabled=this.busy;
       const pin=el("i",undefined,"fa-solid fa-location-dot");
       pin.setAttribute("aria-hidden","true");
       locate.prepend(pin);
@@ -532,12 +534,17 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         };
         refreshPreview=()=>{
           const appearance=currentAppearance();
-          const name=checkpoint?.name??this.identityDraft?.name??baseline.name;
-          caption.textContent=[
-            appearance.components.includes("name")?name:"",
-            appearance.components.includes("kind")?geographyDraft().kind:"",
-            appearance.components.includes("icon")&&checkpoint?"◆":""
-          ].filter(Boolean).join(" · ");
+          const linked=atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
+          const name=linked?.name??this.identityDraft?.name??baseline.name;
+          const geography=geographyDraft();
+          const text=territoryLabelText(appearance,{name,kind:GEOGRAPHY_KINDS[geography.kind],
+            parent:this.scene.regions?.get?.(geography.parentRegionId)?.name,
+            area:formatTerritoryArea(measureTerritoryArea(native,this.scene))});
+          const journal=territoryJournalSourceFor(journalLinks,this.regionId);
+          const journalLinked=journal?journalUuidFor(journalLinks,"territory",this.regionId):
+            linked?journalUuidFor(journalLinks,"checkpoint",linked.id):null;
+          caption.textContent=[appearance.components.includes("icon")&&linked?"◆":"",
+            text,appearance.components.includes("journal")&&journalLinked?"▣":""].filter(Boolean).join(" ");
           caption.style.fontSize=appearance.fontSize+"px";
           caption.style.color=appearance.nameColor??"#ffffff";
           caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
@@ -627,7 +634,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             const row=el("div",undefined,"atlas-territory-settings-action");
             row.appendChild(el("span",item.name));
             if(kind==="marker"&&typeof this.actions.selectCheckpoint==="function"){
-              const locate=el("button","Locate "+item.name);locate.type="button";
+              const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+item.name});
               locate.addEventListener("click",async()=>{
                 if(this.busy)return;
                 try{await this.minimize?.();await this.actions.selectCheckpoint(this.scene,item.id);}
@@ -636,7 +643,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
               row.appendChild(locate);
             }
             if(kind==="road"&&typeof this.actions.locateRoad==="function"){
-              const locate=el("button","Locate "+item.name);locate.type="button";
+              const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+item.name});
               locate.addEventListener("click",async()=>{
                 if(this.busy)return;
                 try{await this.minimize?.();await this.actions.locateRoad(this.scene,item.id);}
