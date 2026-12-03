@@ -65,7 +65,7 @@
   flex: 0 0 auto;
 }
 
-/* ---- Map Marker: Marker row (Size | Color | Border | Border color) ---- */
+/* ---- Map Marker: Marker row ([picker] | Size | Color | Border | Border color) ---- */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-marker-style-toolbar {
   display: grid;
@@ -73,15 +73,24 @@
   gap: var(--atlas-gap-section);
   align-items: start;
 }
+/* The icon picker button joins the row only when the icon type uses one. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-style-toolbar:has(> .atlas-checkpoint-icon-selector:not([hidden])) {
+  grid-template-columns: auto minmax(0,2fr) repeat(3,minmax(0,1fr));
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-style-toolbar > .atlas-checkpoint-icon-selector {
+  align-self: end;
+}
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {
   display: contents;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-marker-style-toolbar > label:first-child {
+  .window-content .atlas-marker-style-toolbar > label:first-of-type {
   grid-column: auto;
 }
-/* Icon type toggle takes the whole row; the picker button follows it. */
+/* Icon type toggle takes the whole row. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-checkpoint-marker-controls {
   flex: 1 1 auto;
@@ -234,7 +243,7 @@
   .atlas-marker-banner-fields {
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
-  .atlas-marker-style-toolbar > label:first-child,
+  .atlas-marker-style-toolbar > label:first-of-type,
   .atlas-marker-banner-fields > label.atlas-marker-field {
     grid-column: 1 / -1;
   }
