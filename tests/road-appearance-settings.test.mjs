@@ -12,12 +12,13 @@ const { DEFAULT_ROAD_APPEARANCE, DEFAULT_WORLD_ROAD_APPEARANCE, ROAD_CURVE_SETTI
 class Element {
   constructor(tag) {
     this.tag = tag; this.children = []; this.listeners = new Map();
-    this.style = {}; this.dataset = {}; this.value = "";
+    this.style = {}; this.dataset = {}; this.value = ""; this.attributes = new Map();
   }
   appendChild(child) { this.children.push(child); }
   append(...children) { this.children.push(...children); }
   get lastElementChild() { return this.children.at(-1); }
   addEventListener(name, callback) { this.listeners.set(name, callback); }
+  setAttribute(name,value) { this.attributes.set(name,String(value)); }
   querySelector(selector) {
     if(selector!=="svg")return null;
     const search=node=>node.tag==="svg"?node:
@@ -298,5 +299,26 @@ test("Road editor preview-first layout keeps independent text fill and border dr
     assert.equal(result.textColor,"#abcdef");
     assert.equal(result.textBorderColor,"#445566");
     assert.equal(result.borderColor,DEFAULT_ROAD_APPEARANCE.borderColor);
+  }finally{globalThis.document=previous;}
+});
+
+test("Road label size and outline toggle update preview and validated draft without persistence",()=>{
+  const previous=globalThis.document;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    const root=roadAppearanceForm(DEFAULT_ROAD_APPEARANCE);
+    const fields=root.querySelectorAll("[name]");
+    const size=fields.find(field=>field.name==="atlasRoadLabelFontSize");
+    const outlined=fields.find(field=>field.name==="atlasRoadLabelBorderEnabled");
+    const text=root.querySelector("svg").children[2];
+    size.value="28";outlined.checked=false;root.listeners.get("input")();
+    assert.equal(text.style.fontSize,"28px");
+    assert.equal(text.style.strokeWidth,"0");
+    const read=()=>roadAppearanceFromForm(Object.fromEntries(fields.map(field=>
+      [field.name,field.type==="checkbox"?field.checked:field.value])));
+    assert.equal(read().labelFontSize,28);
+    assert.equal(read().labelBorderEnabled,false);
+    assert.equal(text.hidden,false);
+    assert.equal(globalThis.game?.settings?.set,undefined);
   }finally{globalThis.document=previous;}
 });

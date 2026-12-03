@@ -104,7 +104,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.ok(control(app,"Region color border"));
     assert.ok(select(app,"Banner display"));
     await page(app,"Map Markers & Roads");
-    assert.ok(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length);
+    assert.equal(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length,0,"Territory directory no longer requires a search box");
     assert.equal(text(app.result).includes("Membership for"),false);
     await page(app,"Visibility");
     assert.equal(control(app,"Publish Territory name").disabled,false);
@@ -410,12 +410,12 @@ test("Territory editor uses the Map Marker shell, overflow actions and a persist
     }
   }finally{f.restore();}
 });
-test("Territory Map Markers & Roads page exposes search and does not show manual Road overrides",async()=>{
+test("Territory Map Markers & Roads uses alphabetical directory without search or manual Road overrides",async()=>{
   const f=fixture();
   try{
     const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
     await app.render();await page(app,"Map Markers & Roads");
-    assert.ok(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length);
+    assert.equal(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length,0,"Territory directory no longer requires a search box");
     assert.equal(text(app.result).includes("Membership for"),false);
     assert.equal(text(app.result).includes("Include Road"),false);
     assert.equal(text(app.result).includes("Exclude Road"),false);
@@ -525,4 +525,20 @@ test("Territory appearance combines color, component and size edits without writ
   await click(action(app,"Cancel"));
   assert.equal(app.identityDraft,null);
  }finally{f.restore();}
+});
+
+test("Territory Name and Locate use the shared record controls without persistence",async()=>{
+  const f=fixture();
+  try{
+    const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions,onLocate:()=>{}});
+    await app.render();
+    const name=control(app,"Name");
+    assert.equal(name.required,true);
+    assert.equal(name.attributes.get("aria-label"),"Territory name");
+    const locate=action(app,"Locate");
+    assert.equal(locate.attributes.get("aria-label"),"Locate Territory");
+    assert.equal(locate.children.filter(node=>node.tag==="i").length,1,
+      "Locate must render one shared pin icon, not duplicated glyphs");
+    assert.deepEqual(f.calls,[]);
+  }finally{f.restore();}
 });
