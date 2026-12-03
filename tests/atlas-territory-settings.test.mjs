@@ -581,12 +581,18 @@ test("Territory icon source and banner details follow staged Appearance controls
   assert.equal(iconRow.children.length,2,"chooser and icon size are one row");
   assert.equal(iconRow.children[0].children[0].textContent,"Custom Foundry image");
   assert.equal(iconRow.children[1].children[0].textContent,"Icon size");
+  const sizeSlider=iconRow.children[1].children[1].children[0];
+  sizeSlider.value="34";sizeSlider.listeners.get("input")();
+  assert.equal(app.identityDraft.appearance.iconSize,34,
+    "icon size stages independently beside the selected Foundry image");
   assert.equal(all(app.result,n=>n.textContent==="Show icon to players").length,0,
     "publication checkbox was intentionally removed; permissions remain model-owned");
   assert.notEqual(app.identityDraft.appearance.iconPlayerVisible,true,
     "switching source must not publish an icon");
   await page(app,"Details");await page(app,"Appearance");
   assert.equal(row().children.length,2,"tab switch preserves compact related row");
+  assert.equal(app.identityDraft.appearance.iconSize,34,
+    "switching tabs preserves the unsaved size draft");
   const bannerGroup=all(app.result,node=>node.attributes.get("aria-label")==="Banner display"&&node.tag==="div")[0];
   await click(buttons(bannerGroup).find(button=>button.textContent==="Off"));
   assert.equal(all(app.result,node=>node.className?.split(" ").includes("atlas-territory-banner-details"))[0].hidden,true);

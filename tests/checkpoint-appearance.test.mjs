@@ -403,6 +403,8 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Label color is available to linked Territories even when the marker banner is off");
     const originalBannerColor=bannerTextColor.value;
     assert.equal(components.children[0].hidden,false);
+    assert.equal(labelSizeRow.hidden,true,"Off hides the subordinate size row");
+    assert.equal(colorRow.hidden,true,"Off hides text color but retains its draft");
     assert.equal(showRoad.disabled,true,"Banner Off disables subordinate Road option");
     assert.equal(bannerType.disabled,true);
     assert.equal(bannerElevation.disabled,true);
@@ -414,12 +416,16 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     root.listeners.get("input")();
     assert.equal(labelPreview.style.color,"#cc55ee",
       "banner preview uses the unsaved text-color draft");
+    assert.equal(labelSizeRow.hidden,false,"re-enabling Banner exposes the size row");
+    assert.equal(colorRow.hidden,false,"re-enabling Banner exposes the color row");
     assert.equal(showRoad.disabled,false,"re-enabling Banner restores controls");
     assert.equal(bannerType.disabled,false);
     assert.equal(bannerElevation.disabled,false);
     assert.equal(bannerTerritory.disabled,false);
     labelMode.value="off";root.listeners.get("change")();
     assert.equal(showRoad.checked,true,"Banner Off preserves draft choices");
+    assert.equal(labelSizeRow.hidden,true);
+    assert.equal(colorRow.hidden,true);
     assert.equal(showRoad.disabled,true);
     assert.equal(Boolean(bannerTextColor.disabled),false);
     assert.equal(bannerTextColor.value,"#cc55ee",
