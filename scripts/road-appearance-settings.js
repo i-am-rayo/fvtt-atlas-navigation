@@ -26,7 +26,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   const current=validateRoadAppearance(appearance);
   const root=element("div");
   root.className="atlas-road-customization";
-  root.style.cssText="display:grid;gap:.7rem;min-width:0;";
+  root.style.cssText="display:grid;gap:var(--atlas-gap-section);min-width:0;";
   const group=title=>{
     const section=element("fieldset");
     section.className="atlas-road-customization-section atlas-settings-rows";
@@ -58,7 +58,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
       field=range.element;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
-    field.style.maxWidth=isRange(name)?"none":"13rem";
+    field.style.maxWidth="none";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };

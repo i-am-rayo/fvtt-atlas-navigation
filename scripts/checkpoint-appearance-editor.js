@@ -8,7 +8,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { appendSettingsField,createSettingsRows,createSettingsControlPair } from "./settings-layout.js";
+import { appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -323,10 +323,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const size=markerSize.input;
     field("Size (12–64 px)", markerSize.element);
     const sizeRow=markerSize.element.closest("label");
-    const pickerSizeRow=createSettingsControlPair();
-    pickerSizeRow.className+=" atlas-settings-picker-size";
+    const iconChooser=el("div");
+    iconChooser.className="atlas-checkpoint-icon-selector";
+    // Both Font Awesome and Foundry image choosers occupy the same column.
+    // Type switching only changes the chooser, not the staged icon size.
+    iconChooser.append(iconSection,imageSection);
+    const pickerSizeRow=createSettingsIconSizeRow(iconChooser,sizeRow);
     fields.appendChild(pickerSizeRow);
-    pickerSizeRow.append(iconSection,sizeRow);
     const color = createCheckpointColor(appearance.color,{label:"Map Marker color"});
     field("Color", color);
     const borderEnabled=createCheckpointCheckbox(appearance.borderEnabled!==false,
@@ -431,14 +434,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     markerCaption.htmlFor=type.id;
     const markerControls=el("div");
     markerControls.className="atlas-checkpoint-marker-controls";
-    iconSection.className+=" atlas-checkpoint-icon-selector";
     markerControls.appendChild(type);
     markerRow.append(markerCaption,markerControls);
     pageMarker.appendChild(markerRow);
-    pageMarker.appendChild(imageSection);
     const updateType = () => {
       iconSection.hidden = type.value !== "fa";
       imageSection.hidden = type.value !== "image";
+      iconChooser.hidden = type.value === "dot";
     };
     type.addEventListener("change", updateType);
     updateType();
@@ -474,6 +476,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       identityType.textContent=CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value;
       labelBorderColor.disabled=!labelBorderEnabled.checked;
       bannerGroup.hidden=bannerOff;
+      // Off hides subordinate appearance rows without clearing their drafts.
+      for(const item of [labelFontSize.element.closest("label"),
+        textColor.closest("label"),labelBorderRow])item.hidden=bannerOff;
       for(const control of [showRoad,showType,showElevation])
         control.disabled=bannerOff;
       bannerTerritory.disabled=bannerOff||Boolean(this.createDraft);

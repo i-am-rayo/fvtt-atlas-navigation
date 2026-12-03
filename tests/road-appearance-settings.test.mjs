@@ -206,6 +206,15 @@ test("v0.2.25 global curvature offers restricted World presets and live refresh"
   } finally { globalThis.game = previous; }
 });
 
+test("Road appearance fields stretch across one stacked row instead of four columns",()=>{
+  const form=roadAppearanceForm(DEFAULT_ROAD_APPEARANCE,{previewFirst:true});
+  const rows=[...form.querySelectorAll(".atlas-settings-appearance-field")];
+  assert.ok(rows.length>=7);
+  assert.ok(rows.every(row=>row.children.length===2));
+  assert.ok(rows.every(row=>row.children[1].style.maxWidth==="none"),
+    "color fields and sliders cannot be confined to the old 13rem layout");
+});
+
 test("Road Customization pairs numeric width/percent and previews without persistence",()=>{
   const previous=globalThis.document;
   try{

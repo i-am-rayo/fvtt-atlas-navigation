@@ -306,6 +306,10 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(markerControls.children[0].tag,"select");
     const pickerSizeRow=all(root).find(node=>node.className?.split(" ").includes("atlas-settings-picker-size"));
     assert.ok(pickerSizeRow.children[0].className.includes("atlas-checkpoint-icon-selector"));
+    assert.ok(pickerSizeRow.className.includes("atlas-settings-icon-size-row"),
+      "Map Marker uses the same picker/size layout as Territory");
+    assert.ok(pickerSizeRow.children[0].children.some(node=>node.className==="atlas-marker-image-field"),
+      "Foundry image browser is inside the picker column, not a separate row");
     assert.equal(pickerSizeRow.children[1].children[0].textContent,"Size (12–64 px)");
     assert.equal(markerRow.children[0].textContent,"Icon");
     const regionPanel=all(root).find(node=>node.className==="atlas-checkpoint-terrain-actions");
