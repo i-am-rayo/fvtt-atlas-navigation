@@ -348,7 +348,7 @@ export class TerritoryViewOverlay {
             if(journalUuid&&!asPlayer&&journalEnabled){
               const sourceKind=journalSource?.source??"legacy-checkpoint";
               const journalCheckpointId=journalSource?.source==="checkpoint"?
-                journalSource.checkpointId:linkedCheckpoint?.id??null;
+                journalSource.checkpointId:journalSource?.source==="direct"?null:linkedCheckpoint?.id??null;
               const hit={at,checkpointId:journalCheckpointId,regionId:region.id,
                 name:labelName,fontSize,label,journalSource:sourceKind};
               hitLabels.push(hit);
@@ -376,8 +376,9 @@ export class TerritoryViewOverlay {
       this.linkedStyles = linkedStyles;
       this.hitLabels=asPlayer?[]:hitLabels;
       this.labelCheckpointIds=labelCheckpointIds;
+      this.hoverLabels=hoverEntries;
       for(const request of journalLabelRequests){
-        const {uuid,label,base,hit,at,regionId,checkpointId}=request;
+        const {uuid,label,base,hit,at,regionId,checkpointId,journalSource}=request;
         const eligible=()=>{
           if(this.layer!==layer||this.view!==view||layer.parent!==parent||
               view.scene?.id!==scene.id||game.user?.isGM!==gm||
@@ -385,16 +386,25 @@ export class TerritoryViewOverlay {
           try{
             const current=scene.regions?.get?.(regionId);
             const currentAppearance=readTerritoryAppearance(current);
-            if(currentAppearance&&!currentAppearance.components.includes("journal"))return false;
-            if(readTerritoryCheckpointLink(current)?.checkpointId!==checkpointId||
-                journalUuidFor(readAtlasJournalLinks(scene),"checkpoint",checkpointId)!==uuid)
+            if(currentAppearance&&(currentAppearance.labelMode==="off"||
+                !currentAppearance.components.includes("journal")))return false;
+            const currentLinks=readAtlasJournalLinks(scene);
+            const currentSource=territoryJournalSourceFor(currentLinks,regionId);
+            const currentUuid=currentSource?journalUuidFor(currentLinks,"territory",regionId):
+              checkpointId?journalUuidFor(currentLinks,"checkpoint",checkpointId):null;
+            if(currentUuid!==uuid||(journalSource==="legacy-checkpoint"&&
+                readTerritoryCheckpointLink(current)?.checkpointId!==checkpointId)||
+                (journalSource==="direct"&&currentSource?.source!=="direct")||
+                (journalSource==="checkpoint"&&
+                  (currentSource?.source!=="checkpoint"||currentSource.checkpointId!==checkpointId)))
               return false;
             if(!gm){
               if(current?.hidden||!isGridExplorationTerritory(current)||!readPlayerTerritorySharing(current)||
                   !readRegionAtlasLink(current)||!readPublicTerritory(current)||
                   !territoryLabelPointExplored(view,scene,at))return false;
-              if(!playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
-                .checkpoints.some(cp=>cp.id===checkpointId))return false;
+              if(checkpointId&&(journalSource==="legacy-checkpoint"||journalSource==="checkpoint")&&
+                  !playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
+                    .checkpoints.some(cp=>cp.id===checkpointId))return false;
             }
             return true;
           }catch{return false;}
@@ -408,6 +418,42 @@ export class TerritoryViewOverlay {
       }
       this.updateLabelScale();
       this.#trackJournalDoubleClick(scene);
+      if(hoverEntries.length&&typeof view.stage?.on==="function"){
+        const stage=view.stage;
+        const updateHover=event=>{
+          if(this.layer!==layer||this.view!==view||view.scene?.id!==scene.id)return;
+          const point=stage.toLocal?.(event?.global);
+          if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return;
+          let selected=null;
+          for(const item of hoverEntries){
+            let inside=false;
+            try{
+              if(typeof item.region?.polygonTree?.testPoint==="function")
+                inside=item.region.polygonTree.testPoint(point);
+              else if(typeof item.region?.testPoint==="function")
+                inside=item.region.testPoint({...point,elevation:0});
+            }catch{/* Invalid geometry fails closed for hover. */}
+            if(inside&&(!selected||item.priority>selected.priority))selected=item;
+          }
+          for(const item of hoverEntries){
+            const visible=item===selected;
+            item.label.visible=visible;
+            for(const icon of item.icons)icon.visible=visible;
+          }
+          if("renderDirty" in parent)parent.renderDirty=true;
+        };
+        stage.on("globalpointermove",updateHover);
+        this.hoverStage=stage;this.hoverHandler=updateHover;
+        const element=view.app?.canvas??view.app?.view;
+        if(element?.addEventListener){
+          const leave=()=>{
+            for(const item of hoverEntries){item.label.visible=false;for(const icon of item.icons)icon.visible=false;}
+            if("renderDirty" in parent)parent.renderDirty=true;
+          };
+          element.addEventListener("pointerleave",leave);
+          this.hoverCanvasElement=element;this.hoverLeaveHandler=leave;
+        }
+      }
     } catch (error) {
       layer.parent?.removeChild?.(layer);
       layer.destroy?.({children:true});
@@ -447,6 +493,7 @@ export class TerritoryViewOverlay {
       const zoom=Math.max(.2,Number(view.stage?.scale?.x)||1);
       // Only a double-click on the visible text opens its Checkpoint Journal.
       for(const hit of [...this.hitLabels].reverse()){
+        if(hit.label?.visible===false)continue;
         const halfWidth=((hit.label?.width??Math.max(30,hit.name.length*hit.fontSize*.65)/zoom)+16/zoom)/2;
         const halfHeight=((hit.label?.height??hit.fontSize/zoom)+12/zoom)/2;
         if(Math.abs(point.x-hit.at.x)>halfWidth||Math.abs(point.y-hit.at.y)>halfHeight)
@@ -455,15 +502,23 @@ export class TerritoryViewOverlay {
           const current=scene.regions?.get?.(hit.regionId);
           const currentAppearance=readTerritoryAppearance(current);
           if(currentAppearance&&!currentAppearance.components.includes("journal"))continue;
-          if(readTerritoryCheckpointLink(current)?.checkpointId!==hit.checkpointId)continue;
+          const links=readAtlasJournalLinks(scene);
+          const source=territoryJournalSourceFor(links,hit.regionId);
+          if(hit.journalSource==="legacy-checkpoint"){
+            if(readTerritoryCheckpointLink(current)?.checkpointId!==hit.checkpointId)continue;
+          }else if(source?.source!==hit.journalSource||
+              (source.source==="checkpoint"&&source.checkpointId!==hit.checkpointId))continue;
           if(!game.user.isGM){
             if(!territoryLabelPointExplored(view,scene,point))continue;
             if(current?.hidden===true||!isGridExplorationTerritory(current)||!readPlayerTerritorySharing(current)||
                 !readPublicTerritory(current)||!readRegionAtlasLink(current))continue;
-            if(!playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
-              .checkpoints.some(checkpoint=>checkpoint.id===hit.checkpointId))continue;
+            if(hit.checkpointId&&(hit.journalSource==="legacy-checkpoint"||hit.journalSource==="checkpoint")&&
+                !playerAtlasOverlay(readAtlas(scene),readPartyExploration(scene))
+                  .checkpoints.some(checkpoint=>checkpoint.id===hit.checkpointId))continue;
           }
-          const uuid=journalUuidFor(readAtlasJournalLinks(scene),"checkpoint",hit.checkpointId);
+          const uuid=hit.journalSource==="legacy-checkpoint"?
+            journalUuidFor(links,"checkpoint",hit.checkpointId):
+            journalUuidFor(links,"territory",hit.regionId);
           if(!uuid)continue;
           event.preventDefault?.();event.stopImmediatePropagation?.();
           void openAtlasJournal(uuid).catch(error=>
