@@ -159,12 +159,14 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
     const copy=el("div",undefined,"atlas-navigation-identity-text");
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
-    copy.append(heading,el("small",GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified"),
-      el("small",summary?.linked?"Atlas linked":"Native only"),
-      el("small",formatTerritoryArea(measureTerritoryArea(native,this.scene))));
+    const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
+    copy.append(heading,el("small",`${kindLabel} · ${formatTerritoryArea(measureTerritoryArea(native,this.scene))}`));
     const headerControls=el("div",undefined,"atlas-territory-header-controls");
     if(this.onLocate){
       const locate=el("button","Locate");locate.type="button";locate.disabled=this.busy;
+      const pin=el("i",undefined,"fa-solid fa-location-dot");
+      pin.setAttribute("aria-hidden","true");
+      locate.prepend(pin);
       locate.addEventListener("click",async()=>{
         if(this.busy)return;
         try{await this.minimize?.();await this.onLocate(this.regionId);}
@@ -440,15 +442,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         "Keep the native Region and its Shapes. Existing Map Marker associations are protected.",
         ()=>this.actions.setNativeRegionLink(this.scene,this.regionId,!summary?.linked,this.externalRefresh),
         {disabled:!!draft||!!summary?.invalidLink,danger:!!summary?.linked});
-      if(geographyDraft()?.kind){
-        const changePreset=el("button","Change preset…");changePreset.type="button";
-        changePreset.disabled=!editable||this.busy;
-        changePreset.addEventListener("click",async()=>{
-          stageField("appearance",readTerritoryPresets().presets[geographyDraft().kind]);
-          await this.render(true);
-        });
-        general.appendChild(changePreset);
-      }
       const markerGroup=group("Linked Map Marker","Choose a compatible Map Marker for semantic association and Territory icon labels.");
       const selectedMarker=(this.identityDraft??baseline).checkpointLink?.checkpointId??"";
       const owners=territoryCheckpointLinks(this.scene);
@@ -561,9 +554,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }
     }
     if(this.activePage==="Map Markers & Roads"){
-      const search=el("input");search.type="search";search.setAttribute("type","search");
-      search.setAttribute("aria-label","Search Map Markers and Roads");
-      search.setAttribute("placeholder","Search Map Markers and Roads");body.appendChild(search);
       const report=inspectCheckpointTerritoryMembership(this.scene);
       const markerItems=report.available?(report.items??[]).filter(item=>item.regionId===this.regionId&&item.contains)
         .map(item=>({id:item.checkpointId,name:item.checkpointName})):[];
@@ -577,10 +567,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       };
       const roadIds=new Set(branch(directory.tree??[])?.roadIds??[]);
       const roadItems=directory.geometryAvailable?(atlas.roads??[]).filter(road=>roadIds.has(road.id)):[];
-      const containers=[];
       for(const [title,items,kind] of [["Map Markers",markerItems,"marker"],["Roads",roadItems,"road"]]){
         const field=group(title,items.length?"Expand an alphabetical range to browse.":"No records in this Territory.");
-        containers.push(field);
         for(const {range,items:members} of territoryAlphabetGroups(items)){
           const details=el("details");
           details.appendChild(el("summary",range+" ("+members.length+")"));
@@ -631,17 +619,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       }
       if(!report.available)body.appendChild(el("p",report.reason,"hint"));
       if(!directory.geometryAvailable)body.appendChild(el("p","Open this Scene canvas to calculate Road membership.","hint"));
-      search.addEventListener("input",()=>{
-        const query=search.value.trim().toLocaleLowerCase();
-        for(const container of containers)for(const detail of container.children.filter(node=>node.tag==="details")){
-          let count=0;
-          for(const row of detail.children.filter(node=>node.tag==="div")){
-            row.hidden=!row.children[0]?.textContent?.toLocaleLowerCase().includes(query);
-            if(!row.hidden)count++;
-          }
-          detail.hidden=count===0;
-        }
-      });
     }
     if(this.activePage==="Visibility"){
       const visibility=group("Territory presentation",
@@ -649,7 +626,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         "Foundry Fog of War still masks unexplored boundaries.");
       const status=el("p",`Native: ${(this.identityDraft??baseline).hidden?"Hidden":"Visible"} · `+
         `Journey: ${publicEntry?.label?`Public (${publicEntry.label})`:"Private"} · `+
-        `Player boundary: ${sharingInvalid?"Unsupported":playerShared?"Shared":"Hidden"}`,"hint");
+        `Player boundary: ${sharingInvalid?"Unsupported":(this.identityDraft??baseline).playerShared?"Shared":"Hidden"}`,"hint");
       visibility.appendChild(status);
       const value=this.identityDraft??baseline;
       const proposed=(atlas.checkpoints?.find(cp=>cp.id===value.checkpointLink?.checkpointId)?.name??value.name).trim();
@@ -666,9 +643,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const replace=el("button","Publish current name instead");replace.type="button";replace.disabled=!editable||this.busy||native.hidden===true;
         replace.addEventListener("click",async()=>{stageField("publicName",proposed);await this.render(true);});visibility.appendChild(replace);
       }
-      toggle("Share explored Territory boundary",value.playerShared,!editable||this.busy||sharingInvalid||
-        (!value.playerShared&&(!summary?.linked||!geographyDraft()||native.hidden===true||!isGridExplorationTerritory(native))),
-        checked=>stageField("playerShared",checked));
+      visibility.appendChild(el("p","Use the footer eye button to share or hide explored boundaries. Save Territory applies the change.","hint"));
       const details=value.publicDetails??{schemaVersion:1,parent:false,area:false};
       for(const [key,label] of [["parent","Publish parent Territory (public name only)"],["area","Publish total Territory area (reveals full extent)"]]){
         toggle(label,details[key],!editable||this.busy||detailsInvalid||(!details[key]&&(!value.publicName||!value.playerShared||(key==="parent"&&!eligiblePublishedParent(this.scene,this.regionId,value.geography?.parentRegionId)))),
@@ -680,6 +655,17 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     action(footer,"Paint / edit boundary","Edit Territory boundary on the canvas.",
       ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
       {disabled:!!draft||!!pending||batchExcluded||!canEdit});
+    if(geographyDraft()?.kind){
+      const changePreset=el("button","Change preset…");
+      changePreset.type="button";
+      changePreset.disabled=!editable||this.busy;
+      changePreset.addEventListener("click",async()=>{
+        if(!editable||this.busy)return;
+        stageField("appearance",readTerritoryPresets().presets[geographyDraft().kind]);
+        await this.render(true);
+      });
+      overflow.appendChild(changePreset);
+    }
     action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",
       ()=>this.actions.saveTerritoryPreset(this.scene,this.regionId),
       {disabled:typeof this.actions.saveTerritoryPreset!=="function"||!geographyDraft()?.kind});
@@ -701,7 +687,28 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     action(overflow,"Delete Territory…","Requires explicit confirmation and native permission validation.",
       ()=>this.actions.deleteTerritory(this.scene,this.regionId,this.externalRefresh),
       {disabled:typeof this.actions.deleteTerritory!=="function",danger:true});
-    footer.append(status,cancel,save);syncDraft();
+    const sharingAction=el("button",undefined,"atlas-icon-button");
+    sharingAction.type="button";
+    const updateSharingAction=()=>{
+      const value=this.identityDraft??baseline;
+      const shown=value.playerShared;
+      sharingAction.title=shown?"Hide Territory boundary from players":"Share explored Territory boundary with players";
+      sharingAction.setAttribute("aria-label",sharingAction.title);
+      sharingAction.setAttribute("aria-pressed",String(shown));
+      sharingAction.disabled=!editable||this.busy||sharingInvalid||
+        (!shown&&(!summary?.linked||!geographyDraft()||native.hidden===true||!isGridExplorationTerritory(native)));
+      const icon=el("i",undefined,shown?"fa-solid fa-eye":"fa-solid fa-eye-slash");
+      icon.setAttribute("aria-hidden","true");
+      sharingAction.replaceChildren(icon);
+    };
+    sharingAction.addEventListener("click",async()=>{
+      if(sharingAction.disabled||this.busy)return;
+      stageField("playerShared",!(this.identityDraft??baseline).playerShared);
+      await this.render(true);
+      this.element?.querySelector?.(".atlas-territory-settings-footer .atlas-icon-button")?.focus();
+    });
+    updateSharingAction();
+    footer.append(sharingAction,status,cancel,save);syncDraft();
     root.appendChild(footer);
     return root;
   }
