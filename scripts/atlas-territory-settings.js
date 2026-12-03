@@ -7,6 +7,7 @@ import {listSceneRegions} from "./region-atlas.js";
 import {listSceneGeography,readRegionGeography,prepareRegionGeography,GEOGRAPHY_FLAG} from "./territory-geography-storage.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSelect} from "./settings-select.js";
+import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {readTerritoryCheckpointLink,prepareTerritoryCheckpointLink,territoryCheckpointLinks} from "./territory-checkpoint-link.js";
 import {REGION_CHECKPOINT_FLAG} from "./region-atlas.js";
@@ -535,8 +536,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           caption.textContent=[
             appearance.components.includes("name")?name:"",
             appearance.components.includes("kind")?geographyDraft().kind:"",
-            appearance.components.includes("icon")&&checkpoint?"◆":"",
-            appearance.components.includes("journal")?"":""
+            appearance.components.includes("icon")&&checkpoint?"◆":""
           ].filter(Boolean).join(" · ");
           caption.style.fontSize=appearance.fontSize+"px";
           caption.style.color=appearance.nameColor??"#ffffff";
@@ -596,7 +596,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           {selectedId:selected.labelMode,ariaLabel:"Banner display"});
         mode.disabled=!editable||this.busy;
         mode.addEventListener("change",()=>change("labelMode",mode.value));
-        const field=el("label","Banner display");field.appendChild(mode);styleGroup.appendChild(field);
+        const field=el("div",undefined,"atlas-settings-banner-choice");
+        field.appendChild(el("span","Banner display"));
+        const choices=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{
+          onChange:value=>change("labelMode",value)
+        });
+        mode.hidden=true;field.append(mode,choices.element);styleGroup.appendChild(field);
       }
     }
     if(this.activePage==="Map Markers & Roads"){

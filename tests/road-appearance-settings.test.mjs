@@ -223,7 +223,7 @@ test("Road Customization pairs numeric width/percent and previews without persis
     const name=preview.children[1].children[2];
     assert.equal(name.tag,"text","preview Road name is on the Road SVG, not below it");
     assert.equal(name.textContent,"Road name");
-    const borderPair=groups[0].children.find(child=>child.className==="atlas-road-inline-colors");
+    const borderPair=groups[0].children.find(child=>child.className==="atlas-road-inline-colors"&&child.children.some(row=>row.children.some(field=>field.name==="atlasRoadBorderEnabled")));
     assert.equal(borderPair.children.length,2);
     const border=fields.find(field=>field.name==="atlasRoadBorderEnabled");
     const swatch=fields.find(field=>field.name==="atlasRoadBorderColor");

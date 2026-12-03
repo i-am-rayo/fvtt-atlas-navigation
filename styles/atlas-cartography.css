@@ -160,3 +160,10 @@
   gap:8px 12px;
 }
 .atlas-cartography .atlas-label-style > :is(p,div) { grid-column:1/-1; }
+
+/* Banner visibility choices use the same segmented presentation across editors. */
+.atlas-cartography .atlas-settings-banner-choice {display:grid;gap:6px;min-width:0;color:var(--atlas-marker-muted);}
+.atlas-cartography .atlas-settings-banner-choice > select[hidden] {display:none!important;}
+.atlas-cartography .atlas-settings-segmented-choice {display:flex;gap:4px;flex-wrap:wrap;min-width:0;}
+.atlas-cartography .atlas-settings-segmented-choice > button {flex:1 1 auto;min-height:32px;width:auto;white-space:normal;}
+.application.atlas-cartography .window-content .atlas-settings-segmented-choice > button[aria-pressed="true"] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}

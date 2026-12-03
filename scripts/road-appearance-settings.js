@@ -5,6 +5,7 @@ import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APP
   validateRoadAppearance, validateWorldRoadAppearance }
   from "./road-appearance.js";
 import { createSettingsSelect } from "./settings-select.js";
+import { createSettingsSegmentedChoice } from "./settings-segmented-choice.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createSettingsInput, settingsFormValues } from "./settings-input.js";
 import { createSettingsNumberRange,parseBoundedRangeDraft } from "./settings-number-range.js";
@@ -76,8 +77,21 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   const namePair=element("div");
   namePair.className="atlas-road-inline-colors";
   section.appendChild(namePair);
-  input("Banner display","atlasRoadLabels","select",current.labelVisibility,
+  const displayRow=input("Banner display","atlasRoadLabels","select",current.labelVisibility,
     {choices:ROAD_LABEL_VISIBILITY,container:namePair});
+  // Keep the native form control in serialized DialogV2 markup.
+  const displaySelect=displayRow.children[1];
+  const choices=createSettingsSegmentedChoice(displaySelect,[["off","Off"],["hover","On hover"],["always","Always"]],{
+    onChange:()=>{displaySelect.dispatchEvent(new Event("change",{bubbles:true}));}
+  });
+  const displayField=element("div");
+  displayField.className="atlas-settings-banner-choice";
+  displayField.append(element("span","Banner display"),choices.element);
+  if(typeof displayRow.replaceWith==="function"&&previewFirst){
+    displaySelect.hidden=true;
+    displayField.appendChild(displaySelect);
+    displayRow.replaceWith(displayField);
+  }
   const textPair=element("div");textPair.className="atlas-road-inline-colors";
   section.appendChild(textPair);
   input("Text color","atlasRoadTextColor","color",current.textColor,
