@@ -1,0 +1,25 @@
+/* Atlas shared design tokens.
+ * Single source for typography and control sizing across Atlas windows.
+ * Not yet loaded: register in module.json before other styles, then migrate
+ * windows to these tokens (see docs/UI_SHARED_TOKENS_CHECKLIST.md). */
+:root {
+  --atlas-font-family: var(--font-body, inherit);
+  --atlas-font-size-title: 16px;
+  --atlas-font-size-body: 13px;
+  --atlas-font-size-hint: 12px;
+  --atlas-line-height: 1.45;
+
+  --atlas-control-height: 32px;
+  --atlas-control-radius: 5px;
+  --atlas-control-padding: 4px 8px;
+  --atlas-checkbox-size: 16px;
+  --atlas-number-input-width: 5rem;
+  --atlas-swatch-width: 3.75rem;
+  --atlas-swatch-height: 2.25rem;
+  --atlas-icon-button-size: 2rem;
+  --atlas-icon-glyph-size: .8rem;
+
+  --atlas-gap-field: 6px;
+  --atlas-gap-section: 12px;
+  --atlas-gap-page: 16px;
+}
