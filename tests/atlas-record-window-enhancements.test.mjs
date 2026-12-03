@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ATLAS_RECORD_WINDOW, applyRecordWindowDefaults, collapseStateKey,
-  enhanceAppearanceSections, isRecordWindowId, recordWindowSize, windowKind
+  enhanceAppearanceSections, initialCollapsed, isRecordWindowId, recordWindowSize, windowKind
 } from "../scripts/atlas-record-window-enhancements.js";
 
 test("Road, Map Marker and Territory settings share one default window size",()=>{
@@ -37,6 +37,17 @@ test("collapsible sections are remembered per window kind and section title",()=
   assert.equal(windowKind(undefined),null);
   assert.equal(collapseStateKey("road","  Road Line "),"road:road line");
   assert.notEqual(collapseStateKey("road","Banner"),collapseStateKey("map-marker","Banner"));
+});
+
+test("sections start open when creating, closed when editing, and a remembered choice wins when editing",()=>{
+  assert.equal(initialCollapsed({mode:"create"}),false);
+  assert.equal(initialCollapsed({mode:"create",remembered:true}),false,"creating always opens everything");
+  assert.equal(initialCollapsed({mode:"edit"}),true,"editing starts closed");
+  assert.equal(initialCollapsed({mode:"edit",remembered:false}),false,"remembered open stays open");
+  assert.equal(initialCollapsed({mode:"edit",remembered:true}),true);
+  assert.equal(initialCollapsed({}),false,"unknown mode never hides anything unasked");
+  assert.equal(initialCollapsed({remembered:true}),true);
+  assert.equal(initialCollapsed(),false);
 });
 
 test("section enhancement ignores missing or unrelated roots",()=>{

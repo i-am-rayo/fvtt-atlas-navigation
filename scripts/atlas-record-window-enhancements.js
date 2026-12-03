@@ -32,6 +32,16 @@ export function collapseStateKey(kind, title) {
   return `${kind}:${String(title ?? "").trim().toLowerCase()}`;
 }
 
+/** Whether a section starts collapsed.
+ *   creating a new item: always open, so everything can be set up
+ *   editing an existing item: the section's remembered state, else closed
+ *   mode not known: the remembered state, else open (never hides anything unasked) */
+export function initialCollapsed({ mode, remembered } = {}) {
+  if (mode === "create") return false;
+  if (typeof remembered === "boolean") return remembered;
+  return mode === "edit";
+}
+
 /** First render only, so a window the GM resized is never reset. */
 export function applyRecordWindowDefaults(app, options) {
   if (!options?.isFirstRender || !isRecordWindowId(app?.id)) return false;
@@ -102,11 +112,13 @@ function writeCollapsed(map) {
 }
 
 /** Keep the Map preview visible while scrolling, and let each appearance
- * section collapse. Open/closed is remembered on this device only (all open
- * the first time). Nothing is removed from the form, so hidden fields still
- * save. Safe to call repeatedly: handled sections are marked. */
+ * section collapse. The window's `data-atlas-mode` ("create" or "edit") and the
+ * last choice remembered on this device decide the starting state
+ * (see `initialCollapsed`). Nothing is removed from the form, so hidden fields
+ * still save. Safe to call repeatedly: handled sections are marked. */
 export function enhanceAppearanceSections(root, kind) {
   if (!root?.querySelectorAll || !kind) return 0;
+  const mode = root.dataset?.atlasMode;
   const collapsed = readCollapsed();
   let count = 0;
   for (const fieldset of root.querySelectorAll("fieldset")) {
@@ -126,12 +138,12 @@ export function enhanceAppearanceSections(root, kind) {
     };
     legend.tabIndex = 0;
     legend.setAttribute("role", "button");
-    apply(collapsed[key] === true);
+    apply(initialCollapsed({ mode, remembered: typeof collapsed[key] === "boolean" ? collapsed[key] : undefined }));
     const toggle = () => {
       const next = fieldset.dataset.atlasCollapsed !== "true";
       apply(next);
       const map = readCollapsed();
-      if (next) map[key] = true; else delete map[key];
+      map[key] = next;
       writeCollapsed(map);
     };
     legend.addEventListener("click", toggle);
@@ -141,6 +153,15 @@ export function enhanceAppearanceSections(root, kind) {
     count++;
   }
   return count;
+}
+
+/** Best effort until each window states its mode itself: the Map Marker editor
+ * keeps the `createDraft` it was opened with. Windows that already carry
+ * `data-atlas-mode` are left alone. */
+function markMode(app, element) {
+  if (!element?.dataset || element.dataset.atlasMode) return;
+  if (windowKind(app?.id) === "map-marker" && app && "createDraft" in app)
+    element.dataset.atlasMode = app.createDraft ? "create" : "edit";
 }
 
 const observed = new WeakSet();
@@ -167,6 +188,7 @@ if (typeof Hooks !== "undefined") {
     enhanceMarkerTypeToggle(element);
     const kind = windowKind(app?.id);
     if (kind) {
+      markMode(app, element);
       enhanceAppearanceSections(element, kind);
       keepEnhanced(element, kind);
     }
