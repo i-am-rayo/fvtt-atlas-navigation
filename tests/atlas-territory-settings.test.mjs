@@ -106,7 +106,9 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(action(app,"Smooth native polygon"),undefined);
     await page(app,"Appearance");
     assert.ok(control(app,"Region color"));
-    assert.ok(control(app,"Border outline"));
+    assert.equal(control(app,"Border outline"),undefined);
+    assert.ok(control(app,"Border"));
+    assert.equal(action(app,"Inherit from Map Marker"),undefined);
     assert.ok(select(app,"Banner display"));
     await page(app,"Map Markers & Roads");
     assert.equal(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length,0,"Territory directory no longer requires a search box");

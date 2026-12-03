@@ -1,10 +1,11 @@
+import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {MODULE_ID} from "./atlas-storage.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
-import {TERRITORY_COMPONENTS,defaultTerritoryPresets} from "./territory-appearance-model.js";
+import {TERRITORY_COMPONENTS,defaultTerritoryPresets,validateTerritoryAppearance} from "./territory-appearance-model.js";
 import {readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 export function registerTerritoryPresetMenu(){
@@ -40,7 +41,7 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
       "-1px -1px 0 "+value.nameBorderColor+",1px -1px 0 "+value.nameBorderColor+
       ",-1px 1px 0 "+value.nameBorderColor+",1px 1px 0 "+value.nameBorderColor:"none";
    };
-   for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
+   for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48]]){
     const row=el("div",label);
     const range=createSettingsNumberRange(value[key],{min,max,label,unit:"px",
       onInput:next=>{value[key]=next;if(key==="fontSize")preview.style.fontSize=next+"px";}});
@@ -56,6 +57,10 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
     row.append(inherit,document.createTextNode(" "+inheritedLabel),input);return row;
    };
    const regionColorField=colorField("regionColor","Region color","#4d972b","Use each native Region color");
+   section.appendChild(territoryIconControls({read:()=>value,linked:true,editable:true,
+    stage:next=>{const normalized=validateTerritoryAppearance(next);
+      for(const key of ["iconId","iconPath","iconPlayerVisible"])delete value[key];
+      Object.assign(value,normalized);}}));
    section.appendChild(territoryLineControls({appearance:value,defaultOpacity,regionColor:value.regionColor??"#4d972b",
     regionColorField,change:(key,next)=>{value[key]=next;updatePreview();}}));
    section.appendChild(colorField("nameColor","Territory name color","#ffffff","Use geographic tier default"));
@@ -78,7 +83,7 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    preview.dataset.labelMode=value.labelMode;
    updatePreview();
    const choices=el("div");choices.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;";
-   for(const key of TERRITORY_COMPONENTS){
+   for(const key of TERRITORY_COMPONENTS.filter(key=>key!=="icon")){
     const row=el("label"),input=el("input");input.type="checkbox";input.checked=value.components.includes(key);
     input.addEventListener("change",()=>{value.components=input.checked?[...value.components,key]:value.components.filter(k=>k!==key);});
     row.append(input,document.createTextNode(" "+({icon:"Map Marker icon",journal:"Journal indicator",parent:"Parent Territory"}[key]??key[0].toUpperCase()+key.slice(1))));choices.appendChild(row);

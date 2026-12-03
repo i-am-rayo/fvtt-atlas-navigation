@@ -48,10 +48,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   const primary=el("div",null,"atlas-territory-line-primary");
   primary.append(regionColorField,opacity,field("lineEnabled","Border","checkbox",style.enabled),
     field("lineColor","Border color","color",style.color??regionColor));
-  const secondary=el("div",null,"atlas-territory-line-outline");
-  secondary.append(field("regionBorderEnabled","Border outline","checkbox",appearance.regionBorderEnabled),
-    field("regionBorderColor","Outline color","color",appearance.regionBorderColor));
-  root.append(primary,secondary);
+  root.appendChild(primary);
   return root;
 }
 
@@ -60,6 +57,4 @@ export function previewTerritoryLine(element,appearance,regionColor,defaultOpaci
   const opacity=effectiveTerritoryFillOpacity(appearance,{tierDefault:defaultOpacity});
   element.style.backgroundColor="color-mix(in srgb, "+regionColor+" "+opacity*100+"%, transparent)";
   element.style.border=style.enabled?"2px "+style.pattern+" "+(style.color??regionColor):"2px solid transparent";
-  element.style.outline=style.enabled&&appearance.regionBorderEnabled?
-    "2px solid "+appearance.regionBorderColor:"none";
 }

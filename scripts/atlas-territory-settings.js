@@ -1,8 +1,9 @@
+import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
-import {validateTerritoryAppearance,TERRITORY_COMPONENTS,territoryLabelText} from "./territory-appearance-model.js";
+import {validateTerritoryAppearance,territoryLabelText,territoryIconAppearance} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
@@ -28,7 +29,6 @@ import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasIconButton} from "./ui-action-button.js";
 import {createSettingsIconButton} from "./settings-controls.js";
 import {createCheckpointIconGlyph} from "./checkpoint-icon-control.js";
-import {resolveCheckpointAppearance} from "./checkpoint-appearance.js";
 
 const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
 const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
@@ -318,7 +318,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         if(JSON.stringify(next.appearance)!==JSON.stringify(prior.appearance)){
           if(!summary?.linked||!next.geography||appearanceError)throw Error("Classify and link this Territory before editing appearance.");
           const appearance=validateTerritoryAppearance(next.appearance);
-          for(const key of ["fillOpacity","lineColor","lineEnabled","linePattern"])
+          for(const key of ["fillOpacity","lineColor","lineEnabled","linePattern","iconSource","iconId","iconPath","iconPlayerVisible"])
             if(Object.hasOwn(prior.appearance??{},key)&&!Object.hasOwn(appearance,key))
               appearance["-="+key]=null;
           changes["flags."+MODULE_ID+"."+TERRITORY_APPEARANCE_FLAG]=appearance;
@@ -530,131 +530,101 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(this.activePage==="Appearance"){
       const previewGroup=group("Map preview");
       const sample=el("div",undefined,"atlas-territory-map-sample");
-      const preview=el("p",undefined,"atlas-territory-color-preview");
+      const preview=el("div",undefined,"atlas-territory-color-preview");
+      const banner=el("div",undefined,"atlas-territory-preview-banner");
+      const first=el("div",undefined,"atlas-territory-preview-first");
       const iconPreview=el("span",undefined,"atlas-territory-preview-icon");
-      const caption=el("span");preview.append(iconPreview,caption);sample.appendChild(preview);
-      sample.tabIndex=0;previewGroup.appendChild(sample);
-      previewGroup.appendChild(el("small","Hover or focus the sample to preview hover-only labels. This sample does not change the map."));
-      let refreshPreview=()=>{};
-      const labels=group("Map label","Choose which details appear on the GM map. Player publication remains separate.");
-      labels.classList.add("atlas-territory-label-fields");
-      if(appearanceError)labels.appendChild(el("p",appearanceError.message,"hint"));
+      const namePreview=el("span"),journalPreview=el("span"),detailPreview=el("div");
+      first.append(iconPreview,namePreview,journalPreview);banner.append(first,detailPreview);
+      preview.appendChild(banner);sample.appendChild(preview);
+      sample.tabIndex=0;sample.setAttribute("aria-label","Map preview");previewGroup.appendChild(sample);
+      if(appearanceError)previewGroup.appendChild(el("p",appearanceError.message,"hint"));
       else if(summary?.linked&&!summary?.invalidLink&&geographyDraft()?.kind){
         const {fillOpacity:presetOpacity,...preset}=readTerritoryPresets().presets[geographyDraft().kind];
         const defaultOpacity=presetOpacity??DEFAULT_TERRITORY_FILL_OPACITY[geographyDraft().kind==="continent"?"continent":"other"];
-        let value=this.identityDraft?.appearance??storedAppearance??preset;
-        const currentAppearance=()=>this.identityDraft?.appearance??storedAppearance??preset;
-        const stage=next=>{
-      if(this.busy||!editable)return;
-          value=validateTerritoryAppearance(next);
-          const candidate={...this.identityDraft??this.identityBaseline,appearance:value};
-          this.identityDraft=JSON.stringify(candidate)===JSON.stringify(this.identityBaseline)?null:candidate;
-          syncDraft();refreshPreview();
-        };
-        refreshPreview=()=>{
-          const appearance=currentAppearance();
-          const linked=atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
-          const name=linked?.name??this.identityDraft?.name??baseline.name;
-          const geography=geographyDraft();
-          const text=territoryLabelText(appearance,{name,kind:GEOGRAPHY_KINDS[geography.kind],
-            parent:this.scene.regions?.get?.(geography.parentRegionId)?.name,
-            area:formatTerritoryArea(measureTerritoryArea(native,this.scene))});
+        const read=()=>this.identityDraft?.appearance??storedAppearance??preset;
+        const marker=()=>atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
+        const regionColor=()=>this.identityDraft?.color??baseline.color??"#28463d";
+        const region=group("Region"),bannerGroup=group("Banner");
+        const details=el("div",undefined,"atlas-territory-banner-details");
+        const refreshPreview=()=>{
+          const appearance=read(),linked=marker(),geography=geographyDraft();
+          const icon=territoryIconAppearance(appearance,linked);
+          iconPreview.hidden=!icon;iconPreview.replaceChildren();
+          if(icon){
+            const glyph=icon.type==="fa"?createCheckpointIconGlyph(icon.icon):el(icon.type==="image"?"img":"span");
+            if(icon.type==="image"){glyph.src=icon.image;glyph.alt="";}
+            const size=icon.size+"px";
+            glyph.style.fontSize=size;glyph.style.width=size;glyph.style.height=size;glyph.style.color=icon.color;
+            if(icon.type==="dot"){
+              glyph.style.borderRadius="50%";glyph.style.backgroundColor=icon.color;
+              glyph.style.border=icon.borderEnabled?"2px solid "+icon.borderColor:"none";
+            }
+            iconPreview.appendChild(glyph);
+          }
+          namePreview.textContent=appearance.components.includes("name")?
+            linked?.name??this.identityDraft?.name??baseline.name:"";
           const journal=territoryJournalSourceFor(journalLinks,this.regionId);
           const journalLinked=journal?journalUuidFor(journalLinks,"territory",this.regionId):
             linked?journalUuidFor(journalLinks,"checkpoint",linked.id):null;
-          iconPreview.hidden=!appearance.components.includes("icon")||!linked;
-          if(!iconPreview.hidden){
-            const markerAppearance=resolveCheckpointAppearance(linked.appearance);
-            const glyph=markerAppearance.type==="fa"?
-              createCheckpointIconGlyph(markerAppearance.icon):
-              el(markerAppearance.type==="image"?"img":"span");
-            if(markerAppearance.type==="image"){
-              glyph.src=markerAppearance.image;
-              glyph.alt="";
-            }
-            const size=appearance.iconSize+"px";
-            glyph.style.fontSize=size;
-            glyph.style.width=size;
-            glyph.style.height=size;
-            glyph.style.color=markerAppearance.color;
-            if(markerAppearance.type==="dot"){
-              glyph.style.borderRadius="50%";
-              glyph.style.backgroundColor=markerAppearance.color;
-              glyph.style.border=markerAppearance.borderEnabled?
-                "2px solid "+markerAppearance.borderColor:"none";
-            }
-            iconPreview.textContent="";
-            iconPreview.appendChild(glyph);
-          }
-          caption.textContent=[text,appearance.components.includes("journal")&&journalLinked?"▣":""].filter(Boolean).join(" ");
-          caption.style.fontSize=appearance.fontSize+"px";
-          caption.style.color=appearance.nameColor??"#ffffff";
-          caption.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
-          caption.style.paintOrder="stroke fill";
-          previewTerritoryLine(preview,appearance,this.identityDraft?.color??baseline.color??"#28463d",defaultOpacity);
-          sample.dataset.labelMode=appearance.labelMode;
-        };
-        refreshPreview();
-        for(const [key,title,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
-          const field=el("section");
-          field.appendChild(el("span",title));
-          const range=createSettingsNumberRange(value[key],{min,max,label:title,unit:"px",
-            onInput:next=>stage({...currentAppearance(),[key]:next})});
-          range.slider.disabled=range.number.disabled=!editable||this.busy;
-          range.number.addEventListener("change",()=>{
-            if(!range.number.validity.valid)range.setValue(currentAppearance()[key]);
+          journalPreview.textContent=appearance.components.includes("journal")&&journalLinked?"▣":"";
+          detailPreview.textContent=territoryLabelText(appearance,{
+            kind:GEOGRAPHY_KINDS[geography.kind],
+            parent:this.scene.regions?.get?.(geography.parentRegionId)?.name,
+            area:formatTerritoryArea(measureTerritoryArea(native,this.scene))
           });
-          field.appendChild(range.element);
-          labels.appendChild(field);
-        }
-        for(const key of TERRITORY_COMPONENTS){
-          const field=el("label",key==="journal"?"Journal indicator":key==="icon"?"Linked Map Marker icon":key[0].toUpperCase()+key.slice(1));
-          const input=el("input");input.type="checkbox";input.checked=value.components.includes(key);input.disabled=!editable||this.busy;
-          input.addEventListener("change",()=>stage({...currentAppearance(),components:input.checked?[...currentAppearance().components,key]:currentAppearance().components.filter(k=>k!==key)}));
-          field.appendChild(input);labels.appendChild(field);
-        }
-      }else labels.appendChild(el("p","Link and classify this Territory to customize its label.","hint"));
-      if(!appearanceError&&geographyDraft()?.kind&&summary?.linked&&!summary?.invalidLink){
-        const styleGroup=group("Region and label colors","Appearance changes are staged until Save Territory.");
-        styleGroup.classList.add("atlas-territory-style-fields");
-        const {fillOpacity:presetOpacity,...preset}=readTerritoryPresets().presets[geographyDraft().kind];
-        const defaultOpacity=presetOpacity??DEFAULT_TERRITORY_FILL_OPACITY[geographyDraft().kind==="continent"?"continent":"other"];
-        let selected=this.identityDraft?.appearance??storedAppearance??preset;
-        const change=(key,value)=>{
-          try{
-            selected=validateTerritoryAppearance({...this.identityDraft?.appearance??storedAppearance??preset,[key]:value});
-            stageField("appearance",selected);
-            if(key==="regionColor")stageIdentity(this.identityDraft?.name??baseline.name,value);
-            refreshPreview();
-          }catch(error){ui.notifications.error(error.message??String(error));}
+          detailPreview.hidden=!detailPreview.textContent;
+          banner.style.fontSize=appearance.fontSize+"px";banner.style.color=appearance.nameColor??"#ffffff";
+          banner.style.webkitTextStroke=appearance.nameBorderEnabled?"1px "+appearance.nameBorderColor:"0";
+          banner.style.paintOrder="stroke fill";
+          sample.dataset.labelMode=appearance.labelMode;details.hidden=appearance.labelMode==="off";
+          previewTerritoryLine(preview,appearance,regionColor(),defaultOpacity);
         };
-        for(const [key,label,type] of [
-          ["regionColor","Region color","color"],
-          ["nameColor","Region name color","color"],
-          ["nameBorderEnabled","Region name color border","checkbox"],
-          ["nameBorderColor","Region name border color","color"]]){
-          const field=el("label",label),input=el("input");input.type=type;
-          if(type==="checkbox")input.checked=selected[key];else input.value=selected[key]??(key==="regionColor"?(this.identityDraft?.color??baseline.color??"#ffffff"):"#ffffff");
-          input.disabled=!editable||this.busy;
-          input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-          field.appendChild(input);
-          if(key==="regionColor")styleGroup.appendChild(territoryLineControls({
-            appearance:selected,defaultOpacity,regionColor:input.value,regionColorField:field,
-            change,disabled:!editable||this.busy
-          }));
-          else styleGroup.appendChild(field);
-        }
-        const mode=createSettingsSelect([["off","Off"],["hover","On hover"],["always","Always"]],
-          {selectedId:selected.labelMode,ariaLabel:"Banner display"});
-        mode.disabled=!editable||this.busy;
+        const stage=next=>{
+          if(this.busy||!editable)return;
+          try{stageField("appearance",validateTerritoryAppearance(next));refreshPreview();}
+          catch(error){ui.notifications.error(error.message??String(error));}
+        };
+        const change=(key,value)=>{
+          if(this.busy||!editable)return;
+          stage({...read(),[key]:value});
+          if(key==="regionColor"){stageIdentity(this.identityDraft?.name??baseline.name,value);refreshPreview();}
+        };
+        const disabled=!editable||this.busy;
+        const field=(key,label,type)=>{
+          const wrapper=el("label",label),input=el("input");input.type=type;
+          if(type==="checkbox")input.checked=read()[key];else input.value=read()[key]??(key==="regionColor"?regionColor():"#ffffff");
+          input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
+          wrapper.appendChild(input);return wrapper;
+        };
+        region.append(territoryIconControls({read,stage,linked:!!marker(),editable:!disabled,allowPublication:true}),
+          territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
+            regionColorField:field("regionColor","Region color","color"),change,disabled}));
+        const modes=[["off","Off"],["hover","On hover"],["always","Always"]];
+        const mode=createSettingsSelect(modes,{selectedId:read().labelMode,ariaLabel:"Banner display"});
+        mode.hidden=true;mode.disabled=disabled;
         mode.addEventListener("change",()=>change("labelMode",mode.value));
-        const field=el("div",undefined,"atlas-settings-banner-choice");
-        field.appendChild(el("span","Banner display"));
-        const choices=createSettingsSegmentedChoice(mode,[["off","Off"],["hover","On hover"],["always","Always"]],{
-          onChange:value=>change("labelMode",value)
-        });
-        mode.hidden=true;field.append(mode,choices.element);styleGroup.appendChild(field);
-      }
+        const choices=createSettingsSegmentedChoice(mode,modes,{onChange:value=>change("labelMode",value)});
+        const display=el("div",undefined,"atlas-settings-banner-choice");
+        display.append(el("span","Banner display"),mode,choices.element);
+        const style=el("div",undefined,"atlas-territory-banner-style"),size=el("div","Label size");
+        const range=createSettingsNumberRange(read().fontSize,{min:10,max:48,label:"Font size (px)",unit:"px",
+          onInput:value=>change("fontSize",value)});
+        range.slider.disabled=range.number.disabled=disabled;
+        size.appendChild(range.element);
+        style.append(size,field("nameColor","Region name color","color"),
+          field("nameBorderEnabled","Region name color border","checkbox"),
+          field("nameBorderColor","Region name border color","color"));
+        const components=el("div",undefined,"atlas-territory-banner-components");
+        for(const [key,title] of [["name","Name"],["journal","Journal indicator"],["kind","Kind"],["parent","Parent"],["area","Area"]]){
+          const wrapper=el("label",title),input=el("input");
+          input.type="checkbox";input.checked=read().components.includes(key);input.disabled=disabled;
+          input.addEventListener("change",()=>change("components",input.checked?
+            [...read().components,key]:read().components.filter(value=>value!==key)));
+          wrapper.appendChild(input);components.appendChild(wrapper);
+        }
+        details.append(style,components);bannerGroup.append(display,details);refreshPreview();
+      }else previewGroup.appendChild(el("p","Link and classify this Territory to customize its appearance.","hint"));
     }
     if(this.activePage==="Map Markers & Roads"){
       const report=inspectCheckpointTerritoryMembership(this.scene);

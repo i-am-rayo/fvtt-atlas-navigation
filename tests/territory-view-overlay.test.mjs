@@ -99,8 +99,8 @@ test("GM overlay mounts above fog, draws continents first, and cleans up with no
       [["fill"],["stroke"]],
       "fills and borders need isolated GraphicsContexts so triangle edges cannot bleed into strokes");
     assert.deepEqual(draw.filter(item=>item.points).map(item=>item.points[0]),
-      [0,0,200,200,20,20],
-      "continent halo/core must draw before settlement halo/core");
+      [0,200,20],
+      "one border stroke per contour draws continents before settlements");
     assert.ok(draw.some(item=>item.points&&item.opts?.color===0x4d972b),
       "native Region Appearance color is used for the continental boundary");
     assert.ok(draw.some(item=>item.points&&item.opts?.color===0xaabbcc),

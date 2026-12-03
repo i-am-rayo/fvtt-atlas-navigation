@@ -1,136 +1,54 @@
-/* Territory Settings > Appearance, in the same reading order as Map Marker.
- *
- * Section order (top to bottom): Map preview, Region and label colors, Map label.
- * Region and label colors:
- *   Banner display toggle (full width)
- *   Border pattern, Region color and opacity, Border
- *   Region name color | Name color border | Name border color
- * Map label:
- *   Font size | Icon size            (two sliders in one row)
- *   Icon | Name | Journal indicator
- *   Kind | Parent | Area             (same order as the Map Marker banner)
- */
+/* Territory appearance follows the Map Marker reading order. */
 .application.atlas-cartography .window-content .atlas-territory-settings
   .atlas-territory-settings-body {
-  display: grid;
-  gap: var(--atlas-gap-section);
-  align-content: start;
+  display:grid;
+  gap:var(--atlas-gap-section);
+  align-content:start;
 }
 .application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-settings-body > fieldset {
-  margin: 0;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-settings-body > .atlas-territory-style-fields {
-  order: 1;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-settings-body > .atlas-territory-label-fields {
-  order: 2;
-}
+  .atlas-territory-settings-body > fieldset { margin:0; }
 
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-style-fields {
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-style-fields > p {
-  grid-column: 1 / -1;
-  order: -2;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-style-fields > .atlas-settings-banner-choice {
-  grid-column: 1 / -1;
-  order: -1;
-}
-/* The name colors start their own row, under the region colors. */
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-style-fields > label:first-of-type {
-  grid-column-start: 1;
-}
-
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields {
-  grid-template-columns: repeat(6,minmax(0,1fr));
-  gap: var(--atlas-gap-section);
-  align-items: start;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > p {
-  grid-column: 1 / -1;
-}
-/* Font size and Icon size share one row. */
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > section {
-  grid-column: span 3;
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:has(.atlas-number-range) {
-  grid-column: span 3;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:has(> input[type="checkbox"]) {
-  grid-column: span 2;
-}
-/* Checkbox order: Icon, Name, Journal indicator / Kind, Parent, Area. */
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(2) { order: 1; }
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(1) { order: 2; }
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(5) { order: 3; }
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(3) { order: 4; }
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(4) { order: 5; }
-.application.atlas-cartography .window-content .atlas-territory-settings
-  .atlas-territory-label-fields > label:nth-of-type(6) { order: 6; }
-
-/* Checkboxes sit level with the swatches and sliders beside them. */
-.application.atlas-cartography .window-content .atlas-territory-settings
-  :is(.atlas-territory-style-fields,.atlas-territory-label-fields) label > input[type="checkbox"] {
-  align-self: start;
-  margin-block: 4px 0;
-}
-
-@container (max-width: 440px) {
-  .atlas-territory-style-fields {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-  .atlas-territory-label-fields {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-  .atlas-territory-label-fields > section,
-  .atlas-territory-label-fields > label:has(.atlas-number-range),
-  .atlas-territory-label-fields > label:has(> input[type="checkbox"]) {
-    grid-column: span 1;
-  }
-}
-
-.atlas-territory-line-controls {
-  grid-column: 1 / -1;
-  display: grid;
+.atlas-territory-line-controls,
+.atlas-territory-banner-details {
+  display:grid;
   gap:var(--atlas-gap-section,.5rem);
 }
+.atlas-territory-icon-row,
 .atlas-territory-line-primary,
-.atlas-territory-line-outline {
+.atlas-territory-banner-style,
+.atlas-territory-banner-components {
   display:grid;
   align-items:start;
   gap:var(--atlas-gap-section,.5rem);
 }
-.atlas-territory-line-primary {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+.atlas-territory-icon-row,
+.atlas-territory-banner-components {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));
 }
-.atlas-territory-line-outline {
-  grid-template-columns:repeat(2,minmax(0,1fr));
+.atlas-territory-line-primary,
+.atlas-territory-banner-style {
+  grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));
 }
-.atlas-territory-line-controls label {
+.atlas-territory-line-primary > label,
+.atlas-territory-banner-style > label {
   display:flex;
   flex-direction:column;
   align-items:start;
+}
+.atlas-territory-preview-banner { text-align:center; }
+.atlas-territory-preview-first {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:.3em;
+}
+.atlas-territory-map-sample[data-label-mode="off"] .atlas-territory-preview-banner,
+.atlas-territory-map-sample[data-label-mode="hover"]:not(:hover):not(:focus-within) .atlas-territory-preview-banner,
+.atlas-territory-icon-row[hidden],
+.atlas-territory-banner-details[hidden] { display:none; }
+
+@container (max-width: 440px) {
+  .atlas-territory-line-primary,
+  .atlas-territory-banner-style { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

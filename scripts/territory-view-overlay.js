@@ -1,6 +1,6 @@
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
 import {effectiveTerritoryFillOpacity,DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
-import {territoryLineStyle} from "./territory-appearance-model.js";
+import {territoryLineStyle,territoryIconAppearance} from "./territory-appearance-model.js";
 import {dashSegments,linePatternMetrics} from "./territory-line-pattern.js";
 import {readTerritoryAppearance,readTerritoryPresets} from "./territory-appearance-store.js";
 import {territoryLabelText,playerTerritoryLabel} from "./territory-appearance-model.js";
@@ -16,7 +16,7 @@ export {readNativeTerritoryTriangles} from "./territory-native-area.js";
 import {projectTerritoryView, territoryTier} from "./territory-view-model.js";
 import {nativeRegionColorNumber} from "./native-region-color.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
-import {checkpointFontIcon,checkpointIconPath,resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize} from "./checkpoint-appearance.js";
+import {resolveCheckpointAppearance,checkpointFontIcon,checkpointIconPath,checkpointCanvasSize,checkpointLabelCanvasSize} from "./checkpoint-appearance.js";
 import {territoryDisplayName} from "./territory-checkpoint-presentation.js";
 import {isGridExplorationTerritory,readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import {readPublicTerritory} from "./region-narration.js";
@@ -265,13 +265,10 @@ export class TerritoryViewOverlay {
           }
         }
         const style=territoryLineStyle(corridorPreview?null:territoryAppearance);
-        const borderColor=nativeRegionColorNumber(territoryAppearance?.regionBorderColor)??0x0e1524;
         const lineColor=nativeRegionColorNumber(style.color)??color;
         const width=broad?3:4,alpha=broad?.67:1;
         const metrics=linePatternMetrics(style.pattern,width);
         if(style.enabled)for(const path of paths){
-          if(territoryAppearance?.regionBorderEnabled!==false)
-            outline(borders,path,broad?7:9,borderColor,broad?.55:.85);
           const segments=metrics&&segmentsLeft>0&&dashSegments(path,{...metrics,maxSegments:segmentsLeft});
           if(segments){
             patternedLine(borders,segments,width,lineColor,alpha);
@@ -311,15 +308,15 @@ export class TerritoryViewOverlay {
             else if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],
               parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
               area:formatTerritoryArea(measureTerritoryArea(region,scene))});
-            let appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
-            if(custom&&appearance)appearance={...appearance,size:custom.iconSize,labelFontSize:custom.fontSize};
-            const fontSize=custom?.fontSize??appearance?.labelFontSize??(broad?17:20);
+            const appearance=territoryIconAppearance(custom,linkedCheckpoint,{player:playerProjection});
+            const markerStyle=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
+            const fontSize=custom?.fontSize??markerStyle?.labelFontSize??(broad?17:20);
             const labelMode=custom?.labelMode??"always";
             // Foundry v14's PIXI.Text expects (text, style). Passing a single
             // options object is rendered literally as "[object Object]".
             const label = new pixi.Text(labelName,
-              {fontFamily:appearance?"Arial":"Signika, sans-serif",fontSize,
-                fontWeight:"bold",fill:custom?.nameColor??appearance?.textColor??(broad?"#f4e0b4":"#ffffff"),
+              {fontFamily:markerStyle?"Arial":"Signika, sans-serif",fontSize,
+                fontWeight:"bold",fill:custom?.nameColor??markerStyle?.textColor??(broad?"#f4e0b4":"#ffffff"),
                 stroke:custom?.nameBorderColor??"#121827",
                 strokeThickness:custom?.nameBorderEnabled===false?0:5});
             label.eventMode = "none";
@@ -331,8 +328,8 @@ export class TerritoryViewOverlay {
             const hoverEntry=labelMode==="hover"?{region,label,priority:
               ["continent","area","city","town","village","settlement"].indexOf(entry.geography?.kind),icons:[]}:null;
             if(hoverEntry)hoverEntries.push(hoverEntry);
-            if(linkedCheckpoint){
-              linkedStyles.push({label,appearance});
+            if(markerStyle)linkedStyles.push({label,appearance:{...markerStyle,size:custom?.iconSize??markerStyle.size,labelFontSize:fontSize}});
+            if(appearance){
               const font=appearance.type==="fa"?checkpointFontIcon(appearance.icon):null;
               const path=checkpointIconPath(appearance);
               const attachIcon=(icon,sprite=false)=>{
@@ -349,8 +346,7 @@ export class TerritoryViewOverlay {
                 if(appearance.type==="fa")sprite.tint=Number.parseInt(appearance.color.slice(1),16);
                 attachIcon(sprite,true);
               };
-              if(custom&&!(playerProjection?playerLabel?.icon:custom.components.includes("icon"))){/* Icon hidden by GM appearance. */}
-              else if(path&&pixi.Assets?.cache?.has?.(path)){
+              if(path&&pixi.Assets?.cache?.has?.(path)){
                 attachTexture(pixi.Assets.get(path));
               }else if(path&&pixi.Assets?.load){
                 void Promise.resolve().then(()=>pixi.Assets.load(path)).then(texture=>{
@@ -365,9 +361,9 @@ export class TerritoryViewOverlay {
               }
               // A player-facing public alias need not be the same as the
               // Checkpoint title; suppress only genuinely duplicate labels.
-              if((!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
-                labelCheckpointIds.add(linkedCheckpoint.id);
             }
+            if(linkedCheckpoint&&(!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
+                labelCheckpointIds.add(linkedCheckpoint.id);
             const journalEnabled=!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal"));
             if(journalUuid&&!asPlayer&&journalEnabled){
               const sourceKind=journalSource?.source??"legacy-checkpoint";
