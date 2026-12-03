@@ -15,6 +15,7 @@
   --atlas-ui-font: var(--atlas-font-family);
   --atlas-ui-size: var(--atlas-font-size-body);
 
+  /* Controls. */
   --atlas-control-height: 32px;
   --atlas-control-radius: 5px;
   --atlas-control-padding: 4px 8px;
@@ -24,6 +25,15 @@
   --atlas-swatch-height: 32px;
   --atlas-icon-button-size: 2rem;
   --atlas-icon-glyph-size: .8rem;
+
+  /* Window structure. */
+  --atlas-tab-height: 36px;
+  --atlas-tab-padding: 6px 3px;
+  --atlas-panel-padding: 12px;
+  --atlas-panel-radius: 7px;
+  --atlas-identity-tile-size: 48px;
+  --atlas-footer-padding: 8px;
+  --atlas-footer-gap: 8px;
 
   --atlas-gap-field: 6px;
   --atlas-gap-section: 12px;

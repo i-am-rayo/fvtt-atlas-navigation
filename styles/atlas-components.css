@@ -1,8 +1,8 @@
 /* Atlas shared component layer (loaded after every other Atlas stylesheet).
  *
- * One definition for typography and form controls in all Atlas-owned windows.
- * Per-window files may only add layout; they must not redefine font family,
- * font size, checkbox, number-input or color-swatch dimensions.
+ * One definition for typography, sizes and form controls in all Atlas-owned
+ * windows. Per-window files may only add layout; they must not redefine font
+ * family, font size, or control/tab/panel/footer dimensions.
  * Transitional !important rules below beat legacy per-window overrides and
  * should be deleted as those overrides are removed from their files.
  */
@@ -28,11 +28,29 @@
   line-height: 1.25;
 }
 
+/* Identity tile: one size in every record window. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is([class*="identity-icon"],[class*="identity-tile"]) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-identity-tile-size);
+  width: var(--atlas-identity-tile-size);
+  height: var(--atlas-identity-tile-size);
+  border-radius: 8px;
+}
+
 /* Section titles (legends) share one weight and size. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset > legend {
   font-size: var(--atlas-font-size-body);
   font-weight: 700;
+}
+
+/* Section panels: one padding and corner radius. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset {
+  box-sizing: border-box;
+  padding: var(--atlas-panel-padding);
+  border-radius: var(--atlas-panel-radius);
 }
 
 /* Secondary text. */
@@ -43,12 +61,15 @@
 
 /* Text fields, selects, textareas: same height, padding and radius. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select) {
+  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select,textarea) {
   box-sizing: border-box;
-  min-height: var(--atlas-control-height);
   padding: var(--atlas-control-padding);
   border-radius: var(--atlas-control-radius);
   font: inherit;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select) {
+  min-height: var(--atlas-control-height);
 }
 
 /* Text buttons: same minimum height and radius. Icon buttons keep 2rem. */
@@ -57,6 +78,33 @@
   min-height: var(--atlas-control-height);
   border-radius: var(--atlas-control-radius);
   font: inherit;
+}
+
+/* Header overflow (hamburger) buttons: same square in Map Marker, Territory and Road. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-more > button,.atlas-territory-overflow-trigger,.atlas-road-overflow-trigger) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-icon-button-size);
+  width: var(--atlas-icon-button-size);
+  min-width: var(--atlas-icon-button-size);
+  height: var(--atlas-icon-button-size);
+  min-height: var(--atlas-icon-button-size);
+  padding: 0;
+}
+
+/* Tabs: one height and padding in every tab strip. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content button[role="tab"] {
+  min-height: var(--atlas-tab-height);
+  padding: var(--atlas-tab-padding);
+}
+
+/* Footers: one padding and gap. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-checkpoint-form-actions,.form-footer,.atlas-territory-settings-footer,.atlas-navigation-footer,.atlas-layers-footer) {
+  box-sizing: border-box;
+  padding: var(--atlas-footer-padding);
+  gap: var(--atlas-footer-gap);
 }
 
 /* Checkboxes and radios: identical size everywhere. */

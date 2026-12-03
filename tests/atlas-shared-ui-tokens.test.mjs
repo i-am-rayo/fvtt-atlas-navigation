@@ -24,7 +24,13 @@ test("shared tokens hold the approved typography and control sizes",()=>{
     "--atlas-number-input-width":"5rem",
     "--atlas-swatch-width":"3.75rem",
     "--atlas-swatch-height":"32px",
-    "--atlas-icon-button-size":"2rem"
+    "--atlas-icon-button-size":"2rem",
+    "--atlas-tab-height":"36px",
+    "--atlas-panel-padding":"12px",
+    "--atlas-panel-radius":"7px",
+    "--atlas-identity-tile-size":"48px",
+    "--atlas-footer-padding":"8px",
+    "--atlas-footer-gap":"8px"
   };
   for(const [name,value] of Object.entries(expected)){
     const match=tokens.match(new RegExp(name+":\\s*([^;]+);"));
@@ -38,6 +44,8 @@ test("component layer consumes tokens instead of hard-coded sizes or fonts",()=>
   // (?!\s|...) stops \s* from backtracking to zero spaces and flagging var(...).
   assert.doesNotMatch(components,/font-family:\s*(?!\s|var\()/);
   assert.doesNotMatch(components,/(?<![-\w])font-size:\s*(?!\s|var\()(?!inherit)(?!1em)/);
-  for(const token of ["--atlas-checkbox-size","--atlas-number-input-width","--atlas-swatch-width","--atlas-swatch-height","--atlas-control-height"])
+  for(const token of ["--atlas-checkbox-size","--atlas-number-input-width","--atlas-swatch-width","--atlas-swatch-height","--atlas-control-height",
+    "--atlas-icon-button-size","--atlas-tab-height","--atlas-tab-padding","--atlas-panel-padding","--atlas-panel-radius",
+    "--atlas-identity-tile-size","--atlas-footer-padding","--atlas-footer-gap"])
     assert.ok(components.includes("var("+token+")"),"component layer must use "+token);
 });
