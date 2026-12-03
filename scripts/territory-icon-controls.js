@@ -68,7 +68,9 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
   size.appendChild(range.element);
  };
  select.addEventListener("change",()=>changeSource(select.value));
- root.append(el("span","Icon source"),select,segmented.element,row);
+ const sourceField=el("div");sourceField.className="atlas-settings-banner-choice";
+ sourceField.append(el("span","Icon source"),select,segmented.element);
+ root.append(sourceField,row);
  renderRow();
  return root;
 }

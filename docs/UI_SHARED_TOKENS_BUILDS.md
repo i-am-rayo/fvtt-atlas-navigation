@@ -37,3 +37,6 @@ Then spot-check Layers, Navigation and Workspace.
 ### RC 3.55 acceptance gate
 
 Verify at 630 × 720 and 200% UI scale: frozen previews hide scrolled content beneath them; headings are 16px, body 13px and controls 32px; each icon variant has a usable picker beside its size; the native Foundry image picker stays inside the Map Marker icon row; Banner Off hides controls while retaining values; collapsed summaries track unsaved edits; no player sees unpublished icon/region metadata; Save/Cancel and preset switching preserve drafts. Check keyboard focus and native popover light dismiss. **Do not merge or release without PO approval.**
+
+| rc.3.56 | Final shared-row polish: removes obsolete Map Marker three-column/five-column layouts, makes one-row border checkbox + color match Territory and Road, and explicitly hides dependent Banner fields for Off without losing draft values. Territory Icon source caption now uses the same label-above-segmented pattern. Layout is native DOM/CSS; no Foundry document or player publication rules changed. |
+
