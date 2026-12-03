@@ -2969,6 +2969,59 @@ Hooks.once("init", () => {
   registerTerritoryPresetMenu();
   registerWorldRoadAppearance(() => roadCanvas.refresh());
   const roadActions = actions();
+  // Territory Settings delegates to existing Road/Map Marker editors and the
+  // authoritative native RegionDocument. No parallel delete or preset store.
+  roadActions.openTerritoryPresets=()=>roadActions.openWorldPresetEditor("territories");
+  roadActions.openRoadSettings=(scene,road,refresh)=>roadActions.editRoadAppearance(scene,road,refresh);
+  roadActions.locateRoad=(scene,roadId)=>centerAtlasOn(scene,roadId);
+  roadActions.deleteTerritory=async(scene,regionId,refresh)=>{
+    ensureIdle(scene);
+    const user=game.user;
+    if(!user?.isGM||!scene?.canUserModify?.(user,"update"))
+      throw Error("Only a Scene-authorized GM can delete Territories.");
+    if(navigation.travelSession||navigation.recoverableJourney||territoryCanvas.session||
+       manualFog.paletteOpen||manualFog.brush||territoryBatchFor(scene)||
+       readPendingTerritoryCellTransfer(scene))
+      throw Error("Finish the Journey, recovery or active canvas operation before deleting a Territory.");
+    const region=scene.regions?.get?.(regionId);
+    if(!region||region.parent?.id!==scene.id||!region.canUserModify?.(user,"delete"))
+      throw Error("This native Territory is no longer deletable.");
+    if(listGeneratedRegions(scene).some(entry=>entry.id===regionId))
+      throw Error("Atlas-generated Road Regions cannot be deleted as Territories.");
+    if(listSceneGeography(scene).some(entry=>entry.id!==regionId&&
+       entry.geography?.parentRegionId===regionId))
+      throw Error("Reassign dependent child Territories before deleting this parent.");
+    const originalName=region.name;
+    const originalShapes=JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape));
+    const content=document.createElement("div");
+    for(const line of [
+      "Delete native Territory: "+originalName+"?",
+      "This removes its native Region Shapes, Behaviors and Atlas Region flags.",
+      "Roads and Map Markers remain separate and will not be deleted."
+    ]){const paragraph=document.createElement("p");paragraph.textContent=line;content.appendChild(paragraph);}
+    const confirmed=await foundry.applications.api.DialogV2.confirm({
+      classes:["atlas-cartography"],window:{title:"Delete Territory"},
+      content,yes:{label:"Delete Territory"},rejectClose:false,modal:true
+    });
+    if(!confirmed)return false;
+    ensureIdle(scene);
+    if(!game.user?.isGM||!scene.canUserModify?.(game.user,"update")||
+       scene.regions?.get?.(regionId)!==region||region.name!==originalName||
+       JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape))!==originalShapes||
+       !region.canUserModify?.(game.user,"delete")||readPendingTerritoryCellTransfer(scene)||
+       navigation.travelSession||navigation.recoverableJourney||territoryCanvas.session||
+       territoryBatchFor(scene)||listSceneGeography(scene).some(entry=>
+         entry.id!==regionId&&entry.geography?.parentRegionId===regionId))
+      throw Error("Territory changed while awaiting confirmation. Reopen Settings and review.");
+    const links=readAtlasJournalLinks(scene);
+    await region.delete();
+    try{await saveAtlasJournalLink(scene,{kind:"territory",id:regionId,source:null,expected:links});}
+    catch(error){ui.notifications.warn("Territory deleted; orphaned Journal association requires review: "+error.message);}
+    refresh?.();
+    ui.notifications.info("Territory deleted.");
+    return true;
+  };
+
   // Workspace Navigation is only a launcher of the existing authoritative
   // Journey controller. Opening a panel never approves movement or World time.
   roadActions.openNavigation=async scene=>{
