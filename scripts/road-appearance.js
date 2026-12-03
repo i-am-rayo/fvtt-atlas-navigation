@@ -73,15 +73,22 @@ function validateAppearanceFields(value, fields) {
 
 /** No silently cleaned values: a wrong setting must be fixed before being written. */
 export function validateRoadAppearance(value) {
-  if (!Object.hasOwn(value ?? {}, "textBorderColor"))
-    return validateAppearanceFields(value, APPEARANCE_FIELDS);
-  const { textBorderColor, ...rest } = value;
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Road appearance must be an object.");
+  const { textBorderColor = DEFAULT_ROAD_TEXT_BORDER_COLOR,
+    labelFontSize = 16, labelBorderEnabled = true, ...rest } = value;
   if (typeof textBorderColor !== "string" || !/^#[\da-fA-F]{6}$/.test(textBorderColor))
     throw new Error("Road text border color must be a six-digit hex color.");
+  if (!Number.isInteger(labelFontSize) || labelFontSize < 8 || labelFontSize > 40)
+    throw new Error("Road label size must be between 8 and 40 pixels.");
+  if (typeof labelBorderEnabled !== "boolean")
+    throw new Error("Road label outline must be on or off.");
   const clean = validateAppearanceFields(rest, APPEARANCE_FIELDS);
   const normalized = textBorderColor.toLowerCase();
-  return normalized === DEFAULT_ROAD_TEXT_BORDER_COLOR ? clean :
-    { ...clean, textBorderColor: normalized };
+  return { ...clean,
+    ...(normalized === DEFAULT_ROAD_TEXT_BORDER_COLOR ? {} : { textBorderColor: normalized }),
+    ...(labelFontSize === 16 ? {} : { labelFontSize }),
+    ...(labelBorderEnabled ? {} : { labelBorderEnabled: false }) };
 }
 
 export function validateLegacyRoadAppearance(value) {

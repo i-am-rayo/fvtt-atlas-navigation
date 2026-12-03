@@ -250,3 +250,13 @@ test("Road text border color is optional, strict and independent from line borde
   defaults.profiles.air.textBorderColor="#112233";
   assert.equal(resolveRoadAppearance({},defaults,"air").textBorderColor,"#112233");
 });
+
+test("Road label size and outline are independent optional appearance overrides",()=>{
+  const custom={...DEFAULT_ROAD_APPEARANCE,labelFontSize:30,labelBorderEnabled:false,textBorderColor:"#123456"};
+  assert.deepEqual(validateRoadAppearance(custom),custom);
+  assert.deepEqual(resolveRoadAppearance({appearance:custom}),custom);
+  assert.deepEqual(validateRoadAppearance({...DEFAULT_ROAD_APPEARANCE,labelFontSize:16,labelBorderEnabled:true}),DEFAULT_ROAD_APPEARANCE);
+  for(const labelFontSize of [7,41,8.5,"16",null])
+    assert.throws(()=>validateRoadAppearance({...custom,labelFontSize}));
+  assert.throws(()=>validateRoadAppearance({...custom,labelBorderEnabled:"false"}));
+});
