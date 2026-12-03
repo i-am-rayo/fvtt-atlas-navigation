@@ -174,8 +174,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       presetName.textContent=chosen?.name??"No preset";
       presetPicker.hidden=Boolean(chosen);changePreset.hidden=!chosen;
     };
-    changePreset.addEventListener("click",()=>{presetPicker.hidden=false;changePreset.hidden=true;presetPicker.focus();});
-    presetControls.append(presetName,presetPicker,changePreset);
+    changePreset.addEventListener("click",()=>{
+      moreMenu.hidePopover();
+      root.querySelector('[role="tab"]')?.click();
+      presetPicker.hidden=false;
+      presetPicker.focus();
+    });
+    presetControls.append(presetName,presetPicker);
     field("Preset",presetControls);
     const presetHint=el("small","Apply reusable defaults, then customize. Save marker applies your changes to this place.");
     fields.appendChild(presetHint);
@@ -966,11 +971,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     }
     if(elevationRow)pageTerrain.prepend(elevationRow);
     const more=el("div");more.className="atlas-marker-more";
-    const moreSummary=el("button","⋯");moreSummary.type="button";
+    const moreSummary=el("button","☰");moreSummary.type="button";
     moreSummary.setAttribute("aria-label","More marker actions");
     const moreMenu=el("div");moreMenu.className="atlas-marker-more-menu";
     moreMenu.popover="auto";moreSummary.popoverTargetElement=moreMenu;
-    moreMenu.appendChild(saveAsPreset);
+    moreMenu.append(changePreset,saveAsPreset);
     if(remove){
       remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";
       remove.style.color="";
