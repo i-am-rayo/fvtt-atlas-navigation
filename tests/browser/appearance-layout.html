@@ -15,31 +15,39 @@
 </style>
 <div id="result" hidden></div>
 <script type="module">
-import {createSettingsRows,createSettingsControlPair} from "/scripts/settings-layout.js";
+import {createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createSettingsChecklist} from "/scripts/settings-layout.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
-const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(el("span",name),control);return label;};
+const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
 const input=type=>{const node=el("input");node.type=type;return node;};
 try{
  for(const title of ["Territory","Map Marker","Road"]){
   const app=el("article");app.className="application atlas-cartography atlas-map-marker-editor";
   const content=el("div");content.className="window-content";app.append(content);document.body.append(app);
   const preview=el("fieldset");preview.dataset.atlasSection="preview";preview.append(el("legend","Map preview"),el("p",title));content.append(preview);
+  preview.append(el("div","Sample Territory"),el("small","City · Area (km²)"));
   for(const section of ["Appearance","Banner"]){
    const group=el("fieldset");group.dataset.atlasSection="collapsible";group.append(el("legend",section));content.append(group);
    const opacity=createSettingsNumberRange(30,{min:0,max:50,unit:"%"});
-   const reset=el("button","↶");opacity.element.append(reset);
+   const sizeRow=field("Opacity",opacity.element);
    const border=field("Border",input("checkbox")),color=field("Border color",input("color"));
    const pair=createSettingsControlPair(border,color);
-   group.append(createSettingsRows(field("Opacity",opacity.element),pair));
+   group.append(createSettingsRows(sizeRow,pair));
+   if(section==="Banner")group.append(createSettingsChecklist("Include in banner",el("div","Territory Type · Parent Territory · Area (km²)")));
    if(opacity.slider.getBoundingClientRect().width<96)throw Error(title+" slider below minimum width");
    const caption=border.children[0].getBoundingClientRect(),box=border.children[1].getBoundingClientRect();
    if(caption.bottom>box.top||Math.abs(caption.x+caption.width/2-box.x-box.width/2)>2)
     throw Error(title+" checkbox caption is not above and centered");
-   if(reset.getBoundingClientRect().bottom>color.getBoundingClientRect().top)
+   if(sizeRow.getBoundingClientRect().bottom>color.getBoundingClientRect().top)
     throw Error(title+" range and color overlap");
   }
+  content.append(createSettingsSaveButton("Save "+title));
  }
+ const styles=[...document.querySelectorAll("article")].map(app=>{
+   const css=getComputedStyle(app.querySelector(".atlas-settings-caption"));
+   return [css.fontSize,css.fontWeight,css.color].join("|");
+ });
+ if(new Set(styles).size!==1)throw Error("Shared captions differ across windows");
  globalThis.collapseAppearanceFixture=()=>{
   for(const section of document.querySelectorAll('[data-atlas-section="collapsible"]')){
    section.dataset.atlasCollapsed="true";

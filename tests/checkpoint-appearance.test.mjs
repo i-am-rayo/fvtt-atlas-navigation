@@ -308,9 +308,9 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(pickerSizeRow.children[0].className.includes("atlas-checkpoint-icon-selector"));
     assert.ok(pickerSizeRow.className.includes("atlas-settings-icon-size-row"),
       "Map Marker uses the same picker/size layout as Territory");
-    assert.ok(pickerSizeRow.children[0].children.some(node=>node.className==="atlas-settings-captioned-control"),
+    assert.ok(pickerSizeRow.children[0].children.some(node=>node.className?.includes("atlas-settings-captioned-control")),
       "Foundry image browser is inside the picker column, not a separate row");
-    assert.equal(pickerSizeRow.children[1].children[0].textContent,"Size (12–64 px)");
+    assert.equal(pickerSizeRow.children[1].children[0].textContent,"Icon size (px)");
     assert.equal(markerRow.children[0].textContent,"Icon");
     const regionPanel=all(root).find(node=>node.className==="atlas-checkpoint-terrain-actions");
     assert.deepEqual(regionPanel?.children.map(node=>node.textContent),
@@ -386,7 +386,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const sample=mapPreview.children[1];
     const labelPreview=sample.children[1];
     const bannerSettings=all(root).find(node=>
-      node.className==="atlas-checkpoint-banner-settings");
+      node.className?.includes("atlas-checkpoint-banner-settings"));
     const components=bannerSettings.children[1];
     assert.equal(components.className,"atlas-settings-checklist");
     const [showRoad,bannerType,bannerElevation]=components.children.map(row=>row.children[0]);
@@ -457,7 +457,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       onCreate:()=>{}});
     const independentRoot=await independentEditor._renderHTML();
     const independentBanner=all(independentRoot).find(node=>
-      node.className==="atlas-checkpoint-banner-settings");
+      node.className?.includes("atlas-checkpoint-banner-settings"));
     assert.equal(independentBanner.children[1].children[0].hidden,true,
       "Standalone Checkpoints hide Road name without erasing its preference");
     const draftFooter=all(independentRoot).find(node=>

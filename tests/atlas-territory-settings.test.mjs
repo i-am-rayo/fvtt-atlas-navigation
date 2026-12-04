@@ -554,12 +554,10 @@ test("Territory opacity and border pattern stage, validate, and clear through Sa
   assert.equal(f.flags.territoryAppearance.fillOpacity,.4);
   assert.equal(f.flags.territoryAppearance.linePattern,"dashed");
   await app.render();
-  const reset=action(app,"Use default");
-  assert.equal(reset.disabled,false);
-  await click(reset);assert.equal(reset.disabled,true);
+  assert.equal(action(app,"Use default"),undefined);
   await click(action(app,"Solid"));
   await click(action(app,"Save Territory"));
-  assert.equal(f.calls[1][1][flag]["-=fillOpacity"],null);
+  assert.equal(f.calls[1][1][flag].fillOpacity,.4);
   assert.equal(f.calls[1][1][flag]["-=linePattern"],null);
   assert.deepEqual(f.errors,[]);
  }finally{f.restore();}
@@ -581,12 +579,12 @@ test("Territory icon source and banner details follow staged Appearance controls
   const iconRow=row();
   assert.equal(iconRow.children.length,2,"chooser and icon size are one row");
   assert.equal(iconRow.children[0].children[0].textContent,"Image file");
-  assert.equal(iconRow.children[1].children[0].textContent,"Icon size");
+  assert.equal(iconRow.children[1].children[0].textContent,"Icon size (px)");
   const sizeSlider=iconRow.children[1].children[1].children[0];
   sizeSlider.value="34";sizeSlider.listeners.get("input")();
   assert.equal(app.identityDraft.appearance.iconSize,34,
     "icon size stages independently beside the selected Foundry image");
-  assert.equal(control(app,"Show icon to players").checked,false);
+  assert.equal(control(app,"Show icon to players"),undefined);
   assert.notEqual(app.identityDraft.appearance.iconPlayerVisible,true,
     "switching source must not publish an icon");
   await page(app,"Details");await page(app,"Appearance");

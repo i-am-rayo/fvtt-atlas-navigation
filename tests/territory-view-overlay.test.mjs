@@ -390,8 +390,8 @@ test("player Territory overlay shows only their own readable Journal glyph, bene
     const playerFill=fills.at(-1);
     ownIcon={...ownIcon,iconSource:"foundry",iconPath:"icons/svg/mystery-man.svg",iconSize:42};
     overlay.sync(scene,entries,options);
-    assert.equal(overlay.icons.length,0,"custom icon is private by default");
-    ownIcon.iconPlayerVisible=true;
+    assert.equal(overlay.icons.length,1,"custom icon follows its public banner");
+    ownIcon.iconPlayerVisible=false;
     overlay.sync(scene,entries,options);
     assert.equal(overlay.icons.length,1);
     assert.equal(overlay.icons[0].appearance.size,42);

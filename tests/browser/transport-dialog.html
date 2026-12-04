@@ -281,11 +281,9 @@ const click=async(root,label)=>{
   const always=[...panel().querySelectorAll(".atlas-marker-display-choices button")].find(button=>button.textContent==="Always");
   always.click();equal(always.getAttribute("aria-pressed"),"true","Segmented banner selector updates");
   equal(getComputedStyle(panel().querySelector(".atlas-marker-style-toolbar")).display,"grid","Marker formatting uses native grid");
-  const territory=panel().querySelector(".atlas-checkpoint-banner-territory");
-  check(!territory.open&&territory.querySelector("select").getClientRects().length===0,"Banner Territory selector starts collapsed");
-  territory.querySelector("summary").click();
-  check(territory.open&&territory.querySelector("select").getClientRects().length>0,"Banner Territory selector expands on demand");
-  territory.querySelector("summary").click();
+  const territory=panel().querySelector(".atlas-settings-banner-territory");
+  check(territory.tagName==="LABEL"&&territory.querySelector("select").getClientRects().length>0,
+    "Banner Territory is a visible captioned select");
   tab("Location").click();
   check(parseFloat(getComputedStyle(panel()).rowGap)>=16,"Location has explicit section spacing");
   const linked=panel().querySelector(".atlas-marker-geographic-status");

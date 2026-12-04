@@ -24,7 +24,7 @@ test("custom icons require explicit opt-in and presets never propagate publicati
   const fa=validateTerritoryAppearance({...base,components:["name"],iconSource:"fa",iconId:"location-dot",iconSize:38});
   assert.equal(fa.components.includes("icon"),true);
   assert.equal(territoryIconAppearance(fa,null).size,38);
-  assert.equal(territoryIconAppearance(fa,null,{player:true}),null);
+  assert.equal(territoryIconAppearance(fa,null,{player:true}).icon,"location-dot");
   const image=validateTerritoryAppearance({...fa,iconSource:"foundry",iconPath:"icons/svg/mystery-man.svg",iconPlayerVisible:true});
   assert.equal(image.iconId,undefined);
   assert.equal(territoryIconAppearance(image,null,{player:true}).image,image.iconPath);
