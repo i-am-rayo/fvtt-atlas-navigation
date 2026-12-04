@@ -10,7 +10,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
+import { createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -356,11 +356,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       {label:"Include Map Marker type in banner"});
     const showElevation=createCheckpointCheckbox(existingBanner.showElevation,
       {label:"Include Map Marker elevation in banner"});
-    const bannerGroup=el("fieldset");
-    bannerGroup.className="atlas-checkpoint-banner-settings";
-    bannerGroup.appendChild(el("legend","Include in banner"));
     const bannerComponents=el("div");bannerComponents.className="atlas-settings-checklist";
-    bannerGroup.appendChild(bannerComponents);
+    const bannerGroup=createSettingsChecklist("Include in banner",bannerComponents);
+    bannerGroup.className+=" atlas-checkpoint-banner-settings";
     const bannerChoice=(title,input)=>{
       const row=el("label");
       row.append(input,el("span",title));bannerComponents.appendChild(row);
@@ -377,7 +375,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const selectedTerritoryId=importedTerritory?
       "imported:"+existingBanner.territoryRegionId:
       existingBanner.territoryRegionId??"";
-    const territoryOptions=[["",settingsLabel("territory")],
+    const territoryOptions=[["","None / No Territory"],
       ...availableTerritories.map(t=>[t.id,t.name+" — "+t.label+
         (t.hidden?" (GM-only native Region)":"")])];
     if(selectedTerritoryId&&
@@ -391,20 +389,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     bannerTerritory.setAttribute("aria-label",
       "Select one geographic Territory for the Map Marker banner");
     bannerTerritory.disabled=Boolean(this.createDraft);
-    const territoryRow=el("details");
-    territoryRow.className="atlas-checkpoint-banner-territory";
-    const territorySummary=el("summary");
-    territorySummary.setAttribute("aria-label","Change banner Territory");
-    const updateTerritorySummary=()=>{
-      const chosen=territoryOptions.find(([id])=>id===bannerTerritory.value)?.[1];
-      territorySummary.textContent=chosen&&bannerTerritory.value?"Territory: "+chosen:"Choose banner Territory…";
-    };
-    territorySummary.addEventListener("click",event=>{
-      if(bannerTerritory.disabled)event.preventDefault();
-    });
-    bannerTerritory.addEventListener("change",()=>{updateTerritorySummary();territoryRow.open=false;territorySummary.focus();});
-    territoryRow.append(territorySummary,bannerTerritory);
-    updateTerritorySummary();
+    const territoryRow=el("label");
+    territoryRow.className="atlas-settings-banner-territory";
+    territoryRow.append(createSettingsCaption(settingsLabel("territory")),bannerTerritory);
     bannerGroup.appendChild(territoryRow);
     bannerGroup.appendChild(el("small",this.createDraft?
       "Place and save the Map Marker before selecting a containing Territory.":
@@ -487,9 +474,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       for(const control of [showRoad,showType,showElevation])
         control.disabled=bannerOff;
       bannerTerritory.disabled=bannerOff||Boolean(this.createDraft);
-      territorySummary.setAttribute("aria-disabled",String(bannerTerritory.disabled));
-      if(bannerTerritory.disabled)territoryRow.open=false;
-      updateTerritorySummary();
       const marker=type.value==="fa"?createCheckpointIconGlyph(selected):
         el(type.value==="image"?"img":"span");
       if(type.value==="image"){

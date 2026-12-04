@@ -54,3 +54,19 @@ export function setAppearanceSectionSummary(section,summary){
   const legend=section?.children?.[0];
   if(legend?.dataset)legend.dataset.atlasSummary=String(summary??"");
 }
+
+export function createSettingsCaption(text,{for:target}={}){
+  const caption=document.createElement(target?"label":"span");
+  caption.className="atlas-settings-caption";
+  caption.textContent=text;
+  if(target)caption.htmlFor=target;
+  return caption;
+}
+export function createSettingsChecklist(caption,checklist){
+  const group=document.createElement("fieldset");
+  group.className="atlas-settings-banner-group";
+  const legend=document.createElement("legend");
+  legend.appendChild(createSettingsCaption(caption));
+  group.append(legend,checklist);
+  return group;
+}

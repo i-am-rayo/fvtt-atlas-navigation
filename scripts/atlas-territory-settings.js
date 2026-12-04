@@ -4,7 +4,7 @@ import {ATLAS_LAYERS_SETTING,validateAtlasLayers} from "./atlas-layer-preference
 import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
+import {createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import {createSettingsInput,validateSettingsFields} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -671,7 +671,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             [...read().components,key]:read().components.filter(value=>value!==key)));
           wrapper.prepend(input);components.appendChild(wrapper);
         }
-        details.appendChild(components);bannerGroup.append(display,details);refreshPreview();
+        details.appendChild(createSettingsChecklist("Include in banner",components));bannerGroup.append(display,details);refreshPreview();
       }else previewGroup.appendChild(el("p","Link and classify this Territory to customize its appearance.","hint"));
     }
     if(this.activePage==="Map Markers & Roads"){
