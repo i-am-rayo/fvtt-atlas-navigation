@@ -165,12 +165,17 @@
   gap:var(--atlas-gap-field);
 }
 .atlas-preview-options > .atlas-settings-segmented-choice { width:auto; }
+/* The sample grows with its banner (two rows) instead of a fixed 80 px that the
+ * banner spilled out of; 96 px is the compact minimum. */
 .atlas-record-preview-sample {
-  min-height:0;
-  height:80px;
+  box-sizing:border-box;
+  min-height:96px;
+  height:auto;
 }
 .atlas-preview-options small,
 .atlas-settings-preview-hint { color:var(--atlas-marker-muted); }
+/* PO: the "Hidden from players" note is not needed. */
+.atlas-preview-options small { display:none; }
 .atlas-settings-preview-hint { cursor:help; }
 .atlas-marker-icon-caption {
   display:grid;
@@ -197,6 +202,38 @@
 }
 .atlas-settings-override[hidden] { display:none; }
 .atlas-settings-override > button { min-width:24px;min-height:24px; }
+
+/* The reset icon belongs to the caption line: it sits at the right end of the
+ * field, level with the caption, not as a row of its own. Only the icon is
+ * shown (a dot with no meaning is dropped); the title says what it does. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :has(> .atlas-settings-override) {
+  position:relative;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-override {
+  position:absolute;
+  inset-block-start:0;
+  inset-inline-end:0;
+  align-self:auto;
+  margin:0;
+  gap:0;
+  z-index:1;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-override > span[aria-hidden="true"] {
+  display:none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-override > button {
+  box-sizing:border-box;
+  width:24px;
+  height:24px;
+  min-width:24px;
+  min-height:24px;
+  padding:0;
+  margin-block:-4px;
+}
 
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
  .window-content :is(button,input,color-picker):focus-visible {
