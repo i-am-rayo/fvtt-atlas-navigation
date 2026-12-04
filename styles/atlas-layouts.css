@@ -211,7 +211,7 @@
   grid-template-columns:minmax(0,1fr);
 }
 
-/* Browser hidden must override legacy Map Marker !important display rules.
+/* Browser hidden must override legacy Map Marker  display rules.
  * Hiding never removes form controls or discards unsaved values. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-checkpoint-banner-settings)

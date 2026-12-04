@@ -176,7 +176,7 @@
   flex-wrap:wrap;min-width:0;
 }
 .atlas-road-inline-colors > label.form-group {
-  display:inline-flex!important;gap:.45rem!important;align-items:center;
+  display:inline-flex;gap:.45rem;align-items:center;
   flex:1 1 auto;min-width:0;
 }
 .atlas-road-inline-colors > label.form-group:has(input[type="color"]) {
@@ -287,8 +287,8 @@
 .atlas-road-overflow {position:fixed;inset:auto;margin:0;background:var(--atlas-marker-panel);color:var(--atlas-marker-text);border:1px solid var(--atlas-marker-edge);border-radius:6px;padding:8px;min-width:12rem;max-width:calc(100vw - 16px);}
 .atlas-road-overflow:not(:popover-open) {display:none;}
 .atlas-road-overflow:popover-open {display:grid;}
-.atlas-road-overflow button {width:100%!important;justify-content:flex-start!important;}
-.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card {display:grid;gap:10px;margin:0!important;padding:12px!important;border:0!important;border-radius:7px;background:var(--atlas-marker-panel);min-width:0;}
+.atlas-road-overflow button {width:100%;justify-content:flex-start;}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card {display:grid;gap:10px;margin:0;padding:12px;border:0;border-radius:7px;background:var(--atlas-marker-panel);min-width:0;}
 .atlas-road-detail-card legend {color:var(--atlas-marker-gold);}
 .atlas-road-context-actions,.atlas-road-linked-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
 .atlas-road-linked-actions {flex:0 1 auto;justify-content:flex-end;}
@@ -299,7 +299,7 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll [data-atlas-road-panel]:not([hidden]) {gap:16px;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {gap:4px;}
 
-.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-content [hidden] {display:none!important;}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-content [hidden] {display:none;}
 
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
   background-color:var(--atlas-map-sample-bg);
@@ -326,7 +326,7 @@
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs > button[role="tab"] {
   flex:1 1 0;min-width:0;min-height:36px;padding:6px 3px;margin:0;
-  font:inherit;font-weight:400;line-height:1.2;border:0!important;
+  font:inherit;font-weight:400;line-height:1.2;border:0;
   background:var(--atlas-marker-panel);color:var(--atlas-marker-muted);
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs > button[aria-selected="true"] {
@@ -334,7 +334,7 @@
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll {padding:2px 16px 8px;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card {
-  margin:0!important;border:0!important;padding:12px!important;
+  margin:0;border:0;padding:12px;
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card > legend {
   position:absolute;width:1px;height:1px;margin:-1px;padding:0;

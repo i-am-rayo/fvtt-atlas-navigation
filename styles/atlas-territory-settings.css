@@ -273,7 +273,7 @@
   border-radius:6px;background:var(--atlas-marker-panel);
   box-shadow:0 12px 24px #0008;
 }
-.atlas-cartography .atlas-territory-overflow[hidden] {display:none!important;}
+.atlas-cartography .atlas-territory-overflow[hidden] {display:none;}
 .atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action {
   grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 2px;
 }
