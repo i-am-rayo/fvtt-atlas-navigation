@@ -37,7 +37,7 @@ jobs:
           node-version: "24"
       - name: Check syntax and run tests
         run: npm run check
-      - name: Browser regression for serialized transportation dialogs
+      - name: Browser regressions for transportation and appearance
         run: |
           browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$browser"

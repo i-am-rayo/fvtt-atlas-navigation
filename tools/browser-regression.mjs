@@ -20,43 +20,51 @@ const server=createServer(async(req,res)=>{
     res.end(await readFile(path));
   }catch{res.writeHead(404).end();}
 });
-let child, socket;
+let child;
 let stderr="",last="not started";
 const errors=[];
 try{
   server.listen(0,"127.0.0.1");await once(server,"listening");
   const url="http://127.0.0.1:"+server.address().port+"/tests/browser/transport-dialog.html";
+  const env={...process.env};delete env.DBUS_SESSION_BUS_ADDRESS;
   child=spawn(browser,["--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage",
-    "--disable-background-networking","--disable-features=MediaRouter","--password-store=basic","--no-first-run","--remote-debugging-port=0","--remote-debugging-address=127.0.0.1",
-    "--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+    "--disable-background-networking","--disable-features=MediaRouter","--password-store=basic","--no-first-run",
+    "--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],
+    {stdio:["ignore","ignore","pipe","pipe","pipe"],env});
   child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-5000);});
-  let spawnError;child.on("error",error=>{spawnError=error;});
-  let port;
-  for(let i=0;i<100&&!port;i++){
-    if(spawnError)throw spawnError;
-    if(child.exitCode!==null)throw Error("Browser exited before starting.");
-    try{port=Number((await readFile(resolve(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);}catch{}
-    if(!port)await delay(100);
-  }
-  if(!port)throw Error("Browser debugging endpoint did not start.");
-  const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
-  const target=targets.find(item=>item.type==="page");
-  if(!target)throw Error("Browser did not create a page.");
-  socket=new WebSocket(target.webSocketDebuggerUrl);
-  await Promise.race([once(socket,"open"),delay(5000).then(()=>{throw Error("Browser socket timed out.");})]);
-  const pending=new Map();let sequence=0;
-  socket.addEventListener("message",event=>{
-    const message=JSON.parse(event.data);
-    if(message.id){const done=pending.get(message.id);if(done){pending.delete(message.id);
-      message.error?done.reject(Error(message.error.message)):done.resolve(message.result);}}
-    else if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
-    else if(message.method==="Log.entryAdded"&&message.params.entry.level==="error")errors.push(message.params.entry.text);
+  const pending=new Map();let sequence=0,sessionId,buffer="";
+  const rejectPending=error=>{
+    for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(error);}
+    pending.clear();
+  };
+  child.on("error",rejectPending);
+  child.on("exit",()=>rejectPending(Error("Chromium exited.")));
+  child.stdio[3].on("error",rejectPending);
+  child.stdio[4].setEncoding("utf8");
+  child.stdio[4].on("data",chunk=>{
+    buffer+=chunk;
+    for(let i=buffer.indexOf("\0");i>=0;i=buffer.indexOf("\0")){
+      const message=JSON.parse(buffer.slice(0,i));buffer=buffer.slice(i+1);
+      if(message.id){
+        const done=pending.get(message.id);
+        if(done){pending.delete(message.id);clearTimeout(done.timer);
+          message.error?done.reject(Error(message.error.message)):done.resolve(message.result);}
+      }else if(message.method==="Runtime.exceptionThrown")
+        errors.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
+      else if(message.method==="Log.entryAdded"&&message.params.entry.level==="error")
+        errors.push(message.params.entry.text);
+    }
   });
   const command=(method,params={})=>new Promise((resolve,reject)=>{
-    const id=++sequence;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));
-    const timer=setTimeout(()=>{if(pending.delete(id))reject(Error("Timed out: "+method));},5000);
-    timer.unref();
+    const id=++sequence;
+    const timer=setTimeout(()=>{if(pending.delete(id))reject(Error("Timed out: "+method));},15000);
+    timer.unref();pending.set(id,{resolve,reject,timer});
+    child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+"\0");
   });
+  const targets=await command("Target.getTargets");
+  const target=targets.targetInfos.find(item=>item.type==="page");
+  if(!target)throw Error("Chromium did not create a page.");
+  ({sessionId}=await command("Target.attachToTarget",{targetId:target.targetId,flatten:true}));
   await command("Runtime.enable");await command("Log.enable");await command("Page.enable");
   const nav=await command("Page.navigate",{url});
   if(nav.errorText)throw Error(nav.errorText);
@@ -106,7 +114,6 @@ try{
   if(stderr)console.error("Browser stderr:\n"+stderr);
   process.exitCode=1;
 }finally{
-  socket?.close();
   if(child&&child.exitCode===null){child.kill();await Promise.race([once(child,"exit"),delay(2000)]);}
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
