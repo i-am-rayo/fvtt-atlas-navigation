@@ -51,18 +51,60 @@ PO direction: the information, its order, the font sizes and the styles follow t
 - **Preview content:** the region fill, border (pattern, color), opacity, icon (any source) and the banner, as drawn in the scene at the same scale of text. A mismatch between the preview and the scene is a bug.
 - **Compact:** make the frozen preview shorter (about 96 to 112 px) so it takes less of the window while pinned. Hide the helper sentence "Hover or focus the sample to preview hover-only labels…" (show it as a tooltip or a small help icon instead). Do this for Territory, Map Marker and Road.
 
-## 6. Consistency fixes found in review (confirm in the pull request)
+## 6. Consistency fixes (PO approved)
 
-These are not yet approved by the PO. Do them only if trivial and say so in the pull request:
-
-- The Map Marker banner list says "Road name" and "Type: None / No Territory". Likely a copy of the Road wording. Suggested wording: "Marker name" and "Territory".
+- The Map Marker banner list says "Road name" and "Type: None / No Territory". Likely a copy of the Road wording. Use "Marker name" and "Territory".
 - The Map Marker preview and the window header show broken-image text ("Ma|") when the Foundry image path does not load. Add a fallback icon.
+
+## 7. Stop style regressions (PO approved, do in this pass)
+
+Several recent reports were old per-window rules overriding the shared ones (the checkbox layout, the cut-off Region title, the stretched color rows).
+
+- Delete the superseded rules in the per-window style files (`styles/atlas-marker-editor.css`, `styles/road-settings-dialog.css`, `styles/atlas-territory-settings.css`, `styles/atlas-cartography.css` where it styles appearance rows). The shared styles in `styles/atlas-layouts.css`, `atlas-layouts-territory.css` and `atlas-layouts-sections.css` are the one source for rows, toggles, color fields, checkboxes, sections and the frozen preview.
+- Remove the leftover `!important` rules and the "transitional" comments that go with them, one at a time, checking each window. The hidden state of a collapsed section may keep its one `!important` until the builders stop setting inline `display`.
+- Add a visual check: a screenshot of each of the three windows' Appearance tab at 630 x 720 px (all sections open, and all collapsed), compared with an approved baseline, so an override like these is caught before a PO sees it. This needs the Chromium step in CI to work, which failed earlier with DBus errors after the Node tests passed. Fix that step first (start Chromium headless with the flags that avoid DBus, or use the Playwright browser). If that cannot be done in this pass, add the check as a local script and say so.
+- Update `styles/AGENTS.md` with the rule: new appearance rows use the shared styles only.
+
+## 8. Overridden fields and reset (PO approved, do in this pass)
+
+Territories inherit from a preset, and Opacity already has a reset icon.
+
+- Mark every field that differs from the preset (or default) with a small dot beside its caption, and give it the same reset icon as Opacity. Reset removes the override so it inherits again. Cover Territory first (icon source and size, border pattern and color, opacity, region color, label size, label text color, label outline), then Map Marker and Road where they inherit.
+- A collapsed section's bar shows its value summary plus the count of overridden fields, for example "Dashed · 15% · #d282e8 · 2 changed". Count against the preset, not against the saved state.
+- The footer "Unsaved changes" state stays about unsaved edits; do not mix the two. Use a different mark for unsaved (the Save button highlight) than for overridden (the dot).
+- Reuse one component for the dot and the reset icon.
+
+## 9. View as player (PO approved, do in this pass)
+
+A toggle next to the frozen preview: **GM | Player**. Player shows the Territory the way a player sees it.
+
+- Apply the same rules the scene uses for players: the Territory's own icon only with Show icon to players on (and an inherited icon only if the linked Map Marker is shown to players); the player opacity multiplier from Player Layers; the banner only if the Territory's name is shown to players; the banner components that players may see.
+- Use the same renderer as item 5 with a "viewer" input, never a second code path.
+- The toggle is a two-choice toggle button (not a drop-down), and the choice is only for the preview. It is not stored.
+- Hide the toggle when the Territory is not visible to players at all, and show a short note instead ("Hidden from players").
+
+## 10. Worth doing soon (PO approved, same handoff)
+
+- **Accessibility pass.** Check the contrast of muted captions and hints against the navy background (target 4.5:1 for text) and fix the muted token if it fails. Checkbox and toggle hit areas are at least 24 x 24 px. Collapsible section titles expose open or closed state (`aria-expanded`, already set) and name the region they control (`aria-controls`). The focus ring is visible on toggles, sliders, color fields and section titles. Motion respects `prefers-reduced-motion` if any is added.
+- **Inline validation.** A bad hex value, an empty required field or an out-of-range number shows a message next to the field and marks it (and keeps Save from writing the bad value). It does not silently snap back. Messages are in the language file.
+- **Preview zoom.** A **Near | Far** toggle next to the preview shows how the banner and region look at two map zoom levels, since text size on the map changes with zoom. Preview only, not stored. Place it with the View as player toggle so both fit in the compact frozen preview.
+- **Language file.** Move the new visible strings (Territory Type, Parent Territory, Area (unit²), Label text color, Choose icon, Image file, Marker name, Territory, validation messages, the preview toggles) into `lang/en.json` and read them from there. The visible-text test (below) reads that file.
+
+## Not in this handoff
+
+Applying an appearance to all Territories of a type needs its own design and a confirmation step. Keep it for a separate branch.
 
 ## Tests
 
 - Checkbox cells in all three windows render the caption above the box, centered.
 - Territory settings no longer offer Name or Journal indicator checkboxes; the banner always shows them (Journal only with a linked Journal); old stored `false` is ignored.
 - `areaUnitLabel` for "km", "mi", "ft", empty and unusual units.
-- The preview markup and the scene overlay come from the same renderer; the same inputs give the same text, order and classes.
+- The preview markup and the scene overlay come from the same renderer; the same inputs give the same text, order and classes, for GM and for player viewers.
 - Territory Type, Parent Territory and Area (unit²) appear in the order of the checkboxes and are omitted when empty.
 - Visible strings contain no "Kind", "Region name color" or "Road name" in Territory and Map Marker settings.
+- No superseded appearance rules remain in the per-window style files; the visual baselines for the three windows pass (or the local script runs, per item 7).
+- Overridden fields show the dot and reset; reset inherits again; the collapsed summary counts overrides; unsaved and overridden states are separate.
+- View as player: hidden Territory shows the note; the Territory's own icon follows Show icon to players; the opacity multiplier applies; the toggle is not saved.
+- Validation: invalid hex, empty and out-of-range values show the message and are not saved.
+- The muted caption token passes 4.5:1; hit areas are at least 24 px; section titles have `aria-controls`.
+- Near | Far changes only the preview.
