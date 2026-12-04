@@ -141,7 +141,7 @@
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: var(--atlas-gap-field);
   align-items: start;
-  justify-items: center;
+  justify-items: stretch;
 }
 
 .atlas-preview-options {
@@ -208,8 +208,9 @@
   display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);
   min-width:0;width:100%;
 }
-.atlas-settings-banner-group > .atlas-settings-checklist {
-  grid-template-columns:repeat(3,minmax(0,1fr));justify-items:stretch;
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-settings-banner-group > .atlas-settings-checklist {
+  grid-template-columns:repeat(3,minmax(0,1fr));
 }
 .atlas-settings-banner-group[hidden] {display:none;}
 .atlas-record-preview-sample {overflow:hidden;}
