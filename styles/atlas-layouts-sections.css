@@ -217,3 +217,9 @@
 .atlas-settings-banner-territory select,.atlas-checkpoint-marker-controls,.atlas-checkpoint-marker-controls .atlas-settings-segmented-choice {width:100%;max-width:none;}
 .atlas-settings-banner-group {min-width:0;}
 .atlas-record-preview-sample {overflow:hidden;}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-settings-save {
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);
+  min-height:var(--atlas-control-height);width:auto;
+  background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
+}

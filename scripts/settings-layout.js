@@ -69,3 +69,14 @@ export function createSettingsChecklist(caption,checklist){
   group.append(legend,checklist);
   return group;
 }
+
+export function createSettingsSaveButton(label,{type="button",accessibleLabel=label}={}){
+  const button=document.createElement("button");
+  button.type=type;button.className="atlas-settings-save atlas-editor-primary";
+  button.title=accessibleLabel;button.setAttribute("aria-label",accessibleLabel);
+  const icon=document.createElement("i");icon.className="fa-solid fa-floppy-disk";
+  icon.setAttribute("aria-hidden","true");
+  const text=document.createElement("span");text.textContent=label;
+  button.append(icon,text);
+  return button;
+}

@@ -4,7 +4,7 @@ import {ATLAS_LAYERS_SETTING,validateAtlasLayers} from "./atlas-layer-preference
 import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
+import {createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import {createSettingsInput,validateSettingsFields} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -271,7 +271,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(this.identityBaseline.journalLinks,this.regionId));
     const status=el("small",isDirty()?"Unsaved changes":"No unsaved changes");
     const cancel=el("button","Cancel");cancel.type="button";
-    const save=el("button","Save Territory");save.type="button";save.classList.add("atlas-territory-save");
+    const save=createSettingsSaveButton("Save Territory");save.classList.add("atlas-territory-save");
     const syncDraft=()=>{status.textContent=isDirty()?"Unsaved changes":"No unsaved changes";
       save.disabled=!isDirty()||!editable||this.busy;cancel.disabled=!isDirty()||this.busy;};
     const stageIdentity=(name,color)=>{

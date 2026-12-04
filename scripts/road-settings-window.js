@@ -1,3 +1,4 @@
+import {createSettingsSaveButton} from "./settings-layout.js";
 import {validateSettingsFields} from "./settings-input.js";
 /**
  * Modeless Road Settings form, using Atlas's ApplicationV2 window convention.
@@ -44,10 +45,8 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
       form.className="atlas-road-settings-form";
       const footer=document.createElement("footer");
       footer.className="form-footer";
-      const save=document.createElement("button");
-      save.type="submit";
+      const save=createSettingsSaveButton("Save Road",{type:"submit"});
       save.dataset.atlasRoadSubmit="";
-      save.textContent="Save Road";
       footer.appendChild(save);
       form.append(content,footer);
       return form;

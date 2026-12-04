@@ -10,7 +10,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
+import { createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -39,7 +39,7 @@ import { MODULE_ID } from "./atlas-storage.js";
 import { checkpointTerrainSuggestion, saveCheckpointTerrainSuggestion } from "./checkpoint-preset-snapshot.js";
 import { checkpointAssignedPresetId,saveCheckpointPresetAssignment }
   from "./checkpoint-preset-assignment.js";
-import { CHECKPOINT_MARKER_TYPES,CHECKPOINT_LABEL_MODES,
+import { CHECKPOINT_LABEL_MODES,
   CHECKPOINT_DISCOVERY_STATES }
   from "./checkpoint-field-definitions.js";
 import {atlasSettingsTitle} from "./atlas-settings-title.js";
@@ -731,10 +731,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       finally{locate.disabled=false;}
     });
     locate.className="atlas-marker-locate atlas-marker-labeled-action";locate.appendChild(el("span","Locate"));identity.appendChild(locate);
-    const save = createSettingsIconButton({icon:"floppy-disk",
-      label:this.createDraft ? "Create Map Marker" : "Save Map Marker"});
-    save.className+=" atlas-checkpoint-footer-save atlas-editor-primary";
-    save.appendChild(el("span",this.createDraft?"Create marker":"Save marker"));
+    const save=createSettingsSaveButton(this.createDraft?"Create marker":"Save marker",{
+      accessibleLabel:this.createDraft?"Create Map Marker":"Save Map Marker"});
+    save.className+=" atlas-checkpoint-footer-save";
     const remove = !this.createDraft && this.onDelete ?
       createSettingsIconButton({icon:"trash",label:"Delete Map Marker",danger:true}):null;
     remove?.addEventListener("click",async()=>{
