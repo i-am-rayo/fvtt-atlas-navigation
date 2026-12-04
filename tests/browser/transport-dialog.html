@@ -259,7 +259,7 @@ const click=async(root,label)=>{
   const locate=marker.querySelector(".atlas-marker-locate");
   check(locate.getBoundingClientRect().width>32&&locate.scrollWidth<=locate.clientWidth+1,"Locate icon and text fit together");
   const moreTrigger=marker.querySelector('[aria-label="More marker actions"]');
-  const menu=marker.querySelector(".atlas-marker-more-menu");
+  const menu=marker.querySelector(".atlas-record-menu-popover");
   equal(menu.popover,"auto","Overflow uses native outside-click and Escape dismissal");
   moreTrigger.click();
   check(menu.matches(":popover-open"),"Overflow opens");

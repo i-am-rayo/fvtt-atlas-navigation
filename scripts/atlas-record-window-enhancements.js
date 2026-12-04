@@ -155,7 +155,11 @@ export function enhanceAppearanceSections(root, kind) {
       if (value) fieldset.dataset.atlasCollapsed = "true";
       else delete fieldset.dataset.atlasCollapsed;
       legend.setAttribute("aria-expanded", String(!value));
+      arrow.textContent=value?"▸":"▾";
     };
+    const arrow=document.createElement("span");
+    arrow.className="atlas-settings-section-arrow";arrow.setAttribute("aria-hidden","true");
+    legend.appendChild(arrow);
     legend.tabIndex = 0;
     legend.setAttribute("role", "button");
     if(!fieldset.id)fieldset.id="atlas-settings-section-"+(++nextSectionId);

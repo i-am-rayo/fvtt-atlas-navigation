@@ -15,7 +15,8 @@
 </style>
 <div id="result" hidden></div>
 <script type="module">
-import {createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createSettingsChecklist} from "/scripts/settings-layout.js";
+import {createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createSettingsChecklist,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
+import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
 const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
@@ -24,6 +25,11 @@ try{
  for(const title of ["Territory","Map Marker","Road"]){
   const app=el("article");app.className="application atlas-cartography atlas-map-marker-editor";
   const content=el("div");content.className="window-content";app.append(content);document.body.append(app);
+  const menu=createSettingsRecordMenu("More "+title+" actions");
+  menu.menu.append(el("button","Change preset…"),el("button","Save as preset…"),el("button","Delete "+title+"…"));
+  const header=el("header");header.append(el("strong","Sample "+title),el("small",settingsRecordSubtitle(
+    title==="Road"?"Stone Road":title==="Territory"?"City":"Settlement",title==="Road"?12:title==="Territory"?116041:430,title==="Road"?"km":title==="Territory"?"km²":"m")),menu.element);
+  content.append(header);
   const preview=el("fieldset");preview.dataset.atlasSection="preview";preview.append(el("legend","Map preview"),el("p",title));content.append(preview);
   const sample=el("div");sample.className="atlas-territory-map-sample atlas-record-preview-sample";
   const box=el("div");box.className="atlas-territory-color-preview";
@@ -31,8 +37,8 @@ try{
   sample.append(box);preview.append(sample);
   if(sample.getBoundingClientRect().height<96||box.getBoundingClientRect().bottom>sample.getBoundingClientRect().bottom)
    throw Error("Two-row map preview exceeds its sample");
-  for(const section of ["Appearance","Banner"]){
-   const group=el("fieldset");group.dataset.atlasSection="collapsible";group.append(el("legend",section));content.append(group);
+  for(const section of [title==="Territory"?"Region":"Appearance","Banner"]){
+   const group=el("fieldset");group.append(el("legend",section));content.append(group);
    const opacity=createSettingsNumberRange(30,{min:0,max:50,unit:"%"});
    const sizeRow=field("Opacity",opacity.element);
    const border=field("Border",input("checkbox")),color=field("Border color",input("color"));
@@ -48,11 +54,13 @@ try{
      const option=el("option","None / No Territory");selector.lastChild.append(option);banner.append(selector);
     }
     group.append(banner);
-   }else if(title!=="Road"){
+   }
+   if((title==="Territory"&&section==="Banner")||(title==="Map Marker"&&section==="Appearance")){
     const icon=el("div");icon.className="atlas-marker-icon-caption";
     icon.append(createSettingsCaption("Choose icon"),el("button","◆"));
     group.append(icon);
    }
+   setAppearanceSectionSummary(group,section==="Banner"?"Always · Font Awesome · 15px":"Dashed · 30%");
    if(opacity.slider.getBoundingClientRect().width<96)throw Error(title+" slider below minimum width");
    const caption=border.children[0].getBoundingClientRect(),box=border.children[1].getBoundingClientRect();
    if(caption.bottom>box.top||Math.abs(caption.x+caption.width/2-box.x-box.width/2)>2)
@@ -60,7 +68,8 @@ try{
    if(sizeRow.getBoundingClientRect().bottom>color.getBoundingClientRect().top)
     throw Error(title+" range and color overlap");
   }
-  const save=createSettingsSaveButton("Save "+title);
+  enhanceAppearanceSections(app,title);
+  const save=createSettingsSaveButton("Save "+(title==="Map Marker"?"Marker":title));
   content.append(save);
   if(!save.querySelector(".fa-floppy-disk"))throw Error("Shared Save icon missing");
  }
@@ -69,9 +78,16 @@ try{
    return [css.fontSize,css.fontWeight,css.color].join("|");
  });
  if(new Set(styles).size!==1)throw Error("Shared captions differ across windows");
+ globalThis.openAppearanceMenu=index=>{
+  const app=document.querySelectorAll("article")[index];
+  const trigger=app.querySelector(".atlas-record-menu-trigger");trigger.click();
+  const menu=app.querySelector(".atlas-record-menu-popover");
+  if(!menu.matches(":popover-open")||Math.round(menu.getBoundingClientRect().width)!==192)throw Error("Menu geometry");
+ };
  globalThis.collapseAppearanceFixture=()=>{
   for(const section of document.querySelectorAll('[data-atlas-section="collapsible"]')){
    section.dataset.atlasCollapsed="true";
+   if(!section.querySelector(".atlas-settings-section-summary")?.getClientRects().length)throw Error("Collapsed summary missing");
    if(section.getBoundingClientRect().height<48)throw Error("Collapsed bar below minimum height");
   }
  };

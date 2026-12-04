@@ -10,7 +10,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
+import { createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -209,7 +209,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const elevationMeters=()=>elevation.value===initialElevation ? current.elevationMeters :
       elevation.value.trim()===""?null:Number(elevation.value)/elevationFactor;
     const elevationRange=elevationControl.slider;
-    field(imperial ? "Elevation (ft)" : "Elevation (m)",elevationControl.element);
+    field("Elevation ("+elevationControl.unit+")",elevationControl.element);
     const elevationRow=elevationControl.element.closest("label");
     const playerVisibility = createCheckpointCheckbox(current.playerVisible,
       {label:"Map Marker visible to players"});
@@ -465,7 +465,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       const bannerOff=mode.value==="off";
       bannerChoiceControl.sync();
       identityName.textContent=name.value.trim()||"Unnamed marker";
-      identityType.textContent=CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value;
+      identityType.textContent=settingsRecordSubtitle(CHECKPOINT_TYPES.find(([id])=>id===category.value)?.[1]??category.value,
+        elevation.value.trim()&&Number.isFinite(Number(elevation.value))?elevation.value.trim():null,elevationControl.unit);
       labelBorderColor.disabled=!labelBorderEnabled.checked;
       bannerGroup.hidden=bannerOff;
       // Off hides subordinate appearance rows without clearing their drafts.
@@ -731,8 +732,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       finally{locate.disabled=false;}
     });
     locate.className="atlas-marker-locate atlas-marker-labeled-action";locate.appendChild(el("span","Locate"));identity.appendChild(locate);
-    const save=createSettingsSaveButton(this.createDraft?"Create marker":"Save marker",{
-      accessibleLabel:this.createDraft?"Create Map Marker":"Save Map Marker"});
+    const save=createSettingsSaveButton(this.createDraft?"Create Marker":"Save Marker");
     save.className+=" atlas-checkpoint-footer-save";
     const remove = !this.createDraft && this.onDelete ?
       createSettingsIconButton({icon:"trash",label:"Delete Map Marker",danger:true}):null;
@@ -973,30 +973,15 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       pageTerrain.prepend(roads);
     }
     if(elevationRow)pageTerrain.prepend(elevationRow);
-    const more=el("div");more.className="atlas-marker-more";
-    const moreSummary=el("button","☰");moreSummary.type="button";
-    moreSummary.setAttribute("aria-label","More marker actions");
-    const moreMenu=el("div");moreMenu.className="atlas-marker-more-menu";
-    moreMenu.popover="auto";moreSummary.popoverTargetElement=moreMenu;
+    const {element:more,menu:moreMenu}=createSettingsRecordMenu("More marker actions");
     moreMenu.append(changePreset,saveAsPreset);
     if(remove){
-      remove.className="atlas-marker-labeled-action atlas-checkpoint-footer-delete atlas-editor-danger";
+      remove.className="atlas-editor-danger";
       remove.style.color="";
       remove.replaceChildren(el("span","Delete marker…"));
       moreMenu.appendChild(remove);
     }
-    moreMenu.addEventListener("beforetoggle",event=>{
-      if(event.newState!=="open")return;
-      const rect=moreSummary.getBoundingClientRect();
-      moreMenu.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
-      if(window.innerHeight-rect.bottom>=100){
-        moreMenu.style.top=(rect.bottom+4)+"px";moreMenu.style.bottom="auto";
-      }else{
-        moreMenu.style.top="auto";moreMenu.style.bottom=(window.innerHeight-rect.top+4)+"px";
-      }
-    });
-    moreMenu.addEventListener("click",()=>{if(moreMenu.matches(":popover-open"))moreMenu.hidePopover();});
-    more.append(moreSummary,moreMenu);identity.appendChild(more);
+    identity.appendChild(more);
     const cancel=el("button","Cancel");cancel.type="button";
     cancel.addEventListener("click",()=>void this.close());
     rightActions.append(cancel,save);

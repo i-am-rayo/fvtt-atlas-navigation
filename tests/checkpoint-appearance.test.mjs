@@ -466,7 +466,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(draftLocate.title,"Locate unavailable until Map Marker is saved");
     assert.equal(draftLocate.disabled,true,
       "unsaved new Map Marker must never invoke a misleading Locate action");
-    assert.equal(draftFooter.children[1].children.at(-1).title,"Create Map Marker",
+    assert.equal(draftFooter.children[1].children.at(-1).title,"Create Marker",
       "new marker creation has no destructive Delete action");
 
     const search = all(root).find(node => node.tag === "input" && node.type === "search");
@@ -575,14 +575,14 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(show.title,"Hide Map Marker");
     assert.equal(stored.revision,data.revision,"visibility remains staged until Save Checkpoint");
     const save = all(root).find(node => node.tag === "button" &&
-      node.title === "Save Map Marker");
+      node.title === "Save Marker");
     assert.ok(save?.className.includes("atlas-settings-save")&&save.children[0].className.includes("fa-floppy-disk"),
       "Save uses the shared icon action without changing its handler");
     assert.equal(save.type,"button","Save cannot accidentally submit the form");
     assert.equal(rightActions.children[0].textContent,"Cancel");
     assert.equal(rightActions.children[1],save,"Save follows Cancel and is the final primary action");
-    assert.equal(save.children.at(-1).textContent,"Save marker");
-    assert.ok(all(root).find(node=>node.className==="atlas-marker-more-menu").children.some(node=>node.title==="Delete Map Marker"));
+    assert.equal(save.children.at(-1).textContent,"Save Marker");
+    assert.ok(all(root).find(node=>node.className==="atlas-record-menu-popover").children.some(node=>node.title==="Delete Map Marker"));
     assert.equal(rightActions.children.length,2);
     assert.equal(footer.children.indexOf(leftActions),0,
       "editing controls always precede Save and Delete");
@@ -600,7 +600,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const priorNotifyError=globalThis.ui.notifications.error;
     globalThis.ui.notifications.error=message=>createErrors.push(String(message));
     const staleCreate=all(independentRoot).find(node=>
-      node.tag==="button"&&node.title==="Create Map Marker");
+      node.tag==="button"&&node.title==="Create Marker");
     staleCreate.listeners.get("click")();
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(createErrors.join("\n"),/Scene Atlas changed/);
@@ -680,7 +680,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       const input=savedName(root);
       assert.ok(input);
       input.value=nextName;
-      const button=all(root).find(node=>node.tag==="button"&&node.title==="Save Map Marker");
+      const button=all(root).find(node=>node.tag==="button"&&node.title==="Save Marker");
       button.listeners.get("click")();
       await new Promise(resolve=>setImmediate(resolve));
     };

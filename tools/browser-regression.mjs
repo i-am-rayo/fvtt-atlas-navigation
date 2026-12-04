@@ -94,16 +94,24 @@ try{
   const {mkdir,writeFile}=await import("node:fs/promises");
   const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
   await mkdir(output,{recursive:true});
-  for(const state of ["open","collapsed"]){
+  for(const state of ["open","collapsed","menu"]){
     if(state==="collapsed"){
       const result=await command("Runtime.evaluate",{expression:"collapseAppearanceFixture()"});
       if(result.exceptionDetails)throw Error("Collapsed appearance geometry failed.");
     }
     const selectors=["territory","map-marker","road"];
     for(const [index,name] of selectors.entries()){
+      if(state==="menu"){
+        const opened=await command("Runtime.evaluate",{expression:`openAppearanceMenu(${index})`});
+        if(opened.exceptionDetails)throw Error("Appearance menu failed to open for "+name);
+      }
       const capture=await command("Page.captureScreenshot",{format:"png",
         clip:{x:index*646,y:0,width:630,height:720,scale:1}});
       await writeFile(resolve(output,name+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+      if(state==="menu"){
+        await command("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+        await command("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+      }
     }
   }
   console.log(appearanceResult);

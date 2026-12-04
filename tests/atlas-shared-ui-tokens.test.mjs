@@ -63,7 +63,7 @@ test("all record windows use summarized collapsible bars and the one-row icon/si
   const shared=css("atlas-layouts.css");
   const collapsible=css("atlas-layouts-sections.css");
   assert.match(shared,/\.atlas-settings-icon-size-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/s);
-  assert.match(collapsible,/attr\(data-atlas-summary\)/,
+  assert.match(collapsible,/atlas-settings-section-summary/,
     "collapsed legends display live draft summaries");
   const source=name=>readFileSync(new URL("scripts/"+name,root),"utf8");
   for(const name of ["atlas-territory-settings.js","checkpoint-appearance-editor.js","road-appearance-settings.js"])

@@ -4,7 +4,7 @@ import {ATLAS_LAYERS_SETTING,validateAtlasLayers} from "./atlas-layer-preference
 import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
+import {createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import {createSettingsInput,validateSettingsFields} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -180,7 +180,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const copy=el("div",undefined,"atlas-navigation-identity-text");
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
     const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
-    copy.append(heading,el("small",`${kindLabel} · ${formatTerritoryArea(measureTerritoryArea(native,this.scene))}`));
+    copy.append(heading,el("small",settingsRecordSubtitle(kindLabel,formatTerritoryArea(measureTerritoryArea(native,this.scene)))));
     const headerControls=el("div",undefined,"atlas-territory-header-controls");
     if(this.onLocate){
       const locate=createSettingsIconButton({icon:"location-dot",label:"Locate Territory"});
@@ -191,29 +191,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         catch(error){ui.notifications.error(error.message??String(error));}
       });headerControls.appendChild(locate);
     }
-    const overflowToggle=el("button","☰");overflowToggle.type="button";
-    overflowToggle.className="atlas-territory-overflow-trigger";
-    overflowToggle.setAttribute("aria-label","More Territory actions");
-    const overflow=el("div",undefined,"atlas-territory-overflow");
-    overflow.popover="auto";
-    overflow.id="atlas-territory-actions-"+this.scene.id+"-"+this.regionId;
-    overflowToggle.popoverTargetElement=overflow;
-    overflowToggle.setAttribute("aria-expanded","false");
-    overflow.addEventListener("toggle",event=>{
-      overflowToggle.setAttribute("aria-expanded",String(event.newState==="open"));
-    });
-    overflow.addEventListener("click",event=>{
-      if(event.target.closest?.("button")&&overflow.matches?.(":popover-open"))
-        overflow.hidePopover();
-    });
-    overflow.addEventListener("beforetoggle",event=>{
-      if(event.newState!=="open")return;
-      const rect=overflowToggle.getBoundingClientRect();
-      overflow.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
-      overflow.style.top=rect.bottom+4+"px";
-      overflow.style.bottom="auto";
-    });
-    headerControls.append(overflowToggle,overflow);
+    const {element:actionMenu,menu:overflow}=createSettingsRecordMenu("More Territory actions");
+    headerControls.appendChild(actionMenu);
     header.append(tile,copy,headerControls);root.appendChild(header);
     const tabBar=el("nav",undefined,"atlas-territory-settings-tabs");
     tabBar.setAttribute("role","tablist");
@@ -623,9 +602,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const sourceLabel={off:"No icon",inherit:"Inherited icon",fa:"Font Awesome",foundry:"Foundry image"}[source]??"Icon";
           const opacity=Math.round((appearance.fillOpacity??defaultOpacity)*100);
           setAppearanceSectionSummary(region,
-            [sourceLabel,appearance.linePattern??"solid",opacity+"%",regionColor()].join(" · "));
+            [appearance.linePattern??"solid",opacity+"%",regionColor()].join(" · "));
           setAppearanceSectionSummary(bannerGroup,appearance.labelMode==="off"?"Off · Hidden":
-            [appearance.labelMode==="hover"?"On hover":"Always",appearance.fontSize+"px",appearance.nameColor??"#ffffff"].join(" · "));
+            [appearance.labelMode==="hover"?"On hover":"Always",sourceLabel,appearance.fontSize+"px",appearance.nameColor??"#ffffff"].join(" · "));
           previewTerritoryLine(preview,appearance,regionColor(),defaultOpacity,scale);
         };
         const stage=next=>{
@@ -645,8 +624,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
           wrapper.appendChild(input);return wrapper;
         };
-        region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled}),
-          territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
+        details.appendChild(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled}));
+        region.appendChild(territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
             regionColorField:field("regionColor",settingsLabel("regionColor"),"color"),change,disabled}));
         const modes=[["off",settingsLabel("off")],["hover",settingsLabel("hover")],["always",settingsLabel("always")]];
         const mode=createSettingsSelect(modes,{selectedId:read().labelMode,ariaLabel:"Banner display"});

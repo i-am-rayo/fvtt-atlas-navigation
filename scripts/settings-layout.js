@@ -51,7 +51,10 @@ export function createSettingsIconSizeRow(iconControl,sizeControl){
  * CSS displays it only when collapsed; no draft or document is mutated. */
 export function setAppearanceSectionSummary(section,summary){
   const legend=section?.children?.[0];
-  if(legend?.dataset)legend.dataset.atlasSummary=String(summary??"");
+  if(!legend?.dataset)return;
+  let line=[...section.children].find(child=>child.className==="atlas-settings-section-summary");
+  if(!line){line=document.createElement("small");line.className="atlas-settings-section-summary";section.appendChild(line);}
+  line.textContent=String(summary??"");
 }
 
 export function createSettingsCaption(text,{for:target}={}){
@@ -79,4 +82,40 @@ export function createSettingsSaveButton(label,{type="button",accessibleLabel=la
   const text=document.createElement("span");text.textContent=label;
   button.append(icon,text);
   return button;
+}
+
+export function settingsRecordSubtitle(type,measure,unit){
+  const value=measure==null||measure===""?"":[measure,unit].filter(Boolean).join(" ");
+  return [type,value].filter(Boolean).join(" · ");
+}
+
+let nextMenuId=0;
+export function createSettingsRecordMenu(label){
+  const element=document.createElement("div");
+  element.className="atlas-record-menu";
+  const trigger=document.createElement("button");
+  trigger.type="button";trigger.textContent="☰";trigger.className="atlas-record-menu-trigger";
+  trigger.setAttribute("aria-label",label);
+  trigger.setAttribute("aria-expanded","false");
+  const menu=document.createElement("div");menu.className="atlas-record-menu-popover";
+  menu.id="atlas-record-menu-"+(++nextMenuId);
+  menu.setAttribute("popover","auto");
+  trigger.setAttribute("popovertarget",menu.id);
+  trigger.setAttribute("aria-controls",menu.id);
+  trigger.popoverTargetElement=menu;
+  menu.addEventListener("toggle",event=>trigger.setAttribute("aria-expanded",String(event.newState==="open")));
+  menu.addEventListener("beforetoggle",event=>{
+    if(event.newState!=="open")return;
+    const rect=trigger.getBoundingClientRect();
+    menu.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
+    menu.style.left="auto";
+    const below=window.innerHeight-rect.bottom>=Math.max(100,menu.scrollHeight);
+    menu.style.top=below?(rect.bottom+4)+"px":"auto";
+    menu.style.bottom=below?"auto":(window.innerHeight-rect.top+4)+"px";
+  });
+  menu.addEventListener("click",event=>{
+    if(event.target.closest?.("button")&&menu.matches?.(":popover-open"))menu.hidePopover();
+  });
+  element.append(trigger,menu);
+  return {element,trigger,menu};
 }

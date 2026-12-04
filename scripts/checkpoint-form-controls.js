@@ -59,7 +59,7 @@ export function createCheckpointElevation(value,{imperial=false}={}){
     numberWidth:"5.5rem"});
   control.number.step="any";
   control.number.value=display;
-  return {...control,getMeters:()=>control.number.value.trim()===""?null:
+  return {...control,unit:imperial?"ft":"m",getMeters:()=>control.number.value.trim()===""?null:
     Number(control.number.value)/factor};
 }
 

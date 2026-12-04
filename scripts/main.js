@@ -1,3 +1,4 @@
+import {createSettingsRecordMenu,settingsRecordSubtitle} from "./settings-layout.js";
 import {registerTerritoryPresets,readTerritoryAppearance,readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territory-preset-settings.js";
 /**
@@ -754,23 +755,13 @@ function actions() {
       const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       namedAction(removeRoad,"Delete Road…");
-      const more=document.createElement("button");more.type="button";more.textContent="☰";
-      more.className="atlas-road-overflow-trigger";more.setAttribute("aria-label","More Road actions");
-      const menu=document.createElement("div");menu.className="atlas-road-overflow";menu.popover="auto";
-      menu.id="atlas-road-actions-"+roadDialogToken;more.setAttribute("popovertarget",menu.id);
+      const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
       changeRoadPreset.addEventListener("click",()=>{
         if(menu.matches(":popover-open"))menu.hidePopover();
         roadTabs.activate("general");
         presetSelect.focus();
       });
       menu.append(changeRoadPreset,removeRoad);
-      menu.addEventListener("beforetoggle",event=>{
-        if(event.newState!=="open")return;
-        const rect=more.getBoundingClientRect();
-        menu.style.right=Math.max(8,window.innerWidth-rect.right)+"px";
-        menu.style.top=rect.bottom+4+"px";
-        menu.style.bottom="auto";
-      });
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Details";
       identityCard.append(identityLegend,nameRow,presetRow,presetHint,visibilityRow);
@@ -949,17 +940,15 @@ function actions() {
       headingTitle.textContent=actual.name;
       const explanation=document.createElement("p");
 
-      const presetSummary=document.createElement("span");
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
-        presetSummary.textContent=(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"None (Land fallback)"))+" · ";
+        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"Road"),refreshRoadDistance());
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
       distanceOutput.setAttribute("aria-label","Saved Road distance");
       distanceOutput.title=distanceHint.textContent;
-      explanation.append(presetSummary,distanceOutput);
       name.addEventListener("input",syncIdentity);
       presetSelect.addEventListener("change",syncIdentity);
       syncIdentity();
@@ -968,7 +957,7 @@ function actions() {
       const tile=document.createElement("span");tile.className="atlas-road-identity-icon";
       const glyph=document.createElement("i");glyph.className="fa-solid fa-route";
       glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
-      heading.append(tile,identity,locateRoad,more,menu);
+      heading.append(tile,identity,locateRoad,roadMenu);
       const dirtyStatus=document.createElement("small");dirtyStatus.className="atlas-road-dirty-status";
       dirtyStatus.setAttribute("aria-live","polite");dirtyStatus.textContent="No unsaved changes";
       scrollBody.append(panels.general,panels.style,panels.checkpoints,panels.regions);
@@ -1103,7 +1092,7 @@ function actions() {
         if (changedScene?.id!==scene.id) return;
         const live=document.querySelector('[data-atlas-road-live="'+roadDialogToken+'"]');
         if (!live) return;
-        refreshRoadDistance();
+        syncIdentity();
         const currentRoad=readAtlas(scene).roads.find(item=>item.id===actual.id);
         if(currentRoad&&roadDialog?.window?.title)
           roadDialog.window.title.textContent=atlasSettingsTitle("Road",currentRoad.name);

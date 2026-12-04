@@ -29,23 +29,13 @@
   user-select: none;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content fieldset[data-atlas-section="collapsible"] > legend::after {
-  content: "\25BE";
-  margin-left: 8px;
-  opacity: .7;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content fieldset[data-atlas-collapsed="true"] > legend::after {
-  content: "\25B8";
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content fieldset[data-atlas-section="collapsible"] > legend:focus-visible {
   outline: 2px solid var(--atlas-focus-ring, currentColor);
   outline-offset: 2px;
   border-radius: 4px;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content fieldset[data-atlas-collapsed="true"] > :not(legend) {
+  .window-content fieldset[data-atlas-collapsed="true"] > :not(legend,.atlas-settings-section-summary) {
   display: none !important;
 }
 /* Collapsed: a 48 px bar with room above for the title that sits on the
@@ -68,13 +58,6 @@
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content fieldset[data-atlas-collapsed="true"] > legend::after {
-  content:"  ·  " attr(data-atlas-summary) "  \25B8";
-  color:var(--atlas-marker-muted);
-  font-size:var(--atlas-font-size-hint);
-  font-weight:400;
 }
 
 /* Color fields (hex text + swatch) fill their row. Foundry's color-picker
@@ -223,3 +206,34 @@
   min-height:var(--atlas-control-height);width:auto;
   background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
 }
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  fieldset:is([data-atlas-section="collapsible"],[data-atlas-section="preview"]) {
+  border:1px solid var(--atlas-marker-edge);
+  border-radius:var(--atlas-panel-radius);
+  padding:var(--atlas-panel-padding);
+}
+.atlas-settings-section-arrow {margin-inline-start:var(--atlas-gap-field);}
+.atlas-settings-section-summary {display:none;}
+fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
+  display:block;color:var(--atlas-marker-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.atlas-marker-icon-caption,.atlas-settings-icon-size-row > .atlas-marker-icon-caption {
+  display:grid;justify-items:center;text-align:center;
+}
+.atlas-marker-icon-caption > .atlas-settings-control-pair {justify-content:center;}
+.atlas-settings-control-pair:not(.atlas-settings-icon-size-row) {align-items:start;}
+.atlas-record-menu-trigger {width:var(--atlas-icon-button-size);height:var(--atlas-control-height);}
+.atlas-record-menu-popover {
+  position:fixed;inset:auto;margin:0;width:192px;max-width:calc(100vw - 16px);
+  box-sizing:border-box;padding:var(--atlas-gap-field);gap:var(--atlas-gap-field);
+  color:var(--atlas-marker-text);background:var(--atlas-marker-panel);
+  border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);
+}
+.atlas-record-menu-popover:popover-open {display:grid;}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-record-menu-popover > button {
+  display:flex;align-items:center;justify-content:flex-start;text-align:left;
+  width:100%;min-height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+}
+.atlas-record-menu-popover > .atlas-editor-danger {color:var(--atlas-marker-danger);}
