@@ -1,6 +1,6 @@
 # UI polish, eighth review: handoff
 
-Source: PO review on 2026-12-05 of the build that implements the seventh handoff (4 annotations). The screenshots did not reach the reviewer, so the notes below come from the PO's text and the captured DOM. Causes below are read from the captured DOM and the shared styles; confirm each one in the browser before changing anything. Nothing here is PO accepted until verified live in Foundry.
+Source: PO review on 2026-12-05 of the build that implements the seventh handoff (8 annotations; annotations 1 to 4 were first sent in a shorter batch and are the same items, not new ones). The screenshots did not reach the reviewer, so the notes below come from the PO's text and the captured DOM. Causes below are read from the captured DOM and the shared styles; confirm each one in the browser before changing anything. Nothing here is PO accepted until verified live in Foundry.
 
 ## 1. Choose icon is not centered (annotation 1, Territory and Map Marker)
 
@@ -35,6 +35,24 @@ Captured: the Border checkbox, `input[name=atlasRoadBorderEnabled]`, measures 96
 - Remove the inline `max-width:none` on that input.
 - Check the same in Map Marker and Territory (Border, Label outline) and in every other checkbox cell: the checkbox is 16 px wide and centered under its caption.
 
+## 5. One menu item component, with the trash icon (annotations 5 to 8)
+
+The seventh handoff asked for one hamburger menu. The PO now reports, from the captured DOM:
+
+- **Road:** "Delete Road…" is indented. Its button has the class `atlas-road-text-action` and an `<i class="fa-solid fa-trash">` plus a `<span>`, while "Change preset…" is a plain button, so the Delete row has different padding and its label is shifted right.
+- **Map Marker:** "Delete marker…" is indented and has no trash icon (plain `<span>` inside a button with class `atlas-editor-danger`).
+- **Territory:** "Delete Territory…" has no trash icon (button with class `atlas-danger`).
+
+The three menus are built with three different button structures. Replace them with one `createRecordMenuItem({label, icon, danger, disabled, title})` used for every item in every window.
+
+- Every item has the same structure: a fixed-width icon column (16 px icon, centered), then the label, left aligned, with the same padding, height and gap. Because every item has an icon column, all labels start at the same left edge and nothing looks indented.
+- Icons: Change preset… `fa-sliders`, Save as preset… `fa-floppy-disk`, Native Region settings `fa-vector-square`, Adopt native boundary `fa-draw-polygon`, Delete … `fa-trash`. (Proposed icons; the PO has only asked for the trash icon. Say in the PR which you used and let the PO adjust.)
+- The Delete item is always the last item, with the danger style, and reads **Delete Marker…**, **Delete Territory…**, **Delete Road…** (capital first letter of each word, like the Save buttons).
+- Remove the per-window classes and styles for menu items (`atlas-road-text-action`, `atlas-editor-danger`, `atlas-danger` as menu-item styles) and keep one danger modifier.
+- Disabled items (for example Adopt native boundary) keep the same layout, dimmed.
+- Keep each item's title and accessible name.
+- Add a Chromium baseline with the menu open in all three windows and test the left edge of every label is identical and each item has its icon.
+
 ## Process
 
 - This is the fourth time a centering or width problem came back because a generic rule stretches or limits a control. After fixing these, run the Chromium check for every checkbox, toggle and icon cell in all three windows: measured control width, and the horizontal center of each control against its caption's center must match within 2 px. Add that as one test across all windows and fail the build when it does not.
@@ -47,3 +65,4 @@ Captured: the Border checkbox, `input[name=atlasRoadBorderEnabled]`, measures 96
 - The Map Marker icon-type toggle width equals its section content width; the three buttons are equal.
 - Include in banner is rendered by one component in Territory and Map Marker; the computed caption size, color and position and the cell widths are the same in both.
 - Checkboxes are exactly the shared checkbox size wide and centered in all three windows, including Road.
+- Every menu item in all three windows comes from one component: same height, padding and icon column, the same left edge for every label, Delete last with the trash icon and the capitalized wording.
