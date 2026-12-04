@@ -69,6 +69,6 @@ test("all record windows use summarized collapsible bars and the one-row icon/si
   for(const name of ["atlas-territory-settings.js","checkpoint-appearance-editor.js","road-appearance-settings.js"])
     assert.match(source(name),/setAppearanceSectionSummary/,
       name+" must expose a one-line summary from staged controls");
-  assert.doesNotMatch(source("territory-icon-controls.js"),/Show icon to players/,
-    "the Territory Appearance editor does not expose a publication checkbox");
+  assert.match(source("territory-icon-controls.js"),/Show icon to players/,
+    "custom Territory icons expose explicit publication");
 });

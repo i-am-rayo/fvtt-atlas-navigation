@@ -1,3 +1,4 @@
+import {validateSettingsFields} from "./settings-input.js";
 import {createSettingsOverrideIndicator} from "./settings-override.js";
 import {settingsLabel} from "./settings-labels.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
@@ -969,7 +970,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         return false;
       }
     };
-    save.addEventListener("click", () => void saveValue(undefined));
+    save.addEventListener("click",()=>{if(validateSettingsFields(root))void saveValue(undefined);});
     const leaveForAction=async(action)=>{
       const approved=await approveSettingsClose({isDirty:this._isDirty,save:this._saveDraft,title:"Map Marker Settings"});
       if(!approved)return;

@@ -1,7 +1,7 @@
 /* Compact Map Marker editor: native theme colors and independently mounted tabs. */
 .atlas-map-marker-editor { max-height: calc(100vh - 3rem); }
 .atlas-checkpoint-settings-root { max-height: calc(100vh - 5rem); }
-.atlas-checkpoint-settings-root [hidden] { display:none !important; }
+.atlas-checkpoint-settings-root [hidden] { display:none; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-customization-section { gap:.35rem; padding:.55rem .65rem; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.3rem .65rem; margin:0; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory,
@@ -85,8 +85,6 @@
 .atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;min-height:112px;gap:12px;padding:16px;border-radius:6px;overflow:hidden;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-marker-row {gap:8px;}
 
-.atlas-marker-image-field {display:flex;gap:8px;align-items:center;}
-.atlas-marker-image-field > button {width:auto;flex:0 0 auto;}
 .atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);}
 .atlas-marker-banner-fields > .atlas-checkpoint-banner-inline,.atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {grid-column:1/-1;}
 .atlas-checkpoint-settings-root .atlas-number-range {flex-wrap:nowrap;gap:6px;}

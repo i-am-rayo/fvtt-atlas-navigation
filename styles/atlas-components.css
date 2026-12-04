@@ -3,8 +3,6 @@
  * One definition for typography, sizes and form controls in all Atlas-owned
  * windows. Per-window files may only add layout; they must not redefine font
  * family, font size, or control/tab/panel/footer dimensions.
- * Transitional !important rules below beat legacy per-window overrides and
- * should be deleted as those overrides are removed from their files.
  */
 
 /* Scope: every Atlas-owned window and editor root. */
@@ -204,9 +202,9 @@
   .window-content input[type="color"] {
   box-sizing: border-box;
   flex: 0 0 var(--atlas-swatch-width);
-  width: var(--atlas-swatch-width) !important;
-  min-width: var(--atlas-swatch-width) !important;
-  height: var(--atlas-swatch-height) !important;
+  width: var(--atlas-swatch-width);
+  min-width: var(--atlas-swatch-width);
+  height: var(--atlas-swatch-height);
   min-height: var(--atlas-swatch-height);
   padding: 4px;
 }

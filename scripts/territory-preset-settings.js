@@ -1,3 +1,4 @@
+import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -83,10 +84,10 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    preview.dataset.labelMode=value.labelMode;
    updatePreview();
    const choices=el("div");choices.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;";
-   for(const key of TERRITORY_COMPONENTS.filter(key=>key!=="icon")){
+   for(const key of TERRITORY_COMPONENTS.filter(key=>["kind","parent","area"].includes(key))){
     const row=el("label"),input=el("input");input.type="checkbox";input.checked=value.components.includes(key);
     input.addEventListener("change",()=>{value.components=input.checked?[...value.components,key]:value.components.filter(k=>k!==key);});
-    row.append(input,document.createTextNode(" "+({icon:"Map Marker icon",journal:"Journal indicator",parent:"Parent Territory"}[key]??key[0].toUpperCase()+key.slice(1))));choices.appendChild(row);
+    row.append(input,document.createTextNode(" "+(key==="kind"?settingsLabel("territoryType"):key==="parent"?settingsLabel("parentTerritory"):areaUnitLabel(null))));choices.appendChild(row);
    }
    section.appendChild(choices);body.appendChild(section);
   }

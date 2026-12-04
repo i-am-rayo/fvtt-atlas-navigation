@@ -534,7 +534,7 @@ export class TerritoryViewOverlay {
         try{
           const current=scene.regions?.get?.(hit.regionId);
           const currentAppearance=readTerritoryAppearance(current);
-          if(currentAppearance&&!currentAppearance.components.includes("journal"))continue;
+          if(currentAppearance?.labelMode==="off")continue;
           const links=readAtlasJournalLinks(scene);
           const source=territoryJournalSourceFor(links,hit.regionId);
           if(hit.journalSource==="legacy-checkpoint"){

@@ -6,7 +6,7 @@ import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
 import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
-import {createSettingsInput} from "./settings-input.js";
+import {createSettingsInput,validateSettingsFields} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
@@ -283,8 +283,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     };
     cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;this.journalDraft=undefined;await this.render(true);});
     save.addEventListener("click",async()=>{
-      const invalid=root.querySelector?.('[aria-invalid="true"]');
-      if(invalid){invalid.focus?.();return;}
+      if(!validateSettingsFields(root))return;
       if(this.busy||!isDirty())return;
       this.busy=true;root.inert=true;syncDraft();
       try{
