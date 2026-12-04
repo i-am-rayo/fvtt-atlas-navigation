@@ -389,7 +389,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       node.className?.includes("atlas-checkpoint-banner-settings"));
     const components=bannerSettings.children[1];
     assert.equal(components.className,"atlas-settings-checklist");
-    const [showRoad,bannerType,bannerElevation]=components.children.map(row=>row.children[0]);
+    const [showRoad,bannerType,bannerElevation]=components.children.map(row=>row.children[1]);
     const bannerTerritory=bannerSettings.children[2].children[1];
     const bannerRows=sections[1].children[1];
     const [displayRow,labelSizeRow,colorRow]=bannerRows.children;

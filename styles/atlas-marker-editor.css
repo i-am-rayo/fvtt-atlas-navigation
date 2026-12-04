@@ -3,9 +3,7 @@
 .atlas-checkpoint-settings-root { max-height: calc(100vh - 5rem); }
 .atlas-checkpoint-settings-root [hidden] { display:none; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-customization-section { gap:.35rem; padding:.55rem .65rem; }
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.3rem .65rem; margin:0; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory,
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings > small { grid-column:1/-1; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-preview { margin:0; }
 .atlas-checkpoint-label-border-inline { min-width:0; }
 
@@ -35,7 +33,6 @@
 .atlas-marker-banner-fields .atlas-checkpoint-banner-inline {display:grid;grid-template-columns:minmax(0,3fr) minmax(4rem,1fr);gap:10px;}
 .atlas-marker-display-choices {display:flex;gap:3px;flex-wrap:wrap;}
 .atlas-marker-display-choices button {flex:1 1 auto;min-height:32px;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings {border:0;padding:0;gap:8px;}
 .atlas-checkpoint-settings-root .atlas-editor-danger {color:var(--atlas-marker-danger);}
 .atlas-checkpoint-settings-root .atlas-checkpoint-form-actions {background:var(--atlas-marker-panel);padding:.5rem;border-radius:6px;}
 .atlas-marker-draft-status {padding:0 .25rem;line-height:1.2;}
@@ -82,7 +79,6 @@
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page {flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--atlas-marker-edge) transparent;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {display:grid;gap:10px;}
 .atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);padding:var(--atlas-gap-field);border-radius:6px;overflow:hidden;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-marker-row {gap:8px;}
 
 .atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);}
 .atlas-marker-banner-fields > .atlas-checkpoint-banner-inline,.atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {grid-column:1/-1;}

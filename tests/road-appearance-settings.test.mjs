@@ -219,8 +219,8 @@ test("Road Customization pairs numeric width/percent and previews without persis
     walk(form);
     assert.ok(rows.length>=7);
     assert.ok(rows.every(row=>row.children.length===2));
-    assert.ok(rows.every(row=>row.children[1].style.maxWidth==="none"),
-      "color fields and sliders stretch instead of keeping the legacy 13rem cap");
+    assert.ok(rows.every(row=>row.children[1].style.maxWidth===undefined),
+      "appearance field widths are controlled by shared CSS");
     const groups=form.children.filter(item=>item.tag==="fieldset");
     assert.deepEqual(groups.map(item=>item.children[0].textContent),
       ["Road settings","Road name styling","Map preview"]);
