@@ -1,4 +1,4 @@
-import {territoryBanner,territoryDetailSize} from "./territory-banner.js";
+import {territoryBanner,territoryDetailSize,territoryBannerScreenSizes} from "./territory-banner.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
 import {effectiveTerritoryFillOpacity,DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {territoryLineStyle,resolveTerritoryOverrides} from "./territory-appearance-model.js";
@@ -16,7 +16,7 @@ export {readNativeTerritoryTriangles} from "./territory-native-area.js";
 import {projectTerritoryView, territoryTier} from "./territory-view-model.js";
 import {nativeRegionColorNumber} from "./native-region-color.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
-import {resolveCheckpointAppearance,checkpointFontIcon,checkpointIconPath,checkpointCanvasSize,checkpointLabelCanvasSize} from "./checkpoint-appearance.js";
+import {resolveCheckpointAppearance,checkpointFontIcon,checkpointIconPath,checkpointCanvasSize} from "./checkpoint-appearance.js";
 import {territoryDisplayName} from "./territory-checkpoint-presentation.js";
 import {isGridExplorationTerritory,readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import {readPublicTerritory} from "./region-narration.js";
@@ -335,7 +335,7 @@ export class TerritoryViewOverlay {
               detailRows.push({detail,label,at,fontSize});
               if(hoverEntry)hoverEntry.icons.push(detail);
             }
-            if(markerStyle)linkedStyles.push({label,appearance:{...markerStyle,size:custom?.iconSize??markerStyle.size,labelFontSize:fontSize}});
+            if(custom||markerStyle)linkedStyles.push({label,banner});
             if(appearance){
               const font=appearance.type==="fa"?checkpointFontIcon(appearance.icon):null;
               const path=checkpointIconPath(appearance);
@@ -497,8 +497,8 @@ export class TerritoryViewOverlay {
     if (!this.layer || this.view !== globalThis.canvas) return;
     const zoom = Math.max(.2, Number(this.view.stage?.scale?.x) || 1);
     for (const label of this.labels) label.scale?.set?.(1/zoom);
-    for(const {label,appearance} of this.linkedStyles??[])
-      label.scale?.set?.(checkpointLabelCanvasSize(appearance,zoom)/appearance.labelFontSize);
+    for(const {label,banner} of this.linkedStyles??[])
+      label.scale?.set?.(territoryBannerScreenSizes(banner,zoom).name/(banner.fontSize*zoom));
     for(const {detail,label,at,fontSize} of this.detailRows??[]){
       const scale=label.scale?.x??1/zoom;
       detail.scale?.set?.(scale);
