@@ -106,18 +106,55 @@
   min-height: var(--atlas-control-height);
 }
 
-/* A checkbox and the color it enables share a row: the checkbox keeps its own
- * width, the color field takes the rest, so they read as one setting. */
+/* A checkbox and the color it enables share a row: the color field takes the
+ * free width, the checkbox cell keeps a fixed column, so they read as one setting. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-settings-control-pair {
   flex-wrap: nowrap;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-control-pair > label:has(> input[type="checkbox"]) {
-  flex: 0 0 auto;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-settings-control-pair > label:has(color-picker) {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* Checkboxes follow the same format as every other field: the caption on top,
+ * the box underneath, and both centered on each other and in their cell.
+ * `order` puts the box below the caption whatever the DOM order is. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-settings-checklist,.atlas-territory-banner-components)
+  label:has(> input[type="checkbox"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--atlas-label-gap);
+  text-align: center;
+  white-space: normal;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-settings-checklist,.atlas-territory-banner-components)
+  label > input[type="checkbox"] {
+  order: 1;
+  align-self: center;
+  margin-block: calc((var(--atlas-control-height) - var(--atlas-checkbox-size)) / 2);
+  margin-inline: 0;
+}
+/* The checkbox beside a color gets one fixed column, the same in every window,
+ * so Border and Label outline line up. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair > label:has(> input[type="checkbox"]) {
+  flex: 0 0 96px;
+  min-width: 0;
+}
+/* A row of checkboxes (label components, Show icon to players) is an equal-width
+ * grid: every caption and box is centered in its own cell, and cells wrap
+ * instead of leaving one alone at the end. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-checklist,.atlas-territory-banner-components) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--atlas-gap-field);
+  align-items: start;
+  justify-items: center;
 }
