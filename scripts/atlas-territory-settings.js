@@ -671,7 +671,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
           wrapper.appendChild(input);decorate(wrapper,key,label);return wrapper;
         };
-        region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled,decorate}),
+        region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled,decorate,allowPublication:true}),
           territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
             regionColorField:field("regionColor","Region color","color"),change,disabled,decorate}));
         const modes=[["off","Off"],["hover","On hover"],["always","Always"]];

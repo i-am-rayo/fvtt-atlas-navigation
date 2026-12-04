@@ -1,3 +1,4 @@
+import {createSettingsOverrideIndicator} from "./settings-override.js";
 import {settingsLabel} from "./settings-labels.js";
 import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
@@ -23,7 +24,7 @@ const element = (tag, value = "") => {
  * Reading order mirrors the Map Marker editor:
  *   Line:  pattern toggle | width, opacity | color, border, border color
  *   Name:  banner toggle  | (when not Off) size, text color, outline, outline color */
-export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name" } = {}) {
+export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name", inherited=null } = {}) {
   const current=validateRoadAppearance(appearance);
   const root=element("div");
   root.className="atlas-road-customization";
@@ -42,7 +43,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     const row=element("label");row.className="form-group";
     row.className+=" atlas-settings-appearance-field";
     row.appendChild(element("span",label));
-    let field;
+    let field,setRange;
     if(type==="select"){
       field=createSettingsSelect(options.choices.map(choice=>
         [choice,choice.charAt(0).toUpperCase()+choice.slice(1)]),{selectedId:value,name});
@@ -56,11 +57,30 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
       range.number.name=percent?"atlasRoadOpacityPercent":name;
       range.number.defaultValue=range.number.value;
       range.slider.dataset.atlasRoadRange=name;
-      field=range.element;
+      field=range.element;setRange=range.setValue;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
     field.style.maxWidth="none";
     row.appendChild(field);(options.container??section).appendChild(row);
+    const key={atlasRoadWidth:"width",atlasRoadOpacity:"opacity",atlasRoadColor:"color",
+      atlasRoadBorderEnabled:"borderEnabled",atlasRoadBorderColor:"borderColor",
+      atlasRoadLabelFontSize:"labelFontSize",atlasRoadTextColor:"textColor",
+      atlasRoadLabelBorderEnabled:"labelBorderEnabled",atlasRoadTextBorderColor:"textBorderColor"}[name];
+    if(inherited&&key&&inherited[key]!==undefined){
+      const resetValue=name==="atlasRoadOpacity"?inherited[key]*100:inherited[key];
+      const inputControl=setRange?field.children[1]:field;
+      const update=()=>{indicator.hidden=String(type==="checkbox"?inputControl.checked:inputControl.value)===String(resetValue);};
+      const indicator=createSettingsOverrideIndicator(label,()=>{
+        if(setRange)setRange(resetValue);
+        else if(type==="checkbox")field.checked=resetValue;
+        else field.value=resetValue;
+        update();refreshRoadAppearancePreview(root);
+        inputControl.dispatchEvent?.(new Event("change",{bubbles:true}));
+      });
+      indicator.dataset.atlasAppearanceOverride="";
+      root.addEventListener("input",update);root.addEventListener("change",update);
+      row.appendChild(indicator);update();
+    }
     return row;
   };
   // Native select stays in serialized DialogV2 markup; toggle buttons drive it.
@@ -178,14 +198,15 @@ export function refreshRoadAppearancePreview(root){
   // The same summaries appear on the shared collapsed bars in every record window.
   for(const section of root.children??[]){
     const title=section.children?.[0]?.textContent;
+    const count=Array.from(section.querySelectorAll?.("[data-atlas-appearance-override]")??[]).filter(item=>!item.hidden).length;
     if(title==="Road line"||title==="Road settings")
       setAppearanceSectionSummary(section,
         [pattern,Number(value("atlasRoadWidth"))+"px",
-          Math.round(opacity*100)+"%",value("atlasRoadColor")].join(" · "));
+          Math.round(opacity*100)+"%",value("atlasRoadColor"),count+" changed"].join(" · "));
     else if(title==="Road name styling")
       setAppearanceSectionSummary(section,value("atlasRoadLabels")==="off"?"Off · Hidden":
         [value("atlasRoadLabels"),value("atlasRoadLabelFontSize")+"px",
-          value("atlasRoadTextColor")].join(" · "));
+          value("atlasRoadTextColor"),count+" changed"].join(" · "));
   }
 }
 

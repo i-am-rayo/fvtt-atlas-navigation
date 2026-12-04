@@ -17,7 +17,7 @@ test("reject invalid sizes, fields and versions",()=>{
 test("label uses selected components and marker name fallback, without empty separators",()=>{
  const a={...defaultTerritoryPresets().presets.city,components:["name","kind","parent","area"]};
  assert.equal(territoryLabelText(a,{name:"Marker",kind:"City",parent:"",area:"12 mi²"}),"Marker · City · 12 mi²");
- assert.equal(territoryLabelText({...a,components:["icon"]},{name:"Marker"}),"");
+ assert.equal(territoryLabelText({...a,components:["icon"]},{name:"Marker"}),"Marker");
 });
 
 import {playerTerritoryLabel} from "../scripts/territory-appearance-model.js";

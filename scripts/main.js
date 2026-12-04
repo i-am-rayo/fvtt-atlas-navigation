@@ -776,7 +776,8 @@ function actions() {
       identityCard.append(identityLegend,nameRow,presetRow,presetHint,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       panels.general.append(identityCard,journalControls);
-      const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name});
+      const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
+      const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
       panels.style.appendChild(appearanceForm);
       const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
@@ -1183,8 +1184,9 @@ function actions() {
       const nextName=String(result.atlasRoadName??"").trim();
       if(!nextName||nextName.length>120)throw Error("Enter a valid Road name (1–120 characters).");
       const selected = roadAppearanceFromForm(result);
-      const inherits = actual.appearance == null &&
-        Object.keys({...baseline,...selected}).every(key => selected[key] === baseline[key]);
+      const selectedMode=roadAppearanceMode({...actual,travelPresetId:selectedPresetId},readWorldTravelPresets().presets);
+      const selectedDefault=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),selectedMode);
+      const inherits=Object.keys({...selectedDefault,...selected}).every(key=>selected[key]===selectedDefault[key]);
       const currentAtlas=readAtlas(scene);
       const currentRoad=currentAtlas.roads?.find(item=>item.id===road.id);
       if (!currentRoad) throw Error("This road was removed while its settings were open.");

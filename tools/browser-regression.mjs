@@ -27,7 +27,7 @@ try{
   server.listen(0,"127.0.0.1");await once(server,"listening");
   const url="http://127.0.0.1:"+server.address().port+"/tests/browser/transport-dialog.html";
   child=spawn(browser,["--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage",
-    "--disable-background-networking","--remote-debugging-port=0","--remote-debugging-address=127.0.0.1",
+    "--disable-background-networking","--disable-features=MediaRouter","--password-store=basic","--no-first-run","--remote-debugging-port=0","--remote-debugging-address=127.0.0.1",
     "--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
   child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-5000);});
   let spawnError;child.on("error",error=>{spawnError=error;});
@@ -71,6 +71,35 @@ try{
     await delay(100);
   }
   if(last!=="PASS: Atlas transport dialog browser regression")throw Error("Browser regression did not complete: "+last);
+  await command("Emulation.setDeviceMetricsOverride",{width:1922,height:720,deviceScaleFactor:1,mobile:false});
+  await command("Page.navigate",{url:url.replace("transport-dialog.html","appearance-layout.html")});
+  const appearanceDeadline=Date.now()+15000;
+  let appearanceResult="";
+  while(Date.now()<appearanceDeadline){
+    const state=await command("Runtime.evaluate",{expression:"document.querySelector('#result')?.textContent",returnByValue:true});
+    appearanceResult=state.result?.value??"";
+    if(appearanceResult.startsWith("FAIL:"))throw Error(appearanceResult);
+    if(appearanceResult==="PASS: Atlas appearance layout browser regression")break;
+    await delay(100);
+  }
+  if(appearanceResult!=="PASS: Atlas appearance layout browser regression")throw Error("Appearance layout did not complete.");
+  const {mkdir,writeFile}=await import("node:fs/promises");
+  const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
+  await mkdir(output,{recursive:true});
+  for(const state of ["open","collapsed"]){
+    if(state==="collapsed"){
+      const result=await command("Runtime.evaluate",{expression:"collapseAppearanceFixture()"});
+      if(result.exceptionDetails)throw Error("Collapsed appearance geometry failed.");
+    }
+    const selectors=["territory","map-marker","road"];
+    for(const [index,name] of selectors.entries()){
+      const capture=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,name+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+    }
+  }
+  console.log(appearanceResult);
+
 }catch(error){
   console.error(error.message);
   if(errors.length)console.error("Browser diagnostics:\n"+errors.slice(-20).join("\n"));

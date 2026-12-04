@@ -172,7 +172,7 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
     let linked=true, journalEnabled=true;
     const region={id:"region",name:"Dirwest Region",color:"#abcdef",
       polygons:[{points:[0,0,100,0,100,100,0,100]}],
-      getFlag(_module,key){if(key==="territoryAppearance"&&!journalEnabled)return {schemaVersion:1,fontSize:24,iconSize:32,components:["name"]};return linked&&key==="territoryCheckpoint"?
+      getFlag(_module,key){if(key==="territoryAppearance"&&!journalEnabled)return {schemaVersion:1,fontSize:24,iconSize:32,components:["name"],labelMode:"off"};return linked&&key==="territoryCheckpoint"?
         {schemaVersion:1,checkpointId:"checkpoint1"}:null;}};
     const scene={id:"scene",regions:new Map([[region.id,region]]),
       getFlag(_module,key){return key==="atlasJournalLinks"?
@@ -211,7 +211,7 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
     journalEnabled=false;
     handlers.get("dblclick")({button:0,clientX:50,clientY:50,preventDefault(){prevented++;},stopImmediatePropagation(){}});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(opened,1,"disabling Journal indicator immediately revokes stale interaction");
+    assert.equal(opened,1,"disabling the banner immediately revokes stale interaction");
     assert.equal(prevented,1);
     journalEnabled=true;
     linked=false;
@@ -226,7 +226,7 @@ test("linked geographic label uses Checkpoint name and double-click opens its au
     linked=true;journalEnabled=false;
     overlay.sync(scene,[geo("region","Dirwest Region","city")],{showNames:true,checkpointsById:new Map([["checkpoint1",{id:"checkpoint1",name:"Dirwest"}]])});
     await new Promise(resolve=>setImmediate(resolve));
-    assert.deepEqual(overlay.labels.map(label=>label.text),["Dirwest"]);
+    assert.deepEqual(overlay.labels.map(label=>label.text),[]);
     assert.equal(overlay.hitLabels.length,0);
     assert.equal(handlers.size,0);
     overlay.clear();

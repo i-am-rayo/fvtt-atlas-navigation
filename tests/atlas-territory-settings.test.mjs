@@ -580,14 +580,13 @@ test("Territory icon source and banner details follow staged Appearance controls
   assert.equal(app.identityDraft.appearance.iconSource,"foundry");
   const iconRow=row();
   assert.equal(iconRow.children.length,2,"chooser and icon size are one row");
-  assert.equal(iconRow.children[0].children[0].textContent,"Custom Foundry image");
+  assert.equal(iconRow.children[0].children[0].textContent,"Image file");
   assert.equal(iconRow.children[1].children[0].textContent,"Icon size");
   const sizeSlider=iconRow.children[1].children[1].children[0];
   sizeSlider.value="34";sizeSlider.listeners.get("input")();
   assert.equal(app.identityDraft.appearance.iconSize,34,
     "icon size stages independently beside the selected Foundry image");
-  assert.equal(all(app.result,n=>n.textContent==="Show icon to players").length,0,
-    "publication checkbox was intentionally removed; permissions remain model-owned");
+  assert.equal(control(app,"Show icon to players").checked,false);
   assert.notEqual(app.identityDraft.appearance.iconPlayerVisible,true,
     "switching source must not publish an icon");
   await page(app,"Details");await page(app,"Appearance");
