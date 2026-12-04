@@ -576,7 +576,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(stored.revision,data.revision,"visibility remains staged until Save Checkpoint");
     const save = all(root).find(node => node.tag === "button" &&
       node.title === "Save Map Marker");
-    assert.ok(save?.className.includes("atlas-ui-icon-button"),
+    assert.ok(save?.className.includes("atlas-settings-save")&&save.children[0].className.includes("fa-floppy-disk"),
       "Save uses the shared icon action without changing its handler");
     assert.equal(save.type,"button","Save cannot accidentally submit the form");
     assert.equal(rightActions.children[0].textContent,"Cancel");
