@@ -130,6 +130,7 @@ function writeCollapsed(map) {
  * "edit") and the last choice remembered on this device decide the starting
  * state (see `initialCollapsed`). Nothing is removed from the form, so hidden
  * fields still save. Safe to call repeatedly: handled sections are marked. */
+let nextSectionId=0;
 export function enhanceAppearanceSections(root, kind) {
   if (!root?.querySelectorAll || !kind) return 0;
   const mode = root.dataset?.atlasMode;
@@ -157,6 +158,8 @@ export function enhanceAppearanceSections(root, kind) {
     };
     legend.tabIndex = 0;
     legend.setAttribute("role", "button");
+    if(!fieldset.id)fieldset.id="atlas-settings-section-"+(++nextSectionId);
+    legend.setAttribute("aria-controls",fieldset.id);
     apply(initialCollapsed({ mode, remembered: typeof collapsed[key] === "boolean" ? collapsed[key] : undefined }));
     const toggle = () => {
       const next = fieldset.dataset.atlasCollapsed !== "true";

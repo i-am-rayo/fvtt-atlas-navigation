@@ -158,3 +158,42 @@
   align-items: start;
   justify-items: center;
 }
+
+.atlas-preview-options {
+  display:flex;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+}
+.atlas-preview-options > .atlas-settings-segmented-choice { width:auto; }
+.atlas-record-preview-sample {
+  min-height:0;
+  height:80px;
+}
+.atlas-preview-options small,
+.atlas-settings-preview-hint { color:var(--atlas-marker-muted); }
+.atlas-settings-preview-hint { cursor:help; }
+.atlas-marker-icon-caption {
+  display:grid;
+  gap:var(--atlas-label-gap);
+  justify-items:center;
+}
+.atlas-marker-icon-caption > span:first-child {
+  color:var(--atlas-marker-muted);
+  font-size:var(--atlas-label-size);
+}
+.atlas-checkpoint-marker-row { display:grid;gap:var(--atlas-label-gap); }
+.atlas-settings-checklist > label { min-height:24px; }
+.atlas-inline-validation { color:#ffb9ae; }
+.atlas-number-range { position:relative; }
+.atlas-number-range:has(.atlas-inline-validation:not([hidden])) { margin-bottom:var(--atlas-gap-page); }
+.atlas-number-range > .atlas-inline-validation { position:absolute; top:100%; inset-inline-start:0; }
+
+.atlas-settings-override {
+  display:inline-flex;
+  align-items:center;
+  align-self:start;
+  gap:var(--atlas-gap-field);
+  color:var(--atlas-marker-gold);
+}
+.atlas-settings-override[hidden] { display:none; }
+.atlas-settings-override > button { min-width:24px;min-height:24px; }

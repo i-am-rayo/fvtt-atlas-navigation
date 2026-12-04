@@ -1,3 +1,4 @@
+import {settingsLabel} from "./settings-labels.js";
 import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import "./atlas-record-window-enhancements.js";
@@ -100,14 +101,14 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   labelDetails.className+=" atlas-road-label-details";
   labelDetails.dataset.atlasRoadLabelDetails="";
   section.appendChild(labelDetails);
-  input("Label size","atlasRoadLabelFontSize","number",current.labelFontSize??16,
+  input(settingsLabel("labelSize"),"atlasRoadLabelFontSize","number",current.labelFontSize??16,
     {container:labelDetails});
-  input("Text color","atlasRoadTextColor","color",current.textColor,
+  input(settingsLabel("labelTextColor"),"atlasRoadTextColor","color",current.textColor,
     {container:labelDetails});
   const labelOutline=createSettingsControlPair();labelDetails.appendChild(labelOutline);
-  input("Label outline","atlasRoadLabelBorderEnabled","checkbox",current.labelBorderEnabled!==false,
+  input(settingsLabel("labelOutline"),"atlasRoadLabelBorderEnabled","checkbox",current.labelBorderEnabled!==false,
     {container:labelOutline});
-  input("Outline color","atlasRoadTextBorderColor","color",
+  input(settingsLabel("outlineColor"),"atlasRoadTextBorderColor","color",
     current.textBorderColor??DEFAULT_ROAD_TEXT_BORDER_COLOR,{container:labelOutline});
 
   section=preview??group("Map preview");
@@ -115,7 +116,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     document.createElementNS("http://www.w3.org/2000/svg","svg"):element("svg");
   svg.setAttribute?.("viewBox","0 0 300 100");
   svg.setAttribute?.("aria-label","Preview of the Road line appearance");
-  svg.style.cssText="display:block;width:100%;height:100px;";
+  svg.style.cssText="display:block;width:100%;height:80px;";
   const path=()=>typeof document.createElementNS==="function"?
     document.createElementNS("http://www.w3.org/2000/svg","path"):element("path");
   const outline=path(),line=path();

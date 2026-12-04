@@ -13,7 +13,7 @@ const el=(tag,text,className)=>{
   return node;
 };
 
-export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false}){
+export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false,decorate=()=>{}}){
   const root=createSettingsRows();root.className+=" atlas-territory-line-controls";
   const style=territoryLineStyle(appearance);
   const patternField=el("div","Border pattern","atlas-settings-captioned-control");
@@ -27,7 +27,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   select.addEventListener("change",()=>choosePattern(select.value));
   patternField.append(select,createSettingsSegmentedChoice(select,patterns,{
     label:"Border pattern",onChange:choosePattern}).element);
-  root.appendChild(patternField);
+  decorate(patternField,"linePattern","Border pattern");root.appendChild(patternField);
   const opacity=el("div","Opacity","atlas-settings-captioned-control");
   const reset=createSettingsIconButton({icon:"rotate-left",label:"Use default"});
   reset.disabled=disabled||appearance.fillOpacity==null;
@@ -44,7 +44,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
     const wrapper=el("label",label),input=createSettingsInput(type,value,{ariaLabel:label});
     input.disabled=disabled;
     input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-    wrapper.appendChild(input);
+    wrapper.appendChild(input);decorate(wrapper,key,label);
     return wrapper;
   };
   root.append(opacity,regionColorField,createSettingsControlPair(
@@ -53,9 +53,9 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   return root;
 }
 
-export function previewTerritoryLine(element,appearance,regionColor,defaultOpacity){
+export function previewTerritoryLine(element,appearance,regionColor,defaultOpacity,playerScale=1){
   const style=territoryLineStyle(appearance);
-  const opacity=effectiveTerritoryFillOpacity(appearance,{tierDefault:defaultOpacity});
+  const opacity=effectiveTerritoryFillOpacity(appearance,{tierDefault:defaultOpacity,playerScale});
   element.style.backgroundColor="color-mix(in srgb, "+regionColor+" "+opacity*100+"%, transparent)";
   element.style.border=style.enabled?"2px "+style.pattern+" "+(style.color??regionColor):"2px solid transparent";
 }

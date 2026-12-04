@@ -144,7 +144,7 @@ roadCanvas.onCheckpointSaved=async (scene,checkpointId)=>{
     `(${plan.offset.i}, ${plan.offset.j}) where it landed?`;
   content.appendChild(intro);
   const details=document.createElement("p");
-  details.textContent="Create is optional and GM-only. Its name, geographic kind, " +
+  details.textContent="Create is optional and GM-only. Its name, Territory Type, " +
     "native grid Shape and Map Marker association are saved together. " +
     "No native Region Behaviors, movement costs or player visibility will be changed.";
   content.appendChild(details);

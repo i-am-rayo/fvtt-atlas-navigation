@@ -23,3 +23,5 @@ Applies to every file in `styles/`. These rules exist so a UI change lands in ev
 ## Before opening a UI pull request
 
 List every window audited and any exception with its reason. Update `tests/atlas-shared-ui-tokens.test.mjs` when a token changes.
+
+New appearance rows use shared settings components and shared styles only. Window styles may position whole sections.

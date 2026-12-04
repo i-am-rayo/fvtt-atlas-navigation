@@ -17,10 +17,28 @@ export function territoryIconAppearance(appearance,marker,{player=false}={}){
   const inherited=resolveCheckpointAppearance(marker.appearance);
   return appearance?{...inherited,size:appearance.iconSize,labelFontSize:appearance.fontSize}:inherited;
  }
- if(player&&(appearance.iconPlayerVisible!==true||!appearance.components.includes("name")))return null;
+ if(player&&appearance.iconPlayerVisible!==true)return null;
  return {...DEFAULT_CHECKPOINT_APPEARANCE,size:appearance.iconSize,
   color:appearance.nameColor??"#ffffff",
   ...(source==="fa"?{type:"fa",icon:appearance.iconId}:{type:"image",image:appearance.iconPath})};
+}
+
+export const TERRITORY_INHERITED_FIELDS=Object.freeze([
+ "iconSource","iconSize","linePattern","lineColor","lineEnabled","fontSize",
+ "nameColor","nameBorderEnabled","nameBorderColor","labelMode"
+]);
+export function resolveTerritoryOverrides(appearance,preset){
+ if(!appearance?.inheritFields?.length||!preset)return appearance;
+ const resolved={...appearance};
+ for(const key of appearance.inheritFields){
+  if(key==="iconSource"){
+   resolved.iconSource=territoryIconSource(preset);
+   resolved.iconId=preset.iconId;resolved.iconPath=preset.iconPath;
+   resolved.iconPlayerVisible=false;
+  }else if(Object.hasOwn(preset,key))resolved[key]=preset[key];
+  else delete resolved[key];
+ }
+ return validateTerritoryAppearance(resolved);
 }
 
 const sizes={continent:[36,48],area:[28,40],city:[24,32],town:[20,28],village:[16,24],settlement:[14,20]};
@@ -44,7 +62,7 @@ export function validateTerritoryAppearance(value){
  if(!value||value.schemaVersion!==1||Object.keys(value).some(k=>![
   "schemaVersion","fontSize","iconSize","components","regionColor","regionBorderEnabled",
   "regionBorderColor","nameColor","nameBorderEnabled","nameBorderColor","labelMode",
-  "fillOpacity","lineEnabled","lineColor","linePattern","iconSource","iconId","iconPath","iconPlayerVisible"
+  "fillOpacity","lineEnabled","lineColor","linePattern","iconSource","iconId","iconPath","iconPlayerVisible","inheritFields"
  ].includes(k))||
  !Number.isInteger(value.fontSize)||value.fontSize<10||value.fontSize>48||
  !Number.isInteger(value.iconSize)||value.iconSize<12||value.iconSize>64||
@@ -62,6 +80,8 @@ export function validateTerritoryAppearance(value){
     (value.lineColor!==undefined&&!color(value.lineColor))||
     (value.linePattern!==undefined&&!TERRITORY_LINE_PATTERNS.includes(value.linePattern)))
   throw Error("Invalid Territory fill opacity or border line.");
+ if(value.inheritFields!==undefined&&(!Array.isArray(value.inheritFields)||
+    value.inheritFields.some(key=>!TERRITORY_INHERITED_FIELDS.includes(key))))throw Error("Invalid inherited Territory fields.");
  const source=territoryIconSource(value);
  if(!TERRITORY_ICON_SOURCES.includes(source)||
     (value.iconPlayerVisible!==undefined&&typeof value.iconPlayerVisible!=="boolean"))
@@ -73,8 +93,9 @@ export function validateTerritoryAppearance(value){
   regionBorderColor:style.regionBorderColor,nameColor:style.nameColor,
   nameBorderEnabled:style.nameBorderEnabled,nameBorderColor:style.nameBorderColor,
   labelMode:style.labelMode,
-  components:TERRITORY_COMPONENTS.filter(k=>k==="icon"?source!=="off":value.components.includes(k)),
+  components:TERRITORY_COMPONENTS.filter(k=>k==="icon"?source!=="off":k==="name"||k==="journal"||value.components.includes(k)),
   ...(value.iconSource===undefined?{}:{iconSource:source}),
+  ...(value.inheritFields?.length?{inheritFields:TERRITORY_INHERITED_FIELDS.filter(key=>value.inheritFields.includes(key))}:{}),
   ...(source==="fa"?{iconId:value.iconId}:source==="foundry"?{iconPath:value.iconPath}:{}),
   ...(["fa","foundry"].includes(source)&&value.iconPlayerVisible===true?{iconPlayerVisible:true}:{}),
   ...(value.fillOpacity==null?{}:{fillOpacity:value.fillOpacity}),
@@ -86,7 +107,7 @@ export function validateTerritoryPresets(value){
  if(!value||value.schemaVersion!==1||!value.presets||Object.keys(value).some(k=>!["schemaVersion","presets"].includes(k))||
  Object.keys(value.presets).length!==Object.keys(GEOGRAPHY_KINDS).length||
  Object.keys(GEOGRAPHY_KINDS).some(k=>!Object.hasOwn(value.presets,k)))throw Error("Invalid Territory presets.");
- return {schemaVersion:1,presets:Object.fromEntries(Object.keys(sizes).map(k=>[k,validateTerritoryAppearance({...value.presets[k],iconPlayerVisible:false})]))};
+ return {schemaVersion:1,presets:Object.fromEntries(Object.keys(sizes).map(k=>[k,validateTerritoryAppearance({...value.presets[k],iconPlayerVisible:false,inheritFields:[]})]))};
 }
 /** Fully defaulted border line style for rendering. `color` null means the Region color. */
 export function territoryLineStyle(appearance){
@@ -94,7 +115,7 @@ export function territoryLineStyle(appearance){
   pattern:appearance?.linePattern??"solid"};
 }
 export function territoryLabelText(appearance,values){
- return ["name","kind","parent","area"].filter(k=>appearance.components.includes(k)&&values[k]).map(k=>values[k]).join(" · ");
+ return ["name","kind","parent","area"].filter(k=>(k==="name"||appearance.components.includes(k))&&values[k]).map(k=>values[k]).join(" · ");
 }
 
 /** Appearance is not authorization. Only independently approved values enter
@@ -104,6 +125,6 @@ export function playerTerritoryLabel(appearance,{publicName,kind,markerAuthorize
  const custom=validateTerritoryAppearance(appearance);
  return {text:publicName?territoryLabelText(custom,{name:publicName,kind,parent:approvedDetails.parent,area:approvedDetails.area}):"",
   icon:Boolean(publicName&&(territoryIconSource(custom)==="inherit"?markerAuthorized:
-    custom.components.includes("icon")&&custom.components.includes("name")&&custom.iconPlayerVisible===true)),
-  journal:Boolean(publicName&&(markerAuthorized||journalLinked)&&custom.components.includes("journal"))};
+    custom.components.includes("icon")&&custom.iconPlayerVisible===true)),
+  journal:Boolean(publicName&&(markerAuthorized||journalLinked))};
 }

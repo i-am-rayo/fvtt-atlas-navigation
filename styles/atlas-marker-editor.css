@@ -31,11 +31,6 @@
 .atlas-checkpoint-settings-root fieldset > legend,.atlas-marker-preset-editor fieldset > legend {color:var(--atlas-marker-gold);font-weight:600;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-customization-section {gap:10px;}
 .atlas-marker-map-sample {background-color:var(--atlas-map-sample-bg);background-image:linear-gradient(145deg,transparent 46%,var(--atlas-map-sample-road) 47%,var(--atlas-map-sample-road) 48%,transparent 49%),repeating-linear-gradient(60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px),repeating-linear-gradient(-60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px);}
-.atlas-marker-style-toolbar {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);align-items:start;}
-.atlas-marker-style-toolbar > label,.atlas-marker-banner-fields > label {display:flex;flex-direction:column;align-items:stretch;gap:var(--atlas-label-gap);min-width:0;}
-.atlas-marker-style-toolbar > label > .atlas-number-range {max-width:100%!important;}
-.atlas-marker-style-toolbar input[type=color],.atlas-marker-banner-fields input[type=color] {width:100%!important;min-width:0!important;height:32px;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--atlas-gap-page);align-items:end;}
 .atlas-marker-banner-fields .atlas-checkpoint-label-border-inline {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--atlas-gap-page);}
 .atlas-marker-banner-fields .atlas-checkpoint-banner-inline {display:grid;grid-template-columns:minmax(0,3fr) minmax(4rem,1fr);gap:10px;}
 .atlas-marker-display-choices {display:flex;gap:3px;flex-wrap:wrap;}
@@ -74,7 +69,7 @@
 .atlas-checkpoint-settings-root .atlas-marker-tabs > button {min-width:0!important;margin:0;padding:6px 3px;line-height:1.2;}
 .atlas-marker-details-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;background:var(--atlas-marker-panel);border-radius:8px;}
 .atlas-marker-details-fields > :first-child,.atlas-marker-details-fields > small,.atlas-marker-details-fields > p {grid-column:1/-1;}
-.atlas-marker-field {display:grid;gap:5px;min-width:0;align-content:start;}
+.atlas-marker-field {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
 .atlas-marker-field > span:first-child {color:var(--atlas-marker-muted);font-size:12px;font-weight:600;}
 .atlas-marker-field > :is(input:not([type=checkbox]),select) {width:100%;min-width:0;max-width:none;}
 .atlas-marker-preset-control {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap;}
@@ -89,7 +84,7 @@
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {display:grid;gap:10px;}
 .atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;min-height:112px;gap:12px;padding:16px;border-radius:6px;overflow:hidden;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-marker-row {gap:8px;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-marker-controls {flex:1;max-width:none;}
+
 .atlas-marker-image-field {display:flex;gap:8px;align-items:center;}
 .atlas-marker-image-field > button {width:auto;flex:0 0 auto;}
 .atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);}
@@ -97,8 +92,6 @@
 .atlas-checkpoint-settings-root .atlas-number-range {flex-wrap:nowrap;gap:6px;}
 .atlas-checkpoint-settings-root .atlas-number-range > input[type=range] {min-width:0;flex:1 1 0;width:0;}
 .atlas-checkpoint-settings-root .atlas-number-range > input[type=number] {flex:0 0 3.6rem;width:3.6rem;min-width:0;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label {min-width:0;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline input[type=color] {min-width:0;width:100%;}
 .atlas-checkpoint-settings-root .atlas-marker-display-choices {background:var(--atlas-marker-bg);border-radius:5px;padding:3px;flex-wrap:nowrap;}
 .atlas-checkpoint-settings-root .atlas-marker-display-choices button {min-width:0;flex:1 1 0;width:auto;padding:3px 4px;margin:0;white-space:normal;}
 .atlas-marker-location > .atlas-marker-field {padding:12px;background:var(--atlas-marker-panel);border-radius:7px;}

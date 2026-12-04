@@ -1,3 +1,4 @@
+import {settingsLabel} from "./settings-labels.js";
 /** Bounded slider + numeric editor. Presentation only; never persists data.
  * The number is authoritative when submitting a draft: invalid/empty input
  * cannot quietly fall back to an older slider value.
@@ -39,7 +40,13 @@ export function createSettingsNumberRange(initial,{min,max,step=1,
   number.setAttribute?.("aria-label",label+" number");
   const getValue=()=>parseBoundedRangeDraft(number.value,{
     min,max,step:numberStep});
+  let messageNode=null;
   const error=message=>{
+    if(message&&!messageNode){
+      messageNode=document.createElement("span");messageNode.className="atlas-inline-validation";
+      messageNode.setAttribute?.("aria-live","polite");wrap.appendChild(messageNode);
+    }
+    if(messageNode){messageNode.textContent=message;messageNode.hidden=!message;}
     number.setCustomValidity?.(message);
     if(message)number.setAttribute?.("aria-invalid","true");
     else number.removeAttribute?.("aria-invalid");
@@ -61,7 +68,7 @@ export function createSettingsNumberRange(initial,{min,max,step=1,
       slider.value=String(Math.min(Number(max),Math.max(Number(min),value)));
       number.defaultValue=number.value;
       error("");onInput?.(value);
-    }catch(e){error(e.message);onInvalid?.(e.message);}
+    }catch(e){error(settingsLabel(number.value.trim()?"invalidRange":"required"));onInvalid?.(e.message);}
   });
   wrap.append(slider,number);
   if(unit){

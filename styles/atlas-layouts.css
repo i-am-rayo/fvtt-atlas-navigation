@@ -44,7 +44,7 @@
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content select[hidden] {
-  display: none !important;
+  display: none;
 }
 
 /* ---- Slider + number: never wrap the unit or number below the slider ---- */
@@ -79,7 +79,7 @@
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content details.atlas-checkpoint-banner-territory > select {
-  display: block !important;
+  display: block;
   width: 100%;
   margin: 0;
 }
@@ -211,7 +211,7 @@
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) {
   display:grid;
-  grid-template-columns:minmax(112px,max-content) minmax(0,1fr);
+  grid-template-columns:96px minmax(0,1fr);
   gap:var(--atlas-gap-page);
   align-items:end;
   min-width:0;
@@ -220,20 +220,6 @@
   .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) > :is(label,div) {
   min-width:0;
   max-width:100%;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) > label:has(input[type="checkbox"]) {
-  display:flex;
-  flex-direction:row;
-  align-items:center;
-  align-self:end;
-  min-height:var(--atlas-control-height);
-  gap:var(--atlas-gap-field);
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) > label > input[type="checkbox"] {
-  order:-1;
-  margin:0;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-settings-appearance-field {
@@ -261,7 +247,7 @@
  * Hiding never removes form controls or discards unsaved values. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-checkpoint-banner-settings)
-    > [hidden] {display:none!important;}
+    > [hidden] {display:none;}
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-checkpoint-icon-selector {
   display:grid;

@@ -96,7 +96,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(AtlasTerritorySettings.DEFAULT_OPTIONS.window.resizable,true);
     assert.deepEqual(buttons(app.result).filter(btn=>btn.dataset.atlasTerritoryPage)
       .map(btn=>btn.dataset.atlasTerritoryPage),["Details","Appearance","Map Markers & Roads","Visibility"]);
-    assert.equal(select(app,"Geographic kind").disabled,false);
+    assert.equal(select(app,"Territory Type").disabled,false);
     assert.ok(action(app,"Change preset…"));
     assert.ok(select(app,"Territory Journal source"));
     assert.ok(action(app,"Locate"));
@@ -118,7 +118,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
     assert.deepEqual(f.calls,[],"navigation and previews never save");
     await page(app,"Details");
-    const kind=select(app,"Geographic kind");
+    const kind=select(app,"Territory Type");
     kind.value="city";await kind.listeners.get("change")();
     assert.equal(app.identityDraft.geography.kind,"city");
     await click(action(app,"Cancel"));
@@ -205,7 +205,7 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
   try{
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions,refresh:()=>{}});
     await app.render();
-    assert.equal(select(app,"Geographic kind"),undefined);
+    assert.equal(select(app,"Territory Type"),undefined);
     assert.match(text(app.result),/Link this Region to Atlas/);
     await page(app,"Visibility");
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
@@ -357,7 +357,7 @@ test("combined Territory save emits one scoped native Region update and explicit
   const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
   await app.render();
   const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
-  const kind=select(app,"Geographic kind");kind.value="city";await kind.listeners.get("change")();
+  const kind=select(app,"Territory Type");kind.value="city";await kind.listeners.get("change")();
   await click(action(app,"Change preset…"));
   await page(app,"Appearance");
   // A removed Road may leave an orphaned override; clear the staged record.
@@ -523,10 +523,11 @@ test("Territory appearance combines color, component and size edits without writ
   const size=all(app.result,node=>node.tag==="input"&&node.attributes.get("aria-label")==="Font size (px) slider")[0];
   size.value="30";size.listeners.get("input")();
   const color=control(app,"Region color");color.value="#123456";color.listeners.get("change")();
-  const name=control(app,"Name");name.checked=false;name.listeners.get("change")();
+  const type=control(app,"Territory Type");type.checked=true;type.listeners.get("change")();
   assert.equal(app.identityDraft.appearance.fontSize,30);
   assert.equal(app.identityDraft.appearance.regionColor,"#123456");
-  assert.equal(app.identityDraft.appearance.components.includes("name"),false);
+  assert.equal(app.identityDraft.appearance.components.includes("name"),true);
+  assert.equal(app.identityDraft.appearance.components.includes("kind"),true);
   assert.equal(app.identityDraft.color,"#123456");
   assert.deepEqual(f.calls,[]);
   await click(action(app,"Cancel"));

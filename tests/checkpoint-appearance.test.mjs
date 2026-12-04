@@ -308,7 +308,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(pickerSizeRow.children[0].className.includes("atlas-checkpoint-icon-selector"));
     assert.ok(pickerSizeRow.className.includes("atlas-settings-icon-size-row"),
       "Map Marker uses the same picker/size layout as Territory");
-    assert.ok(pickerSizeRow.children[0].children.some(node=>node.className==="atlas-marker-image-field"),
+    assert.ok(pickerSizeRow.children[0].children.some(node=>node.className==="atlas-settings-captioned-control"),
       "Foundry image browser is inside the picker column, not a separate row");
     assert.equal(pickerSizeRow.children[1].children[0].textContent,"Size (12–64 px)");
     assert.equal(markerRow.children[0].textContent,"Icon");
@@ -394,7 +394,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const bannerRows=sections[1].children[1];
     const [displayRow,labelSizeRow,colorRow]=bannerRows.children;
     assert.equal(displayRow.children[0].textContent,"Banner display");
-    assert.equal(labelSizeRow.children[0].textContent,"Label size (px)");
+    assert.equal(labelSizeRow.children[0].textContent,"Label size");
     assert.equal(colorRow.children[0].textContent,"Label text color");
     const labelMode=displayRow.children[1],bannerTextColor=colorRow.children[1];
     assert.equal(labelMode.tag,"select");
