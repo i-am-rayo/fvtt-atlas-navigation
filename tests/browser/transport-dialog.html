@@ -263,7 +263,7 @@ const click=async(root,label)=>{
   equal(menu.popover,"auto","Overflow uses native outside-click and Escape dismissal");
   moreTrigger.click();
   check(menu.matches(":popover-open"),"Overflow opens");
-  const remove=menu.querySelector('[aria-label="Delete Map Marker"]');
+  const remove=menu.querySelector('[aria-label="Delete Marker…"]');
   check(remove.getBoundingClientRect().width>=menu.clientWidth-18&&remove.scrollHeight<=remove.clientHeight+1,"Delete action fits the full menu row");
   menu.hidePopover();
   const method=marker.querySelector('[aria-label="Map Marker discovery method"]');

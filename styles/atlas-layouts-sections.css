@@ -120,6 +120,8 @@
   label > input[type="checkbox"] {
   order: 1;
   align-self: center;
+  width:var(--atlas-checkbox-size);
+  max-width:none;
   margin-block: calc((var(--atlas-control-height) - var(--atlas-checkbox-size)) / 2);
   margin-inline: 0;
 }
@@ -164,7 +166,11 @@
   color:var(--atlas-marker-muted);
   font-size:var(--atlas-label-size);
 }
-.atlas-checkpoint-marker-row { display:grid;gap:var(--atlas-label-gap); }
+.atlas-checkpoint-marker-row {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-label-gap);}
+.atlas-checkpoint-customization-section > .atlas-checkpoint-marker-row,
+.atlas-checkpoint-marker-row > .atlas-checkpoint-marker-controls {
+  grid-column:1 / -1;min-width:0;width:100%;max-width:none;
+}
 .atlas-settings-checklist > label { min-height:24px; }
 .atlas-inline-validation { color:#ffb9ae; }
 .atlas-number-range { position:relative; }
@@ -198,7 +204,14 @@
 .atlas-settings-caption {color:var(--atlas-marker-muted);font-size:var(--atlas-label-size);font-weight:var(--atlas-label-weight);}
 .atlas-settings-banner-territory {display:grid;gap:var(--atlas-label-gap);width:100%;}
 .atlas-settings-banner-territory select,.atlas-checkpoint-marker-controls,.atlas-checkpoint-marker-controls .atlas-settings-segmented-choice {width:100%;max-width:none;}
-.atlas-settings-banner-group {min-width:0;}
+.atlas-settings-banner-group {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);
+  min-width:0;width:100%;
+}
+.atlas-settings-banner-group > .atlas-settings-checklist {
+  grid-template-columns:repeat(3,minmax(0,1fr));justify-items:stretch;
+}
+.atlas-settings-banner-group[hidden] {display:none;}
 .atlas-record-preview-sample {overflow:hidden;}
 
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-settings-save {
@@ -221,7 +234,12 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-marker-icon-caption,.atlas-settings-icon-size-row > .atlas-marker-icon-caption {
   display:grid;justify-items:center;text-align:center;
 }
-.atlas-marker-icon-caption > .atlas-settings-control-pair {justify-content:center;}
+.atlas-settings-icon-picker,.atlas-settings-image-picker {
+  display:flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);
+  min-width:0;padding:0;border:0;
+}
+.atlas-settings-image-picker {width:100%;}
+.atlas-settings-image-picker > input {flex:1;min-width:0;}
 .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) {align-items:start;}
 .atlas-record-menu-trigger {width:var(--atlas-icon-button-size);height:var(--atlas-control-height);}
 .atlas-record-menu-popover {
@@ -232,8 +250,12 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 }
 .atlas-record-menu-popover:popover-open {display:grid;}
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
-  .atlas-record-menu-popover > button {
-  display:flex;align-items:center;justify-content:flex-start;text-align:left;
-  width:100%;min-height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+  .atlas-record-menu-popover > .atlas-record-menu-item {
+  display:grid;grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr);
+  align-items:center;gap:var(--atlas-gap-field);text-align:left;
+  width:100%;height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+  font:inherit;
 }
-.atlas-record-menu-popover > .atlas-editor-danger {color:var(--atlas-marker-danger);}
+.atlas-record-menu-item > i {font-size:var(--atlas-checkbox-size);text-align:center;}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-record-menu-popover > .atlas-record-menu-item-danger {color:var(--atlas-marker-danger);}

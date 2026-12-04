@@ -199,10 +199,16 @@
   width:100%;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-appearance-field > :is(input,select,color-picker,.atlas-number-range) {
+  .window-content .atlas-settings-appearance-field > :is(input:not([type="checkbox"]),select,color-picker,.atlas-number-range) {
   box-sizing:border-box;
   max-width:100%;
   width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-appearance-field > input[type="checkbox"] {
+  width:var(--atlas-checkbox-size);
+  max-width:none;
+  align-self:center;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-checkpoint-icon-selector[hidden] {display:none;}

@@ -94,6 +94,9 @@ try{
   const {mkdir,writeFile}=await import("node:fs/promises");
   const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
   await mkdir(output,{recursive:true});
+  const comparison=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:0,y:0,width:1276,height:720,scale:1}});
+  await writeFile(resolve(output,"include-in-banner-comparison.png"),Buffer.from(comparison.data,"base64"));
   for(const state of ["open","collapsed","menu"]){
     if(state==="collapsed"){
       const result=await command("Runtime.evaluate",{expression:"collapseAppearanceFixture()"});
@@ -103,7 +106,7 @@ try{
     for(const [index,name] of selectors.entries()){
       if(state==="menu"){
         const opened=await command("Runtime.evaluate",{expression:`openAppearanceMenu(${index})`});
-        if(opened.exceptionDetails)throw Error("Appearance menu failed to open for "+name);
+        if(opened.exceptionDetails)throw Error("Appearance menu failed for "+name+": "+(opened.exceptionDetails.exception?.description??opened.exceptionDetails.text));
       }
       const capture=await command("Page.captureScreenshot",{format:"png",
         clip:{x:index*646,y:0,width:630,height:720,scale:1}});

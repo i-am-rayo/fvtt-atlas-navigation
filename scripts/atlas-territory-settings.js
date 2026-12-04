@@ -4,7 +4,7 @@ import {ATLAS_LAYERS_SETTING,validateAtlasLayers} from "./atlas-layer-preference
 import {playerAtlasOverlay} from "./player-overlay-model.js";
 import {readPartyExploration} from "./party-exploration-storage.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
+import {createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createIncludeInBanner,createRecordMenuItem,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import {createSettingsInput,validateSettingsFields} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
 import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
@@ -391,9 +391,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const row=el("div",undefined,"atlas-territory-settings-action");
       const text=el("div");text.appendChild(el("strong",title));
       text.appendChild(el("p",detail,"hint"));
-      const btn=el("button",title);
+      const btn=into===overflow?createRecordMenuItem({label:title,icon,danger,disabled:disabled||this.busy,title:detail}):el("button",title);
       btn.type="button";
-      if(icon){
+      if(icon&&into!==overflow){
         btn.classList.add("atlas-icon-button");
         btn.title=title;
         btn.setAttribute("aria-label",title);
@@ -402,7 +402,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         btn.replaceChildren(glyph);
       }
       btn.disabled=disabled||this.busy;
-      if(danger)btn.classList.add("atlas-danger");
+      if(danger&&into!==overflow)btn.classList.add("atlas-danger");
       btn.addEventListener("click",async()=>{
         if(this.busy)return;
         if(this.identityDraft||this.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes first.");return;}
@@ -642,15 +642,15 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         details.append(size,field("nameColor",settingsLabel("labelTextColor"),"color"),
           createSettingsControlPair(field("nameBorderEnabled",settingsLabel("labelOutline"),"checkbox"),
             field("nameBorderColor",settingsLabel("outlineColor"),"color")));
-        const components=el("div",undefined,"atlas-settings-checklist");
+        const components=[];
         for(const [key,title] of [["kind",settingsLabel("territoryType")],["parent",settingsLabel("parentTerritory")],["area",areaUnitLabel(this.scene)]]){
-          const wrapper=el("label",title),input=el("input");
+          const input=el("input");
           input.type="checkbox";input.checked=read().components.includes(key);input.disabled=disabled;
           input.addEventListener("change",()=>change("components",input.checked?
             [...read().components,key]:read().components.filter(value=>value!==key)));
-          wrapper.prepend(input);components.appendChild(wrapper);
+          components.push([title,input]);
         }
-        details.appendChild(createSettingsChecklist(settingsLabel("includeBanner"),components));bannerGroup.append(display,details);refreshPreview();
+        details.appendChild(createIncludeInBanner(settingsLabel("includeBanner"),components));bannerGroup.append(display,details);refreshPreview();
       }else previewGroup.appendChild(el("p","Link and classify this Territory to customize its appearance.","hint"));
     }
     if(this.activePage==="Map Markers & Roads"){
@@ -756,7 +756,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       ()=>this.actions.editTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
       {icon:"pen-to-square",disabled:!!draft||!!pending||batchExcluded||!canEdit});
     if(geographyDraft()?.kind){
-      const changePreset=el("button","Change preset…");
+      const changePreset=createRecordMenuItem({label:"Change preset…",icon:"sliders"});
       changePreset.type="button";
       changePreset.disabled=!editable||this.busy;
       changePreset.addEventListener("click",async()=>{
@@ -768,25 +768,25 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     }
     action(overflow,"Save as preset…","Use this Territory’s saved Appearance for its World geographic type.",
       ()=>this.actions.saveTerritoryPreset(this.scene,this.regionId),
-      {disabled:typeof this.actions.saveTerritoryPreset!=="function"||!geographyDraft()?.kind});
+      {icon:"floppy-disk",disabled:typeof this.actions.saveTerritoryPreset!=="function"||!geographyDraft()?.kind});
     action(overflow,"Native Region settings","Manage native Shapes, elevation and Behaviors.",
-      ()=>this.actions.configureRegion(this.scene,this.regionId));
+      ()=>this.actions.configureRegion(this.scene,this.regionId),{icon:"vector-square"});
       if(isPolygon)action(overflow,"Convert polygon to hex/grid",
         "Preview the selected native polygon as grid cells before applying.",
         ()=>this.actions.previewTerritoryGridConversion(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!canEdit});
+        {icon:"table-cells",disabled:!!draft||!canEdit});
       if(hasBackup)action(overflow,"Restore original polygon",
         "Recover the backed-up polygon created before grid conversion.",
         ()=>this.actions.restoreTerritoryPolygon(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!summary?.linked||!!summary?.invalidLink});
+        {icon:"rotate-left",disabled:!!draft||!summary?.linked||!!summary?.invalidLink});
       action(overflow,"Adopt native boundary",
         boundaryStale?"Import externally changed native Shapes into Atlas boundary controls.":
           "Available after native Shapes change outside Atlas.",
         ()=>this.actions.adoptNativeTerritoryBoundary(this.scene,this.regionId,this.externalRefresh),
-        {disabled:!!draft||!canEdit||!boundaryStale});
+        {icon:"draw-polygon",disabled:!!draft||!canEdit||!boundaryStale});
     action(overflow,"Delete Territory…","Requires explicit confirmation and native permission validation.",
       ()=>this.actions.deleteTerritory(this.scene,this.regionId,this.externalRefresh),
-      {disabled:typeof this.actions.deleteTerritory!=="function",danger:true});
+      {icon:"trash",disabled:typeof this.actions.deleteTerritory!=="function",danger:true});
     const sharingAction=el("button",undefined,"atlas-icon-button");
     sharingAction.type="button";
     const updateSharingAction=()=>{

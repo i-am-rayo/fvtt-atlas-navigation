@@ -10,7 +10,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createSettingsChecklist,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
+import { createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createIncludeInBanner,createRecordMenuItem,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -166,12 +166,12 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       {selectedId:this.createDraft?"generic":checkpointCategory(this.scene,this.checkpointId)}));
     category.title="Map Marker type is independent of its assigned preset. Use Change preset to apply different defaults.";
     const presetPicker=el("select");
-    const saveAsPreset=el("button","Save as preset…");
+    const saveAsPreset=createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"});
     saveAsPreset.type="button";
     const presetControls=el("div");
     presetControls.className="atlas-marker-preset-control";
     presetPicker.style.cssText="flex:1;min-width:0;";
-    const changePreset=el("button","Change preset…");changePreset.type="button";
+    const changePreset=createRecordMenuItem({label:"Change preset…",icon:"sliders"});changePreset.type="button";
     const presetName=el("span");
     const updatePresetControl=()=>{
       const chosen=catalog.presets.find(p=>p.id===presetPicker.value);
@@ -307,7 +307,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     image.type = "text"; image.value = appearance.image;
     image.placeholder = "worlds/…/checkpoint.webp";
     image.setAttribute("aria-label", "Custom image path");
-    image.style.cssText = "flex:1;min-width:0;";
     const browse = el("button", "Browse…");
     browse.type = "button";
     browse.addEventListener("click", () => {
@@ -318,7 +317,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       }
       new Picker({ type: "image", callback: path => { image.value = path; updatePreview(); } }).render(true);
     });
-    const imageFields=el("div");imageFields.className="atlas-settings-control-pair";imageFields.append(image,browse);
+    const imageFields=el("div");imageFields.className="atlas-settings-image-picker";imageFields.append(image,browse);
     imageSection.append(createSettingsCaption(settingsLabel("imageFile")),imageFields);
 
     fields = createSettingsRows();
@@ -356,17 +355,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       {label:"Include Map Marker type in banner"});
     const showElevation=createCheckpointCheckbox(existingBanner.showElevation,
       {label:"Include Map Marker elevation in banner"});
-    const bannerComponents=el("div");bannerComponents.className="atlas-settings-checklist";
-    const bannerGroup=createSettingsChecklist(settingsLabel("includeBanner"),bannerComponents);
+    const bannerGroup=createIncludeInBanner(settingsLabel("includeBanner"),[
+      [settingsLabel("markerName"),showRoad],["Type",showType],["Elevation",showElevation]]);
     bannerGroup.className+=" atlas-checkpoint-banner-settings";
-    const bannerChoice=(title,input)=>{
-      const row=el("label");
-      row.append(input,el("span",title));bannerComponents.appendChild(row);
-      return row;
-    };
-    const showRoadRow=bannerChoice(settingsLabel("markerName"),showRoad);
-    bannerChoice("Type",showType);
-    bannerChoice("Elevation",showElevation);
+    const showRoadRow=showRoad.closest("label");
     const availableTerritories=this.createDraft?[]:
       checkpointBannerTerritoryCandidates(this.scene,current,
         {atlas:readAtlas(this.scene)});
@@ -735,7 +727,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const save=createSettingsSaveButton(this.createDraft?"Create Marker":"Save Marker");
     save.className+=" atlas-checkpoint-footer-save";
     const remove = !this.createDraft && this.onDelete ?
-      createSettingsIconButton({icon:"trash",label:"Delete Map Marker",danger:true}):null;
+      createRecordMenuItem({icon:"trash",label:"Delete Marker…",title:"Delete Map Marker",danger:true}):null;
     remove?.addEventListener("click",async()=>{
       if(remove.disabled)return;
       remove.disabled=true;
@@ -975,12 +967,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     if(elevationRow)pageTerrain.prepend(elevationRow);
     const {element:more,menu:moreMenu}=createSettingsRecordMenu("More marker actions");
     moreMenu.append(changePreset,saveAsPreset);
-    if(remove){
-      remove.className="atlas-editor-danger";
-      remove.style.color="";
-      remove.replaceChildren(el("span","Delete marker…"));
-      moreMenu.appendChild(remove);
-    }
+    if(remove)moreMenu.appendChild(remove);
     identity.appendChild(more);
     const cancel=el("button","Cancel");cancel.type="button";
     cancel.addEventListener("click",()=>void this.close());

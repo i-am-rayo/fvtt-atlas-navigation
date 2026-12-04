@@ -1,4 +1,4 @@
-import {createSettingsRecordMenu,settingsRecordSubtitle} from "./settings-layout.js";
+import {createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle} from "./settings-layout.js";
 import {registerTerritoryPresets,readTerritoryAppearance,readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territory-preset-settings.js";
 /**
@@ -702,7 +702,7 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
-      const {row:presetRow,hint:presetHint,select:presetSelect,change:changeRoadPreset}=
+      const {row:presetRow,hint:presetHint,select:presetSelect}=
         createRoadTravelPresetRow(actual.travelPresetId);
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
@@ -739,7 +739,7 @@ function actions() {
       visibilityRow.hidden=true;
       roadTools.append(visibleIcon);
       const namedAction=(button,label)=>{
-        button.className="atlas-road-text-action"+(button.dataset.atlasRoadTool==="delete"?" atlas-editor-danger":"");
+        button.className="atlas-road-text-action";
         button.style.color="";
         const text=document.createElement("span");text.textContent=label;
         button.appendChild(text);
@@ -752,9 +752,9 @@ function actions() {
         btn.dataset.atlasRoadTool=kind;
         roadTools.appendChild(btn);
       }
-      const removeRoad=createSettingsIconButton({icon:"trash",label:"Delete Road",danger:true});
+      const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
-      namedAction(removeRoad,"Delete Road…");
+      const changeRoadPreset=createRecordMenuItem({icon:"sliders",label:"Change preset…"});
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
       changeRoadPreset.addEventListener("click",()=>{
         if(menu.matches(":popover-open"))menu.hidePopover();

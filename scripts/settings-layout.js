@@ -64,13 +64,36 @@ export function createSettingsCaption(text,{for:target}={}){
   if(target)caption.htmlFor=target;
   return caption;
 }
-export function createSettingsChecklist(caption,checklist){
-  const group=document.createElement("fieldset");
+export function createIncludeInBanner(caption,choices){
+  const group=document.createElement("div");
   group.className="atlas-settings-banner-group";
-  const legend=document.createElement("legend");
-  legend.appendChild(createSettingsCaption(caption));
-  group.append(legend,checklist);
+  group.setAttribute("role","group");
+  group.setAttribute("aria-label",caption);
+  const checklist=document.createElement("div");
+  checklist.className="atlas-settings-checklist";
+  for(const [label,input] of choices){
+    const cell=document.createElement("label");
+    cell.append(createSettingsCaption(label),input);
+    checklist.appendChild(cell);
+  }
+  group.append(createSettingsCaption(caption),checklist);
   return group;
+}
+
+export function createRecordMenuItem({label,icon,danger=false,disabled=false,title=label}){
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="atlas-record-menu-item"+(danger?" atlas-record-menu-item-danger":"");
+  button.disabled=disabled;
+  button.title=title;
+  button.setAttribute("aria-label",label);
+  const glyph=document.createElement("i");
+  glyph.className="fa-solid fa-"+icon;
+  glyph.setAttribute("aria-hidden","true");
+  const caption=document.createElement("span");
+  caption.textContent=label;
+  button.append(glyph,caption);
+  return button;
 }
 
 export function createSettingsSaveButton(label,{type="button",accessibleLabel=label}={}){

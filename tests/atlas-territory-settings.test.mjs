@@ -630,8 +630,8 @@ test("Territory menu uses native light-dismiss popover and concise accessible ac
     assert.equal(trigger.attributes.get("aria-expanded"),"true");
     menu.listeners.get("toggle")({newState:"closed"});
     assert.equal(trigger.attributes.get("aria-expanded"),"false");
-    assert.ok(menu.children.some(node=>node.textContent==="Change preset…"));
-    assert.ok(menu.children.some(node=>node.textContent==="Delete Territory…"));
+    assert.ok(menu.children.some(node=>node.children.at(-1)?.textContent==="Change preset…"));
+    assert.ok(menu.children.some(node=>node.children.at(-1)?.textContent==="Delete Territory…"));
     assert.equal(all(menu,node=>node.tag==="small").length,0,
       "visible descriptions were removed without changing action permissions");
     assert.deepEqual(f.calls,[]);

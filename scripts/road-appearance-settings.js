@@ -59,7 +59,6 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
       field=range.element;
     }else field=createSettingsInput(type,value,{
       name,min:options.min,max:options.max,step:options.step});
-    field.style.maxWidth="none";
     row.appendChild(field);(options.container??section).appendChild(row);
     return row;
   };

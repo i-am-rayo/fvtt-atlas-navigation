@@ -47,7 +47,7 @@ export function createCheckpointIconPicker({selectedId="location-dot",onChange=(
     legend.setAttribute("aria-expanded","false");
     legend.className+=" atlas-checkpoint-icon-trigger";
     legend.appendChild(triggerGlyph(selected));
-    section.style.cssText="display:inline-flex;align-items:center;min-width:0;padding:0;border:0;";
+    section.className="atlas-settings-icon-picker";
   }
   legend.style.cursor="pointer";
   section.appendChild(legend);
