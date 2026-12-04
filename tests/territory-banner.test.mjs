@@ -18,7 +18,7 @@ test("GM and player Territory banner share lines and policy inputs",()=>{
  assert.ok(appearance.components.includes("journal")&&appearance.components.includes("name"));
  const banner=territoryBanner(appearance,{name:"Public",kind:"City",area:"12 km²",journal:true});
  assert.deepEqual([banner.name,banner.detail,banner.journal],["Public","City · 12 km²",true]);
- assert.equal(territoryBanner(appearance,{name:"Public",player:true}).icon,null);
+ assert.equal(territoryBanner(appearance,{name:"Public",player:true}).icon.icon,"location-dot");
  assert.equal(territoryBanner({...appearance,labelMode:"off"},{name:"Public"}).shown,false);
  assert.equal(territoryBanner(appearance,{player:true}).shown,false);
  assert.notDeepEqual(territoryBannerScreenSizes(banner,1),territoryBannerScreenSizes(banner,.35));

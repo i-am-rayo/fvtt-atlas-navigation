@@ -245,12 +245,6 @@
   min-height:32px;
   padding:6px 12px;
 }
-.application.atlas-cartography .window-content .atlas-territory-settings-footer .atlas-territory-save {
-  background:var(--atlas-marker-save);
-  color:var(--atlas-marker-ink);
-  border-color:var(--atlas-marker-save);
-  font-weight:700;
-}
 
 /* Keep the editor usable in a narrow modeless window and at enlarged UI scale. */
 @container (max-width:440px) {

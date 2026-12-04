@@ -285,7 +285,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       });
       updateVisibility();
     }
-    const type=createCheckpointChoice(Object.fromEntries([["dot",settingsLabel("defaultDot")],["fa",settingsLabel("fontIcon")],["image",settingsLabel("foundryImage")]]),appearance.type);
+    const type=createCheckpointChoice([["dot",settingsLabel("defaultDot")],["fa",settingsLabel("fontIcon")],["image",settingsLabel("foundryImage")]],appearance.type);
     type.id="atlas-checkpoint-marker-type";
     type.setAttribute("aria-label","Map Marker icon type");
     let selected = appearance.icon;

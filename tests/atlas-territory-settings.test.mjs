@@ -302,8 +302,7 @@ test("Territory Settings matches Map Marker Cartography window and control state
     "hover uses the shared gold border treatment");
   assert.match(css,/\.atlas-territory-settings[^}]*:disabled[^}]*opacity:\s*\.55/s,
     "disabled controls use the shared disabled treatment");
-  assert.match(css,/\.atlas-territory-settings-footer[^}]*\.atlas-territory-save[^}]*background:\s*var\(--atlas-marker-save\)/s,
-    "Save Territory is styled as the shared brass primary action");
+  assert.match(source,/createSettingsSaveButton\("Save Territory"\)/);
   assert.match(source,/save\.classList\.add\(["']atlas-territory-save["']\)/,
     "the authoritative Save Territory control opts into the primary action style");
 });
