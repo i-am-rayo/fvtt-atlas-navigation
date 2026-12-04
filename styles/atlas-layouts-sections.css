@@ -165,17 +165,12 @@
   gap:var(--atlas-gap-field);
 }
 .atlas-preview-options > .atlas-settings-segmented-choice { width:auto; }
-/* The sample grows with its banner (two rows) instead of a fixed 80 px that the
- * banner spilled out of; 96 px is the compact minimum. */
 .atlas-record-preview-sample {
-  box-sizing:border-box;
-  min-height:96px;
-  height:auto;
+  min-height:0;
+  height:80px;
 }
 .atlas-preview-options small,
 .atlas-settings-preview-hint { color:var(--atlas-marker-muted); }
-/* PO: the "Hidden from players" note is not needed. */
-.atlas-preview-options small { display:none; }
 .atlas-settings-preview-hint { cursor:help; }
 .atlas-marker-icon-caption {
   display:grid;
@@ -202,6 +197,28 @@
 }
 .atlas-settings-override[hidden] { display:none; }
 .atlas-settings-override > button { min-width:24px;min-height:24px; }
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+ .window-content :is(button,input,color-picker):focus-visible {
+  outline:2px solid var(--atlas-focus-ring,currentColor);
+  outline-offset:2px;
+}
+:is(.atlas-settings-checklist,.atlas-settings-control-pair) label:has(> input[type="checkbox"]) {
+  min-inline-size:24px;
+  cursor:pointer;
+}
+
+/* ---- rc.3.60 (sixth review). Later rules, so the rules above stay as they were. ---- */
+
+/* The Territory preview sample grows with its two-row banner instead of the fixed
+ * 80 px the banner spilled out of; 96 px is the compact minimum. */
+.atlas-territory-map-sample.atlas-record-preview-sample {
+  box-sizing:border-box;
+  min-height:96px;
+  height:auto;
+}
+/* PO: the "Hidden from players" note is not needed. */
+.atlas-preview-options small { display:none; }
 
 /* The reset icon belongs to the caption line: it sits at the right end of the
  * field, level with the caption, not as a row of its own. Only the icon is
@@ -233,14 +250,4 @@
   min-height:24px;
   padding:0;
   margin-block:-4px;
-}
-
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
- .window-content :is(button,input,color-picker):focus-visible {
-  outline:2px solid var(--atlas-focus-ring,currentColor);
-  outline-offset:2px;
-}
-:is(.atlas-settings-checklist,.atlas-settings-control-pair) label:has(> input[type="checkbox"]) {
-  min-inline-size:24px;
-  cursor:pointer;
 }
