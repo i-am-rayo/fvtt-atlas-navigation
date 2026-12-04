@@ -9,7 +9,7 @@ import {territoryIconSource} from "./territory-appearance-model.js";
 const el=(tag,text)=>{
  const node=document.createElement(tag);if(text)node.textContent=text;return node;
 };
-export function territoryIconControls({read,stage,linked,linkedMarker=null,editable,decorate=()=>{},allowPublication=false}){
+export function territoryIconControls({read,stage,linked,linkedMarker=null,editable,allowPublication=false}){
  const root=createSettingsRows();
  const choice=el("div");choice.className="atlas-settings-captioned-control atlas-territory-icon-choice";
  const size=el("div");size.className="atlas-settings-captioned-control";
@@ -68,7 +68,7 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
   const range=createSettingsNumberRange(appearance.iconSize,{min:12,max:64,label:"Icon size (px)",unit:"px",
     onInput:value=>stageField("iconSize",value)});
   range.slider.disabled=range.number.disabled=!editable;
-  size.appendChild(range.element);decorate(size,"iconSize","Icon size");
+  size.appendChild(range.element);
   if(allowPublication&&(mode==="fa"||mode==="foundry")){
     const label=el("label","Show icon to players"),input=el("input");
     input.type="checkbox";input.disabled=!editable;input.checked=appearance.iconPlayerVisible===true;
@@ -79,7 +79,6 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
  select.addEventListener("change",()=>changeSource(select.value));
  const sourceField=el("div");sourceField.className="atlas-settings-banner-choice";
  sourceField.append(el("span","Icon source"),select,segmented.element);
- decorate(sourceField,"iconSource","Icon source");
  root.append(sourceField,row,publication);
  renderRow();
  return root;

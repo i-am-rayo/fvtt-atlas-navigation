@@ -1,5 +1,4 @@
 import {validateSettingsFields} from "./settings-input.js";
-import {createSettingsOverrideIndicator} from "./settings-override.js";
 import {settingsLabel} from "./settings-labels.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import { resolveCheckpointElevationUnits } from "./navigation-measure-units.js";
@@ -474,23 +473,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const identityText=el("div");identityText.className="atlas-marker-identity-text";
     const identityName=el("strong"),identityType=el("small");
     identityText.append(identityName,identityType);identity.append(identityIcon,identityText);
-    const overrideControls=[
-      [settingsSection,"Size",size,"size",value=>markerSize.setValue(value)],
-      [settingsSection,"Color",color,"color",value=>{color.value=value;}],
-      [settingsSection,"Border",borderEnabled,"borderEnabled",value=>{borderEnabled.checked=value;}],
-      [settingsSection,"Border color",borderColor,"borderColor",value=>{borderColor.value=value;}],
-      [bannerSection,settingsLabel("labelSize"),labelFontSize.number,"labelFontSize",value=>labelFontSize.setValue(value)],
-      [bannerSection,settingsLabel("labelTextColor"),textColor,"textColor",value=>{textColor.value=value;}],
-      [bannerSection,settingsLabel("labelOutline"),labelBorderEnabled,"labelBorderEnabled",value=>{labelBorderEnabled.checked=value;}],
-      [bannerSection,settingsLabel("outlineColor"),labelBorderColor,"labelBorderColor",value=>{labelBorderColor.value=value;}]
-    ];
-    const reference=()=>resolveCheckpointAppearance(presetPicker.value?
-      readWorldCheckpointPresets().presets.find(item=>item.id===presetPicker.value)?.appearance:null);
-    const indicators=overrideControls.map(([section,label,input,key,reset])=>{
-      const indicator=createSettingsOverrideIndicator(label,()=>{reset(reference()[key]??(key==="labelBorderEnabled"?true:"#000000"));updatePreview();});
-      input.closest("label")?.appendChild(indicator);
-      return {section,input,key,indicator};
-    });
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
@@ -604,18 +586,12 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       previewLabel.style.textShadow=checkpointLabelTextShadow({labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:labelBorderColor.value});
       previewLabel.hidden=mode.value==="off";
       preview.setAttribute("data-label-mode",mode.value);
-      const defaults=reference();
-      for(const {input,key,indicator} of indicators){
-        const expected=defaults[key]??(key==="labelBorderEnabled"?true:"#000000");
-        indicator.hidden=String(input.type==="checkbox"?input.checked:input.value)===String(expected);
-      }
-      const changed=section=>indicators.filter(item=>item.section===section&&!item.indicator.hidden).length+" changed";
       setAppearanceSectionSummary(settingsSection,
         [(type.value==="fa"?"Font Awesome":type.value==="image"?"Foundry image":"Dot"),
-          appearanceSize+"px",color.value,changed(settingsSection)].join(" · "));
+          appearanceSize+"px",color.value].join(" · "));
       setAppearanceSectionSummary(bannerSection,mode.value==="off"?"Off · Hidden":
         [mode.value==="hover"?"On hover":"Always",labelFontSize.slider.value+"px",
-          textColor.value,changed(bannerSection)].join(" · "));
+          textColor.value].join(" · "));
       refreshDraftStatus();
     };
     root.addEventListener("input",updatePreview);

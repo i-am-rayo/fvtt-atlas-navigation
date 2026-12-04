@@ -1,6 +1,5 @@
 import {createSettingsInput} from "./settings-input.js";
 import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
-import {createSettingsIconButton} from "./settings-controls.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {territoryLineStyle} from "./territory-appearance-model.js";
@@ -13,7 +12,7 @@ const el=(tag,text,className)=>{
   return node;
 };
 
-export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false,decorate=()=>{}}){
+export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false}){
   const root=createSettingsRows();root.className+=" atlas-territory-line-controls";
   const style=territoryLineStyle(appearance);
   const patternField=el("div","Border pattern","atlas-settings-captioned-control");
@@ -27,24 +26,19 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   select.addEventListener("change",()=>choosePattern(select.value));
   patternField.append(select,createSettingsSegmentedChoice(select,patterns,{
     label:"Border pattern",onChange:choosePattern}).element);
-  decorate(patternField,"linePattern","Border pattern");root.appendChild(patternField);
+  root.appendChild(patternField);
   const opacity=el("div","Opacity","atlas-settings-captioned-control");
-  const reset=createSettingsIconButton({icon:"rotate-left",label:"Use default"});
-  reset.disabled=disabled||appearance.fillOpacity==null;
+
   const range=createSettingsNumberRange(Math.round(effectiveTerritoryFillOpacity(appearance,{
     tierDefault:defaultOpacity})*100),{min:0,max:50,step:1,label:"Opacity",unit:"%",
-    onInput:value=>{change("fillOpacity",value/100);reset.disabled=disabled;}});
+    onInput:value=>change("fillOpacity",value/100)});
   range.slider.disabled=range.number.disabled=disabled;
-  reset.addEventListener("click",()=>{
-    change("fillOpacity",null);range.setValue(Math.round(defaultOpacity*100));reset.disabled=true;
-  });
-  range.element.appendChild(reset);
   opacity.appendChild(range.element);
   const field=(key,label,type,value)=>{
     const wrapper=el("label",label),input=createSettingsInput(type,value,{ariaLabel:label});
     input.disabled=disabled;
     input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-    wrapper.appendChild(input);decorate(wrapper,key,label);
+    wrapper.appendChild(input);
     return wrapper;
   };
   root.append(opacity,regionColorField,createSettingsControlPair(

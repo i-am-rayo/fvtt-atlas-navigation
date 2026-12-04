@@ -1,4 +1,3 @@
-import {createSettingsOverrideIndicator} from "./settings-override.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {territoryBanner,territoryBannerScreenSizes} from "./territory-banner.js";
 import {ATLAS_LAYERS_SETTING,validateAtlasLayers} from "./atlas-layer-preferences.js";
@@ -12,7 +11,7 @@ import {territoryLineControls,previewTerritoryLine} from "./territory-line-contr
 import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {TERRITORY_DETAILS_FLAG,readTerritoryDetails,validateTerritoryDetails,eligiblePublishedParent} from "./territory-detail-publication.js";
 import {readTerritoryAppearance,readTerritoryPresets,TERRITORY_APPEARANCE_FLAG} from "./territory-appearance-store.js";
-import {validateTerritoryAppearance,resolveTerritoryOverrides,TERRITORY_INHERITED_FIELDS} from "./territory-appearance-model.js";
+import {validateTerritoryAppearance,resolveTerritoryOverrides} from "./territory-appearance-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneRegions} from "./region-atlas.js";
@@ -577,13 +576,6 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         toggle([["near",settingsLabel("near")],["far",settingsLabel("far")]],
           "Preview zoom",value=>{zoom=value==="far" ? .35 : 1;refreshPreview();});
         previewGroup.appendChild(controls);
-        const overrides=new Map();
-        const differs=(key,value)=>JSON.stringify(value)!==JSON.stringify(preset[key]);
-        const regionKeys=["iconSource","iconSize","linePattern","lineColor","lineEnabled","fillOpacity","regionColor"];
-        const bannerKeys=["fontSize","nameColor","nameBorderEnabled","nameBorderColor","labelMode"];
-        const overrideCount=keys=>keys.filter(key=>key==="fillOpacity"?read().fillOpacity!=null:
-          key==="regionColor"?Boolean(read().regionColor&&differs(key,read().regionColor)):
-          differs(key,read()[key])).length;
         const refreshPreview=()=>{
           const appearance=read(),linked=marker(),geography=geographyDraft();
           let visibleMarker=linked,scale=1,approved=null;
@@ -632,11 +624,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           const sourceLabel={off:"No icon",inherit:"Inherited icon",fa:"Font Awesome",foundry:"Foundry image"}[source]??"Icon";
           const opacity=Math.round((appearance.fillOpacity??defaultOpacity)*100);
           setAppearanceSectionSummary(region,
-            [sourceLabel,appearance.linePattern??"solid",opacity+"%",regionColor(),overrideCount(regionKeys)+" changed"].join(" · "));
+            [sourceLabel,appearance.linePattern??"solid",opacity+"%",regionColor()].join(" · "));
           setAppearanceSectionSummary(bannerGroup,appearance.labelMode==="off"?"Off · Hidden":
-            [appearance.labelMode==="hover"?"On hover":"Always",appearance.fontSize+"px",appearance.nameColor??"#ffffff",overrideCount(bannerKeys)+" changed"].join(" · "));
+            [appearance.labelMode==="hover"?"On hover":"Always",appearance.fontSize+"px",appearance.nameColor??"#ffffff"].join(" · "));
           previewTerritoryLine(preview,appearance,regionColor(),defaultOpacity,scale);
-          for(const [key,indicator] of overrides)indicator.hidden=!differs(key,appearance[key]);
         };
         const stage=next=>{
           if(this.busy||!editable)return;
@@ -649,30 +640,15 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           if(key==="regionColor"){stageIdentity(this.identityDraft?.name??baseline.name,value);refreshPreview();}
         };
         const disabled=!editable||this.busy;
-        const decorate=(wrapper,key,label)=>{
-          const indicator=createSettingsOverrideIndicator(label,async()=>{
-            if(disabled)return;
-            const current=read();
-            const inheritFields=TERRITORY_INHERITED_FIELDS.includes(key)?
-              [...new Set([...(current.inheritFields??[]),key])]:current.inheritFields??[];
-            stage(resolveTerritoryOverrides({...current,inheritFields},preset)??current);
-            if(key==="regionColor"){
-              stage({...read(),regionColor:preset.regionColor??null});
-              stageIdentity(this.identityDraft?.name??baseline.name,preset.regionColor??baseline.color);
-            }
-            await this.render(true);
-          },disabled);
-          wrapper.appendChild(indicator);overrides.set(key,indicator);
-        };
         const field=(key,label,type)=>{
           const wrapper=el("label",label),input=createSettingsInput(type,
             read()[key]??(key==="regionColor"?regionColor():"#ffffff"),{ariaLabel:label});
           input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-          wrapper.appendChild(input);decorate(wrapper,key,label);return wrapper;
+          wrapper.appendChild(input);return wrapper;
         };
-        region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled,decorate,allowPublication:true}),
+        region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled,allowPublication:true}),
           territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
-            regionColorField:field("regionColor","Region color","color"),change,disabled,decorate}));
+            regionColorField:field("regionColor","Region color","color"),change,disabled}));
         const modes=[["off","Off"],["hover","On hover"],["always","Always"]];
         const mode=createSettingsSelect(modes,{selectedId:read().labelMode,ariaLabel:"Banner display"});
         mode.hidden=true;mode.disabled=disabled;
@@ -680,12 +656,11 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         const choices=createSettingsSegmentedChoice(mode,modes,{onChange:value=>change("labelMode",value)});
         const display=el("div",undefined,"atlas-settings-banner-choice");
         display.append(el("span","Banner display"),mode,choices.element);
-        decorate(display,"labelMode","Banner display");
         const size=el("div",settingsLabel("labelSize"),"atlas-settings-captioned-control");
         const range=createSettingsNumberRange(read().fontSize,{min:10,max:48,label:"Font size (px)",unit:"px",
           onInput:value=>change("fontSize",value)});
         range.slider.disabled=range.number.disabled=disabled;
-        size.appendChild(range.element);decorate(size,"fontSize",settingsLabel("labelSize"));
+        size.appendChild(range.element);
         details.append(size,field("nameColor",settingsLabel("labelTextColor"),"color"),
           createSettingsControlPair(field("nameBorderEnabled",settingsLabel("labelOutline"),"checkbox"),
             field("nameBorderColor",settingsLabel("outlineColor"),"color")));

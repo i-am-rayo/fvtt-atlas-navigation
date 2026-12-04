@@ -188,15 +188,6 @@
 .atlas-number-range:has(.atlas-inline-validation:not([hidden])) { margin-bottom:var(--atlas-gap-page); }
 .atlas-number-range > .atlas-inline-validation { position:absolute; top:100%; inset-inline-start:0; }
 
-.atlas-settings-override {
-  display:inline-flex;
-  align-items:center;
-  align-self:start;
-  gap:var(--atlas-gap-field);
-  color:var(--atlas-marker-gold);
-}
-.atlas-settings-override[hidden] { display:none; }
-.atlas-settings-override > button { min-width:24px;min-height:24px; }
 
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
  .window-content :is(button,input,color-picker):focus-visible {
@@ -220,34 +211,3 @@
 /* PO: the "Hidden from players" note is not needed. */
 .atlas-preview-options small { display:none; }
 
-/* The reset icon belongs to the caption line: it sits at the right end of the
- * field, level with the caption, not as a row of its own. Only the icon is
- * shown (a dot with no meaning is dropped); the title says what it does. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content :has(> .atlas-settings-override) {
-  position:relative;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-override {
-  position:absolute;
-  inset-block-start:0;
-  inset-inline-end:0;
-  align-self:auto;
-  margin:0;
-  gap:0;
-  z-index:1;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-override > span[aria-hidden="true"] {
-  display:none;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-override > button {
-  box-sizing:border-box;
-  width:24px;
-  height:24px;
-  min-width:24px;
-  min-height:24px;
-  padding:0;
-  margin-block:-4px;
-}
