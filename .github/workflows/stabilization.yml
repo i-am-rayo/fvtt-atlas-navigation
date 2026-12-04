@@ -39,7 +39,8 @@ jobs:
         run: npm run check
       - name: Browser regressions for transportation and appearance
         run: |
-          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          npx --yes playwright@1.51.1 install chromium --only-shell
+          browser="$(find "$HOME/.cache/ms-playwright" -type f -name headless_shell -print -quit)"
           test -n "$browser"
           node tools/browser-regression.mjs "$browser"
       - name: Upload appearance captures
