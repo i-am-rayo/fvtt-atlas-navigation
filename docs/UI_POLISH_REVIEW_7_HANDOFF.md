@@ -1,10 +1,15 @@
 # UI polish, seventh review: handoff
 
-Source: PO review on 2026-12-04 (afternoon, 10 annotations plus one screenshot of the Region section) of the build that implements the sixth handoff. Nothing here is PO accepted until verified live in Foundry. Where this file disagrees with the fifth or sixth handoff, this file wins.
+Source: PO review on 2026-12-04 (afternoon, 10 annotations plus one screenshot of the Region section) of the build that implements the sixth handoff, and PO answers the same evening. Nothing here is PO accepted until verified live in Foundry. Where this file disagrees with the fifth or sixth handoff, this file wins.
+
+## PO decisions confirmed
+
+- When Banner display is Off, the Icon controls are hidden (item 1).
+- Map Marker elevation stays an Atlas value for now (Location > Elevation, shown as "Elevation (m)"). It is not linked to Foundry. A later issue (#557) may back it with the native Map Note; do not start that here.
 
 ## Check first: which build did the PO test?
 
-Several captured DOMs in this review still show things the sixth handoff removed: the "4 changed" count in a collapsed Region bar, the reset button on Icon source, and a Territory save button with no icon. The PO's screenshot of the Region section has no reset buttons. So some captures may come from an older installed build. Before working on items 8 to 10, confirm the installed version in the PR, and re-check those items against the current build.
+Several captured DOMs in this review still show things the sixth handoff removed: the "4 changed" count in a collapsed Region bar, the reset button on Icon source, and a Territory save button with no icon. The PO's screenshot of the Region section has no reset buttons. So some captures may come from an older installed build. Before working on items 6 to 7, confirm the installed version in the PR, and re-check those items against the current build.
 
 ## 1. Icon moves from Region to Banner (PO, annotation 1)
 
@@ -12,7 +17,7 @@ PO: the icon is part of the banner, not of the region color or outline.
 
 - **Region** keeps: Border pattern, Opacity, Region color, Border (checkbox) with Border color.
 - **Banner** gets, in this order: Banner display, **Icon** (Off | Inherit from Map Marker | Font Awesome Free icon | Custom Foundry image), Choose icon or Image file with Icon size (px), then Label size, Label text color, Label outline with Outline color, then **Include in banner**.
-- When Banner display is Off, the Icon controls are hidden with the other banner details, because an icon is drawn only when the banner is shown (sixth handoff, item B). Say so in the PR.
+- When Banner display is Off, the Icon controls are hidden with the other banner details (confirmed by the PO), because an icon is drawn only when the banner is shown (sixth handoff, item B).
 - Update the collapsed summaries: Region no longer lists the icon; Banner does (for example "Always · Font Awesome · 15px · #ffffff").
 - The frozen preview, the scene renderer and the stored field names do not change. Only where the controls sit.
 - Map Marker and Road keep their own order; do not change them.
@@ -46,10 +51,10 @@ PO: the Map Marker menu is the ideal one, for every window, whatever its content
 
 Under the name in the window header, each window shows the type and one measure, in one format:
 
-- Territory: `{Territory Type} · {area} km²` (the scene unit).
-- Road: `{Road type} · {length} km` (the scene unit).
-- Map Marker: `{Marker type} · {elevation}` in the scene unit, for example "City · 430 m". Today it shows only the type ("City"). Show nothing after the type when no elevation is set.
-- Build it with one shared helper so the three windows cannot drift apart. Use the same unit helper as `areaUnitLabel`.
+- Territory: `{Territory Type} · {area} km²` (the scene's grid unit).
+- Road: `{Road type} · {length} km` (the scene's grid unit).
+- Map Marker: `{Marker type} · {elevation} {unit}`, for example "City · 430 m". The value is the **Atlas elevation setting** (Location > Elevation), and the unit is the one that setting already shows ("Elevation (m)"). It does not use the scene unit and does not read any Foundry document. Show nothing after the type when no elevation is set.
+- Build it with one shared helper (type, measure, unit text) so the three windows cannot drift apart. The Map Marker unit text comes from the same place as the Elevation control's caption, so a later change to that unit (or to a Foundry-backed elevation) changes the subtitle with it.
 
 ## 7. One Save button name (PO, annotations 9 and 10)
 
@@ -74,5 +79,5 @@ PO: the Save button is the same in every Atlas window: `{icon} Save {Menu}` with
 - Every collapsible section in the three windows has the same computed border, radius and padding.
 - The arrow is the last child of the title, open or closed; the summary is a separate element.
 - The hamburger menu is one component with the same width, item height and left alignment in all three windows; Delete is left aligned.
-- The header subtitle shows type and measure in all three windows, and elevation for a Map Marker that has one.
+- The header subtitle shows type and measure in all three windows; the Map Marker subtitle shows the Atlas elevation with the unit of the Elevation control, and nothing after the type when there is none.
 - Save buttons read Save Marker, Save Territory and Save Road, all with the floppy-disk icon.
