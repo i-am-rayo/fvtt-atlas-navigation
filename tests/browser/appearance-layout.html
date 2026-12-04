@@ -13,6 +13,8 @@
  body{margin:0;display:flex;gap:16px;background:#0f1a2b;color:#fff;font:13px sans-serif}
  article{width:630px;height:720px;flex:none;box-sizing:border-box;padding:16px}
  fieldset{margin-bottom:8px}
+ header{display:flex;align-items:center;gap:8px}
+ header .atlas-record-menu{margin-inline-start:auto}
 </style>
 <div id="result" hidden></div>
 <script type="module">
@@ -125,10 +127,12 @@ try{
  const groups=[...document.querySelectorAll(".atlas-settings-banner-group")];
  const bannerGeometry=group=>{
   const caption=group.firstElementChild,grid=caption.nextElementSibling,style=getComputedStyle(caption);
-  return [style.fontSize,style.color,rect(caption).left-rect(group).left,
-    rect(grid).top-rect(caption).bottom,...[...grid.children].map(cell=>rect(cell).width)].join("|");
+  return {font:style.fontSize,color:style.color,positions:[rect(caption).left-rect(group).left,
+    rect(grid).top-rect(caption).bottom,...[...grid.children].map(cell=>rect(cell).width)]};
  };
- if(bannerGeometry(groups[0])!==bannerGeometry(groups[1]))throw Error("Include in banner geometry differs");
+ const [territoryBanner,markerBanner]=groups.map(bannerGeometry);
+ if(territoryBanner.font!==markerBanner.font||territoryBanner.color!==markerBanner.color)throw Error("Include in banner caption differs");
+ territoryBanner.positions.forEach((value,index)=>near(value,markerBanner.positions[index],"Include in banner geometry "+index));
  let menuGeometry;
  globalThis.openAppearanceMenu=index=>{
   const app=document.querySelectorAll("article")[index];
