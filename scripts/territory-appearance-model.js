@@ -17,7 +17,6 @@ export function territoryIconAppearance(appearance,marker,{player=false}={}){
   const inherited=resolveCheckpointAppearance(marker.appearance);
   return appearance?{...inherited,size:appearance.iconSize,labelFontSize:appearance.fontSize}:inherited;
  }
- if(player&&appearance.iconPlayerVisible!==true)return null;
  return {...DEFAULT_CHECKPOINT_APPEARANCE,size:appearance.iconSize,
   color:appearance.nameColor??"#ffffff",
   ...(source==="fa"?{type:"fa",icon:appearance.iconId}:{type:"image",image:appearance.iconPath})};
@@ -34,7 +33,6 @@ export function resolveTerritoryOverrides(appearance,preset){
   if(key==="iconSource"){
    resolved.iconSource=territoryIconSource(preset);
    resolved.iconId=preset.iconId;resolved.iconPath=preset.iconPath;
-   resolved.iconPlayerVisible=false;
   }else if(Object.hasOwn(preset,key))resolved[key]=preset[key];
   else delete resolved[key];
  }
@@ -125,6 +123,6 @@ export function playerTerritoryLabel(appearance,{publicName,kind,markerAuthorize
  const custom=validateTerritoryAppearance(appearance);
  return {text:publicName?territoryLabelText(custom,{name:publicName,kind,parent:approvedDetails.parent,area:approvedDetails.area}):"",
   icon:Boolean(publicName&&(territoryIconSource(custom)==="inherit"?markerAuthorized:
-    custom.components.includes("icon")&&custom.iconPlayerVisible===true)),
+    custom.components.includes("icon"))),
   journal:Boolean(publicName&&(markerAuthorized||journalLinked))};
 }

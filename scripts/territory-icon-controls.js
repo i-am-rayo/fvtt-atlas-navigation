@@ -9,7 +9,7 @@ import {territoryIconSource} from "./territory-appearance-model.js";
 const el=(tag,text)=>{
  const node=document.createElement(tag);if(text)node.textContent=text;return node;
 };
-export function territoryIconControls({read,stage,linked,linkedMarker=null,editable,allowPublication=false}){
+export function territoryIconControls({read,stage,linked,linkedMarker=null,editable}){
  const root=createSettingsRows();
  const choice=el("div");choice.className="atlas-settings-captioned-control atlas-territory-icon-choice";
  const size=el("div");size.className="atlas-settings-captioned-control";
@@ -25,18 +25,17 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
  const changeSource=next=>{
   if(next===source())return;
   const previous=read();
-  stage({...previous,iconSource:next,iconPlayerVisible:false,
+  stage({...previous,iconSource:next,
     inheritFields:(previous.inheritFields??[]).filter(key=>key!=="iconSource"),
     ...(next==="fa"?{iconId:previous.iconId??"location-dot"}:{}),
     ...(next==="foundry"?{iconPath:previous.iconPath??"icons/svg/mystery-man.svg"}:{})});
   renderRow();
  };
  const segmented=createSettingsSegmentedChoice(select,items,{label:"Icon source",onChange:changeSource});
- const publication=el("div");publication.className="atlas-settings-checklist";
  const renderRow=()=>{
   const mode=visibleSource(),appearance=read();
   row.hidden=mode==="off";
-  choice.replaceChildren();size.replaceChildren();publication.replaceChildren();publication.hidden=true;
+  choice.replaceChildren();size.replaceChildren();
   if(row.hidden)return;
   const caption=el("span",mode==="fa"?settingsLabel("chooseIcon"):
     mode==="foundry"?settingsLabel("imageFile"):"Inherited Map Marker icon");
@@ -69,17 +68,11 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
     onInput:value=>stageField("iconSize",value)});
   range.slider.disabled=range.number.disabled=!editable;
   size.appendChild(range.element);
-  if(allowPublication&&(mode==="fa"||mode==="foundry")){
-    const label=el("label","Show icon to players"),input=el("input");
-    input.type="checkbox";input.disabled=!editable;input.checked=appearance.iconPlayerVisible===true;
-    input.addEventListener("change",()=>stageField("iconPlayerVisible",input.checked));
-    label.appendChild(input);publication.appendChild(label);publication.hidden=false;
-  }
  };
  select.addEventListener("change",()=>changeSource(select.value));
  const sourceField=el("div");sourceField.className="atlas-settings-banner-choice";
  sourceField.append(el("span","Icon source"),select,segmented.element);
- root.append(sourceField,row,publication);
+ root.append(sourceField,row);
  renderRow();
  return root;
 }
