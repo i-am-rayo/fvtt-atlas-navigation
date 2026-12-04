@@ -82,7 +82,7 @@
 .atlas-checkpoint-settings-root button:not(:disabled):hover {border-color:var(--atlas-marker-gold);filter:brightness(1.12);}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page {flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--atlas-marker-edge) transparent;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {display:grid;gap:10px;}
-.atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;min-height:112px;gap:12px;padding:16px;border-radius:6px;overflow:hidden;}
+.atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);padding:var(--atlas-gap-field);border-radius:6px;overflow:hidden;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-marker-row {gap:8px;}
 
 .atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);}

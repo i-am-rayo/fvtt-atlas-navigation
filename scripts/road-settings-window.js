@@ -1,3 +1,4 @@
+import {validateSettingsFields} from "./settings-input.js";
 /**
  * Modeless Road Settings form, using Atlas's ApplicationV2 window convention.
  * This owns presentation and form collection only; the existing Road workflow
@@ -70,7 +71,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
     /** Collect the native form once; never close on failed persistence. */
     async submitDraft({close=true}={}){
       const form=this.form;
-      if(this.savePending||this.submittedResult||!form?.reportValidity())return false;
+      if(this.savePending||this.submittedResult||!validateSettingsFields(form)||!form?.reportValidity())return false;
       this.savePending=true;
       form.inert=true;
       form.setAttribute("aria-busy","true");

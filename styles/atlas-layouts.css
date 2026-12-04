@@ -65,38 +65,6 @@
   flex: 0 0 auto;
 }
 
-/* Territory choice is a drop-down on its own row, not a disclosure. */
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-checkpoint-banner-settings > details.atlas-checkpoint-banner-territory {
-  grid-column: auto;
-  display: block;
-  min-width: 0;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content details.atlas-checkpoint-banner-territory::details-content {
-  content-visibility: visible;
-  display: block;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content details.atlas-checkpoint-banner-territory > select {
-  display: block;
-  width: 100%;
-  margin: 0;
-}
-:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content details.atlas-checkpoint-banner-territory > summary {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip: rect(0,0,0,0);
-  white-space: nowrap;
-}
-
-
 /* Full-width rows share spacing. Related controls are the only inline groups. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-settings-rows {
