@@ -250,7 +250,8 @@ const click=async(root,label)=>{
   const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{},onDelete:async()=>false,onTerrainAction:async()=>{}});
   const marker=await editor._renderHTML();
   const windowShell=document.createElement("div");windowShell.className="application atlas-map-marker-editor";windowShell.style.width="630px";
-  windowShell.append(marker);document.body.append(windowShell);
+  const markerContent=document.createElement("div");markerContent.className="window-content";
+  markerContent.append(marker);windowShell.append(markerContent);document.body.append(windowShell);
   const tab=label=>[...marker.querySelectorAll('[role="tab"]')].find(button=>button.textContent===label);
   const panel=()=>marker.querySelector('[role="tabpanel"]:not([hidden])');
   equal(getComputedStyle(marker).backgroundColor,"rgb(16, 28, 44)","Native editor uses approved navy");
