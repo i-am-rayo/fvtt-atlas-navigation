@@ -1,5 +1,5 @@
 import {settingsLabel} from "./settings-labels.js";
-import {createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
+import {createSettingsCaption,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import "./atlas-record-window-enhancements.js";
 import { DEFAULT_WORLD_ROAD_APPEARANCE, DEFAULT_ROAD_TEXT_BORDER_COLOR, ROAD_APPEARANCE_SETTING, readWorldRoadAppearance,
@@ -41,7 +41,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
     row.className+=" atlas-settings-appearance-field";
-    row.appendChild(element("span",label));
+    row.appendChild(createSettingsCaption(label));
     let field;
     if(type==="select"){
       field=createSettingsSelect(options.choices.map(choice=>
@@ -79,24 +79,24 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     }
     return field;
   };
-  segmented("Line pattern","atlasRoadPattern",current.pattern,ROAD_LINE_PATTERNS,
-    [["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]],section);
+  segmented(settingsLabel("borderPattern"),"atlasRoadPattern",current.pattern,ROAD_LINE_PATTERNS,
+    [["solid",settingsLabel("solid")],["dashed",settingsLabel("dashed")],["dotted",settingsLabel("dotted")]],section);
   const rangePair=createSettingsRows();
   rangePair.className+=" atlas-road-range-pair";section.appendChild(rangePair);
   input("Line width","atlasRoadWidth","number",current.width,{container:rangePair});
-  input("Opacity","atlasRoadOpacity","number",current.opacity,{container:rangePair});
+  input(settingsLabel("opacity"),"atlasRoadOpacity","number",current.opacity,{container:rangePair});
   const colorRow=createSettingsRows();
   colorRow.className+=" atlas-road-color-row";section.appendChild(colorRow);
   input("Road color","atlasRoadColor","color",current.color,{container:colorRow});
   const roadBorder=createSettingsControlPair();
   colorRow.appendChild(roadBorder);
-  input("Road border","atlasRoadBorderEnabled","checkbox",current.borderEnabled,{container:roadBorder});
-  input("Border color","atlasRoadBorderColor","color",current.borderColor,
+  input(settingsLabel("border"),"atlasRoadBorderEnabled","checkbox",current.borderEnabled,{container:roadBorder});
+  input(settingsLabel("borderColor"),"atlasRoadBorderColor","color",current.borderColor,
     {container:roadBorder}).dataset.atlasRoadBorderColor="";
   section=group("Road name styling");
   section.classList.add("atlas-label-style");
-  segmented("Banner display","atlasRoadLabels",current.labelVisibility,ROAD_LABEL_VISIBILITY,
-    [["off","Off"],["hover","On hover"],["always","Always"]],section);
+  segmented(settingsLabel("bannerDisplay"),"atlasRoadLabels",current.labelVisibility,ROAD_LABEL_VISIBILITY,
+    [["off",settingsLabel("off")],["hover",settingsLabel("hover")],["always",settingsLabel("always")]],section);
   const labelDetails=createSettingsRows();
   labelDetails.className+=" atlas-road-label-details";
   labelDetails.dataset.atlasRoadLabelDetails="";

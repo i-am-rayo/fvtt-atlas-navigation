@@ -1,5 +1,5 @@
 import {settingsLabel} from "./settings-labels.js";
-import {createSettingsIconSizeRow,createSettingsRows} from "./settings-layout.js";
+import {createSettingsCaption,createSettingsIconSizeRow,createSettingsRows} from "./settings-layout.js";
 import {createCheckpointIconPicker} from "./checkpoint-icon-control.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSelect} from "./settings-select.js";
@@ -11,12 +11,12 @@ const el=(tag,text)=>{
 };
 export function territoryIconControls({read,stage,linked,linkedMarker=null,editable}){
  const root=createSettingsRows();
- const choice=el("div");choice.className="atlas-settings-captioned-control atlas-territory-icon-choice";
+ const choice=el("div");choice.className="atlas-settings-captioned-control atlas-territory-icon-choice atlas-marker-icon-caption";
  const size=el("div");size.className="atlas-settings-captioned-control";
  const row=createSettingsIconSizeRow(choice,size);
  row.className+=" atlas-territory-icon-row";
- const items=[["off","Off"],...(linked?[["inherit","Inherit from Map Marker"]]:[]),
-  ["fa","Font Awesome Free icon"],["foundry","Custom Foundry image"]];
+ const items=[["off",settingsLabel("off")],...(linked?[["inherit",settingsLabel("inheritIcon")]]:[]),
+  ["fa",settingsLabel("fontIcon")],["foundry",settingsLabel("foundryImage")]];
  const source=()=>territoryIconSource(read());
  const visibleSource=()=>source()==="inherit"&&!linked?"off":source();
  const select=createSettingsSelect(items,{selectedId:visibleSource(),ariaLabel:"Icon source"});
@@ -37,7 +37,7 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
   row.hidden=mode==="off";
   choice.replaceChildren();size.replaceChildren();
   if(row.hidden)return;
-  const caption=el("span",mode==="fa"?settingsLabel("chooseIcon"):
+  const caption=createSettingsCaption(mode==="fa"?settingsLabel("chooseIcon"):
     mode==="foundry"?settingsLabel("imageFile"):"Inherited Map Marker icon");
   choice.appendChild(caption);
   if(mode==="inherit"){
@@ -63,7 +63,7 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
    });
    choice.appendChild(picker);
   }
-  size.appendChild(el("span","Icon size"));
+  size.appendChild(createSettingsCaption(settingsLabel("iconSize")));
   const range=createSettingsNumberRange(appearance.iconSize,{min:12,max:64,label:"Icon size (px)",unit:"px",
     onInput:value=>stageField("iconSize",value)});
   range.slider.disabled=range.number.disabled=!editable;
@@ -71,7 +71,7 @@ export function territoryIconControls({read,stage,linked,linkedMarker=null,edita
  };
  select.addEventListener("change",()=>changeSource(select.value));
  const sourceField=el("div");sourceField.className="atlas-settings-banner-choice";
- sourceField.append(el("span","Icon source"),select,segmented.element);
+ sourceField.append(createSettingsCaption(settingsLabel("icon")),select,segmented.element);
  root.append(sourceField,row);
  renderRow();
  return root;

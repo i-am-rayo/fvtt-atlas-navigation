@@ -211,3 +211,9 @@
 /* PO: the "Hidden from players" note is not needed. */
 .atlas-preview-options small { display:none; }
 
+
+.atlas-settings-caption {color:var(--atlas-marker-muted);font-size:var(--atlas-label-size);font-weight:var(--atlas-label-weight);}
+.atlas-settings-banner-territory {display:grid;gap:var(--atlas-label-gap);width:100%;}
+.atlas-settings-banner-territory select,.atlas-checkpoint-marker-controls,.atlas-checkpoint-marker-controls .atlas-settings-segmented-choice {width:100%;max-width:none;}
+.atlas-settings-banner-group {min-width:0;}
+.atlas-record-preview-sample {overflow:hidden;}

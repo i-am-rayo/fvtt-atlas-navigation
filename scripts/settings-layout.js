@@ -13,8 +13,7 @@ export function createSettingsFieldRow(title,control,{variant="native"}={}){
   }else if(variant==="grid"){
     row.style.cssText="display:grid;grid-template-columns:minmax(130px,1fr) minmax(160px,1.4fr);gap:.6rem;align-items:center;";
   }else throw new Error("Unknown Atlas settings row layout.");
-  const caption=document.createElement(variant==="native-div"?"label":"span");
-  caption.textContent=title;
+  const caption=createSettingsCaption(title);
   row.append(caption,control);
   return row;
 }

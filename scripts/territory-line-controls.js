@@ -1,5 +1,6 @@
+import {settingsLabel} from "./settings-labels.js";
 import {createSettingsInput} from "./settings-input.js";
-import {createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
+import {createSettingsCaption,createSettingsControlPair,createSettingsRows} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {territoryLineStyle} from "./territory-appearance-model.js";
@@ -15,9 +16,10 @@ const el=(tag,text,className)=>{
 export function territoryLineControls({appearance,defaultOpacity,regionColor,regionColorField,change,disabled=false}){
   const root=createSettingsRows();root.className+=" atlas-territory-line-controls";
   const style=territoryLineStyle(appearance);
-  const patternField=el("div","Border pattern","atlas-settings-captioned-control");
+  const patternField=el("div",null,"atlas-settings-captioned-control");
+  patternField.appendChild(createSettingsCaption(settingsLabel("borderPattern")));
   const select=el("select");
-  const patterns=[["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]];
+  const patterns=[["solid",settingsLabel("solid")],["dashed",settingsLabel("dashed")],["dotted",settingsLabel("dotted")]];
   for(const [id,text] of patterns){
     const option=el("option",text);option.value=id;select.appendChild(option);
   }
@@ -25,12 +27,13 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   const choosePattern=value=>change("linePattern",value);
   select.addEventListener("change",()=>choosePattern(select.value));
   patternField.append(select,createSettingsSegmentedChoice(select,patterns,{
-    label:"Border pattern",onChange:choosePattern}).element);
+    label:settingsLabel("borderPattern"),onChange:choosePattern}).element);
   root.appendChild(patternField);
-  const opacity=el("div","Opacity","atlas-settings-captioned-control");
+  const opacity=el("div",null,"atlas-settings-captioned-control");
+  opacity.appendChild(createSettingsCaption(settingsLabel("opacity")));
 
   const range=createSettingsNumberRange(Math.round(effectiveTerritoryFillOpacity(appearance,{
-    tierDefault:defaultOpacity})*100),{min:0,max:50,step:1,label:"Opacity",unit:"%",
+    tierDefault:defaultOpacity})*100),{min:0,max:50,step:1,label:settingsLabel("opacity"),unit:"%",
     onInput:value=>change("fillOpacity",value/100)});
   range.slider.disabled=range.number.disabled=disabled;
   opacity.appendChild(range.element);
@@ -42,8 +45,8 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
     return wrapper;
   };
   root.append(opacity,regionColorField,createSettingsControlPair(
-    field("lineEnabled","Border","checkbox",style.enabled),
-    field("lineColor","Border color","color",style.color??regionColor)));
+    field("lineEnabled",settingsLabel("border"),"checkbox",style.enabled),
+    field("lineColor",settingsLabel("borderColor"),"color",style.color??regionColor)));
   return root;
 }
 

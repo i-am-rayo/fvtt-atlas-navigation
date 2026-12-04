@@ -647,15 +647,15 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         };
         region.append(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled}),
           territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),
-            regionColorField:field("regionColor","Region color","color"),change,disabled}));
-        const modes=[["off","Off"],["hover","On hover"],["always","Always"]];
+            regionColorField:field("regionColor",settingsLabel("regionColor"),"color"),change,disabled}));
+        const modes=[["off",settingsLabel("off")],["hover",settingsLabel("hover")],["always",settingsLabel("always")]];
         const mode=createSettingsSelect(modes,{selectedId:read().labelMode,ariaLabel:"Banner display"});
         mode.hidden=true;mode.disabled=disabled;
         mode.addEventListener("change",()=>change("labelMode",mode.value));
         const choices=createSettingsSegmentedChoice(mode,modes,{onChange:value=>change("labelMode",value)});
         const display=el("div",undefined,"atlas-settings-banner-choice");
-        display.append(el("span","Banner display"),mode,choices.element);
-        const size=el("div",settingsLabel("labelSize"),"atlas-settings-captioned-control");
+        display.append(createSettingsCaption(settingsLabel("bannerDisplay")),mode,choices.element);
+        const size=el("div",undefined,"atlas-settings-captioned-control");size.appendChild(createSettingsCaption(settingsLabel("labelSize")));
         const range=createSettingsNumberRange(read().fontSize,{min:10,max:48,label:"Font size (px)",unit:"px",
           onInput:value=>change("fontSize",value)});
         range.slider.disabled=range.number.disabled=disabled;
@@ -671,7 +671,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             [...read().components,key]:read().components.filter(value=>value!==key)));
           wrapper.prepend(input);components.appendChild(wrapper);
         }
-        details.appendChild(createSettingsChecklist("Include in banner",components));bannerGroup.append(display,details);refreshPreview();
+        details.appendChild(createSettingsChecklist(settingsLabel("includeBanner"),components));bannerGroup.append(display,details);refreshPreview();
       }else previewGroup.appendChild(el("p","Link and classify this Territory to customize its appearance.","hint"));
     }
     if(this.activePage==="Map Markers & Roads"){
