@@ -24,7 +24,7 @@ test("Road and Territory record headers, tabs and footers match Map Marker struc
   assert.match(road,/\.form-footer \{\s*display:flex;align-items:center;flex-wrap:wrap;gap:8px;\s*margin:4px 16px 12px;padding:8px;border:0;border-radius:6px;\s*background:var\(--atlas-marker-panel\)/);
   assert.match(territory,/\.window-content \{\s*padding:0;min-height:0;overflow:hidden/);
   assert.match(territory,/\.atlas-territory-header-controls \.atlas-marker-labeled-action \{\s*display:inline-flex/);
-  assert.match(territory,/\.atlas-territory-overflow:popover-open \{display:grid;\}/);
+  assert.match(css("atlas-layouts-sections.css"),/\.atlas-record-menu-popover:popover-open\s*\{[^}]*display:grid/);
 });
 test("Record overflow menus retain labels without redundant visible descriptions",()=>{
   for(const file of ["main.js","checkpoint-appearance-editor.js","atlas-territory-settings.js"]){
@@ -32,7 +32,7 @@ test("Record overflow menus retain labels without redundant visible descriptions
     assert.doesNotMatch(source,/Requires confirmation\. Review connected Map Markers before deleting/);
     assert.doesNotMatch(source,/Requires confirmation; review connected Roads and Journey links/);
   }
-  const territory=js("atlas-territory-settings.js");
-  assert.match(territory,/overflow\.popover="auto"/);
-  assert.match(territory,/overflowToggle\.popoverTargetElement=overflow/);
+  const layout=js("settings-layout.js");
+  assert.match(layout,/menu\.popover="auto"/);
+  assert.match(layout,/trigger\.popoverTargetElement=menu/);
 });

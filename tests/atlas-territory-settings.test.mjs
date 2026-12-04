@@ -621,7 +621,7 @@ test("Territory menu uses native light-dismiss popover and concise accessible ac
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
     await app.render();
     const trigger=action(app,"More Territory actions");
-    const menu=all(app.result,node=>node.className==="atlas-territory-overflow")[0];
+    const menu=all(app.result,node=>node.className==="atlas-record-menu-popover")[0];
     assert.ok(menu,"Territory overflow exists");
     assert.equal(menu.popover,"auto","browser dismisses on outside click or Escape");
     assert.equal(trigger.popoverTargetElement,menu,"trigger targets its own popover");

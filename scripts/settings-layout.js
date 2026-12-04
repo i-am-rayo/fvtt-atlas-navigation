@@ -99,7 +99,7 @@ export function createSettingsRecordMenu(label){
   trigger.setAttribute("aria-expanded","false");
   const menu=document.createElement("div");menu.className="atlas-record-menu-popover";
   menu.id="atlas-record-menu-"+(++nextMenuId);
-  menu.setAttribute("popover","auto");
+  menu.popover="auto";
   trigger.setAttribute("popovertarget",menu.id);
   trigger.setAttribute("aria-controls",menu.id);
   trigger.popoverTargetElement=menu;

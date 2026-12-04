@@ -133,7 +133,7 @@ test("Road Settings groups name and World preset in Details; distance is identit
   assert.match(main,
     /identityCard\.append\(identityLegend,nameRow,presetRow,presetHint,visibilityRow\);/,
     "the native form groups editable name and preset, not duplicate distance");
-  assert.match(main,/explanation\.append\(presetSummary,distanceOutput\)/);
+  assert.match(main,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.ok(css.includes("display:flex;flex-direction:row;align-items:center;") &&
     css.includes("justify-content:space-between;flex-wrap:wrap;"),

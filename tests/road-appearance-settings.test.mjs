@@ -272,7 +272,7 @@ test("Road settings reading order mirrors Map Marker: toggle rows then related c
     globalThis.document={createElement:tag=>new Element(tag)};
     const form=roadAppearanceForm(DEFAULT_ROAD_APPEARANCE);
     const [line,name]=form.children.filter(item=>item.tag==="fieldset");
-    const classes=group=>group.children.slice(1).map(child=>child.className?.split(" ").at(-1));
+    const classes=group=>group.children.slice(1).filter(child=>child.className!=="atlas-settings-section-summary").map(child=>child.className?.split(" ").at(-1));
     assert.deepEqual(classes(line).slice(1),["atlas-road-range-pair","atlas-road-color-row"],
       "after the pattern toggle: stacked width and opacity, then color and its border pair");
     assert.equal(line.children[1].className,"atlas-settings-banner-choice".length?line.children[1].className:"",

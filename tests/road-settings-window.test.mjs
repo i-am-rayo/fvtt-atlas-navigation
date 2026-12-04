@@ -161,7 +161,7 @@ test("Road identity owns the only displayed saved distance and named tabs",()=>{
   const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   const block=source.slice(source.indexOf("async editRoadAppearance("),source.indexOf("async resetRoadAppearance("));
   assert.match(block,/modes:\[\["general","Details"\],\["style","Appearance"\]/);
-  assert.match(block,/explanation\.append\(presetSummary,distanceOutput\)/);
+  assert.match(block,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   assert.doesNotMatch(block,/panels\.general\.append\([^;]*distanceRow/);
   assert.match(block,/content\.append\(heading,tabs,scrollBody,dirtyStatus,roadTools\)/);
   assert.match(block,/content\.dataset\.atlasRoadLive=roadDialogToken/);
