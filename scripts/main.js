@@ -720,7 +720,9 @@ function actions() {
         readWorldTravelPresets().presets.some(p=>p.id===actual.travelPresetId);
       const roadTypePicker=createRoadTypePicker(readWorldTravelPresets().presets,actual.travelPresetId);
       const presetSelect=roadTypePicker.select;
-      const movementCosts=createRoadMovementCosts();
+      const movementCosts=createRoadMovementCosts({
+        initialOverrides:actual.movementCostOverrides??{}
+      });
       let shownCosts;
       const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
       terrainSwatch.setAttribute("aria-hidden","true");
@@ -1239,6 +1241,7 @@ function actions() {
         throw Error("Choose an accessible Journal Entry or Journal Page before saving.");
       const nextName=String(result.atlasRoadName??"").trim();
       if(!nextName||nextName.length>120)throw Error("Enter a valid Road name (1–120 characters).");
+      const nextOverrides=movementCosts.readOverrides(result);
       const selected = roadAppearanceFromForm(result);
       const selectedMode=roadAppearanceMode({...actual,travelPresetId:selectedPresetId},readWorldTravelPresets().presets);
       const selectedDefault=resolveRoadAppearance({...actual,appearance:null,travelPresetId:selectedPresetId},readWorldRoadAppearance(),selectedMode,readWorldTravelPresets().presets);
@@ -1251,11 +1254,28 @@ function actions() {
       if (currentRoad.name!==actual.name ||
           currentRoad.playerVisible!==actual.playerVisible ||
           (currentRoad.travelPresetId??null)!==(actual.travelPresetId??null) ||
-          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null))
+          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null)||
+          JSON.stringify(currentRoad.movementCostOverrides??{})!==
+            JSON.stringify(actual.movementCostOverrides??{}))
         throw Error("This road's settings changed elsewhere. Reopen the editor before saving.");
       const currentLinkBeforeWrite=journalUuidFor(readAtlasJournalLinks(scene),"road",road.id);
       if(nextJournal!==currentLinkBeforeWrite&&currentLinkBeforeWrite!==initialJournal)
         throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
+      if(selectedPresetId!==(actual.travelPresetId??"")&&
+         (Object.keys(nextOverrides).length>0||
+          Object.keys(actual.movementCostOverrides??{}).length>0)){
+        const selectedType=readWorldTravelPresets().presets.find(p=>p.id===selectedPresetId);
+        const confirm=await DialogV2.confirm({classes:["atlas-cartography"],
+          window:{title:"Change Road type with custom costs?"},
+          content:"This Road has custom movement costs. Changing its Road type will "+
+            "preserve its custom action values while the other actions inherit "+
+            (selectedType?.name??"the new type")+
+            ". No World Road type or native Region is changed. Continue?",
+          yes:{label:"Keep Custom Costs and Change Type",default:false},
+          no:{label:"Cancel",default:true},rejectClose:false,modal:true
+        });
+        if(!confirm)return false; // Keep draft open without any Scene writes.
+      }
       let saved;
       try{
         saved=await saveRoadSettings(scene, {
@@ -1264,12 +1284,15 @@ function actions() {
           result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
         appearance: appearanceEdited?(inherits?null:selected):(actual.appearance??null),
         presetId:selectedPresetId,
+        movementCostOverrides:nextOverrides,
         expectedRevision: currentAtlas.revision
       });
       const persisted=readAtlas(scene).roads.find(item=>item.id===road.id);
       const committed=saved.roads.find(item=>item.id===road.id);
       if(!persisted||!committed||JSON.stringify(persisted)!==JSON.stringify(committed)||
-          persisted.travelPresetId!==selectedPresetId)
+          persisted.travelPresetId!==selectedPresetId||
+          JSON.stringify(persisted.movementCostOverrides??{})!==JSON.stringify(
+            committed.movementCostOverrides??{}))
         throw Error("Road settings could not be verified after the write.");
       if(actual.playerVisible!==true&&saved.roads.find(item=>item.id===road.id)?.playerVisible===true){
         // Only the persisted GM visibility reveal is a road discovery event.
