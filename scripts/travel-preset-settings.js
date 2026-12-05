@@ -503,6 +503,12 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             event.target.value=Number(event.target.value).toFixed(2);
           update();
         });
+        editor.addEventListener("change",event=>{
+          if(event.target.matches(".atlas-road-type-cost-range input[type=number]")&&
+             event.target.value.trim()&&Number.isFinite(Number(event.target.value)))
+            event.target.value=Number(event.target.value).toFixed(2);
+          update();
+        });
         // Native DialogV2 owns submission; stop a duplicate before it reaches
         // its callback, including keyboard Enter and click on a default button.
         const blockInvalid=event=>{
