@@ -338,4 +338,3 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   display:inline-block;width:var(--atlas-checkbox-size);height:var(--atlas-checkbox-size);
   border-radius:50%;border:1px solid var(--atlas-marker-edge);
 }
-
