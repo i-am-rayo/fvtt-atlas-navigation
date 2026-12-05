@@ -493,8 +493,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           source.value==="checkpoint"?{source:"checkpoint",checkpointId:selectedMarker}:null;
         await this.render(true);
       };
-      source.addEventListener("change",switchSource);
       const choice=createSettingsSegmentedChoice(source,sourceChoices,{label:"Territory Journal source",onChange:switchSource});
+      source.addEventListener("change",switchSource);
       const sourceRow=el("div",undefined,"atlas-settings-banner-choice");sourceRow.append(source,choice.element);
       if(effectiveJournal?.source==="checkpoint"&&!selectedMarker)
         sourceRow.appendChild(el("small","Link a Map Marker to use a Map Marker Journal."));
@@ -774,7 +774,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         {icon:"draw-polygon",disabled:!!draft||!canEdit||!boundaryStale});
     if(summary?.linked)action(overflow,"Remove Atlas link…",
       "Keeps the native Region and its Shapes. Existing Map Marker associations are protected.",
-      ()=>this.actions.setNativeRegionLink(this.scene,this.regionId,false,this.externalRefresh),
+      async()=>{
+        const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+          window:{title:"Remove Atlas link?"},rejectClose:false,defaultYes:false,
+          content:"<p>Keeps the native Region and its Shapes. Existing Map Marker associations are protected.</p>"});
+        if(confirmed)await this.actions.setNativeRegionLink(this.scene,this.regionId,false,this.externalRefresh);
+      },
       {icon:"link-slash",danger:true,disabled:!!draft||!!summary?.invalidLink});
     action(overflow,"Delete Territory…","Requires explicit confirmation and native permission validation.",
       ()=>this.actions.deleteTerritory(this.scene,this.regionId,this.externalRefresh),

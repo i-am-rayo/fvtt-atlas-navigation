@@ -220,6 +220,10 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       this.children = [];
       this.append(...items);
     }
+    querySelectorAll(selector) {
+      if(selector==="input, select, textarea")return all(this).filter(node=>["input","select","textarea"].includes(node.tag));
+      return [];
+    }
     querySelector(selector) {
       const match = selector.match(/^([a-z]+)\[name="([^"]+)"\]$/);
       if (!match) return this.children.find(child=>child.tag===selector)??null;
