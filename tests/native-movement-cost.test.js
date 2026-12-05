@@ -133,9 +133,9 @@ test("checkpoint Region accepts its own surface preset, color and no automatic B
   const {scene,regionRecords,settings}=setup();
   const plan=planSceneGeneratedRegion(scene,{...settings,kind:"checkpoint",endCheckpointId:null});
   await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road",
-    expectedColor:"#9CA3AF"});
+    expectedColor:defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road").color});
   assert.equal(regionRecords[0].flags[MODULE_ID].travelPreset.presetId,"land-plains-paved-road");
-  assert.equal(regionRecords[0].color,"#9CA3AF");
+  assert.equal(regionRecords[0].color,defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road").color);
   assert.deepEqual(regionRecords[0].behaviors,[]);
 });
 
@@ -210,6 +210,7 @@ test("v14 quarter-step rounding is shown before creation and never silently appl
   const world=defaultTravelPresets();
   const stone=world.presets.find(p=>p.id==="land-plains-paved-road");
   stone.movementCostMultiplier=1.1;
+  stone.movementCosts=null;
   changeWorld(world);
   assert.deepEqual(availableMovementActions().map(a=>a.id),
     ["walk","fly","swim"]);
