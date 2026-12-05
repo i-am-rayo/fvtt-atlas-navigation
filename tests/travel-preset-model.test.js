@@ -103,7 +103,7 @@ test("per-action costs support several multipliers and No override without block
   assert.throws(()=>upsertTravelPreset(edited,{...active,
     movementCosts:{"__proto__":2, walk:2,extra:NaN}}),/between/);
   const restored=upsertTravelPreset(edited,{...active,name:"Stone Bridge"});
-  assert.deepEqual(restored.presets.find(p=>p.id==="land-plains-paved-road").movementCosts,
+  assert.deepEqual(restored.presets.find(p=>p.id===active.id).movementCosts,
     active.movementCosts);
 });
 
