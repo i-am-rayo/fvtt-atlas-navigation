@@ -131,7 +131,7 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
 test("Road Settings groups name and Road type in Details; distance is identity metadata only",()=>{
   const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   assert.match(main,
-    /identityCard\.append\(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow\);/,
+    /identityCard\.append\(identityLegend,nameRow,roadTypePicker.categoryRow,\s*roadTypePicker.environmentRow,visibilityRow\);/,
     "the native form groups editable name and preset, not duplicate distance");
   assert.match(main,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
@@ -147,17 +147,16 @@ test("Road Settings groups name and Road type in Details; distance is identity m
 test("Stage 2 Road picker delegates only to its single stored preset select",()=>{
  const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
  const picker=readFileSync(new URL("../scripts/road-type-details.js",import.meta.url),"utf8");
- assert.match(main,/typeChoice\.append\(terrainSwatch,roadTypePicker\.taxonomyRow\)/);
+ assert.match(main,/typeChoice\.append\(roadTypePicker\.taxonomyRow,terrainSwatch\)/);
  assert.match(picker,/name:"atlasRoadPresetId"/);
  assert.match(picker,/environment\.dataset\.atlasIgnoreDirty=""/);
  assert.match(picker,/condition\.dataset\.atlasIgnoreDirty=""/);
  assert.match(picker,/select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
 });
 
-test("Road Save as Road type reuses type editor without committing its Road draft",()=>{
+test("Road taxonomy edits do not prompt or save a type-specific appearance",()=>{
  const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
- assert.match(main,/label:"Save as Road type…"/);
- assert.match(main,/new AtlasTravelPresetSettings\(\)/);
- assert.match(main,/\._editPreset\(type,type\.mode,\{initialLook\}\)/);
- assert.doesNotMatch(main,/saveAsType\.addEventListener[\s\S]*?scene\.setFlag\(/);
+ assert.doesNotMatch(main,/Keep my custom look|Save as Road type…|initialLook/);
+ assert.match(main,/appearance: appearanceEdited\?\(inherits\?null:selected\):\(actual.appearance\?\?null\)/);
+ assert.match(main,/editTypes\.addEventListener\("click"/);
 });
