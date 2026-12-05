@@ -1,3 +1,4 @@
+import {compareAtlasLabels} from "./settings-select.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {createSettingsInput} from "./settings-input.js";
 import {territoryIconControls} from "./territory-icon-controls.js";
@@ -29,7 +30,8 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
   const body=el("div");body.style.cssText="overflow:auto;min-height:0;flex:1;display:grid;gap:10px;align-content:start;";
   root.appendChild(body);
   const fields={};
-  for(const [kind,value] of Object.entries(this.draft.presets)){
+  for(const [kind,value] of Object.entries(this.draft.presets)
+    .sort((a,b)=>compareAtlasLabels(GEOGRAPHY_KINDS[a[0]],GEOGRAPHY_KINDS[b[0]]))){
    const defaultOpacity=DEFAULT_TERRITORY_FILL_OPACITY[kind==="continent"?"continent":"other"];
    const section=el("fieldset");section.appendChild(el("legend",GEOGRAPHY_KINDS[kind]));
    const preview=el("p",GEOGRAPHY_KINDS[kind]);preview.className="atlas-territory-color-preview";

@@ -232,7 +232,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     if(this.focusPresetId){
       const row=[...result.querySelectorAll("[data-road-type-id]")].find(item=>item.dataset.roadTypeId===this.focusPresetId);
       row?.scrollIntoView({block:"nearest"});
+      const edit=row?.querySelector(".atlas-road-type-actions > button");
       this.focusPresetId=null;
+      // Reuse the existing guarded editor button after the native render.
+      // Merely opening the World catalog must never write a preset or Region.
+      if(edit)queueMicrotask(()=>edit.click());
     }
   }
 

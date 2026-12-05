@@ -145,3 +145,25 @@ test("Review 15 named-list renderers do not bypass the shared label collator",as
     path+" must use the common A–Z comparator for named UI lists");
  }
 });
+
+test("Review 15 nonblank neutral choices remain pinned ahead of alphabetized items",async()=>{
+ const {alphabetizeSettingsOptions}=await import("../scripts/settings-select.js");
+ const entries=[["z","Zulu"],["x","General / Unspecified"],["b","Bravo"],
+  ["u","Unclassified"],["a","Alpha"]];
+ assert.deepEqual(alphabetizeSettingsOptions(entries).map(x=>x[1]),
+  ["General / Unspecified","Unclassified","Alpha","Bravo","Zulu"]);
+});
+test("Review 15 named presets and riders use the shared A-Z label helper",async()=>{
+ const {readFileSync}=await import("node:fs");
+ for(const path of ["scripts/territory-preset-settings.js",
+   "scripts/checkpoint-preset-settings.js",
+   "scripts/navigation-transport-settings.js",
+   "scripts/territory-checkpoint-presentation.js",
+   "scripts/road-settings-linked-items.js"]){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  assert.match(source,/sortAtlasByLabel|compareAtlasLabels/);
+  assert.equal(source.includes(".localeCompare("),false,path);
+ }
+ const code=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
+ assert.match(code,/if\(edit\)queueMicrotask\(\(\)=>edit.click\(\)\)/);
+});

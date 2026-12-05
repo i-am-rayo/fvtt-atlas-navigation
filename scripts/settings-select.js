@@ -19,7 +19,10 @@ export const sortAtlasByLabel=(items,label=item=>item?.name??item?.label??"")=>
     compareAtlasLabels(a?.id??"",b?.id??""));
 export const alphabetizeSettingsOptions=choices=>[...choices].sort((a,b)=>{
   // The blank action (None, Choose…, Automatic…) remains the first option.
-  const pinned=choice=>String(choice[0])===""||choice[2]?.pinned===true;
+  const neutral=new Set(["None","Unclassified","No type (uses Land)",
+    "Automatic / none","General / Unspecified"]);
+  const pinned=choice=>String(choice[0])===""||choice[2]?.pinned===true||
+    neutral.has(String(choice[1]));
   if(pinned(a)!==pinned(b))return pinned(a)?-1:1;
   return compareAtlasLabels(a[1],b[1])||compareAtlasLabels(a[0],b[0]);
 });

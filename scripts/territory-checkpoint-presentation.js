@@ -1,3 +1,4 @@
+import {compareAtlasLabels} from "./settings-select.js";
 /** Read-only presentation and suggested-link policy for manual geography. */
 const MATCHABLE_KINDS=new Set(["city","town","village","settlement"]);
 
@@ -21,7 +22,7 @@ const candidateRank=candidate=>candidate.current?-1:candidate.disabled?3:
 
 function finalizeCandidates(candidates){
   candidates.sort((a,b)=>candidateRank(a)-candidateRank(b)||
-    a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+    compareAtlasLabels(a.name,b.name)||compareAtlasLabels(a.id,b.id));
   const available=candidates.filter(candidate=>!candidate.disabled);
   const best=available.some(candidate=>candidate.match==="exact")?"exact":"prefix";
   const suggested=available.filter(candidate=>candidate.match===best);

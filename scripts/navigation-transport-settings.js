@@ -22,7 +22,7 @@ import {projectGroupTransportation,readGroupTransportation} from "./navigation-g
 import { NAVIGATION_MOUNTED_SPEED_SETTING,NAVIGATION_SAILING_SPEED_SETTING,
   NAVIGATION_MOUNTED_SPEED_DEFAULT,NAVIGATION_SAILING_SPEED_DEFAULT }
   from "./navigation-travel-method.js";
-import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
+import { createSettingsSelect,createSettingsGroupedSelect,sortAtlasByLabel } from "./settings-select.js";
 import {LIVESTOCK_FARE_PERCENT_SETTING,LIVESTOCK_FARE_PERCENT_DEFAULT,
   readLivestockFarePercent,validLivestockFarePercent,resolveTransportationOperation,resolveHiredServiceLevel}
   from "./navigation-transport-service.js";
@@ -431,7 +431,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
     scroll.style.cssText="flex:1 1 auto;min-height:0;overflow:auto;";
     root.appendChild(scroll);
     for(const surface of TRANSPORT_SURFACES){
-      const group=methods.filter(p=>p.surface===surface);
+      const group=sortAtlasByLabel(methods.filter(p=>p.surface===surface));
       const section=element("fieldset");
       section.style.cssText="display:grid;gap:.65rem;min-width:0;border-radius:.5rem;";
       const legend=element("legend");legend.style.cssText="display:flex;align-items:center;gap:.5rem;font-weight:700;";
@@ -553,9 +553,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
       const groups=[{label:null,options:[["","No linked World profile"],
         ...options.filter(item=>item.partyCustom).map(item=>[item.id,"Custom (Party only)"])]}];
       for(const surface of TRANSPORT_SURFACES){
-        const members=options.filter(item=>!item.partyCustom&&item.surface===surface)
-          .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||
-            a.id.localeCompare(b.id));
+        const members=sortAtlasByLabel(options.filter(item=>!item.partyCustom&&item.surface===surface));
         if(members.length)groups.push({label:names[surface],
           options:members.map(item=>[item.id,item.name])});
       }
@@ -1342,7 +1340,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
 /** Display current eligible riders without exposing internal Actor IDs.
  * Equal names receive deterministic ordinal labels; option values remain IDs. */
 export function groupRiderOptions(riders,assignedId=""){
-  const sorted=[...riders].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  const sorted=sortAtlasByLabel(riders);
   const counts=new Map(),seen=new Map();
   for(const rider of sorted)counts.set(rider.name,(counts.get(rider.name)??0)+1);
   const options=[["","None — shared mount"]];

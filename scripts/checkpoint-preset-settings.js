@@ -1,3 +1,4 @@
+import {sortAtlasByLabel,compareAtlasLabels} from "./settings-select.js";
 /** World-wide GM-owned templates. Never writes Scene checkpoints or native Regions. */
 import { MODULE_ID,readAtlas } from "./atlas-storage.js";
 import { CHECKPOINT_TYPE_GROUPS, CHECKPOINT_TYPES } from "./checkpoint-types.js";
@@ -38,8 +39,10 @@ export class AtlasCheckpointPresetSettings extends foundry.applications.api.Appl
     const root=node("div");
     root.style.cssText="padding:1rem;overflow:auto;height:100%;display:grid;gap:.8rem;align-content:start;";
     root.appendChild(node("p","Map Marker Presets provide reusable World defaults for new and existing Map Markers, including appearance, discovery and optional Journal links. Editing these presets never automatically changes placed Map Markers, their positions or native Regions. Events are informational only."));
-    for(const [group,types] of CHECKPOINT_TYPE_GROUPS){
-      const matches=catalog.presets.filter(p=>types.some(([type])=>type===p.category));
+    for(const [group,types] of [...CHECKPOINT_TYPE_GROUPS]
+      .sort((a,b)=>compareAtlasLabels(a[0],b[0]))){
+      const matches=sortAtlasByLabel(catalog.presets.filter(p=>
+        types.some(([type])=>type===p.category)));
       if(!matches.length)continue;
       const fieldset=node("fieldset");fieldset.style.cssText="min-width:0;display:grid;gap:.3rem;";
       fieldset.appendChild(node("legend",group));

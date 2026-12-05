@@ -15,7 +15,7 @@ import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpoint
 import { createRecordSaveStatus,createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createIncludeInBanner,createRecordMenuItem,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
-import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
+import { createSettingsSelect,createSettingsGroupedSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
 import { approveSettingsClose,trackSettingsChanges } from "./settings-close-guard.js";
 import { readAtlas } from "./atlas-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
@@ -737,8 +737,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       const offered=new Set(transportEditor.getOffers().map(offer=>offer.methodId));
       const icons=[];
       for(const [surface,icon] of [["land",LAND_TRANSPORT_ICON],["water","ship"],["air","plane"]]){
-        const names=methods.filter(method=>offered.has(method.id)&&(method.surface===surface||
-          surface==="water"&&method.surface==="sea")).map(method=>method.name);
+        const names=sortAtlasByLabel(methods.filter(method=>
+          offered.has(method.id)&&(method.surface===surface||
+          surface==="water"&&method.surface==="sea"))).map(method=>method.name);
         if(names.length)icons.push({icon,label:surface[0].toUpperCase()+surface.slice(1)+" transport\n"+headerTooltipLines(names),action:()=>{
           const tab=[...root.querySelectorAll('[role="tab"]')].find(node=>node.textContent==="Transport");
           tab?.click();
@@ -978,7 +979,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       const roads=el("fieldset");roads.appendChild(el("legend","Road connection"));
       const atlas=readAtlas(this.scene);
       const incidents=atlas.segments.filter(segment=>segment.from===current.nodeId||segment.to===current.nodeId);
-      const names=[...new Set(incidents.map(segment=>atlas.roads.find(road=>road.id===segment.roadId)?.name).filter(Boolean))];
+      const names=[...new Set(incidents.map(segment=>atlas.roads.find(road=>road.id===segment.roadId)?.name).filter(Boolean))].sort(compareAtlasLabels);
       const roadIdentity=el("div");
       roadIdentity.className="atlas-checkpoint-connected-roads";
       roadIdentity.appendChild(el("strong",names.length?
