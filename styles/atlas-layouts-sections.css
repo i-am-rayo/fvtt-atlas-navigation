@@ -293,3 +293,5 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   flex:1 1 0;min-height:0;overflow:auto;
 }
 .atlas-record-editor [hidden] {display:none;}
+
+.atlas-settings-icon-gallery {min-width:0;padding:var(--atlas-panel-padding);border:1px solid var(--atlas-marker-edge);}

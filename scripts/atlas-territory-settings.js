@@ -607,10 +607,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         };
         const disabled=!editable||this.busy;
         const field=(key,label,type)=>{
-          const wrapper=el("label",label),input=createSettingsInput(type,
+          const wrapper=el("label"),input=createSettingsInput(type,
             read()[key]??(key==="regionColor"?regionColor():"#ffffff"),{ariaLabel:label});
           input.disabled=disabled;input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-          wrapper.appendChild(input);return wrapper;
+          wrapper.append(createSettingsCaption(label),input);return wrapper;
         };
         details.appendChild(territoryIconControls({read,stage,linked:!!marker(),linkedMarker:marker(),editable:!disabled}));
         region.appendChild(territoryLineControls({appearance:read(),defaultOpacity,regionColor:regionColor(),

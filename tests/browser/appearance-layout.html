@@ -24,6 +24,7 @@
 import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
 import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
 import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
+import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
@@ -81,7 +82,7 @@ try{
    }
    if((title==="Territory"&&section==="Banner")||(title==="Map Marker"&&section==="Appearance")){
     const icon=el("div");icon.className="atlas-marker-icon-caption";
-    const picker=el("div");picker.className="atlas-settings-icon-picker";picker.append(el("button","◆"));
+    const picker=createCheckpointIconPicker({compact:true}).element;
     icon.append(createSettingsCaption("Choose icon"),picker);
     const image=el("div");image.className="atlas-marker-icon-caption";
     const browse=el("div");browse.className="atlas-settings-image-picker";
@@ -125,6 +126,9 @@ try{
   }
   for(const cell of app.querySelectorAll(".atlas-marker-icon-caption")){
    const picker=cell.lastElementChild;
+   const css=getComputedStyle(picker);
+   if(picker.getAttribute("style")||css.borderTopWidth!=="0px"||css.paddingTop!=="0px")throw Error("Picker wrapper has a border, padding or inline style");
+   if(picker.matches(".atlas-settings-icon-picker")&&Math.abs(rect(picker).height-32)>1)throw Error("Compact picker exceeds 32 px");
    const control=picker.children.length===1?picker.firstElementChild:picker;
    near(center(control),center(cell.firstElementChild),"Picker center");
   }

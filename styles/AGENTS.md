@@ -1,5 +1,7 @@
 # Atlas styles: shared UI rules
 
+Follow the [Atlas UI standards](../docs/ATLAS_UI_STANDARDS.md) for shared components and wording.
+
 Applies to every file in `styles/`. These rules exist so a UI change lands in every Atlas window, not just the one being edited. The owner decisions are in `docs/UI_SHARED_TOKENS_CHECKLIST.md`; the build log and cross-window review are in `docs/UI_SHARED_TOKENS_BUILDS.md`.
 
 ## Layers

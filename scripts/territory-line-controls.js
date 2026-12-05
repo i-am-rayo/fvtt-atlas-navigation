@@ -38,7 +38,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
   range.slider.disabled=range.number.disabled=disabled;
   opacity.appendChild(range.element);
   const field=(key,label,type,value)=>{
-    const wrapper=el("label",label),input=createSettingsInput(type,value,{ariaLabel:label});
+    const wrapper=el("label"),input=createSettingsInput(type,value,{ariaLabel:label});
     input.disabled=disabled;
     input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
     wrapper.appendChild(input);
