@@ -145,11 +145,26 @@ try{
   const scrollToEdit=await command("Runtime.evaluate",{expression:
     '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
     'body.scrollTop=body.scrollHeight;return body.querySelector(".atlas-road-type-edit")?.textContent;})()',returnByValue:true});
-  if(scrollToEdit.result?.value!=="Edit Road type…")throw Error("Missing Road type edit link");
+  if(scrollToEdit.result?.value!=="Edit Stone Road for all Roads…")
+    throw Error("Missing selected Road type global edit action");
   const costLink=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"road-identity-movement-cost-edit.png"),Buffer.from(costLink.data,"base64"));
   await command("Runtime.evaluate",{expression:
     'document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body").scrollTop=0'});
+  const narrow=await command("Runtime.evaluate",{expression:
+    '(function(){const article=document.querySelectorAll("article")[2];article.style.width="420px";'+
+    'const grid=article.querySelector(".atlas-road-cost-grid");'+
+    'return getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length;})()',returnByValue:true});
+  if(narrow.result?.value!==1)throw Error("Road Movement cost does not stack below 480px");
+  const narrowShot=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-cost-grid-narrow.png"),Buffer.from(narrowShot.data,"base64"));
+  await command("Runtime.evaluate",{expression:'document.querySelectorAll("article")[2].style.width=""'});
+  const sortedSelect=await command("Runtime.evaluate",{expression:"showReview15Sorted()"});
+  if(sortedSelect.exceptionDetails)throw Error(sortedSelect.exceptionDetails.exception?.description??sortedSelect.exceptionDetails.text);
+  const sortedCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-sorted-groups.png"),Buffer.from(sortedCapture.data,"base64"));
+  const clean=await command("Runtime.evaluate",{expression:"verifyReview15Clean()"});
+  if(clean.exceptionDetails)throw Error(clean.exceptionDetails.exception?.description??clean.exceptionDetails.text);
   const marker=await command("Runtime.evaluate",{expression:"showReview14Marker()"});
   if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
   const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});

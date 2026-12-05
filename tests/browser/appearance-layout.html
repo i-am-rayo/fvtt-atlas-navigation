@@ -32,6 +32,8 @@ import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,crea
 import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
 import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
+import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
+import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
 const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
@@ -285,26 +287,62 @@ try{
   costs.update(types.find(type=>type.id===picker.select.value));
   const name=input("text");name.value="Sample Road";
   const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
-    picker.categoryRow,field("Road type",picker.select));
-  const edit=el("button","Edit Road type…");edit.className="atlas-road-type-edit";
-  costs.section.appendChild(edit);
+    picker.categoryRow);
+  const edit=el("button");edit.className="atlas-road-type-edit";
   const chosen=types.find(type=>type.id===picker.select.value);
+  edit.hidden=!chosen;
+  edit.textContent=chosen?"Edit "+chosen.name+" for all Roads…":"";
+  edit.title=chosen?"Opens "+chosen.name+" in Road Types. Changes apply to every Road that uses it.":"";
   const swatch=el("span");swatch.className="atlas-road-type-swatch";
   swatch.hidden=!chosen;swatch.style.backgroundColor=chosen?.color??"";
-  const summary=el("small",(chosen?.mode??"land")+" · "+(chosen?.movementCosts?.walk??"Native"));
-  const summaryRow=el("div");summaryRow.className="atlas-road-look-source";
-  summaryRow.append(swatch,summary);section.append(summaryRow);
+  const typeRow=el("div");typeRow.className="atlas-road-type-selection";
+  typeRow.append(swatch,field("Road type",picker.select));
+  costs.section.insertBefore(typeRow,costs.section.children[1]);
+  costs.section.appendChild(edit);
   body.replaceChildren(section,costs.section);
   if(Boolean(swatch.hidden)===Boolean(chosen))throw Error("Road type swatch visibility");
-  if(edit.parentElement!==costs.section)throw Error("Edit link outside Movement cost");
   if([...picker.select.options].some(option=>option.querySelector("span")))throw Error("Road type has old option dot spans");
   if(state==="none"&&picker.select.options[0].textContent!=="No type (uses Land)")
    throw Error("Unassigned Road has lost Land fallback");
-  if(picker.categoryRow.querySelector("select").name)
-   throw Error("Category should never be serialized");
+  if(picker.categoryRow.querySelector("select").name)throw Error("Category is stored");
+  if(costs.section.querySelector(".atlas-road-look-source"))throw Error("Stale Road type summary line");
+  const grid=costs.section.querySelector(".atlas-road-cost-grid");
+  if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
+   throw Error("Normal Road Movement cost needs two equal columns");
+  if([...grid.children].length!==4)throw Error("Road cost needs four movement modes");
+  if(edit.hidden!==!chosen)throw Error("Edit type is wrongly visible");
+  if(chosen&&(!edit.title.includes("every Road")||!edit.textContent.includes(chosen.name)))
+   throw Error("Edit button lacks name or global scope");
   if(state==="custom")body.append(el("small","Look: customized for this Road"));
   if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
    throw Error("Movement cost controls are not read-only");
+ };
+ globalThis.showReview15Sorted=()=>{
+  const body=records[2].editor.querySelector(".atlas-record-test-body");
+  const label=el("label","Sorted Road types");
+  const select=createSettingsGroupedSelect([
+   {label:"Water",options:[["r10","Road 10"],["r2","Road 2"]]},
+   {label:null,options:[["","No type (uses Land)"]]},
+   {label:"Land",options:[["stone","Stone Road"],["dirt","Dirt Road"]]},
+   {label:"Air",options:[["air","Airway"]]}
+  ]);
+  const headings=[...select.querySelectorAll("optgroup")].map(group=>group.label);
+  if(headings.join("|")!=="Air|Land|Water")throw Error("Select groups not A–Z");
+  const values=[...select.querySelectorAll("option")].map(option=>option.textContent);
+  if(values.join("|")!=="No type (uses Land)|Airway|Dirt Road|Stone Road|Road 2|Road 10")
+   throw Error("Select choices not A–Z and pinned first: "+values.join("|"));
+  label.append(select);body.replaceChildren(label);
+ };
+ globalThis.verifyReview15Clean=()=>{
+  for(const editor of [...records.map(record=>record.editor)]){
+   const original=trackSettingsChanges(editor);
+   if(original())throw Error("Untouched editor becomes dirty");
+   const transient=document.createElement("input");transient.type="range";
+   transient.dataset.atlasIgnoreDirty="";transient.value="1";
+   editor.appendChild(transient);
+   if(original())throw Error("Ignored transient input generated a close prompt");
+   transient.remove();
+  }
  };
  globalThis.showReview14Marker=()=>{
   const body=records[1].editor.querySelector(".atlas-record-test-body");

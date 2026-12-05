@@ -119,3 +119,16 @@ test("A–Z helper uses natural numbers, pinned defaults and unchanged stored or
  assert.deepEqual(alphabetizeSettingsOptions([["z","Zulu"],["","None"],["a","Alpha"]]).map(x=>x[0]),
   ["","a","z"]);
 });
+
+test("Architecture: named UI list renderers rely on the shared A–Z helper",async()=>{
+ const {readFileSync}=await import("node:fs");
+ for(const path of ["scripts/main.js","scripts/road-type-details.js",
+   "scripts/atlas-map-directory.js","scripts/travel-preset-settings.js",
+   "scripts/atlas-territory-settings.js","scripts/checkpoint-appearance.js",
+   "scripts/record-header-icons.js","scripts/settings-controls.js"]){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  if(path==="scripts/main.js")continue; // Road delegates to the shared picker.
+  assert.match(source,/sortAtlasByLabel|compareAtlasLabels|createSettingsGroupedSelect/,
+    path+" should share Atlas's collator");
+ }
+});
