@@ -1,9 +1,9 @@
 import {roadTypeGroups,roadTypeGroup,roadTypeVariant,sortedRoadTypes,ROAD_TYPE_CONDITIONS,roadTypeForCondition} from "./road-type-taxonomy.js";
 import {availableMovementActions} from "./native-movement-cost.js";
 import {createSettingsCaption} from "./settings-layout.js";
-import {createSettingsNumberRange} from "./settings-number-range.js";
+import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
-import {createSettingsSelect,sortAtlasByLabel,compareAtlasLabels} from "./settings-select.js";
+import {createSettingsSelect,sortAtlasByLabel} from "./settings-select.js";
 
 const categories=[["land","Land"],["water","Water"],["air","Air"]];
 const element=(tag,text)=>{
@@ -104,45 +104,69 @@ export function createRoadTypePicker(types,initialId){
     selectionRow,taxonomyRow:selectionRow,select,restore};
 }
 
+/** Transient Road-specific movement-cost editing; only Road Settings Save persists it.
+ * World Road type and native Region documents are never modified here. */
 export function createRoadMovementCosts({actions=availableMovementActions(),
-  localize=label=>globalThis.game?.i18n?.localize?.(label)??label}={}){
+  initialOverrides={},localize=label=>globalThis.game?.i18n?.localize?.(label)??label}={}){
   const section=element("fieldset");section.className="atlas-road-movement-cost";
+  const legend=element("legend","Movement cost");
   const controls=element("div");controls.className="atlas-road-cost-grid";
+  const badge=element("small");badge.className="atlas-road-custom-cost-badge";
   const help=element("small");
-  section.append(element("legend","Movement cost"),controls,help);
-  const update=type=>{
-    controls.replaceChildren();
-    const order=["walk","fly","swim","burrow"];
-    const sorted=[...actions].sort((a,b)=>{
-      const left=order.indexOf(a.id),right=order.indexOf(b.id);
-      return (left<0?order.length:left)-(right<0?order.length:right)||
-        compareAtlasLabels(a.id,b.id);
-    });
-    for(const {id,label} of sorted){
-      const localized=String(localize(label)??label);
-      const caption=localized[0]?.toUpperCase()+localized.slice(1);
-      const value=type?.movementCosts?.[id];
-      let control;
-      if(value==null){
-        control=element("span","Native");
-        control.className="atlas-road-native-cost";
-      }
-      else{
-        const standard=value>=0.25&&Math.abs(value*4-Math.round(value*4))<1e-8;
-        const range=createSettingsNumberRange(value,{
-          min:standard?0.25:0.1,max:10,step:standard?0.25:"any",
-          numberStep:standard?0.25:"any",label:localized,unit:"×"
-        });
-        for(const input of [range.slider,range.number]){
-          input.disabled=true;input.dataset.atlasIgnoreDirty="";
-        }
-        control=range.element;
-      }
-      const row=element("div");row.className="atlas-settings-captioned-control";
-      row.append(createSettingsCaption(caption),control);controls.appendChild(row);
+  const reset=element("button","Reset to Road type");
+  reset.type="button";reset.className="atlas-settings-secondary-button atlas-road-reset-cost";
+  reset.title="Restore inherited movement costs from the selected Road type";
+  let selectedType=null;
+  let overrides={...initialOverrides};
+  let currentGrid=null;
+  const supported=new Set(actions.map(action=>action.id));
+  const inherited=(id,type=selectedType)=>
+    type?.movementCosts?.[id]??type?.movementCostMultiplier??1;
+  const validateCosts=(values=null)=>{
+    const next={};
+    for(const {id} of actions){
+      const raw=values?.["atlasRoadCost_"+id]??currentGrid?.fields.get(id)?.number.value;
+      if(raw==null)continue;
+      const value=Number(raw);
+      if(String(raw).trim()===""||!Number.isFinite(value)||value<0.1||value>10)
+        throw Error("Enter a movement cost between ×0.10 and ×10.00 for "+id+".");
+      if(value!==inherited(id))next[id]=value;
     }
-    help.textContent=type?"Values from "+type.name+". ×1.00 is normal; higher is slower.":
-      "No type assigned. ×1.00 is normal; higher is slower.";
+    // Unknown historical actions must survive ordinary supported-action edits.
+    for(const [id,value] of Object.entries(overrides))
+      if(!supported.has(id))next[id]=value;
+    return next;
   };
-  return {section,update};
+  const display=()=>{
+    const unknown=Object.keys(overrides).filter(key=>!supported.has(key)).length;
+    const custom=Object.keys(overrides).length>0;
+    badge.textContent=custom?"Custom Road costs":"Inherited from Road type";
+    help.textContent=(selectedType?"Road type: "+selectedType.name+". ":
+      "No Road type assigned. ")+"×1.00 is normal; higher is slower."+
+      (unknown?" "+unknown+" unsupported saved action(s) are preserved, not applied.":"");
+    reset.disabled=!custom;
+  };
+  const capture=(values=null)=>{
+    if(currentGrid)overrides=validateCosts(values);
+    display();return {...overrides};
+  };
+  const update=(type,force=false)=>{
+    if(currentGrid&&!force)capture();
+    selectedType=type??null;
+    const costs=Object.fromEntries(actions.map(({id})=>[id,
+      Object.hasOwn(overrides,id)?overrides[id]:inherited(id)]));
+    currentGrid=createAtlasMovementCostGrid({
+      actions,costs,namePrefix:"atlasRoadCost_",wire:true,
+      onChange:()=>{try{capture();}catch{badge.textContent="Invalid movement cost";}}
+    });
+    controls.replaceChildren(currentGrid.grid);
+    display();
+  };
+  reset.addEventListener("click",()=>{
+    overrides={};currentGrid=null;update(selectedType,true);
+    section.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  section.append(legend,badge,controls,help,reset);
+  return {section,update,readOverrides:capture,hasCustom:()=>Object.keys(capture()).length>0,
+    reset};
 }
