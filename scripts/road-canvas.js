@@ -1152,8 +1152,12 @@ export class RoadCanvasController {
         "Organize existing roads before drawing. See the Atlas tab.");
     }
 
-    const available=validateTravelPresets(globalThis.game?.settings?.get?.(
-      "fvtt-atlas-navigation",TRAVEL_PRESET_SETTING)??defaultTravelPresets()).presets;
+    // Only choose the v4 default when a registered World catalogue exists.
+    // Missing settings in legacy/offline environments preserve the old null
+    // value and never cause a write merely by starting a preview.
+    const rawCatalog=globalThis.game?.settings?.get?.(
+      "fvtt-atlas-navigation",TRAVEL_PRESET_SETTING);
+    const available=rawCatalog==null?[]:validateTravelPresets(rawCatalog).presets;
     const starterId=available.some(type=>type.id==="land-plains-open-terrain"&&
       type.group==="Plains"&&type.variant==="Open terrain")
       ?"land-plains-open-terrain":null;
