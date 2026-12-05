@@ -297,8 +297,10 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(geographicLink,"Map Marker Settings supports reverse Territory linking");
     await geographicLink.listeners.get("click")();
     assert.deepEqual(actions,["territory"]);
-    assert.ok(buttons.filter(button=>!button.title?.startsWith("Reset ")).length < 85,
-      "initial icon grid must not render over two thousand buttons");
+    // One additional intentional header eye toggle delegates to the existing
+    // footer visibility flow; the icon gallery must remain bounded.
+    assert.ok(buttons.filter(button=>!button.title?.startsWith("Reset ")).length < 86,
+      "initial icon grid must remain bounded, including the header visibility action");
     const slider = all(root).find(node => node.tag === "input" &&
       node.type === "range" && node.min === "12" && node.max === "64");
     const label = all(root).find(node => node.tag === "output");
