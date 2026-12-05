@@ -473,21 +473,21 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor .atlas-road-type-cost-section {
   display:grid;gap:var(--atlas-gap-field);min-width:0;
 }
-.atlas-road-type-editor .atlas-road-type-cost-grid {
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs) .atlas-road-type-cost-grid {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:var(--atlas-gap-field);min-width:0;
 }
-.atlas-road-type-editor .atlas-road-type-cost-cell {
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs) .atlas-road-type-cost-cell {
   display:grid;gap:var(--atlas-label-gap);align-content:start;min-width:0;
 }
-.atlas-road-type-editor .atlas-road-type-cost-range {
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs) .atlas-road-type-cost-range {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--atlas-number-input-width));
   align-items:center;gap:var(--atlas-gap-field);min-width:0;max-width:100%;
 }
-.atlas-road-type-editor .atlas-road-type-cost-range input[type="range"] {
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs) .atlas-road-type-cost-range input[type="range"] {
   min-width:0;width:100%;max-width:100%;
 }
-.atlas-road-type-editor .atlas-road-type-cost-range input[type="number"] {
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs) .atlas-road-type-cost-range input[type="number"] {
   min-width:0;width:100%;max-width:100%;
 }
 .atlas-road-type-editor .atlas-road-type-error {margin:0;}
@@ -544,4 +544,13 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon:focus-visible {
   outline:2px solid var(--color-focus, var(--atlas-marker-gold));
   outline-offset:2px;
+}
+
+/* Review 20: shared cost controls in both Road Type and Terrain forms. */
+.atlas-terrain-generator-costs {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;
+  font:400 var(--atlas-font-body-size,13px) var(--font-primary,inherit);
+}
+.atlas-terrain-generator-costs input[type="number"] {
+  min-height:var(--atlas-control-height);
 }
