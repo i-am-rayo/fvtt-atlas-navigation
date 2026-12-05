@@ -52,7 +52,7 @@ test("grouped settings selects serialize one selected option without losing grou
       {label:"Air",options:[["clear","Clear Skies"]]}
     ],{selectedId:"river"});
     assert.deepEqual(select.children.filter(item=>item.tag==="optgroup")
-      .map(item=>item.label),["Land","Water — River","Air"]);
+      .map(item=>item.label),["Air","Land","Water — River"]);
     assert.deepEqual(serializedSelected(select).map(option=>option.value),["river"]);
     assert.equal(select.value,"river");
     select.value="clear";
@@ -98,9 +98,9 @@ test("named Atlas dropdown choices sort A–Z without changing IDs, groups or sa
       {label:"Land",options:[["z","Zebra"],["a","Antelope"]]},
       {label:"Air",options:[["p","Pegasus"],["g","Griffon"]]}
     ],{selectedId:"p"});
-    assert.deepEqual(grouped.children.map(group=>group.label),["Land","Air"]);
-    assert.deepEqual(grouped.children[0].children.map(option=>option.value),["a","z"]);
-    assert.deepEqual(grouped.children[1].children.map(option=>option.value),["g","p"]);
+    assert.deepEqual(grouped.children.map(group=>group.label),["Air","Land"]);
+    assert.deepEqual(grouped.children[0].children.map(option=>option.value),["g","p"]);
+    assert.deepEqual(grouped.children[1].children.map(option=>option.value),["a","z"]);
     assert.deepEqual(serializedSelected(grouped).map(option=>option.value),["p"]);
     const ordered=createSettingsSelect([["last","Third"],["first","First"]],
       {selectedId:"last",alphabetize:false});
@@ -108,6 +108,14 @@ test("named Atlas dropdown choices sort A–Z without changing IDs, groups or sa
       "purposefully ordered action lists may opt out");
     const missing=createSettingsSelect([["z","Zebra"],["a","Antelope"]],
       {selectedId:"retired"});
-    assert.equal(missing.value,"z","an invalid saved ID keeps the prior fallback");
+    assert.equal(missing.value,"a","an invalid saved ID uses the first sorted available value");
   }finally{globalThis.document=previous;}
+});
+
+test("A–Z helper uses natural numbers, pinned defaults and unchanged stored order",async()=>{
+ const {sortAtlasByLabel,alphabetizeSettingsOptions}=await import("../scripts/settings-select.js");
+ assert.deepEqual(sortAtlasByLabel([{name:"Road 10"},{name:"Éclair"},{name:"road 2"}]).map(x=>x.name),
+  ["Éclair","road 2","Road 10"]);
+ assert.deepEqual(alphabetizeSettingsOptions([["z","Zulu"],["","None"],["a","Alpha"]]).map(x=>x[0]),
+  ["","a","z"]);
 });

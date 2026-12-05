@@ -288,3 +288,9 @@ The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-st
 - **Header subtitles** show the record type and one measure.
 - **Appearance wording** is owned by `settings-labels.js` and `lang/en.json`. Use Icon, Choose icon, Image file, Icon size (px), Label size, Label text color, Label outline, Outline color, Banner display, Border, Border color, Border pattern, Opacity, Region color, Include in banner, Territory Type, Parent Territory, Area (unit²), Marker name and Territory. The Banner choices are Off, On hover and Always. Border patterns are Solid, Dashed and Dotted. Icon sources are Off, Inherit from Map Marker, Font Awesome Free icon and Custom Foundry image. Map Marker uses Default dot.
 - **Territory icon** follows the visibility of its banner. Inherited icons also depend on Map Marker visibility. Appearance controls have no reset buttons.
+
+## Review 15: A–Z named list ordering
+
+Named lists and selects use `sortAtlasByLabel`, `compareAtlasLabels`, or `alphabetizeSettingsOptions` from `scripts/settings-select.js`. The shared collator reads the current Foundry language, ignores case/accents and orders numbers naturally (Road 2 before Road 10). Sort visible names only; leave stored IDs, arrays and serialized values untouched. Neutral options such as None, Unclassified and Automatic / none remain first. Group headings and entries sort separately.
+
+Preserve **meaningful order** for category and state toggles, tabs, Walk/Fly/Swim/Burrow, Journey legs, approved travel/route path sequence, ranked Regions, drag-reordered maps, and any GM-requested Z–A directory order. The icon picker's curated original quick picks retain their original order, while the searchable catalog is A–Z. Legacy water Road Types remain grouped by water body until the separately gated Stage 2 migration.

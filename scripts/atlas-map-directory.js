@@ -5,7 +5,7 @@ import { readPlayerTerritorySharing } from "./player-territory-sharing.js";
 import { readPendingTerritoryCellTransfer } from "./territory-grid-transfer.js";
 import { GEOGRAPHY_KINDS } from "./territory-geography-model.js";
 import { CHECKPOINT_TYPE_GROUPS, CHECKPOINT_TYPES, CHECKPOINT_TYPE_FLAG, validateCheckpointCategories } from "./checkpoint-types.js";
-import { createSettingsGroupedSelect,alphabetizeSettingsOptions } from "./settings-select.js";
+import { createSettingsGroupedSelect,alphabetizeSettingsOptions,compareAtlasLabels,sortAtlasByLabel } from "./settings-select.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import {roadAppearanceMode,readWorldRoadAppearance,resolveRoadAppearance} from "./road-appearance.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
@@ -78,8 +78,7 @@ export function createMapDirectory({scene, atlas, actions, refresh, locate, stat
       for(const [,name] of options)counts.set(name,(counts.get(name)??0)+1);
       groups.push({label,options:options.map(([id,name])=>
         [id,counts.get(name)>1?name+" · "+id.slice(0,8):name])
-        .sort((a,b)=>a[1].localeCompare(b[1],undefined,{sensitivity:"base"})||
-          a[0].localeCompare(b[0]))});
+        .sort((a,b)=>compareAtlasLabels(a[1],b[1])||compareAtlasLabels(a[0],b[0]))});
     }
     return groups;
   }
@@ -336,9 +335,8 @@ export function createMapDirectory({scene, atlas, actions, refresh, locate, stat
       for(const markerId of byNode.get(nodeId)??[])
         markerRoads.get(markerId)?.add(edge.roadId);
   function draw() {
-    const compare=(a,b)=>(saved.sort==="za"?-1:1)*(
-      a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||a.id.localeCompare(b.id));
-    const sorted=items=>[...items].sort(compare);
+    const sorted=items=>saved.sort==="za"?
+      sortAtlasByLabel(items).reverse():sortAtlasByLabel(items);
     const query = saved.query.trim().toLocaleLowerCase();
     const matches = item => !query || item.name.toLocaleLowerCase().includes(query);
     const filtered = Boolean(query || saved.type || saved.place);
@@ -362,7 +360,8 @@ export function createMapDirectory({scene, atlas, actions, refresh, locate, stat
         row._atlasSummaryIdentity.appendChild(count);
       }else{
         row._atlasMarkerIds.add(item.id);
-        const names=offers.map(offer=>transportNames.get(offer.methodId)??offer.methodId);
+        const offered=sortAtlasByLabel(offers,offer=>transportNames.get(offer.methodId)??offer.methodId);
+        const names=offered.map(offer=>transportNames.get(offer.methodId)??offer.methodId);
         const summary=element("small",names.length?
           "Transportation ("+names.length+"): "+names.slice(0,3).join(", ")+
           (names.length>3?" +"+(names.length-3)+" more":""):"No transportation");
@@ -371,7 +370,7 @@ export function createMapDirectory({scene, atlas, actions, refresh, locate, stat
         if(offers.length){
           const list=element("ul");
           list.className="atlas-directory-transport-offers";
-          for(const [index,offer] of offers.entries()){
+          for(const [index,offer] of offered.entries()){
             const entry=element("li",names[index]+" · "+
               ({land:"Land",water:"Water",sea:"Sea",air:"Air"}[offer.mode]??offer.mode));
             list.appendChild(entry);

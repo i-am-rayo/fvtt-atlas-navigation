@@ -12,7 +12,7 @@ import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
   removeTravelPreset, presetCostSummary, defaultTravelPresetColor,
   addMissingRecommendedWaterPresets, addMissingRecommendedLandPresets } from "./travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
-import { createSettingsSelect } from "./settings-select.js";
+import { createSettingsSelect,sortAtlasByLabel } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createAtlasIconButton } from "./ui-action-button.js";
 
@@ -136,7 +136,9 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       });
       legend.appendChild(add);
       fieldset.appendChild(legend);
-      const group = presets.presets.filter(p => p.mode === mode);
+      const group=sortAtlasByLabel(presets.presets.filter(p=>p.mode===mode),
+        p=>{const part=travelPresetDisplayGroup(p);
+          return (part.subgroup??"")+" / "+part.name;});
       if (!group.length) fieldset.appendChild(node("p", "No presets configured."));
       const waterGroups=new Map();
       for (const preset of group) {

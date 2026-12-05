@@ -1,3 +1,4 @@
+import {sortAtlasByLabel} from "./settings-select.js";
 import {normalizeJournalUuid,openAtlasJournal} from "./atlas-journal-links.js";
 
 export const LAND_TRANSPORT_ICON="horse";
@@ -8,7 +9,7 @@ export function headerTooltipLines(lines){
 }
 
 export function journalReaders(document,users){
-  return Array.from(users??[]).filter(user=>!user.isGM).flatMap(user=>{
+  return sortAtlasByLabel(Array.from(users??[]).filter(user=>!user.isGM),user=>user.name).flatMap(user=>{
     if(document.testUserPermission?.(user,"OWNER"))return [user.name+": Owner"];
     if(document.testUserPermission?.(user,"OBSERVER"))return [user.name+": Observer"];
     return [];

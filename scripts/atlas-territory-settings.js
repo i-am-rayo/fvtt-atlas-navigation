@@ -1,3 +1,4 @@
+import {sortAtlasByLabel} from "./settings-select.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {createLinkedJournalField} from "./atlas-journal-fields.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
@@ -44,8 +45,7 @@ const pages=["Details","Appearance","Map Markers & Roads","Visibility"];
 const ALPHABET=[["A–E",/^[A-E]/],["F–J",/^[F-J]/],["K–O",/^[K-O]/],["P–T",/^[P-T]/],["U–Z",/^[U-Z]/],["#",/^[^A-Z]/]];
 /** Pure, locale-sensitive display grouping. Empty ranges are never rendered. */
 export function territoryAlphabetGroups(items){
-  const sorted=[...items].sort((a,b)=>(a.name??"").localeCompare(b.name??"",undefined,{sensitivity:"base"})||
-    String(a.id??"").localeCompare(String(b.id??"")));
+  const sorted=sortAtlasByLabel(items);
   const initial=item=>(item.name??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")[0]?.toUpperCase()??"#";
   return ALPHABET.map(([range,pattern])=>({range,items:sorted.filter(item=>pattern.test(initial(item)))}))
     .filter(group=>group.items.length);

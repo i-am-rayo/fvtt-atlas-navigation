@@ -355,7 +355,7 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-cost-grid .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
 .atlas-road-cost-grid .atlas-number-range {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}
 .atlas-road-cost-grid .atlas-number-range input[type="range"] {flex:1 1 0;min-width:48px;max-width:none;}
-.atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-width);width:var(--atlas-number-width);}
+.atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-input-width);width:var(--atlas-number-input-width);}
 .atlas-road-cost-grid .atlas-number-range-unit {flex:0 0 auto;}
 @container (max-width:480px) {.atlas-road-cost-grid {grid-template-columns:minmax(0,1fr);}}
 /* Road identity: its movement costs are always descriptive, never writable.

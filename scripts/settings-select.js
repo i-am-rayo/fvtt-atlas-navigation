@@ -19,8 +19,8 @@ export const sortAtlasByLabel=(items,label=item=>item?.name??item?.label??"")=>
     compareAtlasLabels(a?.id??"",b?.id??""));
 export const alphabetizeSettingsOptions=choices=>[...choices].sort((a,b)=>{
   // The blank action (None, Choose…, Automatic…) remains the first option.
-  if(String(a[0])==="")return String(b[0])===""?0:-1;
-  if(String(b[0])==="")return 1;
+  const pinned=choice=>String(choice[0])===""||choice[2]?.pinned===true;
+  if(pinned(a)!==pinned(b))return pinned(a)?-1:1;
   return compareAtlasLabels(a[1],b[1])||compareAtlasLabels(a[0],b[0]);
 });
 
@@ -38,9 +38,13 @@ export function createSettingsGroupedSelect(groups,{
   if(name!==null)select.name=name;
   if(ariaLabel)select.setAttribute("aria-label",ariaLabel);
   const options=[];
-  const firstEnabled=groups.flatMap(group=>group.options)
+  const sortedGroups=alphabetize?[...groups].sort((a,b)=>
+    a.label==null?(b.label==null?0:-1):
+    b.label==null?1:compareAtlasLabels(a.label,b.label)):groups;
+  const firstEnabled=sortedGroups.flatMap(group=>alphabetize?
+    alphabetizeSettingsOptions(group.options):group.options)
     .find(([, ,metadata])=>metadata?.disabled!==true);
-  for(const group of groups){
+  for(const group of sortedGroups){
     const parent=group.label==null?select:create("optgroup");
     if(parent!==select)parent.label=group.label;
     for(const [id,label,metadata] of alphabetize?
