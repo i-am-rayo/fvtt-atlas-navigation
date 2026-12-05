@@ -158,5 +158,7 @@ test("Road taxonomy edits do not prompt or save a type-specific appearance",()=>
  const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
  assert.doesNotMatch(main,/Keep my custom look|Save as Road type…|initialLook/);
  assert.match(main,/appearance: appearanceEdited\?\(inherits\?null:selected\):\(actual.appearance\?\?null\)/);
- assert.match(main,/editTypes\.addEventListener\("click"/);
+ assert.match(main,/editRoadType\.addEventListener\("click"/);
+ assert.doesNotMatch(main,/editTypes|Edit .*for all Roads/);
+ assert.match(main,/menu\.append\(editRoadType\)/);
 });
