@@ -112,16 +112,6 @@
   scrollbar-width:thin;
   scrollbar-color:var(--atlas-marker-edge) transparent;
 }
-.atlas-cartography .atlas-territory-settings-body fieldset {
-  display:grid;
-  gap:10px;
-  margin:0;
-  padding:12px;
-  min-width:0;
-  border:1px solid var(--atlas-marker-edge);
-  border-radius:7px;
-  background:var(--atlas-marker-panel);
-}
 .atlas-cartography .atlas-territory-settings-body legend {
   padding-inline:4px;
   color:var(--atlas-marker-gold);
@@ -234,11 +224,6 @@
   border-top:1px solid var(--atlas-marker-edge);
   border-radius:6px;
   background:var(--atlas-marker-panel);
-}
-.atlas-cartography .atlas-territory-settings-footer small {
-  margin-inline-end:auto;
-  color:var(--atlas-marker-muted);
-  line-height:1.2;
 }
 .atlas-cartography .atlas-territory-settings-footer button {
   width:auto;

@@ -1,4 +1,5 @@
 import { CHECKPOINT_REGION_RADIUS,CHECKPOINT_DISCOVERY_METHODS } from "./checkpoint-field-definitions.js";
+import { createSettingsSegmentedChoice } from "./settings-segmented-choice.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { createSettingsInput } from "./settings-input.js";
 import { createSettingsNumberRange } from "./settings-number-range.js";
@@ -14,13 +15,21 @@ export function createCheckpointNumber(value,{min,max,step="any",label,empty=fal
 }
 
 /** Only Automatic and Manual are authorable. Preserve legacy Lore on unrelated saves. */
-export function createCheckpointDiscoveryMethod(value="automatic"){
+export function createCheckpointDiscoveryMethod(value="automatic",{segmented=false}={}){
   let legacy=value==="lore";
-  const element=createCheckpointChoice(CHECKPOINT_DISCOVERY_METHODS,legacy?"gm":value,
+  const select=createCheckpointChoice(CHECKPOINT_DISCOVERY_METHODS,legacy?"gm":value,
     {label:"Map Marker discovery method"});
-  element.addEventListener("change",()=>{legacy=false;});
-  return {element,getValue:()=>legacy&&element.value==="gm"?"lore":element.value,
-    setValue(next){legacy=next==="lore";element.value=legacy?"gm":next;}};
+  select.addEventListener("change",()=>{legacy=false;});
+  const row=segmented?document.createElement("div"):select;
+  const choices=segmented?createSettingsSegmentedChoice(select,CHECKPOINT_DISCOVERY_METHODS,{
+    label:"Discovery method",onChange:()=>select.dispatchEvent(new Event("change",{bubbles:true}))
+  }):null;
+  if(choices){
+    row.className="atlas-settings-banner-choice";
+    select.hidden=true;row.append(select,choices.element);
+  }
+  return {element:row,getValue:()=>legacy&&select.value==="gm"?"lore":select.value,
+    setValue(next){legacy=next==="lore";select.value=legacy?"gm":next;choices?.sync();}};
 }
 
 /** Shared range/number pairing; invalid drafts cannot fall back to an old

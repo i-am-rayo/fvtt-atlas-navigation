@@ -222,10 +222,11 @@
 }
 
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
-  fieldset:is([data-atlas-section="collapsible"],[data-atlas-section="preview"]) {
+  :is(.atlas-record-editor fieldset,fieldset[data-atlas-section="collapsible"],fieldset[data-atlas-section="preview"]) {
   border:1px solid var(--atlas-marker-edge);
   border-radius:var(--atlas-panel-radius);
   padding:var(--atlas-panel-padding);
+  min-inline-size:0;
 }
 .atlas-settings-section-arrow {margin-inline-start:var(--atlas-gap-field);}
 .atlas-settings-section-summary {display:none;}
@@ -260,3 +261,35 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-record-menu-item > i {font-size:var(--atlas-checkbox-size);text-align:center;}
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
   .atlas-record-menu-popover > .atlas-record-menu-item-danger {color:var(--atlas-marker-danger);}
+
+.atlas-record-editor fieldset:not([data-atlas-section]) {
+  display:grid;align-content:start;gap:var(--atlas-gap-field);margin:0;
+}
+.atlas-record-editor fieldset > legend {
+  color:var(--atlas-marker-gold);font-weight:var(--atlas-label-weight);
+}
+.atlas-record-title-row,.atlas-linked-journal-resolved {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);
+}
+.atlas-linked-journal-resolved:empty {display:none;}
+.atlas-record-equal-fields {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);
+}
+@container (max-width:480px) {
+  .atlas-record-equal-fields {grid-template-columns:minmax(0,1fr);}
+}
+.atlas-record-equal-fields > label,.atlas-linked-journal-input {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-linked-journal > button {justify-self:start;}
+.atlas-linked-journal small,.atlas-record-save-status {
+  color:var(--atlas-marker-muted);font-size:var(--atlas-label-size);
+}
+.atlas-record-save-status {margin-inline-start:auto;}
+.atlas-checkpoint-settings-root.atlas-record-editor {
+  height:100%;max-height:none;overflow:hidden;
+}
+.atlas-checkpoint-settings-root.atlas-record-editor > [role="tabpanel"]:not([hidden]) {
+  flex:1 1 0;min-height:0;overflow:auto;
+}
+.atlas-record-editor [hidden] {display:none;}

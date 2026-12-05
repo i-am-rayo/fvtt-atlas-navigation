@@ -283,14 +283,12 @@
   width:auto;min-width:0;max-width:100%;height:auto;min-height:2rem;white-space:normal;padding:6px 10px;
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-text-action.atlas-editor-danger {color:var(--atlas-marker-danger);}
-.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card {display:grid;gap:10px;margin:0;padding:12px;border:0;border-radius:7px;background:var(--atlas-marker-panel);min-width:0;}
 .atlas-road-detail-card legend {color:var(--atlas-marker-gold);}
 .atlas-road-context-actions,.atlas-road-linked-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
 .atlas-road-linked-actions {flex:0 1 auto;justify-content:flex-end;}
 .atlas-road-linked-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px;margin:6px 0;background:var(--atlas-marker-field);border-radius:5px;min-width:0;}
 .atlas-road-linked-identity {display:grid;gap:4px;flex:1 1 10rem;min-width:0;overflow-wrap:anywhere;}
 .atlas-road-linked-section h4 {margin:12px 0 6px;color:var(--atlas-marker-gold);}
-.atlas-road-dirty-status {padding:4px 12px;color:var(--atlas-marker-muted);}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll [data-atlas-road-panel]:not([hidden]) {gap:16px;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {gap:4px;}
 
@@ -328,13 +326,6 @@
   font-weight:700;color:var(--atlas-marker-gold);background:var(--atlas-marker-active);
 }
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll {padding:2px 16px 8px;}
-.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card {
-  margin:0;border:0;padding:12px;
-}
-.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-detail-card > legend {
-  position:absolute;width:1px;height:1px;margin:-1px;padding:0;
-  clip:rect(0,0,0,0);white-space:nowrap;overflow:hidden;
-}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-overflow-trigger {
   display:grid;place-items:center;flex:0 0 32px;
   width:32px;min-width:32px;height:32px;min-height:32px;

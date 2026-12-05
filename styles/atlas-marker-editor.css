@@ -2,7 +2,6 @@
 .atlas-map-marker-editor { max-height: calc(100vh - 3rem); }
 .atlas-checkpoint-settings-root { max-height: calc(100vh - 5rem); }
 .atlas-checkpoint-settings-root [hidden] { display:none; }
-.atlas-checkpoint-settings-root .atlas-checkpoint-customization-section { gap:.35rem; padding:.55rem .65rem; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory,
 .atlas-checkpoint-settings-root .atlas-checkpoint-preview { margin:0; }
 .atlas-checkpoint-label-border-inline { min-width:0; }
@@ -25,7 +24,6 @@
 .atlas-checkpoint-settings-root [role=tab] {min-width:6rem;min-height:36px;border:0;background:var(--atlas-marker-panel);color:var(--atlas-marker-muted);}
 .atlas-checkpoint-settings-root [role=tab][aria-selected=true],.atlas-marker-display-choices button[aria-pressed=true] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page:not([hidden]) {display:grid;align-content:start;gap:16px;padding:2px 2px 8px;min-width:0;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {margin:0;min-width:0;border:0;border-radius:7px;padding:12px;background:var(--atlas-marker-panel);}
 .atlas-checkpoint-settings-root fieldset > legend,.atlas-marker-preset-editor fieldset > legend {color:var(--atlas-marker-gold);font-weight:600;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-customization-section {gap:10px;}
 .atlas-marker-map-sample {background-color:var(--atlas-map-sample-bg);background-image:linear-gradient(145deg,transparent 46%,var(--atlas-map-sample-road) 47%,var(--atlas-map-sample-road) 48%,transparent 49%),repeating-linear-gradient(60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px),repeating-linear-gradient(-60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px);}
@@ -35,7 +33,6 @@
 .atlas-marker-display-choices button {flex:1 1 auto;min-height:32px;}
 .atlas-checkpoint-settings-root .atlas-editor-danger {color:var(--atlas-marker-danger);}
 .atlas-checkpoint-settings-root .atlas-checkpoint-form-actions {background:var(--atlas-marker-panel);padding:.5rem;border-radius:6px;}
-.atlas-marker-draft-status {padding:0 .25rem;line-height:1.2;}
 .atlas-transport-checkpoint-editor .atlas-marker-offer-card {background:var(--atlas-marker-panel,transparent);}
 .atlas-marker-offer-disclosure {min-width:0;}
 .atlas-marker-offer-disclosure summary {cursor:pointer;overflow-wrap:anywhere;line-height:1.35;}

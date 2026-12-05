@@ -1,11 +1,11 @@
-import {createSettingsSaveButton} from "./settings-layout.js";
+import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
 import {validateSettingsFields} from "./settings-input.js";
 /**
  * Modeless Road Settings form, using Atlas's ApplicationV2 window convention.
  * This owns presentation and form collection only; the existing Road workflow
  * in main.js retains authorization, stale-write validation and persistence.
  */
-export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted,creating=false}){
+export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted,canSave,creating=false}){
   if(typeof id!=="string"||!id)throw Error("Road Settings requires an editor identity.");
   const Base=foundry.applications.api.ApplicationV2;
   class RoadSettingsWindow extends Base {
@@ -47,7 +47,8 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
       footer.className="form-footer";
       const save=createSettingsSaveButton("Save Road",{type:"submit"});
       save.dataset.atlasRoadSubmit="";
-      footer.appendChild(save);
+      this.status=createRecordSaveStatus(save);
+      footer.append(this.status.element,save);
       form.append(content,footer);
       return form;
     }
@@ -62,15 +63,19 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
       form.dataset.atlasSubmissionWired="true";
       form.addEventListener("submit",event=>{
         event.preventDefault();
-        void this.submitDraft();
+        void this.submitDraft({close:!canSave});
       });
       onRender?.(null,this);
+    }
+
+    updateSaveStatus(dirty){
+      this.status?.update(dirty,{savedUntil:this.savedUntil,disabled:this.savePending});
     }
 
     /** Collect the native form once; never close on failed persistence. */
     async submitDraft({close=true}={}){
       const form=this.form;
-      if(this.savePending||this.submittedResult||!validateSettingsFields(form)||!form?.reportValidity())return false;
+      if(this.savePending||(!canSave&&this.submittedResult)||(canSave&&!canSave())||!validateSettingsFields(form)||!form?.reportValidity())return false;
       this.savePending=true;
       form.inert=true;
       form.setAttribute("aria-busy","true");
@@ -79,9 +84,12 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
         if(onSave&&await onSave(result)!==true)return false;
         onSubmitted?.();
         this.submittedResult=result;
+        this.savedUntil=Date.now()+3000;
+        this.status?.update(false,{savedUntil:this.savedUntil});
         if(this.element?.dataset)this.element.dataset.atlasMode="edit";
       }catch(error){
-        ui.notifications.error(error.message??String(error));
+        if(canSave)this.status?.update(true,{error:error.message??String(error),disabled:!canSave()});
+        else ui.notifications.error(error.message??String(error));
         return false;
       }finally{
         this.savePending=false;

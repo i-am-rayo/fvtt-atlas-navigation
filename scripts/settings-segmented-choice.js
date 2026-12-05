@@ -7,14 +7,15 @@ export function createSettingsSegmentedChoice(select,choices,{label="Banner disp
   const sync=()=>{
     for(const [value,button] of buttons){
       button.setAttribute("aria-pressed",String(select.value===value));
-      button.disabled=select.disabled;
+      button.disabled=select.disabled||Boolean(choices.find(choice=>choice[0]===value)?.[2]?.disabled);
     }
   };
-  for(const [value,title] of choices){
+  for(const [value,title,options] of choices){
     const button=document.createElement("button");
     button.type="button";button.textContent=title;
+    if(options?.title)button.title=options.title;
     button.addEventListener("click",()=>{
-      if(select.disabled)return;
+      if(button.disabled)return;
       select.value=value;
       sync();onChange(value);
     });

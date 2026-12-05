@@ -10,7 +10,7 @@ import { checkpointOffers,saveCheckpointOffers } from "./checkpoint-transportati
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointRange,createCheckpointMarkerSize,
   createCheckpointColor,createCheckpointCheckbox,createCheckpointElevation }
   from "./checkpoint-form-controls.js";
-import { createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createIncludeInBanner,createRecordMenuItem,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
+import { createRecordSaveStatus,createSettingsRecordMenu,settingsRecordSubtitle,createSettingsSaveButton,createSettingsCaption,createIncludeInBanner,createRecordMenuItem,appendSettingsField,createSettingsRows,createSettingsControlPair,createSettingsIconSizeRow,setAppearanceSectionSummary } from "./settings-layout.js";
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
@@ -142,8 +142,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       journal:this.createDraft?null:journalUuidFor(journalLinks,"checkpoint",this.checkpointId)
     };
     const root = el("div");
-    root.className="atlas-checkpoint-settings-root";
-    root.style.cssText="overflow:hidden;";
+    root.className="atlas-checkpoint-settings-root atlas-record-editor";
 
     let refreshDraftStatus=()=>{};
     let fields = el("div");
@@ -168,29 +167,22 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const presetPicker=el("select");
     const saveAsPreset=createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"});
     saveAsPreset.type="button";
-    const presetControls=el("div");
-    presetControls.className="atlas-marker-preset-control";
-    presetPicker.style.cssText="flex:1;min-width:0;";
-    const changePreset=createRecordMenuItem({label:"Change preset…",icon:"sliders"});changePreset.type="button";
-    const presetName=el("span");
+    presetPicker.hidden=true;
+    const changePreset=createRecordMenuItem({label:"Change preset…",icon:"sliders"});
     const updatePresetControl=()=>{
       const chosen=catalog.presets.find(p=>p.id===presetPicker.value);
-      presetName.textContent=chosen?.name??"No preset";
-      presetPicker.hidden=Boolean(chosen);changePreset.hidden=!chosen;
+      changePreset.title=chosen?"Change preset… ("+chosen.name+")":"Change preset…";
     };
-    changePreset.addEventListener("click",()=>{
-      moreMenu.hidePopover();
-      root.querySelector('[role="tab"]')?.click();
-      presetPicker.hidden=false;
-      presetPicker.focus();
+    changePreset.addEventListener("click",async()=>{
+      const selector=presetPicker.cloneNode(true);
+      selector.hidden=false;selector.name="atlasMarkerPresetChoice";selector.value=presetPicker.value;
+      const result=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+        window:{title:"Change Map Marker preset"},content:selector,rejectClose:false});
+      if(!result||!Object.hasOwn(result,selector.name))return;
+      presetPicker.value=result[selector.name];
+      presetPicker.dispatchEvent(new Event("change",{bubbles:true}));
     });
-    presetControls.append(presetName,presetPicker);
-    field("Preset",presetControls);
-    const presetHint=el("small","Apply reusable defaults, then customize. Save marker applies your changes to this place.");
-    fields.appendChild(presetHint);
-    // The same General page is used for creation and editing: choose a reusable
-    // template before entering or refining checkpoint-specific values.
-    fields.prepend(presetControls.closest("label"),presetHint);
+    fields.append(presetPicker);
     let terrainSuggestion=this.createDraft?null:checkpointTerrainSuggestion(this.scene,this.checkpointId);
     const draftRoad = this.createDraft && !this.createDraft.independent
       ? field("Named road", select(this.createDraft.roads.map(road => [road.id, road.name]),
@@ -210,7 +202,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       elevation.value.trim()===""?null:Number(elevation.value)/elevationFactor;
     const elevationRange=elevationControl.slider;
     field("Elevation ("+elevationControl.unit+")",elevationControl.element);
-    const elevationRow=elevationControl.element.closest("label");
     const playerVisibility = createCheckpointCheckbox(current.playerVisible,
       {label:"Map Marker visible to players"});
     let discovery = null;
@@ -252,10 +243,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       });
       updateVisibility();
       discovery.setAttribute("aria-label", "Map Marker discovery status");
-      discoveryMethod=createCheckpointDiscoveryMethod(checkpointDiscoveryMethod(discoveryMethods,this.checkpointId));
+      discoveryMethod=createCheckpointDiscoveryMethod(checkpointDiscoveryMethod(discoveryMethods,this.checkpointId),{segmented:true});
       field("Discovery method",discoveryMethod.element);
+      fields.appendChild(el("small","Automatic: found by explorer proximity. Manual: the GM reveals it."));
 
-      fields.appendChild(el("small","Automatic: explorer proximity. Manual: GM reveal. Neither reveals surrounding terrain."));
     } else {
       playerVisibility.hidden=true;
       const visibility=createSettingsIconButton({icon:"eye",label:"Show Map Marker"});
@@ -299,7 +290,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       checkpointOffers(this.scene,this.checkpointId),
       saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker",onChange:()=>refreshDraftStatus()});
     pageTransport.append(transportEditor.element);
-    pageGeneral.appendChild(fields);
+    const details=el("fieldset");details.append(el("legend","Map Marker identity"),fields);
+    pageGeneral.appendChild(details);
 
     const imageSection = el("div");
     imageSection.className="atlas-settings-captioned-control atlas-marker-icon-caption";
@@ -609,9 +601,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       terrainSuggestion={...preset.terrain};
       transportEditor.setOffers(preset.transportation??[]);
       iconPicker.value=selected;updateType();updatePresetControl();updatePreview();
-      presetHint.textContent="Applied ‘"+preset.name+"’ to editable fields. Suggested Region: "+
-        (preset.terrain.presetId??"None")+" · radius "+preset.terrain.radiusCells+
-        " cells. Native Region geometry and Behaviors stay unchanged.";
     };
     presetPicker.addEventListener("change",applyPreset);
     populatePresets();
@@ -788,9 +777,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         ui.notifications.info("Map Marker preset saved to World settings. This Map Marker was not changed.");
       }catch(error){ui.notifications.error(error.message??String(error));}
     });
-    const saveValue = async value => {
+    let savePending=false;
+    const saveValue = async (value,{closeAfter=false}={}) => {
       if (save.disabled) return;
-      save.disabled = true;
+      save.disabled = true;savePending=true;
       try {
         // Validate all staged numeric values BEFORE the first Scene write.
         const latestAtlas=readAtlas(this.scene);
@@ -911,15 +901,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           });
         }
         this.onSaved?.();
-        this._skipClosePrompt=true;
-        await this.close();
-        ui.notifications.info("Atlas Map Marker settings saved.");
+        if(closeAfter){this._skipClosePrompt=true;await this.close();}
+        else{this._savedUntil=Date.now()+3000;await this.render(true);}
         return true;
       } catch (error) {
-        ui.notifications.error(error.message || String(error));
-        save.disabled = false;
+        draftStatus.update(true,{error:error.message||String(error)});
         return false;
-      }
+      }finally{savePending=false;}
     };
     save.addEventListener("click",()=>{if(validateSettingsFields(root))void saveValue(undefined);});
     const leaveForAction=async(action)=>{
@@ -964,22 +952,23 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       }
       pageTerrain.prepend(roads);
     }
-    if(elevationRow)pageTerrain.prepend(elevationRow);
     const {element:more,menu:moreMenu}=createSettingsRecordMenu("More marker actions");
     moreMenu.append(changePreset,saveAsPreset);
     if(remove)moreMenu.appendChild(remove);
     identity.appendChild(more);
     const cancel=el("button","Cancel");cancel.type="button";
     cancel.addEventListener("click",()=>void this.close());
-    rightActions.append(cancel,save);
+    const draftStatus=createRecordSaveStatus(save);
+    rightActions.append(draftStatus.element,cancel,save);
     controls.append(leftActions,rightActions);
-    const draftStatus=el("small");draftStatus.className="atlas-marker-draft-status";
-    draftStatus.setAttribute("role","status");root.append(draftStatus,controls);
-    this._saveDraft=()=>saveValue(undefined);
+    root.append(controls);
+    this._saveDraft=()=>saveValue(undefined,{closeAfter:true});
     this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
       transportation:transportEditor.getOffers()}));
-    refreshDraftStatus=()=>{draftStatus.textContent=this._isDirty()?"Unsaved changes":"No unsaved changes";};
-    root.addEventListener("click",()=>queueMicrotask(refreshDraftStatus));
+    refreshDraftStatus=()=>draftStatus.update(this._isDirty(),{savedUntil:this._savedUntil,disabled:savePending});
+    root.addEventListener("input",refreshDraftStatus);
+    root.addEventListener("change",refreshDraftStatus);
+    root.addEventListener("click",event=>{if(event.target!==save&&!save.contains?.(event.target))queueMicrotask(refreshDraftStatus);});
     refreshDraftStatus();
     return root;
   }
