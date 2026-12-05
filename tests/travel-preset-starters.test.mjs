@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {LAND_ENVIRONMENTS,LAND_ROAD_TIERS,ROAD_CONDITIONS} from "../scripts/travel-preset-starters.js";
-import {defaultTravelPresets,legacyDefaultTravelPresets,validateTravelPresets} from "../scripts/travel-preset-model.js";
+import {defaultTravelPresets,validateTravelPresets} from "../scripts/travel-preset-model.js";
 test("v4 new World starter set has 36 unique concrete types with deterministic costs and colours",()=>{
  const catalog=defaultTravelPresets(),items=catalog.presets;
  assert.equal(catalog.schemaVersion,4);assert.equal(items.length,36);
@@ -23,17 +23,15 @@ test("v4 new World starter set has 36 unique concrete types with deterministic c
  assert.equal(items.find(x=>x.id==="land-plains-open-terrain").color,"#9DC071");
  assert.ok(items.every(x=>!Object.hasOwn(x,"appearance")));
  assert.deepEqual(validateTravelPresets(catalog),catalog);
- assert.equal(legacyDefaultTravelPresets().presets.length,39);
 });
-test("v1–v3 input normalizes to schema v4 only in memory",()=>{
+test("Phase B rejects old catalog versions without touching the input",()=>{
  for(const version of [1,2,3]){
   const raw={schemaVersion:version,presets:[{id:"old",mode:"land",name:"Old",movementCostMultiplier:1,
    ...(version>=2?{movementCosts:{walk:1.5}}:{}),
    ...(version>=3?{color:"#123456"}:{})}]};
   const before=structuredClone(raw);
-  const result=validateTravelPresets(raw);
-  assert.equal(result.schemaVersion,4);assert.equal(result.presets[0].appearance,undefined);
-  assert.equal(result.presets[0].group,undefined);assert.deepEqual(raw,before);
+  assert.throws(()=>validateTravelPresets(raw),/unsupported data/);
+  assert.deepEqual(raw,before);
  }
 });
 test("v4 drops historical type appearance without modifying the World catalog",()=>{
