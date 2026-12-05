@@ -556,6 +556,7 @@ try{
        if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).length!==2)
          throw Error("Road type Override grid is not 2x2");
        if(custom){
+         if(!save.disabled)throw Error("Add duplicate combination must block Save");
          const name=custom==="environment"?"atlasPresetGroup":"atlasPresetVariant";
          const select=editor.querySelector('[name="'+name+'"]');
          select.value="__custom__";
@@ -563,10 +564,25 @@ try{
          const field=editor.querySelector('[aria-label="Custom '+
            (custom==="environment"?"Environment":"Road type")+'"]');
          if(field.hidden||field.disabled)throw Error("Custom... did not reveal text input");
+         if(custom==="environment"){
+           field.value=" water ";
+           field.dispatchEvent(new Event("change",{bubbles:true}));
+           if(select.value!=="Water"||!field.hidden)
+             throw Error("Case-insensitive Custom Environment must select existing Water");
+           select.value="__custom__";
+           select.dispatchEvent(new Event("change",{bubbles:true}));
+         }
          field.value=custom==="environment"?"Ocean":"Harbor passage";
          field.dispatchEvent(new Event("input",{bubbles:true}));
-         if(custom==="variant"&&editor.querySelector('[name="atlasPresetAfter"]').closest(".atlas-settings-captioned-control").hidden)
-           throw Error("Custom Road type missing Place after");
+         if(save.disabled)throw Error("Unique Custom Road type must enable Save");
+         if(custom==="variant"){
+           const position=editor.querySelector('[name="atlasPresetAfter"]');
+           if(position.closest(".atlas-settings-captioned-control").hidden)
+             throw Error("Custom Road type missing Place after");
+           const variants=[...position.options].map(option=>option.value);
+           if(position.value!==variants.at(-1))
+             throw Error("Place after must default to last variant");
+         }
        }
        return null;
      }}
