@@ -500,10 +500,10 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
  * All dimensions use the Atlas shared tokens; colour-picker is the native
  * Foundry element already styled by the shared Atlas colour-field selectors. */
 .atlas-road-type-editor .atlas-road-type-choice-row {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  display:grid;grid-template-columns:minmax(0,1fr);
   gap:var(--atlas-gap-field);min-width:0;
 }
-.atlas-road-type-editor .atlas-road-type-choice-row > .atlas-settings-captioned-control {
+.atlas-road-type-editor > .atlas-settings-captioned-control {
   display:grid;gap:var(--atlas-label-gap);min-width:0;
 }
 .atlas-road-type-editor .atlas-road-type-custom-environment-row,
@@ -530,4 +530,18 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   .atlas-road-type-editor .atlas-road-type-custom-variant-row {
     grid-template-columns:minmax(0,1fr);
   }
+}
+
+/* Shared record-header icon treatment — native buttons included. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon {
+  appearance:none;border:0;background:transparent;box-shadow:none;
+  padding:0;margin:0;min-width:24px;min-height:24px;
+  cursor:pointer;color:inherit;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon:hover {
+  background:var(--atlas-action-hover-bg,rgba(255,255,255,.1));
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon:focus-visible {
+  outline:2px solid var(--color-focus, var(--atlas-marker-gold));
+  outline-offset:2px;
 }
