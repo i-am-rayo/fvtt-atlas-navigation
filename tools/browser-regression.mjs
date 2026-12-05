@@ -202,7 +202,7 @@ try{
   for(const mode of ["land","water","air"]){
     for(const selectedView of ["terrain","appearance"]){
       const view=await command("Runtime.evaluate",{
-        expression:`showStage2WorldTypes(${JSON.stringify(mode)},false,${JSON.stringify(selectedView)})`,
+        expression:`showStage2WorldTypes(${JSON.stringify(mode)},${JSON.stringify(selectedView)})`,
         returnByValue:true,awaitPromise:true});
       if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
         (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
@@ -224,25 +224,6 @@ try{
     const image=await command("Page.captureScreenshot",{format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"stage2-type-editor-"+section.toLowerCase().replaceAll(" ","-")+".png"),
-      Buffer.from(image.data,"base64"));
-  }
-  const banner=await command("Runtime.evaluate",{expression:
-    'showStage2WorldTypes("land",true)',awaitPromise:true});
-  if(banner.exceptionDetails)throw Error("Migration banner: "+
-    (banner.exceptionDetails.exception?.description??banner.exceptionDetails.text));
-  const bannerImage=await command("Page.captureScreenshot",{format:"png",
-    clip:{x:1292,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"stage2-migration-banner.png"),
-    Buffer.from(bannerImage.data,"base64"));
-  for(const stage of ["preview","result"]){
-    const view=await command("Runtime.evaluate",{
-      expression:`showStage2Migration(${JSON.stringify(stage)})`,
-      returnByValue:true,awaitPromise:true});
-    if(view.exceptionDetails)throw Error("Migration "+stage+": "+
-      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
-    const image=await command("Page.captureScreenshot",{format:"png",
-      clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"stage2-migration-"+stage+"-fixture.png"),
       Buffer.from(image.data,"base64"));
   }
   console.log(appearanceResult);
