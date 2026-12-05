@@ -542,8 +542,20 @@ try{
      swim:{label:"Swim"},burrow:{label:"Burrow"}
    }}}};
    const body=document.querySelectorAll("article")[2].querySelector(".window-content");
-   globalThis.foundry={applications:{api:{
-     ApplicationV2:class{render(){}},
+   globalThis.foundry={applications:{
+     elements:{HTMLColorPickerElement:{create({name,value}){
+       const picker=el("color-picker");
+       picker.setAttribute("name",name);
+       const hex=el("input");hex.type="text";hex.value=value;
+       const swatch=el("input");swatch.type="color";swatch.value=value;
+       picker.append(hex,swatch);
+       Object.defineProperty(picker,"value",{
+         get:()=>hex.value,set:v=>{hex.value=v;swatch.value=v;}
+       });
+       hex.addEventListener("input",()=>{swatch.value=hex.value;picker.dispatchEvent(new Event("input",{bubbles:true}));});
+       return picker;
+     }}},
+     api:{ApplicationV2:class{render(){}},
      DialogV2:{wait:async options=>{
        if(!options.content||options.content.tagName!=="DIV")
          throw Error("Editor requires native DialogV2 div content");
@@ -563,8 +575,22 @@ try{
        const labels=[...editor.children].filter(node=>
          node.classList.contains("atlas-settings-captioned-control"))
          .map(row=>row.querySelector(".atlas-settings-caption")?.textContent);
-       if(labels.join("|")!=="Category|Environment|Road type|Name shown|Terrain colour")
-         throw Error("Editor taxonomy field order incorrect: "+labels.join("|"));
+       const choices=editor.querySelector(".atlas-road-type-choice-row");
+       const choiceLabels=[...choices.children]
+         .map(row=>row.querySelector(".atlas-settings-caption")?.textContent);
+       if(labels.join("|")!=="Category|Name shown|Terrain colour"||
+          choiceLabels.join("|")!=="Environment|Road type")
+         throw Error("Editor taxonomy field order incorrect: "+labels.join("|")+" / "+choiceLabels.join("|"));
+       if(getComputedStyle(choices).gridTemplateColumns.trim().split(/\s+/).length!==2)
+         throw Error("Environment and Road type must share equal columns");
+       const hex=editor.querySelector('[name="presetColor"]');
+       if(hex.tagName!=="COLOR-PICKER"||
+          hex.querySelectorAll('input').length!==2 ||
+          hex.querySelector('input[type="text"]').value[0]!=="#")
+         throw Error("Shared native Atlas colour field needs hex text then swatch");
+       const colorInputs=[...hex.querySelectorAll('input')];
+       if(colorInputs[0].type!=="text"||colorInputs[1].type!=="color")
+         throw Error("Atlas colour input order must be text then swatch");
        if(editor.textContent.includes("Travel type")||editor.textContent.includes("Preset name")||
           editor.querySelector('[name="presetCost"],[name="atlasPresetRank"]'))
          throw Error("Legacy Road type fields remain");
@@ -573,31 +599,54 @@ try{
           [...grid.children].map(cell=>cell.dataset.atlasCostAction).join("|")!=="walk|fly|swim|burrow")
          throw Error("Road type editor must show all four native movement actions");
        if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
-         throw Error("Road type Override grid is not 2x2");
+         throw Error("Road type cost grid is not 2x2");
+       if(editor.textContent.includes("Override")||
+          editor.querySelector('input[name^="atlasAction_"],.atlas-road-native-cost'))
+         throw Error("Road type editor still exposes Native or Override");
+       if([...grid.querySelectorAll('input[type="number"]')].some(field=>!field.value))
+         throw Error("Every action needs an explicit numerical cost");
        if(custom){
          if(!save.disabled)throw Error("Add duplicate combination must block Save");
-         const name=custom==="environment"?"atlasPresetGroup":"atlasPresetVariant";
-         const select=editor.querySelector('[name="'+name+'"]');
-         select.value="__custom__";
-         select.dispatchEvent(new Event("change",{bubbles:true}));
-         const field=editor.querySelector('[aria-label="Custom '+
-           (custom==="environment"?"Environment":"Road type")+'"]');
-         if(field.hidden||field.disabled)throw Error("Custom... did not reveal text input");
-         if(custom==="environment"){
+         const reveal=kind=>{
+           const name=kind==="environment"?"atlasPresetGroup":"atlasPresetVariant";
+           const select=editor.querySelector('[name="'+name+'"]');
+           select.value="__custom__";
+           select.dispatchEvent(new Event("change",{bubbles:true}));
+           const field=editor.querySelector('[aria-label="Custom '+
+             (kind==="environment"?"Environment":"Road type")+'"]');
+           if(field.parentElement.hidden||field.disabled)
+             throw Error("Custom... did not reveal "+kind+" input");
+           return {select,field};
+         };
+         const kind=custom==="both"?"environment":custom;
+         const {select,field}=reveal(kind);
+         if(field.placeholder!==(kind==="environment"?
+           "Enter environment name":"Enter road type name"))
+           throw Error("Incorrect Custom entry placeholder");
+         if(kind==="environment"){
            field.value=" water ";
            field.dispatchEvent(new Event("change",{bubbles:true}));
-           if(select.value!=="Water"||!field.hidden)
+           if(select.value!=="Water"||!field.parentElement.hidden)
              throw Error("Case-insensitive Custom Environment must select existing Water");
            select.value="__custom__";
            select.dispatchEvent(new Event("change",{bubbles:true}));
          }
-         field.value=custom==="environment"?"Ocean":"Harbor passage";
+         field.value=kind==="environment"?"Ocean":"Harbor passage";
          field.dispatchEvent(new Event("input",{bubbles:true}));
+         if(custom==="both"){
+           const second=reveal("variant");
+           second.field.value="Harbor passage";
+           second.field.dispatchEvent(new Event("input",{bubbles:true}));
+         }
          if(save.disabled)throw Error("Unique Custom Road type must enable Save");
-         if(custom==="variant"){
+         if(custom==="variant"||custom==="both"){
            const position=editor.querySelector('[name="atlasPresetAfter"]');
-           if(position.closest(".atlas-settings-captioned-control").hidden)
+           if(position.parentElement.parentElement.hidden)
              throw Error("Custom Road type missing Place after");
+           const customRow=position.closest(".atlas-road-type-custom-variant-row");
+           if(customRow?.children[0].getAttribute("aria-label")!=="Custom Road type"||
+              customRow.children[1].querySelector(".atlas-settings-caption")?.textContent!=="Place after")
+             throw Error("Place after must sit to the right of the Road type input");
            const variants=[...position.options].map(option=>option.value);
            if(position.value!==variants.at(-1))
              throw Error("Place after must default to last variant");
