@@ -65,6 +65,9 @@ export function createRoadTypePicker(types,initialId){
       roadTypeGroup(conditionType)!=="Other";
     conditionRow.hidden=land||!(standard&&(known||!id));
     tierRow.hidden=!land&&!conditionRow.hidden;
+    // Keep the single persisted preset select in the form, even when a
+    // condition toggle is shown; omit the irrelevant condition row on Land.
+    selectionRow.replaceChildren(tierRow,...(!conditionRow.hidden?[conditionRow]:[]));
     const filtered=land?sortedRoadTypes(types,mode,environment.value):
       sortedRoadTypes(types,mode);
     const list=filtered.map(type=>[type.id,land?roadTypeVariant(type):type.name]);
