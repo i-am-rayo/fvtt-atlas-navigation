@@ -768,13 +768,11 @@ function actions() {
       menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
-      const roadTypeRow=createSettingsFieldRow("Road type",presetSelect);
-      roadTypeRow.className+=" atlas-road-name-field";
       const editTypes=document.createElement("button");editTypes.type="button";
       editTypes.className="atlas-road-type-edit";
       const typeChoice=document.createElement("div");
       typeChoice.className="atlas-road-type-selection";
-      typeChoice.append(terrainSwatch,roadTypeRow);
+      typeChoice.append(terrainSwatch,roadTypePicker.taxonomyRow);
       identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);

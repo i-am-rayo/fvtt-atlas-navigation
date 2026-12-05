@@ -143,3 +143,13 @@ test("Road Settings groups name and Road type in Details; distance is identity m
   assert.ok(css.includes("flex:0 1 auto;min-width:0;overflow-wrap:anywhere;"),
     "preset name may not reserve an entire line before the Change button");
 });
+
+test("Stage 2 Road picker delegates only to its single stored preset select",()=>{
+ const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+ const picker=readFileSync(new URL("../scripts/road-type-details.js",import.meta.url),"utf8");
+ assert.match(main,/typeChoice\.append\(terrainSwatch,roadTypePicker\.taxonomyRow\)/);
+ assert.match(picker,/name:"atlasRoadPresetId"/);
+ assert.match(picker,/environment\.dataset\.atlasIgnoreDirty=""/);
+ assert.match(picker,/condition\.dataset\.atlasIgnoreDirty=""/);
+ assert.match(picker,/select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+});

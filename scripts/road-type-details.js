@@ -1,3 +1,4 @@
+import {roadTypeGroups,roadTypeGroup,roadTypeVariant,sortedRoadTypes,ROAD_TYPE_CONDITIONS,roadTypeForCondition} from "./road-type-taxonomy.js";
 import {availableMovementActions} from "./native-movement-cost.js";
 import {createSettingsCaption} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
@@ -12,42 +13,91 @@ const element=(tag,text)=>{
 };
 
 export function createRoadTypePicker(types,initialId){
-  const modeFor=id=>types.find(type=>type.id===id)?.mode??"land";
+  const lookup=new Map(types.map(type=>[type.id,type]));
+  const modeFor=id=>lookup.get(id)?.mode??"land";
   const choices=categories.map(([mode,label])=>[mode,label,{
     disabled:mode!=="land"&&!types.some(type=>type.mode===mode)
   }]);
   const category=createSettingsSelect(choices,{selectedId:modeFor(initialId),alphabetize:false});
   category.hidden=true;category.dataset.atlasIgnoreDirty="";
   const select=createSettingsSelect([],{name:"atlasRoadPresetId",ariaLabel:"Road type"});
+  const categoryRow=element("div");categoryRow.className="atlas-settings-banner-choice";
+  const selectionRow=element("div");selectionRow.className="atlas-road-taxonomy";
+  const field=(label,control)=>{
+    const row=element("label");row.className="atlas-settings-captioned-control";
+    row.append(createSettingsCaption(label),control);return row;
+  };
+  const environment=createSettingsSelect([],{ariaLabel:"Environment"});
+  environment.dataset.atlasIgnoreDirty="";
+  const environmentRow=field("Environment",environment);
+  const tierRow=field("Road type",select);
+  const condition=createSettingsSelect(ROAD_TYPE_CONDITIONS.map(label=>[label,label]),{
+    selectedId:"Calm",alphabetize:false});
+  condition.hidden=true;condition.dataset.atlasIgnoreDirty="";
+  const conditionGroup=createSettingsSegmentedChoice(condition,
+    ROAD_TYPE_CONDITIONS.map(label=>[label,label]),
+    {label:"Road condition",onChange:value=>{
+      const type=roadTypeForCondition(types,displayedCategory,value);
+      if(!type)return;
+      select.value=type.id;
+      selectedByCategory.set(displayedCategory,type.id);
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    }});
+  const conditionRow=element("div");conditionRow.className="atlas-settings-banner-choice";
+  conditionRow.append(createSettingsCaption("Condition"),condition,conditionGroup.element);
+  selectionRow.append(environmentRow,tierRow,conditionRow);
   const selectedByCategory=new Map([[modeFor(initialId),initialId??""]]);
   let displayedCategory=modeFor(initialId);
-  const populate=(mode,selected)=>{
-    const options=sortAtlasByLabel(types.filter(type=>type.mode===mode),type=>type.name)
-      .map(type=>[type.id,type.name]);
-    if(mode==="land")options.unshift(["","No type (uses Land)"]);
-    if(selected&&!options.some(([id])=>id===selected))
-      options.push([selected,"Unavailable Road type"]);
-    const list=createSettingsSelect(options,{selectedId:selected,alphabetize:false});
-    select.replaceChildren(...list.children);
-    select.value=selected;
-  };
+  function populate(mode,id){
+    const group=roadTypeGroup(lookup.get(id));
+    const groups=roadTypeGroups(types,"land");
+    const options=groups.map(name=>[name,name]);
+    environment.replaceChildren(...createSettingsSelect(options,{
+      selectedId:groups.includes(group)?group:groups[0],alphabetize:false}).children);
+    environment.value=groups.includes(group)?group:(groups[0]??"Other");
+    const land=mode==="land";
+    environmentRow.hidden=!land;
+    const standard=!land&&Boolean(roadTypeForCondition(types,mode,"Calm"))&&
+      (id==null||roadTypeVariant(lookup.get(id))!=="");
+    const conditionType=lookup.get(id);
+    const known=conditionType&&ROAD_TYPE_CONDITIONS.includes(roadTypeVariant(conditionType))&&
+      roadTypeGroup(conditionType)!=="Other";
+    conditionRow.hidden=land||!(standard&&(known||!id));
+    tierRow.hidden=!land&&!conditionRow.hidden;
+    const filtered=land?sortedRoadTypes(types,mode,environment.value):
+      sortedRoadTypes(types,mode);
+    const list=filtered.map(type=>[type.id,land?roadTypeVariant(type):type.name]);
+    if(land)list.unshift(["","No type (uses Land)"]);
+    if(id&&!list.some(([key])=>key===id))list.push([id,"Unavailable Road type"]);
+    select.replaceChildren(...createSettingsSelect(list,{selectedId:id,alphabetize:false}).children);
+    select.value=id??"";
+    if(!land&&known){condition.value=roadTypeVariant(conditionType);conditionGroup.sync();}
+  }
   const toggle=createSettingsSegmentedChoice(category,choices,{label:"Road category",onChange:mode=>{
     selectedByCategory.set(displayedCategory,select.value);
-    const candidate=selectedByCategory.has(mode)?selectedByCategory.get(mode):
-      sortAtlasByLabel(types.filter(type=>type.mode===mode),type=>type.name)[0]?.id??"";
+    const selected=selectedByCategory.has(mode)?selectedByCategory.get(mode):
+      sortedRoadTypes(types,mode)[0]?.id??"";
     displayedCategory=mode;
-    populate(mode,candidate);
+    populate(mode,selected);
     select.dispatchEvent(new Event("change",{bubbles:true}));
   }});
-  select.addEventListener("change",()=>selectedByCategory.set(displayedCategory,select.value));
-  const categoryRow=element("div");categoryRow.className="atlas-settings-banner-choice";
   categoryRow.append(createSettingsCaption("Category"),category,toggle.element);
+  environment.addEventListener("change",()=>{
+    if(displayedCategory!=="land")return;
+    const initial=sortedRoadTypes(types,"land",environment.value)[0]?.id??"";
+    populate("land",initial);
+    selectedByCategory.set("land",initial);
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  select.addEventListener("change",()=>selectedByCategory.set(displayedCategory,select.value));
   const restore=id=>{
-    category.value=modeFor(id);displayedCategory=category.value;
-    selectedByCategory.set(displayedCategory,id??"");toggle.sync();populate(category.value,id??"");
+    displayedCategory=modeFor(id);
+    category.value=displayedCategory;
+    selectedByCategory.set(displayedCategory,id??"");
+    toggle.sync();populate(displayedCategory,id);
   };
   restore(initialId);
-  return {categoryRow,select,restore};
+  return {categoryRow,selectionRow,taxonomyRow:selectionRow,select,restore};
 }
 
 export function createRoadMovementCosts({actions=availableMovementActions(),

@@ -399,3 +399,9 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   opacity:1;color:var(--atlas-marker-text);
   background:var(--atlas-marker-field);
 }
+
+/* Road v4 taxonomy: no additional Scene fields; existing preset select owns the ID. */
+.atlas-road-taxonomy {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-taxonomy .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;}
+.atlas-road-taxonomy select {width:100%;min-height:var(--atlas-control-height);font:inherit;}
+.atlas-road-taxonomy .atlas-settings-banner-choice {min-width:0;}
