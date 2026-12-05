@@ -450,7 +450,8 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor {
   min-width:0;max-width:100%;font:inherit;
 }
-.atlas-road-type-editor > .atlas-settings-captioned-control {
+.atlas-road-type-editor > .atlas-settings-captioned-control,
+.atlas-road-type-editor .atlas-settings-captioned-control > .atlas-settings-captioned-control {
   display:grid;gap:var(--atlas-label-gap);min-width:0;
 }
 .atlas-road-type-editor .atlas-settings-captioned-control > select,
