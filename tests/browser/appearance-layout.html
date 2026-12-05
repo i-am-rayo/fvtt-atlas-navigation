@@ -551,6 +551,10 @@ try{
    card.appendChild(field.cloneNode(true));shell.replaceChildren(card);
    return section;
  };
+ globalThis.assertSavedCleared=()=>{
+   if(records.some(record=>record.status.element.textContent||!record.save.disabled))
+     throw Error("Saved should clear automatically");
+ };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}
 </script>
