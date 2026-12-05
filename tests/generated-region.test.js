@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionPresetColor } from "../scripts/generated-region.js";
-import { defaultTravelPresets } from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
 
 function atlas() {

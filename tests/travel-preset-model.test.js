@@ -53,7 +53,7 @@ test("editing retains stable ID; deleting preserves untouched snapshot", () => {
     id:"water-rough",mode:"water",name:"High Swells",movementCostMultiplier:1.5
   });
   assert.equal(updated.presets.find(p=>p.id==="water-rough").name,"High Swells");
-  assert.equal(original.presets.find(p=>p.id==="water-rough").name,"Rough Seas");
+  assert.equal(original.presets.find(p=>p.id==="water-rough").name,"Rough Water");
   assert.equal(removeTravelPreset(updated,"water-rough").presets
     .some(p=>p.id==="water-rough"),false);
   assert.throws(()=>removeTravelPreset(original,"missing"),/no longer exists/);

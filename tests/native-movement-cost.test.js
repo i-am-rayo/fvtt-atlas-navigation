@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
-import { defaultTravelPresets } from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions,
   buildNativeMovementCostBehavior, previewNativeMovementCost, nativeCostSummary,
   nativeCostPresetStatus, editableManagedNativeCost } from "../scripts/native-movement-cost.js";

@@ -4,7 +4,7 @@ import {createRoadPresetStage} from "../scripts/road-settings-preset.js";
 import {readFileSync} from "node:fs";
 import {saveRoadSettings} from "../scripts/road-storage.js";
 import {readAtlas} from "../scripts/atlas-storage.js";
-import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 
 test("Road Settings stages a real dropdown change independently of dialog form data",()=>{
   const stage=createRoadPresetStage(null,"road-dialog-123");

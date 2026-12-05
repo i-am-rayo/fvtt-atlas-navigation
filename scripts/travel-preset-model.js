@@ -130,12 +130,12 @@ export function addMissingRecommendedLandPresets(current) {
 }
 
 export function legacyDefaultTravelPresets() {
-  return { schemaVersion: 3,
+  return { schemaVersion: TRAVEL_PRESET_CATALOG_VERSION,
     presets: defaults.map(([id, mode, name]) => ({
       id, mode, name, movementCostMultiplier: 1,
       movementCosts:mode==="water"?{...NEUTRAL_MOVEMENT_COSTS}:
         (RECOMMENDED_LAND_COSTS[id]?{...RECOMMENDED_LAND_COSTS[id]}:null),
-      color: defaultTravelPresetColor(id, mode)
+      color: defaultTravelPresetColor(id, mode),appearance:null
     })) };
 }
 

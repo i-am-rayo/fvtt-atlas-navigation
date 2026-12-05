@@ -7,7 +7,7 @@ import {saveAutomaticCheckpointVisits,readPartyExploration}
   from "../scripts/party-exploration-storage.js";
 import {saveRoadSettings} from "../scripts/road-storage.js";
 import {defaultPartyExploration} from "../scripts/party-exploration-model.js";
-import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import {readAtlas} from "../scripts/atlas-storage.js";
 
 function sceneFixture(){

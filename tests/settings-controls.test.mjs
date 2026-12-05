@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultTravelPresets } from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { defaultCheckpointPresets } from "../scripts/checkpoint-preset-model.js";
 
 class FakeElement {

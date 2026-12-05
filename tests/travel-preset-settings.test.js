@@ -202,8 +202,7 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     const water=scroll.children[1].children[1];
     const subgroupTitles=water.children.flatMap(child=>
       child.tag==="section"?child.children.filter(x=>x.tag==="h4").map(x=>x.text):[]);
-    assert.ok(subgroupTitles.includes("River"),"Water retains River subgroup");
-    assert.ok(subgroupTitles.includes("Sea"),"Water retains Sea subgroup");
+    assert.equal(subgroupTitles.length,0,"New World Water categories are single properties");
     await water.children[0].children[1].listeners.get("click")();
     assert.deepEqual(calls.at(-1),[null,"water"]);
     const reopened=await app._renderHTML();

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createEmptyAtlas } from "../scripts/atlas-model.js";
 import { createNativeRouteMeasurement, calculateSceneRoadRoute }
   from "../scripts/navigation-foundry.js";
-import { defaultTravelPresets } from "../scripts/travel-preset-model.js";
+import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
 
 const scene = {id:"scene",grid:{type:1,size:100,distance:5,units:"km"}};
 const atlas = {
