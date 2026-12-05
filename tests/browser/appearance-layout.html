@@ -276,7 +276,8 @@ try{
     {id:"airway",name:"Airway",mode:"air",color:"#86bdeb",movementCosts:{fly:0.75}}];
   const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
   const picker=createRoadTypePicker(types,state==="none"?"":"stone");
-  const costs=createRoadMovementCosts({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id}))});
+  const costs=createRoadMovementCosts({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id})),
+    initialOverrides:state==="custom"?{walk:1.75}:{} });
   picker.select.addEventListener("change",()=>costs.update(types.find(type=>type.id===picker.select.value)));
   if(state==="water"||state==="air"){
    const choice=[...picker.categoryRow.querySelectorAll("button")].find(node=>node.textContent.toLowerCase()===state);
@@ -303,16 +304,24 @@ try{
    throw Error("Unassigned Road has lost Land fallback");
   if(picker.categoryRow.querySelector("select").name)throw Error("Category is stored");
   if(costs.section.querySelector(".atlas-road-look-source"))throw Error("Stale Road type summary line");
-  const grid=costs.section.querySelector(".atlas-road-cost-grid");
+  const grid=costs.section.querySelector(".atlas-road-type-cost-grid");
   if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
-   throw Error("Normal Road Movement cost needs two equal columns");
+   throw Error("Editable Road movement cost needs two columns");
   if([...grid.children].length!==4)throw Error("Road cost needs four movement modes");
   if(costs.section.querySelector(".atlas-road-type-edit")||
      costs.section.textContent.includes("for all Roads"))
    throw Error("Road Details still exposes the removed global type Edit button");
   if(state==="custom")body.append(el("small","Look: customized for this Road"));
-  if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
-   throw Error("Movement cost controls are not read-only");
+  if(costs.section.textContent.includes("Native")||
+     [...costs.section.querySelectorAll("input")].some(node=>node.disabled))
+   throw Error("Road movement costs must be editable, not Native/disabled");
+  if(state==="custom"){
+   if(!costs.section.textContent.includes("Custom Road costs")||
+      costs.readOverrides().walk!==1.75)
+     throw Error("Custom Road cost indicator or snapshot failed");
+  }
+  if(!costs.section.querySelector("button.atlas-road-reset-cost"))
+   throw Error("Road Settings missing Reset to Road type action");
  };
  globalThis.showReview15Sorted=()=>{
   const body=records[2].editor.querySelector(".atlas-record-test-body");
