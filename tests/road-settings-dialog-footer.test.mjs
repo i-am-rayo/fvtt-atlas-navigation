@@ -36,7 +36,7 @@ test("Road Settings keeps the original ApplicationV2 form submit in the footer",
   assert.equal(arrangeRoadDialogFooter(dialog),save);
   assert.deepEqual(footer.nodes,[visible,cancel,save],
     "Only visibility and safe commit actions occupy the persistent footer");
-  assert.equal(bar.style.display,"none");
+  assert.equal(bar.hidden,true);
   assert.equal(cancel.type,"button");
   assert.equal(cancel.textContent,"Cancel");
   assert.equal(save.dataset.action,"ok","native DialogV2 submit ownership is intact");
@@ -61,7 +61,8 @@ test("Road Settings footer permits visible labels and separates Delete",()=>{
   assert.ok(manifest.styles.includes("styles/road-settings-dialog.css"));
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.match(css,/\.application:has\(\[data-atlas-road-live\]\) \.form-footer/);
-  assert.match(css,/margin-inline-start: auto/);
+  const shared=readFileSync(new URL("../styles/atlas-layouts-sections.css",import.meta.url),"utf8");
+  assert.match(shared,/atlas-record-save-status \{margin-inline-start:auto/);
   assert.match(css,/width: auto/);
   assert.match(css,/\[data-atlas-road-actions\]/);
   assert.doesNotMatch(css,/\.application \.form-footer\s*\{/,

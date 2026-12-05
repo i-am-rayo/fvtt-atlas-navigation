@@ -20,43 +20,51 @@ const server=createServer(async(req,res)=>{
     res.end(await readFile(path));
   }catch{res.writeHead(404).end();}
 });
-let child, socket;
+let child;
 let stderr="",last="not started";
 const errors=[];
 try{
   server.listen(0,"127.0.0.1");await once(server,"listening");
   const url="http://127.0.0.1:"+server.address().port+"/tests/browser/transport-dialog.html";
+  const env={...process.env};delete env.DBUS_SESSION_BUS_ADDRESS;
   child=spawn(browser,["--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage",
-    "--disable-background-networking","--remote-debugging-port=0","--remote-debugging-address=127.0.0.1",
-    "--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+    "--disable-background-networking","--disable-features=MediaRouter","--password-store=basic","--no-first-run",
+    "--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],
+    {stdio:["ignore","ignore","pipe","pipe","pipe"],env});
   child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-5000);});
-  let spawnError;child.on("error",error=>{spawnError=error;});
-  let port;
-  for(let i=0;i<100&&!port;i++){
-    if(spawnError)throw spawnError;
-    if(child.exitCode!==null)throw Error("Browser exited before starting.");
-    try{port=Number((await readFile(resolve(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);}catch{}
-    if(!port)await delay(100);
-  }
-  if(!port)throw Error("Browser debugging endpoint did not start.");
-  const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
-  const target=targets.find(item=>item.type==="page");
-  if(!target)throw Error("Browser did not create a page.");
-  socket=new WebSocket(target.webSocketDebuggerUrl);
-  await Promise.race([once(socket,"open"),delay(5000).then(()=>{throw Error("Browser socket timed out.");})]);
-  const pending=new Map();let sequence=0;
-  socket.addEventListener("message",event=>{
-    const message=JSON.parse(event.data);
-    if(message.id){const done=pending.get(message.id);if(done){pending.delete(message.id);
-      message.error?done.reject(Error(message.error.message)):done.resolve(message.result);}}
-    else if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
-    else if(message.method==="Log.entryAdded"&&message.params.entry.level==="error")errors.push(message.params.entry.text);
+  const pending=new Map();let sequence=0,sessionId,buffer="";
+  const rejectPending=error=>{
+    for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(error);}
+    pending.clear();
+  };
+  child.on("error",rejectPending);
+  child.on("exit",()=>rejectPending(Error("Chromium exited.")));
+  child.stdio[3].on("error",rejectPending);
+  child.stdio[4].setEncoding("utf8");
+  child.stdio[4].on("data",chunk=>{
+    buffer+=chunk;
+    for(let i=buffer.indexOf("\0");i>=0;i=buffer.indexOf("\0")){
+      const message=JSON.parse(buffer.slice(0,i));buffer=buffer.slice(i+1);
+      if(message.id){
+        const done=pending.get(message.id);
+        if(done){pending.delete(message.id);clearTimeout(done.timer);
+          message.error?done.reject(Error(message.error.message)):done.resolve(message.result);}
+      }else if(message.method==="Runtime.exceptionThrown")
+        errors.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
+      else if(message.method==="Log.entryAdded"&&message.params.entry.level==="error")
+        errors.push(message.params.entry.text);
+    }
   });
   const command=(method,params={})=>new Promise((resolve,reject)=>{
-    const id=++sequence;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));
-    const timer=setTimeout(()=>{if(pending.delete(id))reject(Error("Timed out: "+method));},5000);
-    timer.unref();
+    const id=++sequence;
+    const timer=setTimeout(()=>{if(pending.delete(id))reject(Error("Timed out: "+method));},15000);
+    timer.unref();pending.set(id,{resolve,reject,timer});
+    child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+"\0");
   });
+  const targets=await command("Target.getTargets");
+  const target=targets.targetInfos.find(item=>item.type==="page");
+  if(!target)throw Error("Chromium did not create a page.");
+  ({sessionId}=await command("Target.attachToTarget",{targetId:target.targetId,flatten:true}));
   await command("Runtime.enable");await command("Log.enable");await command("Page.enable");
   const nav=await command("Page.navigate",{url});
   if(nav.errorText)throw Error(nav.errorText);
@@ -71,13 +79,123 @@ try{
     await delay(100);
   }
   if(last!=="PASS: Atlas transport dialog browser regression")throw Error("Browser regression did not complete: "+last);
+  await command("Emulation.setDeviceMetricsOverride",{width:1922,height:720,deviceScaleFactor:1,mobile:false});
+  await command("Page.navigate",{url:url.replace("transport-dialog.html","appearance-layout.html")});
+  const appearanceDeadline=Date.now()+15000;
+  let appearanceResult="";
+  while(Date.now()<appearanceDeadline){
+    const state=await command("Runtime.evaluate",{expression:"document.querySelector('#result')?.textContent",returnByValue:true});
+    appearanceResult=state.result?.value??"";
+    if(appearanceResult.startsWith("FAIL:"))throw Error(appearanceResult);
+    if(appearanceResult==="PASS: Atlas appearance layout browser regression")break;
+    await delay(100);
+  }
+  if(appearanceResult!=="PASS: Atlas appearance layout browser regression")throw Error("Appearance layout did not complete.");
+  const {mkdir,writeFile}=await import("node:fs/promises");
+  const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
+  await mkdir(output,{recursive:true});
+  const comparison=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:0,y:0,width:1276,height:720,scale:1}});
+  await writeFile(resolve(output,"include-in-banner-comparison.png"),Buffer.from(comparison.data,"base64"));
+  for(const state of ["open","collapsed","menu"]){
+    if(state==="collapsed"){
+      const result=await command("Runtime.evaluate",{expression:"collapseAppearanceFixture()"});
+      if(result.exceptionDetails)throw Error("Collapsed appearance geometry failed.");
+    }
+    const selectors=["territory","map-marker","road"];
+    for(const [index,name] of selectors.entries()){
+      if(state==="menu"){
+        const opened=await command("Runtime.evaluate",{expression:`openAppearanceMenu(${index})`});
+        if(opened.exceptionDetails)throw Error("Appearance menu failed for "+name+": "+(opened.exceptionDetails.exception?.description??opened.exceptionDetails.text));
+      }
+      const capture=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,name+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+      if(state==="menu"){
+        await command("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+        await command("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+      }
+    }
+  }
+  for(const [tab,state] of [["details","clean"],["location","clean"],["details","edited"],["details","saved"]]){
+    const result=await command("Runtime.evaluate",{expression:`showRecordFixture(${JSON.stringify(tab)},${JSON.stringify(state)})`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    for(const [index,name] of ["territory","map-marker","road"].entries()){
+      const capture=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,name+"-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+    }
+  }
+  await delay(3100);
+  const cleared=await command("Runtime.evaluate",{expression:"assertSavedCleared()"});
+  if(cleared.exceptionDetails)throw Error(cleared.exceptionDetails.exception?.description??cleared.exceptionDetails.text);
+  const icons=await command("Runtime.evaluate",{expression:"showHeaderIconsFixture()",awaitPromise:true});
+  if(icons.exceptionDetails)throw Error(icons.exceptionDetails.exception?.description??icons.exceptionDetails.text);
+  for(const [index,name] of ["territory","map-marker","road"].entries()){
+    const capture=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
+  }
+  for(const state of ["land","water","air","none","custom"]){
+    const result=await command("Runtime.evaluate",{expression:`showReview14("${state}")`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
+  }
+  const scrollToEdit=await command("Runtime.evaluate",{expression:
+    '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
+    'body.scrollTop=body.scrollHeight;return body.querySelector(".atlas-road-type-edit")?.textContent;})()',returnByValue:true});
+  if(scrollToEdit.result?.value!=="Edit Stone Road for all Roads…")
+    throw Error("Missing selected Road type global edit action");
+  const costLink=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-identity-movement-cost-edit.png"),Buffer.from(costLink.data,"base64"));
+  await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body").scrollTop=0'});
+  const narrow=await command("Runtime.evaluate",{expression:
+    '(function(){const article=document.querySelectorAll("article")[2];article.style.width="420px";'+
+    'const grid=article.querySelector(".atlas-road-cost-grid");'+
+    'return getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length;})()',returnByValue:true});
+  if(narrow.result?.value!==1)throw Error("Road Movement cost does not stack below 480px");
+  const narrowShot=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-cost-grid-narrow.png"),Buffer.from(narrowShot.data,"base64"));
+  await command("Runtime.evaluate",{expression:'document.querySelectorAll("article")[2].style.width=""'});
+  const sortedSelect=await command("Runtime.evaluate",{expression:"showReview15Sorted()"});
+  if(sortedSelect.exceptionDetails)throw Error(sortedSelect.exceptionDetails.exception?.description??sortedSelect.exceptionDetails.text);
+  const sortedCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-sorted-groups.png"),Buffer.from(sortedCapture.data,"base64"));
+  const clean=await command("Runtime.evaluate",{expression:"verifyReview15Clean()"});
+  if(clean.exceptionDetails)throw Error(clean.exceptionDetails.exception?.description??clean.exceptionDetails.text);
+  const marker=await command("Runtime.evaluate",{expression:"showReview14Marker()"});
+  if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
+  const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),Buffer.from(markerCapture.data,"base64"));
+  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"],["custom","prompt"]]){
+    const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+  }
+  for(const mode of ["land","water","air"]){
+    const result=await command("Runtime.evaluate",{expression:`showRoadTypesFixture(${JSON.stringify(mode)})`,awaitPromise:true});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-types-"+mode+".png"),Buffer.from(capture.data,"base64"));
+    const listPrep=await command("Runtime.evaluate",{
+      expression:"showReview15RoadTypesList()",returnByValue:true});
+    if(listPrep.exceptionDetails||!listPrep.result?.value)
+      throw Error("Road Types list screenshot fixture failed");
+    const list=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-types-"+mode+"-list.png"),Buffer.from(list.data,"base64"));
+  }
+  console.log(appearanceResult);
+
 }catch(error){
   console.error(error.message);
   if(errors.length)console.error("Browser diagnostics:\n"+errors.slice(-20).join("\n"));
   if(stderr)console.error("Browser stderr:\n"+stderr);
   process.exitCode=1;
 }finally{
-  socket?.close();
   if(child&&child.exitCode===null){child.kill();await Promise.race([once(child,"exit"),delay(2000)]);}
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});

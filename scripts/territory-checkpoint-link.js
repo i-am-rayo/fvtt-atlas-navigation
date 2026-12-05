@@ -74,7 +74,7 @@ export function prepareTerritoryCheckpointLink(scene,regionId,{
       !atlas.checkpoints?.some(cp=>cp.id===checkpointId)))
     throw Error("Choose a Checkpoint that still exists in this Scene Atlas.");
   if(checkpointId!==null&&(geography===undefined?readRegionGeography(region):geography)?.kind!==checkpointCategory(scene,checkpointId))
-    throw Error("Checkpoint type and geographic Territory kind must match. Reopen the association editor.");
+    throw Error("Checkpoint type and Territory Type must match. Reopen the association editor.");
   const next=checkpointId===null?null:{schemaVersion:1,checkpointId};
   if(next){
     for(const entry of territoryCheckpointLinks(scene)){

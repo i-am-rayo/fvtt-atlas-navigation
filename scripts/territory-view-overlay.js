@@ -1,6 +1,9 @@
+import {territoryBanner,territoryDetailSize,territoryBannerScreenSizes} from "./territory-banner.js";
 import {publishedTerritoryDetails} from "./territory-detail-publication.js";
-import {readTerritoryAppearance} from "./territory-appearance-store.js";
-import {territoryLabelText,playerTerritoryLabel} from "./territory-appearance-model.js";
+import {effectiveTerritoryFillOpacity,DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
+import {territoryLineStyle,resolveTerritoryOverrides} from "./territory-appearance-model.js";
+import {dashSegments,linePatternMetrics} from "./territory-line-pattern.js";
+import {readTerritoryAppearance,readTerritoryPresets} from "./territory-appearance-store.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {measureTerritoryArea,formatTerritoryArea} from "./territory-native-area.js";
 import {readNativeTerritoryTriangles} from "./territory-native-area.js";
@@ -13,7 +16,7 @@ export {readNativeTerritoryTriangles} from "./territory-native-area.js";
 import {projectTerritoryView, territoryTier} from "./territory-view-model.js";
 import {nativeRegionColorNumber} from "./native-region-color.js";
 import {readTerritoryCheckpointLink} from "./territory-checkpoint-link.js";
-import {checkpointFontIcon,checkpointIconPath,resolveCheckpointAppearance,checkpointCanvasSize,checkpointLabelCanvasSize} from "./checkpoint-appearance.js";
+import {resolveCheckpointAppearance,checkpointFontIcon,checkpointIconPath,checkpointCanvasSize} from "./checkpoint-appearance.js";
 import {territoryDisplayName} from "./territory-checkpoint-presentation.js";
 import {isGridExplorationTerritory,readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import {readPublicTerritory} from "./region-narration.js";
@@ -97,6 +100,14 @@ function outline(graphics, points, width, color, alpha) {
   } else throw Error("Atlas Territory preview requires supported Foundry Graphics.");
 }
 
+function patternedLine(graphics, segments, width, color, alpha) {
+  const style={width,color,alpha,cap:"round"};
+  const modern=typeof graphics.stroke==="function";
+  if(!modern)graphics.lineStyle(style);
+  for(const [x1,y1,x2,y2] of segments)graphics.moveTo(x1,y1).lineTo(x2,y2);
+  if(modern)graphics.stroke(style);
+}
+
 function location(region, paths) {
   // Label the largest native contour, rather than the overall bounds between
   // disconnected islands. There is only one label per Region/archipelago.
@@ -146,6 +157,7 @@ export class TerritoryViewOverlay {
     this.labelLayer=null;
     this.view = null;
     this.labels = [];
+    this.detailRows=[];
     this.icons = [];
     this.linkedStyles = [];
     this.labelCheckpointIds=new Set();this.hitLabels=[];
@@ -163,7 +175,7 @@ export class TerritoryViewOverlay {
   }
 
   sync(scene, entries, {mode="combined", showNames=false,asPlayer=false,
-    continentFillOpacity=0,settlementFillOpacity=0,checkpointsById=new Map()} = {}) {
+    playerScale=1,corridorPreview=false,checkpointsById=new Map()} = {}) {
     this.clear();
     const view = globalThis.canvas;
     const pixi = globalThis.PIXI;
@@ -203,8 +215,10 @@ export class TerritoryViewOverlay {
     layer.addChild(fills);
     layer.addChild(borders);
     let shown = 0, skipped = 0, vertices = 0;
-    let fillTriangles=0;
-    const labels = [],icons=[],linkedStyles=[],hitLabels=[],labelCheckpointIds=new Set();
+    let fillTriangles=0,segmentsLeft=20000;
+    let presets={};
+    try{presets=readTerritoryPresets().presets;}catch{/* Use built-in opacity defaults. */}
+    const labels = [],icons=[],detailRows=[],linkedStyles=[],hitLabels=[],labelCheckpointIds=new Set();
     const journalLabelRequests=[],hoverEntries=[];
     let journalLinks=null;
     try{journalLinks=readAtlasJournalLinks(scene);}catch{/* Invalid links cannot create Journal actions. */}
@@ -238,7 +252,11 @@ export class TerritoryViewOverlay {
           skipped++;continue;
         }
         vertices += count;
-        const fillOpacity=broad?continentFillOpacity:settlementFillOpacity;
+        const territoryAppearance=(()=>{try{return resolveTerritoryOverrides(readTerritoryAppearance(region),presets[entry.geography?.kind]);}catch{return null;}})();
+        const tierDefault=presets[entry.geography?.kind]?.fillOpacity??
+          DEFAULT_TERRITORY_FILL_OPACITY[entry.geography?.kind==="continent"?"continent":"other"];
+        const fillOpacity=corridorPreview ? .28 :
+          effectiveTerritoryFillOpacity(territoryAppearance,{tierDefault,playerScale});
         if(Number.isFinite(fillOpacity) && fillOpacity>0 && fillOpacity<=.5){
           const triangles=readNativeTerritoryTriangles(region,
             {maxTriangles:MAX_FILL_TRIANGLES-fillTriangles});
@@ -247,12 +265,16 @@ export class TerritoryViewOverlay {
             fillTriangles+=triangles.length;
           }
         }
-        const territoryAppearance=(()=>{try{return readTerritoryAppearance(region);}catch{return null;}})();
-        const borderColor=nativeRegionColorNumber(territoryAppearance?.regionBorderColor)??0x0e1524;
-        for (const path of paths) {
-          if(territoryAppearance?.regionBorderEnabled!==false)
-            outline(borders,path,broad?7:9,borderColor,broad?.55:.85);
-          outline(borders,path,broad?3:4,color,broad?.67:1);
+        const style=territoryLineStyle(corridorPreview?null:territoryAppearance);
+        const lineColor=nativeRegionColorNumber(style.color)??color;
+        const width=broad?3:4,alpha=broad?.67:1;
+        const metrics=linePatternMetrics(style.pattern,width);
+        if(style.enabled)for(const path of paths){
+          const segments=metrics&&segmentsLeft>0&&dashSegments(path,{...metrics,maxSegments:segmentsLeft});
+          if(segments){
+            patternedLine(borders,segments,width,lineColor,alpha);
+            segmentsLeft-=segments.length;
+          }else outline(borders,path,width,lineColor,alpha);
         }
         shown++;
         if (showNames && labels.length < MAX_LABELS && pixi.Text) {
@@ -280,24 +302,22 @@ export class TerritoryViewOverlay {
             let labelName=!playerProjection?
               String(territoryDisplayName(entry.name??"Unnamed Region",linkedCheckpoint)).slice(0,64):
               publicName.slice(0,64);
-            const playerLabel=custom&&playerProjection?playerTerritoryLabel(custom,{publicName,
-              kind:GEOGRAPHY_KINDS[entry.geography?.kind],markerAuthorized:!!linkedCheckpoint,
-              journalLinked:Boolean(journalUuid),approvedDetails:publishedTerritoryDetails(scene,region)}):null;
-            if(playerLabel)labelName=playerLabel.text;
-            else if(custom)labelName=territoryLabelText(custom,{name:labelName,kind:GEOGRAPHY_KINDS[entry.geography?.kind],
-              parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
-              area:formatTerritoryArea(measureTerritoryArea(region,scene))});
-            let appearance=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
-            if(custom&&appearance)appearance={...appearance,size:custom.iconSize,labelFontSize:custom.fontSize};
-            const fontSize=custom?.fontSize??appearance?.labelFontSize??(broad?17:20);
-            const labelMode=custom?.labelMode??"always";
+            const markerStyle=linkedCheckpoint?resolveCheckpointAppearance(linkedCheckpoint.appearance):null;
+            const approved=playerProjection?publishedTerritoryDetails(scene,region):null;
+            const banner=territoryBanner(custom,{name:labelName,marker:linkedCheckpoint,player:playerProjection,
+              journal:Boolean(journalUuid),kind:GEOGRAPHY_KINDS[entry.geography?.kind],
+              parent:playerProjection?approved?.parent:scene.regions?.get?.(entry.geography?.parentRegionId)?.name,
+              area:playerProjection?approved?.area:formatTerritoryArea(measureTerritoryArea(region,scene)),
+              fontSize:markerStyle?.labelFontSize??(broad?17:20),
+              color:markerStyle?.textColor??(broad?"#f4e0b4":"#ffffff")});
+            const {fontSize,mode:labelMode,icon:appearance}=banner;
+            labelName=banner.name;
             // Foundry v14's PIXI.Text expects (text, style). Passing a single
             // options object is rendered literally as "[object Object]".
             const label = new pixi.Text(labelName,
-              {fontFamily:appearance?"Arial":"Signika, sans-serif",fontSize,
-                fontWeight:"bold",fill:custom?.nameColor??appearance?.textColor??(broad?"#f4e0b4":"#ffffff"),
-                stroke:custom?.nameBorderColor??"#121827",
-                strokeThickness:custom?.nameBorderEnabled===false?0:5});
+              {fontFamily:"Arial",fontSize,
+                fontWeight:"bold",fill:banner.color,
+                stroke:banner.outline??"#121827",strokeThickness:banner.outline?5:0});
             label.eventMode = "none";
             label.visible=labelMode!=="hover";
             label.anchor?.set?.(.5,.5);
@@ -307,8 +327,16 @@ export class TerritoryViewOverlay {
             const hoverEntry=labelMode==="hover"?{region,label,priority:
               ["continent","area","city","town","village","settlement"].indexOf(entry.geography?.kind),icons:[]}:null;
             if(hoverEntry)hoverEntries.push(hoverEntry);
-            if(linkedCheckpoint){
-              linkedStyles.push({label,appearance});
+            if(banner.detail){
+              const detail=new pixi.Text(banner.detail,{fontFamily:"Arial",fontSize:territoryDetailSize(fontSize),
+                fontWeight:"bold",fill:banner.color,stroke:banner.outline??"#121827",strokeThickness:banner.outline?5:0});
+              detail.anchor?.set?.(.5,0);detail.eventMode="none";detail.visible=label.visible;
+              (labelLayer??layer).addChild(detail);
+              detailRows.push({detail,label,at,fontSize});
+              if(hoverEntry)hoverEntry.icons.push(detail);
+            }
+            if(custom||markerStyle)linkedStyles.push({label,banner});
+            if(appearance){
               const font=appearance.type==="fa"?checkpointFontIcon(appearance.icon):null;
               const path=checkpointIconPath(appearance);
               const attachIcon=(icon,sprite=false)=>{
@@ -325,8 +353,7 @@ export class TerritoryViewOverlay {
                 if(appearance.type==="fa")sprite.tint=Number.parseInt(appearance.color.slice(1),16);
                 attachIcon(sprite,true);
               };
-              if(custom&&!(playerProjection?playerLabel?.icon:custom.components.includes("icon"))){/* Icon hidden by GM appearance. */}
-              else if(path&&pixi.Assets?.cache?.has?.(path)){
+              if(path&&pixi.Assets?.cache?.has?.(path)){
                 attachTexture(pixi.Assets.get(path));
               }else if(path&&pixi.Assets?.load){
                 void Promise.resolve().then(()=>pixi.Assets.load(path)).then(texture=>{
@@ -341,10 +368,10 @@ export class TerritoryViewOverlay {
               }
               // A player-facing public alias need not be the same as the
               // Checkpoint title; suppress only genuinely duplicate labels.
-              if((!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
-                labelCheckpointIds.add(linkedCheckpoint.id);
             }
-            const journalEnabled=!custom||(playerProjection?playerLabel?.journal:custom.components.includes("journal"));
+            if(linkedCheckpoint&&(!custom||custom.components.includes("name"))&&(!playerProjection||publicName===linkedCheckpoint.name))
+                labelCheckpointIds.add(linkedCheckpoint.id);
+            const journalEnabled=banner.journal;
             if(journalUuid&&!asPlayer&&journalEnabled){
               const sourceKind=journalSource?.source??"legacy-checkpoint";
               const journalCheckpointId=journalSource?.source==="checkpoint"?
@@ -372,6 +399,7 @@ export class TerritoryViewOverlay {
       this.labelLayer=labelLayer;
       this.view = view;
       this.labels = labels;
+      this.detailRows=detailRows;
       this.icons = icons;
       this.linkedStyles = linkedStyles;
       this.hitLabels=asPlayer?[]:hitLabels;
@@ -469,8 +497,13 @@ export class TerritoryViewOverlay {
     if (!this.layer || this.view !== globalThis.canvas) return;
     const zoom = Math.max(.2, Number(this.view.stage?.scale?.x) || 1);
     for (const label of this.labels) label.scale?.set?.(1/zoom);
-    for(const {label,appearance} of this.linkedStyles??[])
-      label.scale?.set?.(checkpointLabelCanvasSize(appearance,zoom)/appearance.labelFontSize);
+    for(const {label,banner} of this.linkedStyles??[])
+      label.scale?.set?.(territoryBannerScreenSizes(banner,zoom).name/(banner.fontSize*zoom));
+    for(const {detail,label,at,fontSize} of this.detailRows??[]){
+      const scale=label.scale?.x??1/zoom;
+      detail.scale?.set?.(scale);
+      detail.position?.set?.(at.x,at.y+fontSize*scale*.65);
+    }
     for (const {icon,label,at,appearance,sprite} of this.icons??[]){
       const size=checkpointCanvasSize(appearance.size,zoom);
       if(sprite){icon.width=size;icon.height=size;}
@@ -501,7 +534,7 @@ export class TerritoryViewOverlay {
         try{
           const current=scene.regions?.get?.(hit.regionId);
           const currentAppearance=readTerritoryAppearance(current);
-          if(currentAppearance&&!currentAppearance.components.includes("journal"))continue;
+          if(currentAppearance?.labelMode==="off")continue;
           const links=readAtlasJournalLinks(scene);
           const source=territoryJournalSourceFor(links,hit.regionId);
           if(hit.journalSource==="legacy-checkpoint"){

@@ -1,3 +1,4 @@
+import {settingsLabel} from "./settings-labels.js";
 /** GM geography configuration form; DOM only, never writes native Regions. */
 import { createSettingsSelect } from "./settings-select.js";
 import { GEOGRAPHY_KINDS,GEOGRAPHY_SCHEMA_VERSION }
@@ -15,10 +16,10 @@ export function buildTerritoryGeographyForm({region,current,territories,roads}) 
     "Village or Settlement with a Continent when no parent is selected. An explicitly " +
     "selected parent overrides that inference. Classification never " +
     "publishes names, changes native Shapes or Behaviors, or modifies travel costs."));
-  form.appendChild(field("Geographic kind",createSettingsSelect([
+  form.appendChild(field(settingsLabel("territoryType"),createSettingsSelect([
     ["","Unclassified — remove Atlas geography"],
     ...Object.entries(GEOGRAPHY_KINDS).map(([id,name])=>[id,name])
-  ],{name:"kind",selectedId:current?.kind??"",ariaLabel:"Geographic kind"})));
+  ],{name:"kind",selectedId:current?.kind??"",ariaLabel:settingsLabel("territoryType")})));
   const eligible=territories.filter(entry=>entry.id!==region.id && entry.linked &&
     !entry.invalid && ["continent","area"].includes(entry.geography?.kind));
   form.appendChild(field("Parent territory",createSettingsSelect([

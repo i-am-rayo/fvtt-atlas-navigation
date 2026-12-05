@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-cartography.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"><link rel="stylesheet" href="../../styles/road-settings-dialog.css"></head>
+<head><meta charset="utf-8"><title>Atlas transport dialog browser regression</title><link rel="stylesheet" href="../../styles/atlas-tokens.css"><link rel="stylesheet" href="../../styles/atlas-ui.css"><link rel="stylesheet" href="../../styles/atlas-cartography.css"><link rel="stylesheet" href="../../styles/atlas-marker-editor.css"><link rel="stylesheet" href="../../styles/road-settings-dialog.css"><link rel="stylesheet" href="../../styles/atlas-layouts.css"><link rel="stylesheet" href="../../styles/atlas-layouts-territory.css"><link rel="stylesheet" href="../../styles/atlas-layouts-sections.css"><link rel="stylesheet" href="../../styles/atlas-components.css"></head>
 <body><output id="result">PENDING</output>
 <script>
 window.addEventListener("error",event=>{
@@ -250,7 +250,8 @@ const click=async(root,label)=>{
   const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{},onDelete:async()=>false,onTerrainAction:async()=>{}});
   const marker=await editor._renderHTML();
   const windowShell=document.createElement("div");windowShell.className="application atlas-map-marker-editor";windowShell.style.width="630px";
-  windowShell.append(marker);document.body.append(windowShell);
+  const markerContent=document.createElement("div");markerContent.className="window-content";
+  markerContent.append(marker);windowShell.append(markerContent);document.body.append(windowShell);
   const tab=label=>[...marker.querySelectorAll('[role="tab"]')].find(button=>button.textContent===label);
   const panel=()=>marker.querySelector('[role="tabpanel"]:not([hidden])');
   equal(getComputedStyle(marker).backgroundColor,"rgb(16, 28, 44)","Native editor uses approved navy");
@@ -258,11 +259,11 @@ const click=async(root,label)=>{
   const locate=marker.querySelector(".atlas-marker-locate");
   check(locate.getBoundingClientRect().width>32&&locate.scrollWidth<=locate.clientWidth+1,"Locate icon and text fit together");
   const moreTrigger=marker.querySelector('[aria-label="More marker actions"]');
-  const menu=marker.querySelector(".atlas-marker-more-menu");
+  const menu=marker.querySelector(".atlas-record-menu-popover");
   equal(menu.popover,"auto","Overflow uses native outside-click and Escape dismissal");
   moreTrigger.click();
   check(menu.matches(":popover-open"),"Overflow opens");
-  const remove=menu.querySelector('[aria-label="Delete Map Marker"]');
+  const remove=menu.querySelector('[aria-label="Delete Marker…"]');
   check(remove.getBoundingClientRect().width>=menu.clientWidth-18&&remove.scrollHeight<=remove.clientHeight+1,"Delete action fits the full menu row");
   menu.hidePopover();
   const method=marker.querySelector('[aria-label="Map Marker discovery method"]');
@@ -280,11 +281,9 @@ const click=async(root,label)=>{
   const always=[...panel().querySelectorAll(".atlas-marker-display-choices button")].find(button=>button.textContent==="Always");
   always.click();equal(always.getAttribute("aria-pressed"),"true","Segmented banner selector updates");
   equal(getComputedStyle(panel().querySelector(".atlas-marker-style-toolbar")).display,"grid","Marker formatting uses native grid");
-  const territory=panel().querySelector(".atlas-checkpoint-banner-territory");
-  check(!territory.open&&territory.querySelector("select").getClientRects().length===0,"Banner Territory selector starts collapsed");
-  territory.querySelector("summary").click();
-  check(territory.open&&territory.querySelector("select").getClientRects().length>0,"Banner Territory selector expands on demand");
-  territory.querySelector("summary").click();
+  const territory=panel().querySelector(".atlas-settings-banner-territory");
+  check(territory.tagName==="LABEL"&&territory.querySelector("select").getClientRects().length>0,
+    "Banner Territory is a visible captioned select");
   tab("Location").click();
   check(parseFloat(getComputedStyle(panel()).rowGap)>=16,"Location has explicit section spacing");
   const linked=panel().querySelector(".atlas-marker-geographic-status");

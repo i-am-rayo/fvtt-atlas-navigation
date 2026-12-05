@@ -5,12 +5,25 @@
  * This module deliberately has no Foundry imports or persistence side effects.
  */
 /** Sort visible, localized labels only; never reorder persisted catalogs. */
-const labelCollator=new Intl.Collator(undefined,{sensitivity:"base",numeric:true});
-export const compareAtlasLabels=(a,b)=>labelCollator.compare(String(a),String(b));
+let labelCollator,language;
+export const compareAtlasLabels=(a,b)=>{
+  const current=globalThis.game?.i18n?.lang??undefined;
+  if(!labelCollator||language!==current){
+    language=current;
+    labelCollator=new Intl.Collator(current,{sensitivity:"base",numeric:true});
+  }
+  return labelCollator.compare(String(a),String(b));
+};
+export const sortAtlasByLabel=(items,label=item=>item?.name??item?.label??"")=>
+  [...items].sort((a,b)=>compareAtlasLabels(label(a),label(b))||
+    compareAtlasLabels(a?.id??"",b?.id??""));
 export const alphabetizeSettingsOptions=choices=>[...choices].sort((a,b)=>{
   // The blank action (None, Choose…, Automatic…) remains the first option.
-  if(String(a[0])==="")return String(b[0])===""?0:-1;
-  if(String(b[0])==="")return 1;
+  const neutral=new Set(["None","Unclassified","No type (uses Land)",
+    "Automatic / none","General / Unspecified"]);
+  const pinned=choice=>String(choice[0])===""||choice[2]?.pinned===true||
+    neutral.has(String(choice[1]));
+  if(pinned(a)!==pinned(b))return pinned(a)?-1:1;
   return compareAtlasLabels(a[1],b[1])||compareAtlasLabels(a[0],b[0]);
 });
 
@@ -28,9 +41,13 @@ export function createSettingsGroupedSelect(groups,{
   if(name!==null)select.name=name;
   if(ariaLabel)select.setAttribute("aria-label",ariaLabel);
   const options=[];
-  const firstEnabled=groups.flatMap(group=>group.options)
+  const sortedGroups=alphabetize?[...groups].sort((a,b)=>
+    a.label==null?(b.label==null?0:-1):
+    b.label==null?1:compareAtlasLabels(a.label,b.label)):groups;
+  const firstEnabled=sortedGroups.flatMap(group=>alphabetize?
+    alphabetizeSettingsOptions(group.options):group.options)
     .find(([, ,metadata])=>metadata?.disabled!==true);
-  for(const group of groups){
+  for(const group of sortedGroups){
     const parent=group.label==null?select:create("optgroup");
     if(parent!==select)parent.label=group.label;
     for(const [id,label,metadata] of alphabetize?

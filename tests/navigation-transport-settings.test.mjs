@@ -469,12 +469,12 @@ test("Party World profiles group Land/Water/Air alphabetically and quantity uses
       assert.ok(select);
       assert.equal(select.children[0].textContent,"No linked World profile");
       const groups=select.children.filter(e=>e.tagName==="OPTGROUP");
-      assert.deepEqual(groups.map(g=>g.label),["Land","Water","Air"]);
+      assert.deepEqual(groups.map(g=>g.label),["Air","Land","Water"]);
       assert.deepEqual(groups.map(g=>g.children.map(option=>option.textContent)),[
-        ["Alpaca","Riding Horse","Zebra"],["Otter","Seal"],["Eagle","Falcon"]]);
+        ["Eagle","Falcon"],["Alpaca","Riding Horse","Zebra"],["Otter","Seal"]]);
       assert.equal(groups.flatMap(g=>g.children).some(o=>/\\((Land|Water|Air)\\)/.test(o.textContent)),false,
         "group heading supplies surface, not a name suffix");
-      assert.equal(groups[0].children.find(o=>o.value==="horse")?.defaultSelected,true,
+      assert.equal(groups[1].children.find(o=>o.value==="horse")?.defaultSelected,true,
         "saved World profile ID remains selected regardless of alphabetical position");
       const range=elements.find(e=>e.attributes.get("data-atlas-range-for")==="groupQuantity");
       const numeric=elements.find(e=>e.name==="groupQuantity");

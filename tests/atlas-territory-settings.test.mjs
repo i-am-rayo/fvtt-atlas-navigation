@@ -46,7 +46,7 @@ const page=async(app,label)=>{
 const action=(app,label)=>buttons(app.result).find(button=>button.textContent===label||
   button.attributes.get("aria-label")===label||
   (label==="Locate"&&button.attributes.get("aria-label")==="Locate Territory"));
-const control=(app,label)=>all(app.result,node=>node.tag==="label"&&node.textContent===label)[0]?.children.find(node=>["input","select"].includes(node.tag))??
+const control=(app,label)=>all(app.result,node=>node.tag==="label"&&(node.textContent===label||node.children.some(child=>child.className==="atlas-settings-caption"&&child.textContent===label)))[0]?.children.find(node=>["input","select"].includes(node.tag))??
   buttons(app.result).find(node=>node.attributes.get("aria-label")?.startsWith(label));
 const select=(app,label)=>all(app.result,node=>node.tag==="select"&&node.attributes.get("aria-label")===label)[0];
 
@@ -96,7 +96,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(AtlasTerritorySettings.DEFAULT_OPTIONS.window.resizable,true);
     assert.deepEqual(buttons(app.result).filter(btn=>btn.dataset.atlasTerritoryPage)
       .map(btn=>btn.dataset.atlasTerritoryPage),["Details","Appearance","Map Markers & Roads","Visibility"]);
-    assert.equal(select(app,"Geographic kind").disabled,false);
+    assert.equal(select(app,"Territory Type").disabled,false);
     assert.ok(action(app,"Change preset…"));
     assert.ok(select(app,"Territory Journal source"));
     assert.ok(action(app,"Locate"));
@@ -106,7 +106,9 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(action(app,"Smooth native polygon"),undefined);
     await page(app,"Appearance");
     assert.ok(control(app,"Region color"));
-    assert.ok(control(app,"Region color border"));
+    assert.equal(control(app,"Border outline"),undefined);
+    assert.ok(control(app,"Border"));
+    assert.equal(action(app,"Inherit from Map Marker"),undefined);
     assert.ok(select(app,"Banner display"));
     await page(app,"Map Markers & Roads");
     assert.equal(all(app.result,node=>node.tag==="input"&&node.attributes.get("type")==="search").length,0,"Territory directory no longer requires a search box");
@@ -116,7 +118,7 @@ test("modeless Territory Settings uses approved tabs, staging, footer and menu w
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
     assert.deepEqual(f.calls,[],"navigation and previews never save");
     await page(app,"Details");
-    const kind=select(app,"Geographic kind");
+    const kind=select(app,"Territory Type");
     kind.value="city";await kind.listeners.get("change")();
     assert.equal(app.identityDraft.geography.kind,"city");
     await click(action(app,"Cancel"));
@@ -203,7 +205,7 @@ test("unlinked or unauthorized Territories fail closed without side effects",asy
   try{
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions,refresh:()=>{}});
     await app.render();
-    assert.equal(select(app,"Geographic kind"),undefined);
+    assert.equal(select(app,"Territory Type"),undefined);
     assert.match(text(app.result),/Link this Region to Atlas/);
     await page(app,"Visibility");
     assert.equal(control(app,"Share explored Territory boundary").disabled,true);
@@ -300,8 +302,7 @@ test("Territory Settings matches Map Marker Cartography window and control state
     "hover uses the shared gold border treatment");
   assert.match(css,/\.atlas-territory-settings[^}]*:disabled[^}]*opacity:\s*\.55/s,
     "disabled controls use the shared disabled treatment");
-  assert.match(css,/\.atlas-territory-settings-footer[^}]*\.atlas-territory-save[^}]*background:\s*var\(--atlas-marker-save\)/s,
-    "Save Territory is styled as the shared brass primary action");
+  assert.match(source,/createSettingsSaveButton\("Save Territory"\)/);
   assert.match(source,/save\.classList\.add\(["']atlas-territory-save["']\)/,
     "the authoritative Save Territory control opts into the primary action style");
 });
@@ -321,7 +322,7 @@ test("inline identity draft survives tabs, cancel is read-only and save rejects 
     await click(action(app,"Cancel"));assert.equal(f.calls.length,0);
     edit("New Hearth");f.region.name="External rename";
     await click(action(app,"Save Territory"));assert.equal(f.calls.length,0);
-    assert.match(f.errors.at(-1),/changed/);assert.equal(app.identityDraft.name,"New Hearth");
+    assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/changed/);assert.equal(app.identityDraft.name,"New Hearth");
     await click(action(app,"Cancel"));edit("New Hearth");await click(action(app,"Save Territory"));
     assert.deepEqual(f.calls,[["update",{name:"New Hearth"}]]);
     assert.equal(app.identityDraft,null);
@@ -355,7 +356,7 @@ test("combined Territory save emits one scoped native Region update and explicit
   const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
   await app.render();
   const name=control(app,"Name");name.value="Renamed";name.listeners.get("input")();
-  const kind=select(app,"Geographic kind");kind.value="city";await kind.listeners.get("change")();
+  const kind=select(app,"Territory Type");kind.value="city";await kind.listeners.get("change")();
   await click(action(app,"Change preset…"));
   await page(app,"Appearance");
   // A removed Road may leave an orphaned override; clear the staged record.
@@ -385,7 +386,7 @@ test("stale detail publication rejects unrelated identity save without dropping 
   f.flags.territoryPublicDetails={schemaVersion:1,parent:false,area:true};
   await click(action(app,"Save Territory"));
   assert.equal(f.calls.length,0);
-  assert.match(f.errors.at(-1),/publication changed/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/publication changed/);
   assert.equal(app.identityDraft.name,"Renamed");
  }finally{f.restore();}
 });
@@ -443,7 +444,7 @@ test("Territory Journal source stages without writes and commits through the Sce
   await app.render();
   const source=select(app,"Territory Journal source");
   source.value="direct";await source.listeners.get("change")();
-  const input=all(app.result,n=>n.tag==="input"&&n.attributes.get("aria-label")==="Territory Journal UUID")[0];
+  const input=all(app.result,n=>n.tag==="input"&&n.name==="atlasJournalUuid")[0];
   assert.ok(input,"direct source shows native UUID input");
   input.value=uuid;input.listeners.get("input")();
   assert.deepEqual(f.calls,[],"journal edits remain transient until Save Territory");
@@ -472,15 +473,15 @@ test("invalid or stale Territory Journal draft cannot commit or override Scene l
   await app.render();
   const source=select(app,"Territory Journal source");source.value="direct";
   await source.listeners.get("change")();
-  const input=all(app.result,n=>n.attributes?.get("aria-label")==="Territory Journal UUID")[0];
+  const input=all(app.result,n=>n.name==="atlasJournalUuid")[0];
   input.value="not-a-journal";input.listeners.get("input")();
   await click(action(app,"Save Territory"));
-  assert.match(f.errors.at(-1),/valid Journal/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/valid Journal/);
   assert.deepEqual(f.calls,[]);
   links={schemaVersion:1,roads:{},checkpoints:{},territories:{
     other:{source:"direct",uuid:"JournalEntry.1111111111111111"}}};
   await click(action(app,"Save Territory"));
-  assert.match(f.errors.at(-1),/associations changed/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/associations changed/);
   assert.deepEqual(f.calls,[]);
   assert.equal(app.journalDraft.uuid,"not-a-journal","failure preserves unsaved draft");
  }finally{f.restore();}
@@ -521,11 +522,77 @@ test("Territory appearance combines color, component and size edits without writ
   const size=all(app.result,node=>node.tag==="input"&&node.attributes.get("aria-label")==="Font size (px) slider")[0];
   size.value="30";size.listeners.get("input")();
   const color=control(app,"Region color");color.value="#123456";color.listeners.get("change")();
-  const name=control(app,"Name");name.checked=false;name.listeners.get("change")();
+  const type=control(app,"Territory Type");type.checked=true;type.listeners.get("change")();
   assert.equal(app.identityDraft.appearance.fontSize,30);
   assert.equal(app.identityDraft.appearance.regionColor,"#123456");
-  assert.equal(app.identityDraft.appearance.components.includes("name"),false);
+  assert.equal(app.identityDraft.appearance.components.includes("name"),true);
+  assert.equal(app.identityDraft.appearance.components.includes("kind"),true);
   assert.equal(app.identityDraft.color,"#123456");
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Cancel"));
+  assert.equal(app.identityDraft,null);
+ }finally{f.restore();}
+});
+
+test("Territory opacity and border pattern stage, validate, and clear through Save",async()=>{
+ const f=fixture();
+ try{
+  f.region.update=async changes=>f.calls.push(["update",structuredClone(changes)]);
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Appearance");
+  const opacity=all(app.result,node=>node.attributes.get("aria-label")==="Opacity slider")[0];
+  assert.equal(Number(opacity.value),12);
+  opacity.value="40";opacity.listeners.get("input")();
+  await click(action(app,"Dashed"));
+  assert.equal(app.identityDraft.appearance.fillOpacity,.4);
+  assert.equal(app.identityDraft.appearance.linePattern,"dashed");
+  assert.deepEqual(f.calls,[]);
+  await click(action(app,"Save Territory"));
+  const flag="flags.fvtt-atlas-navigation.territoryAppearance";
+  f.flags.territoryAppearance=f.calls[0][1][flag];
+  assert.equal(f.flags.territoryAppearance.fillOpacity,.4);
+  assert.equal(f.flags.territoryAppearance.linePattern,"dashed");
+  await app.render();
+  assert.equal(action(app,"Use default"),undefined);
+  await click(action(app,"Solid"));
+  await click(action(app,"Save Territory"));
+  assert.equal(f.calls[1][1][flag].fillOpacity,.4);
+  assert.equal(f.calls[1][1][flag]["-=linePattern"],null);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.restore();}
+});
+
+test("Territory icon source and banner details follow staged Appearance controls",async()=>{
+ const f=fixture();
+ try{
+  const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
+  await app.render();await page(app,"Appearance");
+  const iconGroup=()=>all(app.result,node=>node.attributes.get("aria-label")==="Icon source"&&node.tag==="div")[0];
+  const iconChoice=label=>buttons(iconGroup()).find(button=>button.textContent===label);
+  const row=()=>all(app.result,node=>node.className?.split(" ").includes("atlas-territory-icon-row"))[0];
+  assert.equal(iconChoice("Inherit from Map Marker"),undefined);
+  assert.equal(row().hidden,true);
+  await click(iconChoice("Custom Foundry image"));
+  assert.equal(row().hidden,false);
+  assert.equal(app.identityDraft.appearance.iconSource,"foundry");
+  const iconRow=row();
+  assert.equal(iconRow.children.length,2,"chooser and icon size are one row");
+  assert.equal(iconRow.children[0].children[0].textContent,"Image file");
+  assert.equal(iconRow.children[1].children[0].textContent,"Icon size (px)");
+  const sizeSlider=iconRow.children[1].children[1].children[0];
+  sizeSlider.value="34";sizeSlider.listeners.get("input")();
+  assert.equal(app.identityDraft.appearance.iconSize,34,
+    "icon size stages independently beside the selected Foundry image");
+  assert.equal(control(app,"Show icon to players"),undefined);
+  assert.notEqual(app.identityDraft.appearance.iconPlayerVisible,true,
+    "switching source must not publish an icon");
+  await page(app,"Details");await page(app,"Appearance");
+  assert.equal(row().children.length,2,"tab switch preserves compact related row");
+  assert.equal(app.identityDraft.appearance.iconSize,34,
+    "switching tabs preserves the unsaved size draft");
+  const bannerGroup=all(app.result,node=>node.attributes.get("aria-label")==="Banner display"&&node.tag==="div")[0];
+  await click(buttons(bannerGroup).find(button=>button.textContent==="Off"));
+  assert.equal(all(app.result,node=>node.className?.split(" ").includes("atlas-territory-banner-details"))[0].hidden,true);
   assert.deepEqual(f.calls,[]);
   await click(action(app,"Cancel"));
   assert.equal(app.identityDraft,null);
@@ -554,7 +621,7 @@ test("Territory menu uses native light-dismiss popover and concise accessible ac
     const app=new AtlasTerritorySettings({scene:f.scene,regionId:"r1",actions:f.actions});
     await app.render();
     const trigger=action(app,"More Territory actions");
-    const menu=all(app.result,node=>node.className==="atlas-territory-overflow")[0];
+    const menu=all(app.result,node=>node.className==="atlas-record-menu-popover")[0];
     assert.ok(menu,"Territory overflow exists");
     assert.equal(menu.popover,"auto","browser dismisses on outside click or Escape");
     assert.equal(trigger.popoverTargetElement,menu,"trigger targets its own popover");
@@ -563,8 +630,8 @@ test("Territory menu uses native light-dismiss popover and concise accessible ac
     assert.equal(trigger.attributes.get("aria-expanded"),"true");
     menu.listeners.get("toggle")({newState:"closed"});
     assert.equal(trigger.attributes.get("aria-expanded"),"false");
-    assert.ok(menu.children.some(node=>node.textContent==="Change preset…"));
-    assert.ok(menu.children.some(node=>node.textContent==="Delete Territory…"));
+    assert.ok(menu.children.some(node=>node.children.at(-1)?.textContent==="Change preset…"));
+    assert.ok(menu.children.some(node=>node.children.at(-1)?.textContent==="Delete Territory…"));
     assert.equal(all(menu,node=>node.tag==="small").length,0,
       "visible descriptions were removed without changing action permissions");
     assert.deepEqual(f.calls,[]);

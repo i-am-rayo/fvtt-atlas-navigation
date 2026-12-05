@@ -1,3 +1,32 @@
+import {settingsLabel} from "./settings-labels.js";
+
+function showFieldError(input,key){
+  if(key){
+    input.setAttribute?.("aria-invalid","true");
+    let message=input.nextElementSibling;
+    if(!message?.classList?.contains("atlas-inline-validation")){
+      message=document.createElement("small");message.className="atlas-inline-validation";
+      message.setAttribute("role","alert");input.after?.(message);
+    }
+    message.textContent=settingsLabel(key);message.hidden=false;
+  }else{
+    input.removeAttribute?.("aria-invalid");
+    const message=input.nextElementSibling;
+    if(message?.classList?.contains("atlas-inline-validation"))message.hidden=true;
+  }
+}
+
+/** Validate modeless forms that save through explicit buttons. */
+export function validateSettingsFields(root){
+  for(const field of root?.querySelectorAll?.("[required]")??[]){
+    if(!field.disabled&&typeof field.value==="string")showFieldError(field,field.value.trim()?"":"required");
+  }
+  const invalid=[...(root?.querySelectorAll?.('[aria-invalid="true"]')??[])]
+    .find(field=>!field.disabled);
+  invalid?.focus?.();
+  return !invalid;
+}
+
 /**
  * Small, presentation-only primitives for settings forms. Set both the live
  * state and its HTML-serializable default: Foundry v14 may recreate DialogV2
@@ -6,6 +35,18 @@
 export function createSettingsInput(type, value, {
   name=null, ariaLabel=null, min=null, max=null, step=null
 }={}) {
+  const picker=globalThis.foundry?.applications?.elements?.HTMLColorPickerElement;
+  if(type==="color"&&typeof picker?.create==="function"){
+    const color=picker.create({...(name===null?{named:false}:{name}),value:String(value??"")});
+    color.setAttribute("value",String(value??""));
+    if(ariaLabel)color.setAttribute("aria-label",ariaLabel);
+    const validate=event=>{
+      const typed=event.target!==color&&event.target?.type==="text"?event.target.value:color.value;
+      showFieldError(color,/^#[0-9a-f]{6}$/i.test(String(typed??""))?"":"invalidHex");
+    };
+    color.addEventListener?.("input",validate);
+    return color;
+  }
   const input=document.createElement("input");
   input.type=type;
   if(type==="checkbox") {

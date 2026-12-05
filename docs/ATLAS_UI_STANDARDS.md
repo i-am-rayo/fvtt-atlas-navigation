@@ -276,3 +276,21 @@ The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-st
 **Module typography:** All Atlas-owned interactive editors, Workspace, exploration palette and Atlas-authored Journey presentation share the accepted Map Marker baseline: `system-ui, sans-serif`, `13px` body text and approximately `1.45` line height. Use `--atlas-ui-font` and `--atlas-ui-size` with scoped Atlas selectors. Semantic heading sizes, user-configured PIXI/map labels, Font Awesome icon faces and native Foundry/third-party applications deliberately retain their respective typography.
 
 **Record editors:** Shared 48px identity tile, 1.35rem title, 13px metadata and named Locate; 32px hamburger, regular-weight inactive tabs with a bold selected tab and no extra Road separator, single outer content inset, persistent Map Marker-style boxed footer. Hide duplicated Road Details legend visually but preserve the accessible fieldset name. Verify narrow and 200% zoom behavior plus staged Save/Cancel, menu dismissal, keyboard/focus, player secrecy and GM permissions in live Foundry.
+
+## Shared record appearance controls
+
+- **Captions** use `createSettingsCaption` above the control, in sentence case with the shared muted caption tokens.
+- **Checkbox cells** center the caption above a checkbox sized by `--atlas-checkbox-size`.
+- **Toggles** use the full-width shared segmented choice for two to four options. Longer lists use a select.
+- **Sections** use one outline. Appearance disclosure arrows follow the title, and collapsed values have their own summary line.
+- **Hamburger menus** use shared menu items with aligned icon and label columns. Delete is last and uses the trash icon.
+- **Save buttons** use the shared floppy-disk component and the labels Save Marker, Save Territory and Save Road.
+- **Header subtitles** show the record type and one measure.
+- **Appearance wording** is owned by `settings-labels.js` and `lang/en.json`. Use Icon, Choose icon, Image file, Icon size (px), Label size, Label text color, Label outline, Outline color, Banner display, Border, Border color, Border pattern, Opacity, Region color, Include in banner, Territory Type, Parent Territory, Area (unit²), Marker name and Territory. The Banner choices are Off, On hover and Always. Border patterns are Solid, Dashed and Dotted. Icon sources are Off, Inherit from Map Marker, Font Awesome Free icon and Custom Foundry image. Map Marker uses Default dot.
+- **Territory icon** follows the visibility of its banner. Inherited icons also depend on Map Marker visibility. Appearance controls have no reset buttons.
+
+## Review 15: A–Z named list ordering
+
+Named lists and selects use `sortAtlasByLabel`, `compareAtlasLabels`, or `alphabetizeSettingsOptions` from `scripts/settings-select.js`. The shared collator reads the current Foundry language, ignores case/accents and orders numbers naturally (Road 2 before Road 10). Sort visible names only; leave stored IDs, arrays and serialized values untouched. Neutral options such as None, Unclassified and Automatic / none remain first. Group headings and entries sort separately.
+
+Preserve **meaningful order** for category and state toggles, tabs, Walk/Fly/Swim/Burrow, Journey legs, approved travel/route path sequence, ranked Regions, drag-reordered maps, and any GM-requested Z–A directory order. The icon picker's curated original quick picks retain their original order, while the searchable catalog is A–Z. Legacy water Road Types remain grouped by water body until the separately gated Stage 2 migration.

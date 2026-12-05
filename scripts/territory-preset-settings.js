@@ -1,8 +1,14 @@
+import {compareAtlasLabels} from "./settings-select.js";
+import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
+import {createSettingsInput} from "./settings-input.js";
+import {territoryIconControls} from "./territory-icon-controls.js";
+import {territoryLineControls,previewTerritoryLine} from "./territory-line-controls.js";
+import {DEFAULT_TERRITORY_FILL_OPACITY} from "./territory-fill-opacity.js";
 import {MODULE_ID} from "./atlas-storage.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
-import {TERRITORY_COMPONENTS,defaultTerritoryPresets} from "./territory-appearance-model.js";
+import {TERRITORY_COMPONENTS,defaultTerritoryPresets,validateTerritoryAppearance} from "./territory-appearance-model.js";
 import {readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 export function registerTerritoryPresetMenu(){
@@ -20,11 +26,13 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
   this.baseline??=readTerritoryPresets();
   this.draft??=structuredClone(this.baseline);
   const root=el("div");root.style.cssText="display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;";
-  root.appendChild(el("p","Edit geographic defaults. Existing Territories and player publication are unchanged until explicitly edited."));
+  root.appendChild(el("p","Territories using default fill opacity follow their geographic preset."));
   const body=el("div");body.style.cssText="overflow:auto;min-height:0;flex:1;display:grid;gap:10px;align-content:start;";
   root.appendChild(body);
   const fields={};
-  for(const [kind,value] of Object.entries(this.draft.presets)){
+  for(const [kind,value] of Object.entries(this.draft.presets)
+    .sort((a,b)=>compareAtlasLabels(GEOGRAPHY_KINDS[a[0]],GEOGRAPHY_KINDS[b[0]]))){
+   const defaultOpacity=DEFAULT_TERRITORY_FILL_OPACITY[kind==="continent"?"continent":"other"];
    const section=el("fieldset");section.appendChild(el("legend",GEOGRAPHY_KINDS[kind]));
    const preview=el("p",GEOGRAPHY_KINDS[kind]);preview.className="atlas-territory-color-preview";
    preview.style.fontSize=value.fontSize+"px";
@@ -32,13 +40,12 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    fields[kind]={};
    const updatePreview=()=>{
     preview.style.color=value.nameColor??(kind==="continent"?"#f4e0b4":"#ffffff");
-    preview.style.backgroundColor=value.regionColor??"transparent";
-    preview.style.borderColor=value.regionBorderEnabled?value.regionBorderColor:"transparent";
+    previewTerritoryLine(preview,value,value.regionColor??"#4d972b",defaultOpacity);
     preview.style.textShadow=value.nameBorderEnabled?
       "-1px -1px 0 "+value.nameBorderColor+",1px -1px 0 "+value.nameBorderColor+
       ",-1px 1px 0 "+value.nameBorderColor+",1px 1px 0 "+value.nameBorderColor:"none";
    };
-   for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48],["iconSize","Icon size (px)",12,64]]){
+   for(const [key,label,min,max] of [["fontSize","Font size (px)",10,48]]){
     const row=el("div",label);
     const range=createSettingsNumberRange(value[key],{min,max,label,unit:"px",
       onInput:next=>{value[key]=next;if(key==="fontSize")preview.style.fontSize=next+"px";}});
@@ -46,25 +53,23 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
     row.appendChild(range.element);section.appendChild(row);fields[kind][key]=range.number;
    }
    const colorField=(key,label,fallback,inheritedLabel)=>{
-    const row=el("label",label),inherit=el("input"),input=el("input");
+    const row=el("label",label),inherit=el("input"),input=createSettingsInput("color",value[key]??fallback,{ariaLabel:label});
     inherit.type="checkbox";inherit.checked=value[key]===null;
-    input.type="color";input.value=value[key]??fallback;input.disabled=inherit.checked;
+    input.disabled=inherit.checked;
     inherit.addEventListener("change",()=>{input.disabled=inherit.checked;value[key]=inherit.checked?null:input.value;updatePreview();});
     input.addEventListener("input",()=>{if(!inherit.checked)value[key]=input.value;updatePreview();});
-    row.append(inherit,document.createTextNode(" "+inheritedLabel),input);section.appendChild(row);
+    row.append(inherit,document.createTextNode(" "+inheritedLabel),input);return row;
    };
-   colorField("regionColor","Region color","#4d972b","Use each native Region color");
-   const regionBorder=el("label","Region border"),regionBorderEnabled=el("input"),regionBorderColor=el("input");
-   regionBorderEnabled.type="checkbox";regionBorderEnabled.checked=value.regionBorderEnabled;
-   regionBorderColor.type="color";regionBorderColor.value=value.regionBorderColor;
-   regionBorderEnabled.addEventListener("change",()=>{value.regionBorderEnabled=regionBorderEnabled.checked;regionBorderColor.disabled=!value.regionBorderEnabled;updatePreview();});
-   regionBorderColor.disabled=!value.regionBorderEnabled;
-   regionBorderColor.addEventListener("input",()=>{value.regionBorderColor=regionBorderColor.value;updatePreview();});
-   regionBorder.append(regionBorderEnabled,document.createTextNode(" Enable outline "),regionBorderColor);section.appendChild(regionBorder);
-   colorField("nameColor","Territory name color","#ffffff","Use geographic tier default");
-   const nameBorder=el("label","Territory name border"),nameBorderEnabled=el("input"),nameBorderColor=el("input");
+   const regionColorField=colorField("regionColor","Region color","#4d972b","Use each native Region color");
+   section.appendChild(territoryIconControls({read:()=>value,linked:true,editable:true,
+    stage:next=>{const normalized=validateTerritoryAppearance(next);
+      for(const key of ["iconId","iconPath","iconPlayerVisible"])delete value[key];
+      Object.assign(value,normalized);}}));
+   section.appendChild(territoryLineControls({appearance:value,defaultOpacity,regionColor:value.regionColor??"#4d972b",
+    regionColorField,change:(key,next)=>{value[key]=next;updatePreview();}}));
+   section.appendChild(colorField("nameColor","Territory name color","#ffffff","Use geographic tier default"));
+   const nameBorder=el("label","Territory name border"),nameBorderEnabled=el("input"),nameBorderColor=createSettingsInput("color",value.nameBorderColor,{ariaLabel:"Outline color"});
    nameBorderEnabled.type="checkbox";nameBorderEnabled.checked=value.nameBorderEnabled;
-   nameBorderColor.type="color";nameBorderColor.value=value.nameBorderColor;
    nameBorderEnabled.addEventListener("change",()=>{value.nameBorderEnabled=nameBorderEnabled.checked;nameBorderColor.disabled=!value.nameBorderEnabled;updatePreview();});
    nameBorderColor.disabled=!value.nameBorderEnabled;
    nameBorderColor.addEventListener("input",()=>{value.nameBorderColor=nameBorderColor.value;updatePreview();});
@@ -81,10 +86,10 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    preview.dataset.labelMode=value.labelMode;
    updatePreview();
    const choices=el("div");choices.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;";
-   for(const key of TERRITORY_COMPONENTS){
+   for(const key of TERRITORY_COMPONENTS.filter(key=>["kind","parent","area"].includes(key))){
     const row=el("label"),input=el("input");input.type="checkbox";input.checked=value.components.includes(key);
     input.addEventListener("change",()=>{value.components=input.checked?[...value.components,key]:value.components.filter(k=>k!==key);});
-    row.append(input,document.createTextNode(" "+({icon:"Map Marker icon",journal:"Journal indicator",parent:"Parent Territory"}[key]??key[0].toUpperCase()+key.slice(1))));choices.appendChild(row);
+    row.append(input,document.createTextNode(" "+(key==="kind"?settingsLabel("territoryType"):key==="parent"?settingsLabel("parentTerritory"):areaUnitLabel(null))));choices.appendChild(row);
    }
    section.appendChild(choices);body.appendChild(section);
   }

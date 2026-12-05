@@ -1,0 +1,401 @@
+/* Frozen Map preview and collapsible appearance sections in the record
+ * windows (Map Marker, Road, Territory). Behavior: scripts/atlas-record-window-enhancements.js.
+ * The !important on the hidden state beats inline display values set by
+ * window builders; it is transitional. */
+
+/* Frozen row, like a frozen first row in a spreadsheet: an opaque band in the
+ * window's own background color (--atlas-frozen-bg, measured by the script).
+ * It reaches 16 px past the box on the left, right and top so scrolled sections
+ * never show beside or above it. Below the box it adds no cover, only a shadow:
+ * the next section's title sits on its border and overhangs upward, and cover
+ * there would cut the title off (the Region title in rc.3.56). */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="preview"] {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--atlas-frozen-bg, #0f1a2b);
+  box-shadow:
+    -16px 0 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    16px 0 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    0 -16px 0 0 var(--atlas-frozen-bg, #0f1a2b),
+    0 14px 10px -10px rgba(0, 0, 0, .75);
+}
+
+/* Section headers: a full bar that reads as one row, not a line with a label on it. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="collapsible"] > legend {
+  cursor: pointer;
+  user-select: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-section="collapsible"] > legend:focus-visible {
+  outline: 2px solid var(--atlas-focus-ring, currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > :not(legend,.atlas-settings-section-summary) {
+  display: none !important;
+}
+/* Collapsed: a 48 px bar with room above for the title that sits on the
+ * border, and 8 px of air so neighbouring bars do not touch. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding-block: 16px 8px;
+  margin-block: 8px;
+}
+
+/* Each collapsed Appearance bar shows its current draft, not a stale preset.
+ * The legend keeps its native keyboard/focus behavior and accessible name. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset[data-atlas-collapsed="true"] > legend {
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* Color fields (hex text + swatch) fill their row. Foundry's color-picker
+ * element has its own width and the input background showed through the
+ * unused part of the row. The hex box takes the free space; the swatch stays
+ * fixed beside it. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker {
+  display: flex;
+  align-items: stretch;
+  gap: var(--atlas-gap-field);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker > input[type="text"] {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair) color-picker > input[type="color"] {
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: var(--atlas-control-height);
+}
+
+/* A checkbox and the color it enables share a row: the color field takes the
+ * free width, the checkbox cell keeps a fixed column, so they read as one setting. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair {
+  flex-wrap: nowrap;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair > label:has(color-picker) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Checkboxes follow the same format as every other field: the caption on top,
+ * the box underneath, and both centered on each other and in their cell.
+ * `order` puts the box below the caption whatever the DOM order is. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-settings-checklist,.atlas-territory-banner-components)
+  label:has(> input[type="checkbox"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--atlas-label-gap);
+  text-align: center;
+  white-space: normal;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-rows,.atlas-settings-control-pair,.atlas-settings-checklist,.atlas-territory-banner-components)
+  label > input[type="checkbox"] {
+  order: 1;
+  align-self: center;
+  width:var(--atlas-checkbox-size);
+  max-width:none;
+  margin-block: calc((var(--atlas-control-height) - var(--atlas-checkbox-size)) / 2);
+  margin-inline: 0;
+}
+/* The checkbox beside a color gets one fixed column, the same in every window,
+ * so Border and Label outline line up. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-settings-control-pair > label:has(> input[type="checkbox"]) {
+  flex: 0 0 96px;
+  min-width: 0;
+}
+/* A row of checkboxes (label components, Show icon to players) is an equal-width
+ * grid: every caption and box is centered in its own cell, and cells wrap
+ * instead of leaving one alone at the end. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-settings-checklist,.atlas-territory-banner-components) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--atlas-gap-field);
+  align-items: start;
+  justify-items: stretch;
+}
+
+.atlas-preview-options {
+  display:flex;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+}
+.atlas-preview-options > .atlas-settings-segmented-choice { width:auto; }
+.atlas-record-preview-sample {
+  min-height:0;
+  height:80px;
+}
+.atlas-preview-options small,
+.atlas-settings-preview-hint { color:var(--atlas-marker-muted); }
+.atlas-settings-preview-hint { cursor:help; }
+.atlas-marker-icon-caption {
+  display:grid;
+  gap:var(--atlas-label-gap);
+  justify-items:center;
+}
+.atlas-marker-icon-caption > span:first-child {
+  color:var(--atlas-marker-muted);
+  font-size:var(--atlas-label-size);
+}
+.atlas-checkpoint-marker-row {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-label-gap);}
+.atlas-checkpoint-customization-section > .atlas-checkpoint-marker-row,
+.atlas-checkpoint-marker-row > .atlas-checkpoint-marker-controls {
+  grid-column:1 / -1;min-width:0;width:100%;max-width:none;
+}
+.atlas-settings-checklist > label { min-height:24px; }
+.atlas-inline-validation { color:#ffb9ae; }
+.atlas-number-range { position:relative; }
+.atlas-number-range:has(.atlas-inline-validation:not([hidden])) { margin-bottom:var(--atlas-gap-page); }
+.atlas-number-range > .atlas-inline-validation { position:absolute; top:100%; inset-inline-start:0; }
+
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+ .window-content :is(button,input,color-picker):focus-visible {
+  outline:2px solid var(--atlas-focus-ring,currentColor);
+  outline-offset:2px;
+}
+:is(.atlas-settings-checklist,.atlas-settings-control-pair) label:has(> input[type="checkbox"]) {
+  min-inline-size:24px;
+  cursor:pointer;
+}
+
+/* ---- rc.3.60 (sixth review). Later rules, so the rules above stay as they were. ---- */
+
+/* The Territory preview sample grows with its two-row banner instead of the fixed
+ * 80 px the banner spilled out of; 96 px is the compact minimum. */
+.atlas-territory-map-sample.atlas-record-preview-sample {
+  box-sizing:border-box;
+  min-height:96px;
+  height:auto;
+}
+/* PO: the "Hidden from players" note is not needed. */
+.atlas-preview-options small { display:none; }
+
+
+.atlas-settings-caption {color:var(--atlas-marker-muted);font-size:var(--atlas-label-size);font-weight:var(--atlas-label-weight);}
+.atlas-settings-banner-territory {display:grid;gap:var(--atlas-label-gap);width:100%;}
+.atlas-settings-banner-territory select,.atlas-checkpoint-marker-controls,.atlas-checkpoint-marker-controls .atlas-settings-segmented-choice {width:100%;max-width:none;}
+.atlas-settings-banner-group {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);
+  min-width:0;width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-settings-banner-group > .atlas-settings-checklist {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.atlas-settings-banner-group[hidden] {display:none;}
+.atlas-record-preview-sample {overflow:hidden;}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-settings-save {
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);
+  min-height:var(--atlas-control-height);width:auto;
+  background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
+}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  :is(.atlas-record-editor fieldset,fieldset[data-atlas-section="collapsible"],fieldset[data-atlas-section="preview"]) {
+  border:1px solid var(--atlas-marker-edge);
+  border-radius:var(--atlas-panel-radius);
+  padding:var(--atlas-panel-padding);
+  min-inline-size:0;
+}
+.atlas-settings-section-arrow {margin-inline-start:var(--atlas-gap-field);}
+.atlas-settings-section-summary {display:none;}
+fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
+  display:block;color:var(--atlas-marker-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.atlas-marker-icon-caption,.atlas-settings-icon-size-row > .atlas-marker-icon-caption {
+  display:grid;justify-items:center;text-align:center;
+}
+.atlas-settings-icon-picker,.atlas-settings-image-picker {
+  display:flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);
+  min-width:0;padding:0;border:0;
+}
+.atlas-settings-image-picker {width:100%;}
+.atlas-settings-image-picker > input {flex:1;min-width:0;}
+.atlas-settings-control-pair:not(.atlas-settings-icon-size-row) {align-items:start;}
+.atlas-record-menu-trigger {width:var(--atlas-icon-button-size);height:var(--atlas-control-height);}
+.atlas-record-menu-popover {
+  position:fixed;inset:auto;margin:0;width:192px;max-width:calc(100vw - 16px);
+  box-sizing:border-box;padding:var(--atlas-gap-field);gap:var(--atlas-gap-field);
+  color:var(--atlas-marker-text);background:var(--atlas-marker-panel);
+  border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);
+}
+.atlas-record-menu-popover:popover-open {display:grid;}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-record-menu-popover > .atlas-record-menu-item {
+  display:grid;grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr);
+  align-items:center;gap:var(--atlas-gap-field);text-align:left;
+  width:100%;height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+  font:inherit;
+}
+.atlas-record-menu-item > i {font-size:var(--atlas-checkbox-size);text-align:center;}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content
+  .atlas-record-menu-popover > .atlas-record-menu-item-danger {color:var(--atlas-marker-danger);}
+
+.atlas-record-editor fieldset:not([data-atlas-section]) {
+  display:grid;align-content:start;gap:var(--atlas-gap-field);margin:0;
+}
+.atlas-record-editor fieldset > legend {
+  color:var(--atlas-marker-gold);font-weight:var(--atlas-label-weight);
+}
+.atlas-record-title-row,.atlas-linked-journal-resolved {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);
+}
+.atlas-linked-journal-resolved:empty {display:none;}
+.atlas-record-equal-fields {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);
+}
+@container (max-width:480px) {
+  .atlas-record-equal-fields {grid-template-columns:minmax(0,1fr);}
+}
+.atlas-record-equal-fields > label,.atlas-linked-journal-input {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-linked-journal > button {justify-self:start;}
+.atlas-linked-journal small,.atlas-record-save-status {
+  color:var(--atlas-marker-muted);font-size:var(--atlas-label-size);
+}
+.atlas-record-save-status {margin-inline-start:auto;}
+.atlas-checkpoint-settings-root.atlas-record-editor {
+  height:100%;max-height:none;overflow:hidden;
+}
+.atlas-checkpoint-settings-root.atlas-record-editor > [role="tabpanel"]:not([hidden]) {
+  flex:1 1 0;min-height:0;overflow:auto;
+}
+.atlas-record-editor [hidden] {display:none;}
+
+.atlas-settings-icon-gallery {min-width:0;padding:var(--atlas-panel-padding);border:1px solid var(--atlas-marker-edge);}
+
+.atlas-record-detail-fields {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-linked-journal-caption {
+  display:flex;align-items:baseline;gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-linked-journal-caption > .atlas-settings-caption {flex:none;}
+.atlas-linked-journal-resolved {min-width:0;}
+.atlas-linked-journal-resolved > span {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.atlas-linked-journal-resolved.atlas-inline-validation {color:var(--atlas-marker-danger);}
+:is(.atlas-territory-identity .atlas-navigation-identity-text,.atlas-road-identity-text) .atlas-record-name {
+  font-size:var(--atlas-font-size-title);
+}
+
+.atlas-record-title-row,.atlas-record-header-icons {
+  display:flex;align-items:center;flex-wrap:wrap;min-width:0;
+}
+.atlas-record-header-icons {gap:var(--atlas-gap-field);}
+.atlas-record-header-icons:empty {display:none;}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content .atlas-record-header-icon {
+  display:inline-grid;place-items:center;position:relative;
+  box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;
+  border:0;background:transparent;padding:0;font-size:var(--atlas-font-size-title);
+}
+.atlas-record-header-icon.is-muted {color:var(--atlas-marker-muted);}
+.atlas-record-header-icon.is-private {color:var(--atlas-marker-gold);}
+.atlas-record-header-icon.is-readable {color:#81c995;}
+.atlas-record-header-icon.is-danger {color:var(--atlas-marker-danger);}
+.atlas-record-header-badge {position:absolute;inset-inline-end:0;inset-block-end:0;font-size:var(--atlas-label-size);}
+
+.atlas-road-types {
+  display:flex;flex-direction:column;height:100%;min-height:0;gap:var(--atlas-gap-field);
+}
+.atlas-road-types > .atlas-world-category-scroll {flex:1;min-height:0;overflow:auto;}
+.atlas-road-look-source {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);flex-wrap:wrap;
+}
+/* One Road Type record: swatch, elastic metadata, fixed actions.
+ * No implicit line wrapping that scatters Edit/Delete across the list. */
+.atlas-road-type-row {
+  display:grid;grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr) auto;
+  gap:var(--atlas-gap-field);align-items:start;min-width:0;
+}
+.atlas-road-type-row .atlas-road-type-swatch {margin-block-start:6px;}
+.atlas-road-type-details {display:grid;gap:var(--atlas-label-gap);min-width:0;overflow-wrap:anywhere;}
+.atlas-road-type-details > span {font-weight:var(--atlas-label-weight);}
+.atlas-road-type-meta {display:flex;flex-wrap:wrap;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-actions {display:flex;gap:var(--atlas-gap-field);align-items:center;}
+.atlas-road-type-actions > button {
+  min-height:var(--atlas-control-height);height:var(--atlas-control-height);
+  width:auto;font:inherit;
+}
+.atlas-road-types > .atlas-world-category-scroll {container-type:inline-size;}
+@container (max-width:480px) {
+  .atlas-road-type-row {grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr);}
+  .atlas-road-type-actions {grid-column:2;}
+}
+.atlas-road-type-swatch {
+  display:inline-block;width:var(--atlas-checkbox-size);height:var(--atlas-checkbox-size);
+  border-radius:50%;border:1px solid var(--atlas-marker-edge);
+}
+
+.atlas-marker-identity-fields {
+  display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--atlas-gap-field);
+}
+@container (max-width:480px) {
+  .atlas-marker-identity-fields {grid-template-columns:minmax(0,1fr);}
+}
+
+
+/* Review 15: one cost section, two equal columns and a native-width picker. */
+.atlas-road-type-selection {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-selection .atlas-road-type-swatch {margin-block-end:calc((var(--atlas-control-height) - var(--atlas-checkbox-size))/2);}
+.atlas-road-cost-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-cost-grid .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
+.atlas-road-cost-grid .atlas-number-range {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-cost-grid .atlas-number-range input[type="range"] {flex:1 1 0;min-width:48px;max-width:none;}
+.atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-input-width);width:var(--atlas-number-input-width);}
+.atlas-road-cost-grid .atlas-number-range-unit {flex:0 0 auto;}
+@container (max-width:480px) {.atlas-road-cost-grid {grid-template-columns:minmax(0,1fr);}}
+/* Road movement cost values remain descriptive. The secondary World editor
+ * button is part of the same section and never changes this Road on click. */
+.atlas-road-movement-cost .atlas-road-native-cost {
+  display:flex;align-items:center;min-height:var(--atlas-control-height);
+  color:var(--atlas-marker-muted);
+}
+.atlas-road-movement-cost .atlas-road-type-edit {
+  justify-self:start;align-self:start;width:auto;height:var(--atlas-control-height);
+  min-height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+  color:var(--atlas-marker-text);background:var(--atlas-marker-field);
+  border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);
+  cursor:pointer;
+}
+.atlas-road-movement-cost .atlas-road-type-edit:focus-visible {
+  outline:2px solid var(--atlas-marker-gold);outline-offset:2px;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-movement-cost input[type="number"]:disabled {
+  opacity:1;color:var(--atlas-marker-text);
+  background:var(--atlas-marker-field);
+}

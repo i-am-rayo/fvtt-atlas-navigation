@@ -112,16 +112,6 @@
   scrollbar-width:thin;
   scrollbar-color:var(--atlas-marker-edge) transparent;
 }
-.atlas-cartography .atlas-territory-settings-body fieldset {
-  display:grid;
-  gap:10px;
-  margin:0;
-  padding:12px;
-  min-width:0;
-  border:1px solid var(--atlas-marker-edge);
-  border-radius:7px;
-  background:var(--atlas-marker-panel);
-}
 .atlas-cartography .atlas-territory-settings-body legend {
   padding-inline:4px;
   color:var(--atlas-marker-gold);
@@ -235,21 +225,10 @@
   border-radius:6px;
   background:var(--atlas-marker-panel);
 }
-.atlas-cartography .atlas-territory-settings-footer small {
-  margin-inline-end:auto;
-  color:var(--atlas-marker-muted);
-  line-height:1.2;
-}
 .atlas-cartography .atlas-territory-settings-footer button {
   width:auto;
   min-height:32px;
   padding:6px 12px;
-}
-.application.atlas-cartography .window-content .atlas-territory-settings-footer .atlas-territory-save {
-  background:var(--atlas-marker-save);
-  color:var(--atlas-marker-ink);
-  border-color:var(--atlas-marker-save);
-  font-weight:700;
 }
 
 /* Keep the editor usable in a narrow modeless window and at enlarged UI scale. */
@@ -273,7 +252,6 @@
   border-radius:6px;background:var(--atlas-marker-panel);
   box-shadow:0 12px 24px #0008;
 }
-.atlas-cartography .atlas-territory-overflow[hidden] {display:none!important;}
 .atlas-cartography .atlas-territory-overflow .atlas-territory-settings-action {
   grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 2px;
 }
@@ -312,12 +290,12 @@
 
 /* Appearance shares the map-sample palette and compact responsive field layout. */
 .atlas-cartography .atlas-territory-map-sample {
-  display:grid;place-items:center;min-height:112px;padding:16px;
+  display:grid;place-items:center;padding:var(--atlas-gap-field);
   background:repeating-linear-gradient(0deg,transparent 0 23px,var(--atlas-map-sample-grid) 23px 24px),
     repeating-linear-gradient(90deg,transparent 0 23px,var(--atlas-map-sample-grid) 23px 24px),var(--atlas-map-sample-bg);
   border-radius:6px;overflow-wrap:anywhere;
 }
-.atlas-cartography .atlas-territory-map-sample .atlas-territory-color-preview {width:85%;min-height:72px;display:grid;place-items:center;}
+.atlas-cartography .atlas-territory-map-sample .atlas-territory-color-preview {width:85%;min-height:56px;display:grid;place-items:center;}
 .atlas-cartography .atlas-territory-map-sample[data-label-mode="off"] span,
 .atlas-cartography .atlas-territory-map-sample[data-label-mode="hover"]:not(:hover):not(:focus-within) span {visibility:hidden;}
 .atlas-cartography .atlas-territory-settings-body .atlas-territory-style-fields,
@@ -329,7 +307,7 @@
 .atlas-cartography .atlas-territory-style-fields input[type=color] {width:3.75rem;height:2.25rem;padding:2px;}
 
 /* Territory preview uses the same icon assets and font glyphs as the Map Marker editor. */
-.atlas-cartography .atlas-territory-map-sample .atlas-territory-color-preview {display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;flex-wrap:wrap;}
+
 .atlas-cartography .atlas-territory-preview-icon {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;line-height:1;}
 .atlas-cartography .atlas-territory-preview-icon[hidden] {display:none;}
 .atlas-cartography .atlas-territory-color-preview > span:last-child {min-width:0;overflow-wrap:anywhere;}
@@ -353,5 +331,3 @@
   position:fixed;inset:auto;margin:0;width:max-content;min-width:12rem;
   max-width:min(22rem,calc(100vw - 16px));box-shadow:0 6px 16px #0008;
 }
-.atlas-cartography .atlas-territory-overflow:not(:popover-open) {display:none;}
-.atlas-cartography .atlas-territory-overflow:popover-open {display:grid;}

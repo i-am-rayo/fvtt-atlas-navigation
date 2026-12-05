@@ -1,3 +1,4 @@
+import {sortAtlasByLabel} from "./settings-select.js";
 /**
  * Optional checkpoint overlay styling. Null means the old purple GM dot.
  * Font Awesome Free 7 webfonts/catalog are bundled locally; no API calls.
@@ -46,13 +47,13 @@ export { CHECKPOINT_FREE_ICONS };
 export function findCheckpointIcons(query = "", style = "all", category = "all") {
   if (category !== "all" && category !== "rpg" && !RPG_ICON_SETS[category]) return [];
   const words = String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return CHECKPOINT_FREE_ICONS.filter(icon =>
+  return sortAtlasByLabel(CHECKPOINT_FREE_ICONS.filter(icon =>
     (style === "all" || icon.id.startsWith(style + ":")) &&
     (category === "all" || (icon.id.split(":", 1)[0] !== "brands" &&
       (category === "rpg" ? RPG_ALL_SLUGS : RPG_ICON_SETS[category])
         .has(icon.id.split(":")[1]))) &&
     words.every(word => (icon.id + " " + icon.label + " " + icon.terms)
-      .toLowerCase().includes(word)));
+      .toLowerCase().includes(word))),icon=>icon.label);
 }
 export const DEFAULT_CHECKPOINT_APPEARANCE = Object.freeze({
   type: "dot", icon: "location-dot", image: "",

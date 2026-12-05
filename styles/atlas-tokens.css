@@ -1,0 +1,54 @@
+/* Atlas shared design tokens.
+ * Single source for typography and control sizing across Atlas windows.
+ * Loaded first (module.json); styles/atlas-components.css consumes them.
+ * Colors still live in styles/atlas-cartography.css (--atlas-marker-*) and
+ * will be renamed to --atlas-* during migration. */
+:root {
+  --atlas-font-family: var(--font-body, inherit);
+  --atlas-font-size-title: 16px;
+  --atlas-font-size-body: 13px;
+  --atlas-font-size-hint: 12px;
+  --atlas-line-height: 1.45;
+
+  /* Consumed by Workspace, Journey Journal, Fog and Announcements, which sit
+   * outside the Cartography window scope. */
+  --atlas-ui-font: var(--atlas-font-family);
+  --atlas-ui-size: var(--atlas-font-size-body);
+
+  /* Controls. */
+  --atlas-control-height: 32px;
+  --atlas-control-radius: 5px;
+  --atlas-control-padding: 4px 8px;
+  --atlas-checkbox-size: 16px;
+  --atlas-number-input-width: 64px;
+  --atlas-slider-min-width: 96px;
+  --atlas-swatch-width: 32px;
+  --atlas-color-text-width: 80px;
+  --atlas-swatch-height: 32px;
+  --atlas-icon-button-size: 32px;
+  --atlas-icon-glyph-size: .8rem;
+
+  /* Field labels (text above an input, select or textarea). */
+  --atlas-label-size: 12px;
+  --atlas-label-weight: 600;
+  --atlas-label-gap: 8px;
+
+  /* Window structure. */
+  --atlas-tab-height: 36px;
+  --atlas-tab-padding: 8px 4px;
+  --atlas-tab-weight: 400;
+  --atlas-tab-weight-selected: 700;
+  --atlas-tablist-padding: 4px;
+  --atlas-tab-gap: 4px;
+  --atlas-identity-padding: 4px 0 8px;
+  --atlas-header-to-tabs: 8px;
+  --atlas-panel-padding: 16px;
+  --atlas-panel-radius: 7px;
+  --atlas-identity-tile-size: 48px;
+  --atlas-footer-padding: 8px;
+  --atlas-footer-gap: 8px;
+
+  --atlas-gap-field: 8px;
+  --atlas-gap-section: 8px;
+  --atlas-gap-page: 16px;
+}

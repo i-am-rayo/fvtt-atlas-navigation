@@ -1,0 +1,226 @@
+/* Atlas shared component layer (loaded after every other Atlas stylesheet).
+ *
+ * One definition for typography, sizes and form controls in all Atlas-owned
+ * windows. Per-window files may only add layout; they must not redefine font
+ * family, font size, or control/tab/panel/footer dimensions.
+ */
+
+/* Scope: every Atlas-owned window and editor root. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor,
+  .atlas-checkpoint-settings-root,.atlas-marker-preset-editor,
+  .atlas-territory-settings,.atlas-road-editor-dock) {
+  --atlas-ui-font: var(--atlas-font-family);
+  --atlas-ui-size: var(--atlas-font-size-body);
+  font-family: var(--atlas-font-family);
+  font-size: var(--atlas-font-size-body);
+  line-height: var(--atlas-line-height);
+}
+
+/* Window titles inside content: one size for every identity header
+ * (Map Marker, Territory, Layers, Navigation, Road and the Road canvas dock). */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is([class*="identity-text"] > strong,.atlas-layers-identity strong),
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading h3,
+.atlas-road-editor-dock .atlas-road-editor-heading {
+  font-size: var(--atlas-font-size-title);
+  line-height: 1.25;
+}
+
+/* Identity block: same padding above and below in Map Marker, Territory and Road. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-identity,.atlas-territory-identity) {
+  padding: var(--atlas-identity-padding);
+}
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
+  padding-top: 20px;
+  padding-bottom: 8px;
+}
+/* Road tabs sit the same distance below the header as Map Marker and Territory. */
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {
+  margin-top: var(--atlas-header-to-tabs);
+}
+
+/* Identity tile: one size in every record window. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is([class*="identity-icon"],[class*="identity-tile"]) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-identity-tile-size);
+  width: var(--atlas-identity-tile-size);
+  height: var(--atlas-identity-tile-size);
+  border-radius: 8px;
+}
+
+/* Section titles (legends) share one weight and size. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset > legend {
+  font-size: var(--atlas-font-size-title);
+  font-weight: 700;
+}
+
+/* Section panels: one padding and corner radius. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content fieldset {
+  box-sizing: border-box;
+  padding: var(--atlas-panel-padding);
+  border-radius: var(--atlas-panel-radius);
+}
+
+/* Secondary text. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(small,.hint,.notes) {
+  font-size: var(--atlas-font-size-hint);
+}
+
+/* Field labels: one size, weight and gap for every labelled input, select or
+ * textarea (Map Marker field, Territory label, Road form-group). Checkbox rows
+ * keep body text. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-field > span:first-child,
+    .atlas-territory-settings-body label:not(:has(> input[type="checkbox"])),
+    .form-group:not(:has(input[type="checkbox"])) > label) {
+  font-size: var(--atlas-label-size);
+  font-weight: var(--atlas-label-weight);
+  line-height: 1.3;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-territory-settings-body label:not(:has(> input[type="checkbox"])) {
+  gap: var(--atlas-label-gap);
+}
+/* Controls inside a Territory label keep body text, not the label style. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-territory-settings-body label :is(input,select,textarea,button) {
+  font-size: var(--atlas-font-size-body);
+  font-weight: 400;
+}
+
+/* Text fields, selects, textareas: same height, padding and radius. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select,textarea) {
+  box-sizing: border-box;
+  padding: var(--atlas-control-padding);
+  border-radius: var(--atlas-control-radius);
+  font: inherit;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input:is([type=text],[type=number],[type=search],[type=url],[type=email]),select) {
+  min-height: var(--atlas-control-height);
+}
+
+/* Text buttons: same minimum height and radius. Icon buttons keep 2rem. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content button:not(.atlas-ui-icon-button) {
+  min-height: var(--atlas-control-height);
+  border-radius: var(--atlas-control-radius);
+  font: inherit;
+}
+
+/* Labeled header actions (Locate etc.) size to their text. Some are built from
+ * the 2rem icon-button helper, whose max-width otherwise clips the label. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-marker-labeled-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: var(--atlas-control-height);
+  min-height: var(--atlas-control-height);
+  padding: 0 10px;
+  white-space: nowrap;
+  font: inherit;
+}
+
+/* Header overflow (hamburger) buttons: same square in Map Marker, Territory and Road. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-marker-more > button,.atlas-territory-overflow-trigger,.atlas-road-overflow-trigger) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-icon-button-size);
+  width: var(--atlas-icon-button-size);
+  min-width: var(--atlas-icon-button-size);
+  height: var(--atlas-icon-button-size);
+  min-height: var(--atlas-icon-button-size);
+  padding: 0;
+}
+
+/* Tab strips: one container and one tab style in every record window. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content [role="tablist"] {
+  box-sizing: border-box;
+  padding: var(--atlas-tablist-padding);
+  gap: var(--atlas-tab-gap);
+  border-radius: var(--atlas-panel-radius);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button[role="tab"],[role="tablist"] > button) {
+  box-sizing: border-box;
+  min-height: var(--atlas-tab-height);
+  padding: var(--atlas-tab-padding);
+  font: inherit;
+  font-weight: var(--atlas-tab-weight);
+  line-height: 1.2;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(button[role="tab"],[role="tablist"] > button)[aria-selected="true"] {
+  font-weight: var(--atlas-tab-weight-selected);
+}
+
+/* Footers: one padding and gap. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(.atlas-checkpoint-form-actions,.form-footer,.atlas-territory-settings-footer,.atlas-navigation-footer,.atlas-layers-footer) {
+  box-sizing: border-box;
+  padding: var(--atlas-footer-padding);
+  gap: var(--atlas-footer-gap);
+}
+
+/* Checkboxes and radios: identical size everywhere. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content :is(input[type=checkbox],input[type=radio]) {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-checkbox-size);
+  width: var(--atlas-checkbox-size);
+  height: var(--atlas-checkbox-size);
+  min-width: var(--atlas-checkbox-size);
+  min-height: var(--atlas-checkbox-size);
+  margin: 0;
+}
+
+/* Slider + number entry: one number width, one height. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-number-range > input[type="number"] {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-number-input-width);
+  width: var(--atlas-number-input-width);
+  min-width: var(--atlas-number-input-width);
+}
+
+/* Color swatches: identical width and height in every window. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content input[type="color"] {
+  box-sizing: border-box;
+  flex: 0 0 var(--atlas-swatch-width);
+  width: var(--atlas-swatch-width);
+  min-width: var(--atlas-swatch-width);
+  height: var(--atlas-swatch-height);
+  min-height: var(--atlas-swatch-height);
+  padding: 4px;
+}
+
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content color-picker {
+  min-height:var(--atlas-control-height);
+  max-width:100%;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content color-picker input[type="text"] {
+  width:var(--atlas-color-text-width);
+  min-width:0;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-checkpoint-icon-trigger {
+  width:var(--atlas-icon-button-size);
+  height:var(--atlas-icon-button-size);
+}

@@ -101,7 +101,7 @@ test("module init registers World travel and appearance menus without an obsolet
       assert.equal(options.type, key === "roadCurvature" ? String : Object);
     }
     assert.deepEqual(menus.map(([, key]) => key),
-      ["atlasTransportationPresetsMenu", "atlasTravelPresetsMenu", "checkpointPresetMenu", "territoryPresetMenu", "atlasRoadAppearanceMenu"]);
+      ["atlasTransportationPresetsMenu", "atlasTravelPresetsMenu", "checkpointPresetMenu", "territoryPresetMenu"]);
     assert.ok(menus.every(([namespace, , options]) =>
       namespace === "fvtt-atlas-navigation" && options.restricted));
     // Atlas Workspace is the only Scene authoring entrypoint. Neither

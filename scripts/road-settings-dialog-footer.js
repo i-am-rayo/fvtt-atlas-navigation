@@ -15,9 +15,10 @@ export function arrangeRoadDialogFooter(dialog) {
   cancel.type = "button";
   cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => dialog.close());
-  if(visible)footer.insertBefore(visible,save);
+  const status=footer.querySelector?.(".atlas-record-save-status")??save;
+  if(visible)footer.insertBefore(visible,status);
   for(const action of Array.from(bar.querySelectorAll?.("button[data-atlas-road-tool]")??[])){
-    footer.insertBefore(action,save);
+    footer.insertBefore(action,status);
   }
   cancel.className="atlas-editor-cancel";
   footer.insertBefore(cancel,save);
@@ -33,6 +34,6 @@ export function arrangeRoadDialogFooter(dialog) {
   label.textContent="Save Road";
   save.appendChild(label);
   save.classList.add("atlas-editor-primary");
-  bar.style.display="none";
+  bar.hidden=true;
   return save;
 }

@@ -7,6 +7,8 @@ class ElementStub {
   constructor(tag) {
     this.tag = tag;
     this.attributes = [];
+    this.dataset={};
+    this.classList={add:name=>{this.className=(this.className??"")+" "+name;}};
     this.children = [];
     this.style = {};
     Object.defineProperty(this.style, "cssText", {
@@ -25,6 +27,16 @@ class ElementStub {
   }
 
   set textContent(value) { this.text = String(value); }
+  get name(){return this.getAttribute("name");}
+  get type(){return this.getAttribute("type");}
+  get value(){return this.liveValue??this.getAttribute("value")??"";}
+  get checked(){return this.liveChecked??this.getAttribute("checked")!==null;}
+  set checked(value){this.liveChecked=Boolean(value);}
+  querySelector(){return null;}
+  querySelectorAll(selector){
+    const children=this.children.flatMap(child=>[child,...child.querySelectorAll(selector)]);
+    return selector==="[name]"?children.filter(child=>child.name):[];
+  }
   set name(value) { this.setAttribute("name", value); }
   set required(value) { if (value) this.setAttribute("required", ""); }
   set maxLength(value) { this.setAttribute("maxlength", value); }
@@ -160,7 +172,7 @@ test("Surface Preset editors merge unrelated IDs and reject stale same-preset sa
   }finally{Object.assign(globalThis,old);}
 });
 
-test("World Surface Presets tabs preserve mode, Water subgroups and legend Add without writes",async()=>{
+test("Road Types tabs preserve mode, Water subgroups and legend Add without writes",async()=>{
   const previous={document:globalThis.document,game:globalThis.game};
   let writes=0;
   try{
@@ -171,15 +183,15 @@ test("World Surface Presets tabs preserve mode, Water subgroups and legend Add w
     const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
     const app=new AtlasTravelPresetSettings();
     const root=await app._renderHTML();
-    const nav=root.children[1],scroll=root.children[2];
+    const nav=root.children[0],scroll=root.children[1];
     assert.equal(nav.getAttribute("role"),"tablist");
     assert.deepEqual(nav.children.map(tab=>tab.text),["Land","Water","Air"]);
     assert.equal(scroll.children.length,3);
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[false,true,true]);
     assert.equal(writes,0,"opening the catalog must not write or migrate");
-    const landLegend=scroll.children[0].children[0];
-    assert.equal(landLegend.children[0].text,"Land");
-    assert.equal(landLegend.children[1].getAttribute("aria-label"),"Add Land Surface Preset");
+    const landLegend=scroll.children[0].children[1].children[0];
+    assert.equal(landLegend.children[0].text,"Road types");
+    assert.equal(landLegend.children[1].getAttribute("aria-label"),"Add Land Road type");
     const calls=[];
     app._editPreset=async(preset,mode)=>{calls.push([preset,mode]);};
     await landLegend.children[1].listeners.get("click")();
@@ -187,7 +199,7 @@ test("World Surface Presets tabs preserve mode, Water subgroups and legend Add w
     nav.children[1].listeners.get("click")();
     assert.equal(app.activeCategory,"water");
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[true,false,true]);
-    const water=scroll.children[1];
+    const water=scroll.children[1].children[1];
     const subgroupTitles=water.children.flatMap(child=>
       child.tag==="section"?child.children.filter(x=>x.tag==="h4").map(x=>x.text):[]);
     assert.ok(subgroupTitles.includes("River"),"Water retains River subgroup");
@@ -195,7 +207,7 @@ test("World Surface Presets tabs preserve mode, Water subgroups and legend Add w
     await water.children[0].children[1].listeners.get("click")();
     assert.deepEqual(calls.at(-1),[null,"water"]);
     const reopened=await app._renderHTML();
-    assert.equal(reopened.children[1].children[1].getAttribute("aria-selected"),"true",
+    assert.equal(reopened.children[0].children[1].getAttribute("aria-selected"),"true",
       "add/edit/delete rerenders retain the active Water category");
     assert.equal(writes,0,"tabs and Add invocation do not auto-save World settings");
   }finally{Object.assign(globalThis,previous);}

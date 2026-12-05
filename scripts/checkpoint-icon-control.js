@@ -39,7 +39,7 @@ export function createCheckpointIconPicker({selectedId="location-dot",onChange=(
   let selected=selectedId;
   const details=new Map(CHECKPOINT_FREE_ICONS.map(icon=>[icon.id,icon]));
   const section=node(compact?"div":"details");
-  section.style.cssText="min-width:0;padding:.6rem;border:1px solid var(--color-border-light-tertiary,#666);";
+  if(!compact)section.className="atlas-settings-icon-gallery";
   const legend=node(compact?"button":"summary",compact?"":"Choose icon");
   if(compact){
     legend.type="button";legend.className="atlas-ui-icon-button atlas-ui-icon-button--compact";
@@ -47,7 +47,7 @@ export function createCheckpointIconPicker({selectedId="location-dot",onChange=(
     legend.setAttribute("aria-expanded","false");
     legend.className+=" atlas-checkpoint-icon-trigger";
     legend.appendChild(triggerGlyph(selected));
-    section.style.cssText="display:inline-flex;align-items:center;min-width:0;padding:0;border:0;";
+    section.className="atlas-settings-icon-picker";
   }
   legend.style.cursor="pointer";
   section.appendChild(legend);

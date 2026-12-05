@@ -1,0 +1,442 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Atlas shared appearance layout</title>
+<link rel="stylesheet" href="/styles/atlas-tokens.css">
+<link rel="stylesheet" href="/styles/checkpoint-icons.css">
+<link rel="stylesheet" href="/styles/atlas-ui.css">
+<link rel="stylesheet" href="/styles/atlas-marker-editor.css">
+<link rel="stylesheet" href="/styles/road-settings-dialog.css">
+<link rel="stylesheet" href="/styles/atlas-territory-settings.css">
+<link rel="stylesheet" href="/styles/atlas-layouts.css">
+<link rel="stylesheet" href="/styles/atlas-layouts-sections.css">
+<link rel="stylesheet" href="/styles/atlas-components.css">
+<style>
+ body{margin:0;display:flex;gap:16px;background:#0f1a2b;color:#fff;font:13px sans-serif}
+ article{width:630px;height:720px;flex:none;box-sizing:border-box;padding:16px}
+ fieldset{margin-bottom:8px}
+ header{display:flex;align-items:center;gap:8px}
+ header .atlas-record-menu{margin-inline-start:auto}
+ .atlas-fixture-fa {font-family:"Atlas FA 7 Solid";font-weight:900;font-size:16px;line-height:1;}
+ article{container-type:inline-size;}
+ .atlas-record-test-shell:not([hidden]){height:688px;display:flex;flex-direction:column;gap:8px}
+ .atlas-record-test-body{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:8px}
+ .atlas-record-test-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+</style>
+<div id="result" hidden></div>
+<script type="module">
+import {createRoadMovementCosts,createRoadTypePicker} from "/scripts/road-type-details.js";
+import {checkpointFontIcon} from "/scripts/checkpoint-appearance.js";
+import {createRecordHeaderIcons,LAND_TRANSPORT_ICON_CANDIDATES} from "/scripts/record-header-icons.js";
+import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
+import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
+import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
+import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
+import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
+import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
+import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
+import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
+const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
+const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
+const input=type=>{const node=el("input");node.type=type;return node;};
+try{
+ for(const title of ["Territory","Map Marker","Road"]){
+  const app=el("article");app.className="application atlas-cartography atlas-map-marker-editor";
+  const content=el("div");content.className="window-content";app.append(content);document.body.append(app);
+  const menu=createSettingsRecordMenu("More "+title+" actions");
+  const record=title==="Map Marker"?"Marker":title;
+  if(title!=="Road")menu.menu.append(createRecordMenuItem({label:"Change preset…",icon:"sliders"}));
+  if(title!=="Road")menu.menu.append(createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"}));
+  if(title==="Territory")menu.menu.append(
+    createRecordMenuItem({label:"Native Region settings",icon:"vector-square"}),
+    createRecordMenuItem({label:"Adopt native boundary",icon:"draw-polygon",disabled:true}),
+    createRecordMenuItem({label:"Remove Atlas link…",icon:"link-slash",danger:true}));
+  menu.menu.append(createRecordMenuItem({label:"Delete "+record+"…",icon:"trash",danger:true}));
+  const header=el("header");header.append(el("strong","Sample "+title),el("small",settingsRecordSubtitle(
+    title==="Road"?"Stone Road":title==="Territory"?"City":"Settlement",title==="Road"?12:title==="Territory"?116041:430,title==="Road"?"km":title==="Territory"?"km²":"m")),menu.element);
+  content.append(header);
+  const preview=el("fieldset");preview.dataset.atlasSection="preview";preview.append(el("legend","Map preview"),el("p",title));content.append(preview);
+  const sample=el("div");sample.className="atlas-territory-map-sample atlas-record-preview-sample";
+  const box=el("div");box.className="atlas-territory-color-preview";
+  box.append(el("div","Sample Territory"),el("small","City · Area (km²)"));
+  sample.append(box);preview.append(sample);
+  if(sample.getBoundingClientRect().height<96||box.getBoundingClientRect().bottom>sample.getBoundingClientRect().bottom)
+   throw Error("Two-row map preview exceeds its sample");
+  for(const section of [title==="Territory"?"Region":"Appearance","Banner"]){
+   const group=el("fieldset");group.append(el("legend",section));content.append(group);
+   const opacity=createSettingsNumberRange(30,{min:0,max:50,unit:"%"});
+   const sizeRow=field("Opacity",opacity.element);
+   const border=field("Border",input("checkbox")),color=field("Border color",input("color"));
+   const pair=createSettingsControlPair(border,color);
+   border.className+=" atlas-settings-appearance-field";
+   const choices=(section==="Banner"?["Off","On hover","Always"]:
+     title==="Map Marker"?["Default dot","Font Awesome Free icon","Custom Foundry image"]:["Solid","Dashed","Dotted"])
+      .map(label=>[label,label]);
+   const select=el("select");select.hidden=true;
+   for(const [value,label] of choices){const option=el("option",label);option.value=value;select.append(option);}
+   const choice=el("div");
+   choice.className=title==="Map Marker"&&section==="Appearance"?"atlas-checkpoint-marker-row":"atlas-settings-banner-choice";
+   const controls=el("div");controls.className="atlas-checkpoint-marker-controls";
+   controls.append(select,createSettingsSegmentedChoice(select,choices).element);
+   choice.append(createSettingsCaption(section==="Banner"?"Banner display":title==="Map Marker"?"Icon":"Border pattern"),controls);
+   group.append(choice,createSettingsRows(sizeRow,pair));
+   if(section==="Banner"&&title!=="Road"){
+    const names=title==="Territory"?["Territory Type","Parent Territory","Area (km²)"]:["Marker name","Type","Elevation"];
+    const banner=createIncludeInBanner("Include in banner",names.map(name=>[name,input("checkbox")]));
+    if(title==="Map Marker"){
+     const selector=field("Territory",el("select"));selector.className="atlas-settings-banner-territory";
+     const option=el("option","None / No Territory");selector.lastChild.append(option);banner.append(selector);
+    }
+    group.append(banner);
+   }
+   if((title==="Territory"&&section==="Banner")||(title==="Map Marker"&&section==="Appearance")){
+    const icon=el("div");icon.className="atlas-marker-icon-caption";
+    const picker=createCheckpointIconPicker({compact:true}).element;
+    icon.append(createSettingsCaption("Choose icon"),picker);
+    const image=el("div");image.className="atlas-marker-icon-caption";
+    const browse=el("div");browse.className="atlas-settings-image-picker";
+    if(title==="Map Marker")browse.append(input("text"));
+    browse.append(el("button","Browse…"));
+    image.append(createSettingsCaption("Image file"),browse);
+    group.append(createSettingsControlPair(icon,image));
+   }
+   setAppearanceSectionSummary(group,section==="Banner"?"Always · Font Awesome · 15px":"Dashed · 30%");
+   if(opacity.slider.getBoundingClientRect().width<96)throw Error(title+" slider below minimum width");
+   const caption=border.children[0].getBoundingClientRect(),box=border.children[1].getBoundingClientRect();
+   if(caption.bottom>box.top||Math.abs(caption.x+caption.width/2-box.x-box.width/2)>2)
+    throw Error(title+" checkbox caption is not above and centered");
+   if(sizeRow.getBoundingClientRect().bottom>color.getBoundingClientRect().top)
+    throw Error(title+" range and color overlap");
+  }
+  enhanceAppearanceSections(app,title);
+  const save=createSettingsSaveButton("Save "+(title==="Map Marker"?"Marker":title));
+  content.append(save);
+  if(!save.querySelector(".fa-floppy-disk"))throw Error("Shared Save icon missing");
+ }
+ const styles=[...document.querySelectorAll("article")].map(app=>{
+   const css=getComputedStyle(app.querySelector(".atlas-settings-caption"));
+   return [css.fontSize,css.fontWeight,css.color].join("|");
+ });
+ if(new Set(styles).size!==1)throw Error("Shared captions differ across windows");
+ const rect=node=>node.getBoundingClientRect();
+ const center=node=>rect(node).left+rect(node).width/2;
+ const near=(a,b,label)=>{if(Math.abs(a-b)>2)throw Error(label+": "+a+" vs "+b);};
+ for(const app of document.querySelectorAll("article")){
+  const checkboxSize=parseFloat(getComputedStyle(app).getPropertyValue("--atlas-checkbox-size"));
+  for(const box of app.querySelectorAll('input[type="checkbox"]')){
+   if(rect(box).width!==checkboxSize)throw Error("Checkbox must use the exact shared size");
+   near(center(box),center(box.parentElement.querySelector(".atlas-settings-caption")),"Checkbox center");
+  }
+  for(const toggle of app.querySelectorAll(".atlas-settings-segmented-choice")){
+   const row=toggle.parentElement.parentElement;
+   near(rect(toggle).width,rect(row).width,"Toggle span");
+   near(center(toggle),center(row),"Toggle center");
+   for(const button of toggle.children)near(rect(button).width,rect(toggle.firstElementChild).width,"Equal toggle cells");
+  }
+  for(const cell of app.querySelectorAll(".atlas-marker-icon-caption")){
+   const picker=cell.lastElementChild;
+   const css=getComputedStyle(picker);
+   if(picker.getAttribute("style")||css.borderTopWidth!=="0px"||css.paddingTop!=="0px")throw Error("Picker wrapper has a border, padding or inline style");
+   if(picker.matches(".atlas-settings-icon-picker")&&Math.abs(rect(picker).height-32)>1)throw Error("Compact picker exceeds 32 px");
+   const control=picker.children.length===1?picker.firstElementChild:picker;
+   near(center(control),center(cell.firstElementChild),"Picker center");
+  }
+ }
+ const groups=[...document.querySelectorAll(".atlas-settings-banner-group")];
+ const bannerGeometry=group=>{
+  const caption=group.firstElementChild,grid=caption.nextElementSibling,style=getComputedStyle(caption);
+  return {font:style.fontSize,color:style.color,positions:[rect(caption).left-rect(group).left,
+    rect(grid).top-rect(caption).bottom,...[...grid.children].map(cell=>rect(cell).width)]};
+ };
+ const [territoryBanner,markerBanner]=groups.map(bannerGeometry);
+ if(territoryBanner.font!==markerBanner.font||territoryBanner.color!==markerBanner.color)throw Error("Include in banner caption differs");
+ territoryBanner.positions.forEach((value,index)=>near(value,markerBanner.positions[index],"Include in banner geometry "+index));
+ let menuGeometry;
+ globalThis.openAppearanceMenu=index=>{
+  const app=document.querySelectorAll("article")[index];
+  const trigger=app.querySelector(".atlas-record-menu-trigger");trigger.click();
+  const menu=app.querySelector(".atlas-record-menu-popover");
+  if(!menu.matches(":popover-open")||Math.round(menu.getBoundingClientRect().width)!==192)throw Error("Menu geometry");
+  const items=[...menu.children];
+  const record=["Territory","Marker","Road"][index];
+  if(index===0&&!items.at(-2).querySelector(".fa-link-slash"))throw Error("Territory unlink action missing");
+  if(items.at(-1).textContent!=="Delete "+record+"…"||!items.at(-1).querySelector(".fa-trash"))
+   throw Error("Delete must be last and use the trash icon");
+  for(const item of items){
+   const icon=item.querySelector("i.fa-solid"),label=item.querySelector("span"),style=getComputedStyle(item);
+   if(!icon||!label||!item.classList.contains("atlas-record-menu-item")||icon.getAttribute("aria-hidden")!=="true")
+    throw Error("Shared menu item missing icon or label");
+   near(rect(label).left,rect(items[0].lastElementChild).left,"Menu label left edge");
+   const geometry=[rect(item).height,style.padding,rect(icon).width].join("|");
+   menuGeometry??=geometry;
+   if(geometry!==menuGeometry)throw Error("Menu item geometry differs");
+  }
+ };
+ globalThis.collapseAppearanceFixture=()=>{
+  for(const section of document.querySelectorAll('[data-atlas-section="collapsible"]')){
+   section.dataset.atlasCollapsed="true";
+   if(!section.querySelector(".atlas-settings-section-summary")?.getClientRects().length)throw Error("Collapsed summary missing");
+   if(section.getBoundingClientRect().height<48)throw Error("Collapsed bar below minimum height");
+  }
+ };
+ // Exercise the shared Details section and save status in each record shell.
+ const records=[...document.querySelectorAll("article")].map((app,index)=>{
+  const content=app.querySelector(".window-content");
+  const original=[...content.children];
+  const editor=el("div");editor.className="atlas-record-editor atlas-record-test-shell";
+  content.append(editor);
+  const body=el("div");body.className="atlas-record-test-body";
+  const footer=el("footer");footer.className="atlas-record-test-footer";
+  const kind=["Territory","Marker","Road"][index],save=createSettingsSaveButton("Save "+kind);
+  const status=createRecordSaveStatus(save),cancel=el("button","Cancel");
+  const name=input("text");name.value="Sample "+kind;
+  body.setAttribute("data-atlas-static-sections","");
+  const details=el("fieldset");details.append(el("legend",kind+" identity"),field("Name",name));
+  const journal=createLinkedJournalField();
+  if(journal.querySelector(":scope > small").textContent!=="Paste a Journal link, or drag a Journal Entry or Page here.")
+   throw Error("Journal help differs");
+  const sections=index===1?["Road connection","Geographic Territory & travel terrain","Generated travel terrain"]:
+    index===0?["Linked Map Marker"]:["Terrain Regions"];
+  editor.append(body,footer);footer.append(status.element,cancel,save);
+  const setTab=tab=>{
+   const groups=tab==="details"?[details,journal]:sections.map(title=>{
+    const section=el("fieldset");section.append(el("legend",title),el("p","Sample "+title));return section;
+   });
+   body.replaceChildren(...groups);
+   enhanceAppearanceSections(app,kind);
+   if(body.querySelector('[data-atlas-section="collapsible"], .atlas-settings-section-arrow'))throw Error("Details must remain static");
+   near(rect(footer).bottom,rect(editor).bottom,"Footer bottom");
+   const style=node=>{const css=getComputedStyle(node);return [css.borderWidth,css.borderColor,css.borderRadius,css.padding].join("|");};
+   original[1].hidden=false;
+   const expected=style(original[1]);original[1].hidden=true;
+   if(groups.some(group=>style(group)!==expected))throw Error("Section appearance differs in "+kind);
+  };
+  const setStatus=state=>{
+   if(state==="edited"){name.value="Edited "+kind;name.dispatchEvent(new Event("input"));}
+   else if(state==="saved")save.click();
+   else status.update(false);
+  };
+  name.addEventListener("input",()=>status.update(true));
+  save.addEventListener("click",()=>status.update(false,{savedUntil:Date.now()+3000}));
+  editor.hidden=true;
+  return {editor,original,setTab,setStatus,status,save};
+ });
+ globalThis.showRecordFixture=(tab,state)=>{
+  for(const record of records){
+   for(const item of record.original)if(item.tagName!=="HEADER")item.hidden=true;
+   record.editor.hidden=false;
+   record.editor.prepend(record.original[0]);
+   record.setTab(tab);record.setStatus(state);
+   const expected={clean:"",edited:"Unsaved changes",saved:"Saved"}[state];
+   if(record.status.element.textContent!==expected||record.save.disabled===(state==="edited"))
+    throw Error("Record status mismatch in "+state);
+  }
+ };
+ globalThis.showHeaderIconsFixture=async()=>{
+  globalThis.game={users:[{id:"observer",name:"Sample Player",isGM:false}]};
+  globalThis.fromUuid=async uuid=>uuid.endsWith("1")?{
+    name:"Public Journal",testUserPermission:(_user,level)=>level==="OBSERVER"
+  }:uuid.endsWith("2")?{name:"Private Journal",testUserPermission:()=>false}:null;
+  for(const [index,record] of records.entries()){
+   const header=record.original[0],icons=createRecordHeaderIcons({linked:index===0});
+   const titleRow=el("div");titleRow.className="atlas-record-title-row";
+   titleRow.append(header.firstElementChild,icons.element);
+   header.prepend(titleRow);
+   const uuid="JournalEntry."+String(index+1).padStart(16,"0");
+   await icons.setJournal(uuid);
+   const icon=icons.element.querySelector(".fa-book-open,.fa-book")?.parentElement;
+   if(!icon?.title)throw Error("Header icon lacks a title");
+   if(index===0&&!icon.title.includes("Sample Player: Observer"))throw Error("Journal reader tooltip missing");
+   icons.setVisibility(index===0,index===0?"Shown to players":"Hidden from players");
+   if(index===0)icons.setConnections([{icon:"location-dot",label:"Map Marker: Sample Marker"}]);
+   if(index===1){
+    icons.setConnections([{icon:"route",label:"Roads: Sample Road"},{icon:"map",label:"Territory: Sample Territory"}]);
+    icons.setTransport([{icon:"ship",label:"Ferry"}]);
+   }
+   if(index===2)icons.setConnections([{icon:"route",label:"Road type: Stone Road · Land"}]);
+   const boxes=[...icons.element.children];
+   if(boxes.some(box=>!box.classList.contains("atlas-record-header-icon")))throw Error("Nested header icon wrapper");
+   const gap=parseFloat(getComputedStyle(icons.element).columnGap);
+   near(gap,parseFloat(getComputedStyle(titleRow).columnGap),"Header name-to-icon gap uses same token");
+   near(rect(boxes[0]).left-rect(titleRow.firstElementChild).right,gap,"Header first icon gap");
+   for(let i=1;i<boxes.length;i++)near(rect(boxes[i]).left-rect(boxes[i-1]).right,gap,"Header icon spacing");
+   for(const glyph of icons.element.querySelectorAll("i.fa-solid")){
+     const id=[...glyph.classList].find(key=>key.startsWith("fa-")&&key!=="fa-solid")?.slice(3);
+     const font=checkpointFontIcon("solid:"+id);
+     if(!font)throw Error("Header glyph not bundled: "+id);
+     glyph.textContent=font.glyph;glyph.classList.add("atlas-fixture-fa");
+   }
+   await document.fonts.load('900 16px "Atlas FA 7 Solid"');
+  }
+ };
+ globalThis.showReview14=(state)=>{
+  const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},
+    {id:"river",name:"River Passage",mode:"water",color:"#3e9cba",movementCosts:{swim:2}},
+    {id:"airway",name:"Airway",mode:"air",color:"#86bdeb",movementCosts:{fly:0.75}}];
+  const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
+  const picker=createRoadTypePicker(types,state==="none"?"":"stone");
+  const costs=createRoadMovementCosts({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id}))});
+  picker.select.addEventListener("change",()=>costs.update(types.find(type=>type.id===picker.select.value)));
+  if(state==="water"||state==="air"){
+   const choice=[...picker.categoryRow.querySelectorAll("button")].find(node=>node.textContent.toLowerCase()===state);
+   choice.click();
+   if(picker.select.options.length!==1||types.find(type=>type.mode===state).id!==picker.select.value)
+    throw Error("Category filter did not stage its first type");
+  }
+  if(picker.categoryRow.querySelector("select").name||picker.select.name!=="atlasRoadPresetId")
+   throw Error("Road category and preset serialization changed");
+  costs.update(types.find(type=>type.id===picker.select.value));
+  const name=input("text");name.value="Sample Road";
+  const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
+    picker.categoryRow);
+  const edit=el("button");edit.className="atlas-road-type-edit";
+  const chosen=types.find(type=>type.id===picker.select.value);
+  edit.hidden=!chosen;
+  edit.textContent=chosen?"Edit "+chosen.name+" for all Roads…":"";
+  edit.title=chosen?"Opens "+chosen.name+" in Road Types. Changes apply to every Road that uses it.":"";
+  const swatch=el("span");swatch.className="atlas-road-type-swatch";
+  swatch.hidden=!chosen;swatch.style.backgroundColor=chosen?.color??"";
+  const typeRow=el("div");typeRow.className="atlas-road-type-selection";
+  typeRow.append(swatch,field("Road type",picker.select));
+  costs.section.insertBefore(typeRow,costs.section.children[1]);
+  costs.section.appendChild(edit);
+  body.replaceChildren(section,costs.section);
+  if(Boolean(swatch.hidden)===Boolean(chosen))throw Error("Road type swatch visibility");
+  if([...picker.select.options].some(option=>option.querySelector("span")))throw Error("Road type has old option dot spans");
+  if(state==="none"&&picker.select.options[0].textContent!=="No type (uses Land)")
+   throw Error("Unassigned Road has lost Land fallback");
+  if(picker.categoryRow.querySelector("select").name)throw Error("Category is stored");
+  if(costs.section.querySelector(".atlas-road-look-source"))throw Error("Stale Road type summary line");
+  const grid=costs.section.querySelector(".atlas-road-cost-grid");
+  if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
+   throw Error("Normal Road Movement cost needs two equal columns");
+  if([...grid.children].length!==4)throw Error("Road cost needs four movement modes");
+  if(edit.hidden!==!chosen)throw Error("Edit type is wrongly visible");
+  if(chosen&&(!edit.title.includes("every Road")||!edit.textContent.includes(chosen.name)))
+   throw Error("Edit button lacks name or global scope");
+  if(state==="custom")body.append(el("small","Look: customized for this Road"));
+  if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
+   throw Error("Movement cost controls are not read-only");
+ };
+ globalThis.showReview15Sorted=()=>{
+  const body=records[2].editor.querySelector(".atlas-record-test-body");
+  const label=el("label","Sorted Road types");
+  const select=createSettingsGroupedSelect([
+   {label:"Water",options:[["r10","Road 10"],["r2","Road 2"]]},
+   {label:null,options:[["","No type (uses Land)"]]},
+   {label:"Land",options:[["stone","Stone Road"],["dirt","Dirt Road"]]},
+   {label:"Air",options:[["air","Airway"]]}
+  ]);
+  const headings=[...select.querySelectorAll("optgroup")].map(group=>group.label);
+  if(headings.join("|")!=="Air|Land|Water")throw Error("Select groups not A–Z");
+  const values=[...select.querySelectorAll("option")].map(option=>option.textContent);
+  if(values.join("|")!=="No type (uses Land)|Airway|Dirt Road|Stone Road|Road 2|Road 10")
+   throw Error("Select choices not A–Z and pinned first: "+values.join("|"));
+  label.append(select);body.replaceChildren(label);
+ };
+ globalThis.verifyReview15Clean=()=>{
+  for(const editor of [...records.map(record=>record.editor)]){
+   const original=trackSettingsChanges(editor);
+   if(original())throw Error("Untouched editor becomes dirty");
+   const transient=document.createElement("input");transient.type="range";
+   transient.dataset.atlasIgnoreDirty="";transient.value="1";
+   editor.appendChild(transient);
+   if(original())throw Error("Ignored transient input generated a close prompt");
+   transient.remove();
+  }
+ };
+ globalThis.showReview14Marker=()=>{
+  const body=records[1].editor.querySelector(".atlas-record-test-body");
+  const fields=el("div");fields.className="atlas-marker-identity-fields";
+  fields.append(field("Name",input("text")),field("Type",el("select")));
+  const discovery=el("select");discovery.hidden=true;
+  for(const [id,label] of [["automatic","Automatic"],["manual","Manual"]]){
+    const option=el("option",label);option.value=id;discovery.append(option);
+  }
+  const discoveryRow=el("div");discoveryRow.className="atlas-settings-banner-choice";
+  discoveryRow.append(createSettingsCaption("Discovery method"),discovery,
+    createSettingsSegmentedChoice(discovery,[["automatic","Automatic"],["manual","Manual"]],
+      {label:"Discovery method"}).element);
+  const section=el("fieldset");section.append(el("legend","Map Marker identity"),fields,
+    field("Elevation (m)",createSettingsNumberRange(100,{min:0,max:500,unit:"m"}).element),
+    discoveryRow);
+  body.replaceChildren(section);
+  if(discoveryRow.getBoundingClientRect().width<fields.getBoundingClientRect().width-2)
+    throw Error("Discovery method toggle row is not full width");
+  near(rect(fields.firstElementChild).top,rect(fields.lastElementChild).top,"Marker identity alignment");
+  const candidates=el("div");candidates.className="atlas-record-title-row";
+  for(const icon of LAND_TRANSPORT_ICON_CANDIDATES){
+   const font=checkpointFontIcon("solid:"+icon);
+   if(!font)throw Error("Transport glyph is not in bundled Font Awesome Free: "+icon);
+   const glyph=el("span",font.glyph);glyph.className="atlas-fixture-fa";
+   candidates.append(glyph,el("span",icon));
+  }
+  body.append(candidates);
+  const host=fields.closest("article");
+  host.style.width="420px";
+  if(getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length!==1)
+   throw Error("Marker Name/Type do not stack below 480px");
+  host.style.width="";
+ };
+ globalThis.showRoadLookFixture=(state,tab)=>{
+  const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
+  const section=el("fieldset");section.dataset.atlasSection="static";
+  section.append(el("legend",tab==="details"?"Road identity":"Road line"));
+  if(tab==="details"){
+   const name=input("text");name.value="Sample Road";
+   const type=el("select");type.append(el("option","Stone Road"));
+   section.append(field("Name",name),field("Road type",type),el("small","Land · walk ×1.25"),el("button","Edit Road types…"));
+  }else section.append(el("small",state==="custom"?"Look: customized for this Road":"Look: Land default"),
+    el("button","Reset to default look"));
+  body.replaceChildren(section);
+  if(tab==="prompt"){
+   const dialog=el("div");dialog.className="atlas-record-test-footer";
+   dialog.append(el("strong","Change Road type"),el("button","Keep my custom look"),
+     el("button","Reset to the new type’s look"),el("button","Cancel"));
+   body.append(dialog);
+  }
+ };
+ globalThis.showRoadTypesFixture=async mode=>{
+  const apps=[...document.querySelectorAll("article")];
+  const shell=apps[2].querySelector(".window-content");
+  globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
+  globalThis.game={user:{isGM:true},settings:{get(){},set(){throw Error("Road Types wrote on open");}}};
+  const {AtlasTravelPresetSettings}=await import("/scripts/travel-preset-settings.js");
+  const app=new AtlasTravelPresetSettings();
+  app.activeCategory=mode;
+  shell.replaceChildren(await app._renderHTML());
+  if(shell.querySelector('[aria-selected="true"]')?.textContent!==mode[0].toUpperCase()+mode.slice(1))
+   throw Error("Road Types category mismatch");
+  if(!shell.textContent.includes("Default look")||!shell.textContent.includes("Road types"))
+   throw Error("Road Types sections missing");
+  const rows=[...shell.querySelectorAll(".atlas-road-type-row")];
+  if(!rows.length)throw Error("Road Types list not rendered");
+  for(const row of rows){
+   if(!row.querySelector(".atlas-road-type-details")||
+      row.querySelector(".atlas-road-type-actions")?.children.length!==2)
+     throw Error("Road type metadata/actions row structure is incomplete");
+  }
+ };
+ globalThis.showReview15RoadTypesList=()=>{
+   const article=document.querySelectorAll("article")[2];
+   const panel=article.querySelector(".atlas-world-category-scroll [role=tabpanel]:not([hidden])");
+   if(!panel)throw Error("Road Types active list panel not found");
+   // Isolate the actual rendered Road Types list for visual review. This fixture
+   // does not alter runtime layout or any underlying World record.
+   panel.firstElementChild.hidden=true;
+   const rows=[...panel.querySelectorAll(".atlas-road-type-row")];
+   if(!rows.length)throw Error("Road Types list contains no rows");
+   rows[0].scrollIntoView({block:"start"});
+   const labels=rows.map(row=>row.querySelector(".atlas-road-type-details > span")?.textContent??"");
+   if(!labels.some(Boolean))throw Error("Road Types labels missing");
+   const row=rows[0],buttons=row.querySelector(".atlas-road-type-actions");
+   if(row.getBoundingClientRect().right<buttons.getBoundingClientRect().right-1)
+    throw Error("Road Type edit actions overflow their row");
+   return rows.length;
+ };
+ globalThis.assertSavedCleared=()=>{
+  if(records.some(record=>record.status.element.textContent||!record.save.disabled))
+   throw Error("Saved should clear automatically");
+ };
+ document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
+}catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}
+</script>

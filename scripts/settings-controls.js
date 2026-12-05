@@ -6,7 +6,7 @@
 import { readWorldTravelPresets, travelPresetDisplayGroup } from "./travel-preset-settings.js";
 import { presetCostSummary } from "./travel-preset-model.js";
 import { CHECKPOINT_TYPE_GROUPS } from "./checkpoint-types.js";
-import { createSettingsGroupedSelect } from "./settings-select.js";
+import { createSettingsGroupedSelect,sortAtlasByLabel } from "./settings-select.js";
 import { createAtlasIconButton } from "./ui-action-button.js";
 
 const node=(tag,text)=>{
@@ -19,19 +19,9 @@ const node=(tag,text)=>{
 export function createTravelPresetSelect({selectedId=null,name="atlasTravelPresetId",
   noneLabel="None (no Atlas travel preset)",includeCosts=false}={}){
   const presets=readWorldTravelPresets().presets;
-  const ranks=new Map([["land-dirt",0],["land-gravel",1],["land-stone",2]]);
-  const indexed=presets.map((preset,index)=>({preset,index}));
-  indexed.sort((a,b)=>{
-    const rank=entry=>({land:0,water:1,air:2})[entry.preset.mode]??3;
-    const diff=rank(a)-rank(b);if(diff)return diff;
-    if(a.preset.mode==="land"&&b.preset.mode==="land"){
-      const order=(ranks.get(a.preset.id)??3)-(ranks.get(b.preset.id)??3);
-      if(order)return order;
-    }
-    return a.index-b.index;
-  });
+  const indexed=sortAtlasByLabel(presets,p=>p.name);
   const groups=new Map();
-  for(const {preset} of indexed){
+  for(const preset of indexed){
     const display=travelPresetDisplayGroup(preset);
     const groupName=display.subgroup?display.group+" — "+display.subgroup:display.group;
     if(!groups.has(groupName)){
@@ -43,7 +33,7 @@ export function createTravelPresetSelect({selectedId=null,name="atlasTravelPrese
   return createSettingsGroupedSelect([
     {label:null,options:[["",noneLabel]]},
     ...[...groups].map(([label,options])=>({label,options}))
-  ],{name,selectedId,alphabetize:false});
+  ],{name,selectedId});
 }
 
 /** Whole-World checkpoint preset catalog, not only the current checkpoint type. */

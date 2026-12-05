@@ -1,31 +1,34 @@
-import { journalUuidFor, openAtlasJournal } from "./atlas-journal-links.js";
+import { journalUuidFor, normalizeJournalUuid, validJournalUuid, openAtlasJournal } from "./atlas-journal-links.js";
 
-/** A reusable GM-only native Journal selector; never changes document ownership. */
+import {createSettingsCaption} from "./settings-layout.js";
 export function journalLinkFields(links,kind,id,{fieldName="atlasJournalUuid"}={}) {
-  const current=journalUuidFor(links,kind,id);
+  return createLinkedJournalField({current:journalUuidFor(links,kind,id),fieldName});
+}
+
+export function createLinkedJournalField({current=null,fieldName="atlasJournalUuid",source,disabled=false,readOnly=false,onInput}={}){
   const wrap=document.createElement("fieldset");
-  wrap.style.cssText="border:1px solid var(--color-border-light-tertiary,#666);padding:.65rem;margin:.5rem 0;min-width:0;";
+  wrap.className="atlas-linked-journal";
   const legend=document.createElement("legend");
   legend.textContent="Linked Journal Entry or Page";
   wrap.append(legend);
-  const description=document.createElement("p");
-  description.textContent="Attach a Journal Entry or an individual Page. Player access follows native Foundry Journal and Page permissions; Atlas never grants access.";
-  wrap.append(description);
+  if(source)wrap.append(source);
   const uuidLabel=document.createElement("label");
-  uuidLabel.textContent="Linked Journal / Page UUID — paste or drag here";
-  uuidLabel.style.cssText="display:block;margin-bottom:.4rem;";
+  uuidLabel.className="atlas-linked-journal-input";
+  const captionRow=document.createElement("span");captionRow.className="atlas-linked-journal-caption";
+  captionRow.append(createSettingsCaption("Journal Entry or Page"));
+  uuidLabel.append(captionRow);
   const input=document.createElement("input");
   input.type="text";input.name=fieldName;
-  input.placeholder="Paste @UUID[…] or JournalEntry.… (drag from Journal directory)";
+  input.placeholder="Journal link";input.disabled=disabled;input.readOnly=readOnly;
   input.value=current??"";input.defaultValue=current??"";
-  input.style.width="100%";
   input.maxLength=300;
-  input.addEventListener("dragover",event=>event.preventDefault());
+  input.addEventListener("dragover",event=>{if(!input.readOnly&&!input.disabled)event.preventDefault();});
   input.addEventListener("drop",event=>{
+    if(input.readOnly||input.disabled)return;
     event.preventDefault();
     try {
       const data=JSON.parse(event.dataTransfer?.getData("text/plain")??"");
-      if(!["JournalEntry","JournalEntryPage"].includes(data.type)||typeof data.uuid!=="string")
+      if(!["JournalEntry","JournalEntryPage"].includes(data.type)||typeof data.uuid!=="string"||!validJournalUuid(data.uuid))
         throw Error("Drop a Journal Entry or Journal Entry Page.");
       input.value=data.uuid;
       input.dispatchEvent(new Event("input",{bubbles:true}));
@@ -35,13 +38,43 @@ export function journalLinkFields(links,kind,id,{fieldName="atlasJournalUuid"}={
     }
   });
   uuidLabel.append(input);wrap.append(uuidLabel);
+  const help=document.createElement("small");
+  help.textContent="Paste a Journal link, or drag a Journal Entry or Page here.";
   const open=document.createElement("button");
-  open.type="button";open.textContent="Open Linked Journal or Page";
-  open.disabled=!current;
-  open.style.cssText="width:100%;margin-top:.4rem;";
-  open.addEventListener("click",()=>void openAtlasJournal(current).catch(error=>
+  open.type="button";open.textContent="Open Journal";
+  const resolved=document.createElement("small");
+  resolved.className="atlas-linked-journal-resolved";
+  resolved.setAttribute("role","status");
+  let revision=0;
+  const sync=async()=>{
+    const version=++revision,uuid=normalizeJournalUuid(input.value);
+    open.disabled=!uuid;
+    resolved.textContent="";resolved.removeAttribute?.("title");
+    input.removeAttribute?.("aria-invalid");
+    if(!uuid)return;
+    const lookup=globalThis.foundry?.utils?.fromUuid??globalThis.fromUuid;
+    if(!lookup)return;
+    let entry;
+    try{if(validJournalUuid(uuid))entry=await lookup(uuid);}catch{/* Keep the source value. */}
+    if(version!==revision)return;
+    if(!entry){
+      input.setAttribute("aria-invalid","true");
+      resolved.className="atlas-linked-journal-resolved atlas-inline-validation";
+      resolved.textContent="Linked to: Journal not found";
+      return;
+    }
+    resolved.className="atlas-linked-journal-resolved";
+    const icon=document.createElement("i");icon.className="fa-solid fa-book-open";
+    icon.setAttribute("aria-hidden","true");
+    const title=document.createElement("span");title.textContent="Linked to: "+(entry.name??uuid);
+    resolved.title=(entry.name??uuid)+"\n"+uuid;resolved.append(icon,title);
+  };
+  input.addEventListener("input",()=>{onInput?.(input.value);void sync();});
+  open.addEventListener("click",()=>void openAtlasJournal(normalizeJournalUuid(input.value)).catch(error=>
     ui.notifications.error(error.message||String(error))));
-  wrap.append(open);
+  captionRow.append(resolved);
+  wrap.append(help,open);
+  void sync();
   return wrap;
 }
 export function journalUuidFromForm(value) {

@@ -103,7 +103,7 @@ function territoryDirectoryControls(scene, directory, refresh) {
   }
   appendTerritories(directory.tree,directoryElement);
   if (!directory.classifiedCount) directoryElement.appendChild(node("p",
-    "No classified Territories yet. Link Regions in Territories and choose their geographic kind and parent.","hint"));
+    "No classified Territories yet. Link Regions in Territories and choose their Territory Type and parent.","hint"));
   return directoryElement;
 }
 

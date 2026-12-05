@@ -93,7 +93,7 @@ export function planCheckpointTerritory(scene,checkpointId,{view=globalThis.canv
     // Reuse the native authoring overlap/containment preflight, not a relaxed
     // point-in-polygon approximation for production writes.
     if(compatible.some(item=>item.nameMatch==="exact"))
-      plan.createBlocked="A Territory of this geographic kind already has the exact name. Link it instead.";
+      plan.createBlocked="A Territory of this Territory Type already has the exact name. Link it instead.";
   }catch(error){plan.createBlocked=error.message??String(error);}
   return plan;
 }

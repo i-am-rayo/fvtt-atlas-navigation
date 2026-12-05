@@ -42,9 +42,7 @@ export function mountMarkerEditorTabs({root,identity,pages,activePage,tabPrefix,
     });
     pages.forEach(([,page])=>{
       page.className+=" atlas-checkpoint-settings-page";
-      page.style.flex="1 1 auto";
-      page.style.minHeight="0";
-      page.style.overflowY="auto";
+
     });
     activate(activePage);
 

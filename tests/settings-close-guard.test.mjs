@@ -92,3 +92,16 @@ test("unsaved close guard keeps editing on canceled or unsuccessful Save",async(
     assert.equal(await approveSettingsClose({isDirty:()=>false,save:async()=>false}),true);
   }finally{globalThis.foundry=previous;}
 });
+
+test("empty ignored marker and disabled range controls never dirty Road Settings",()=>{
+ const state=[
+  {name:"atlasRoadName",type:"text",value:"Road",dataset:{}},
+  {name:"",type:"select-one",value:"land",dataset:{atlasIgnoreDirty:""}},
+  {name:"",type:"number",value:"1.25",disabled:true,dataset:{}}
+ ];
+ const isDirty=trackSettingsChanges({querySelectorAll:()=>state});
+ state[1].value="water";state[2].value="2";
+ assert.equal(isDirty(),false);
+ state[0].value="Edited";assert.equal(isDirty(),true);
+ state[0].value="Road";assert.equal(isDirty(),false);
+});

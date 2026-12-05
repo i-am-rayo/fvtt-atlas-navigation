@@ -1,11 +1,8 @@
 /* Compact Map Marker editor: native theme colors and independently mounted tabs. */
 .atlas-map-marker-editor { max-height: calc(100vh - 3rem); }
 .atlas-checkpoint-settings-root { max-height: calc(100vh - 5rem); }
-.atlas-checkpoint-settings-root [hidden] { display:none !important; }
-.atlas-checkpoint-settings-root .atlas-checkpoint-customization-section { gap:.35rem; padding:.55rem .65rem; }
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.3rem .65rem; margin:0; }
+.atlas-checkpoint-settings-root [hidden] { display:none; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory,
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings > small { grid-column:1/-1; }
 .atlas-checkpoint-settings-root .atlas-checkpoint-preview { margin:0; }
 .atlas-checkpoint-label-border-inline { min-width:0; }
 
@@ -15,7 +12,7 @@
 .atlas-marker-identity-icon {display:grid;place-items:center;flex:0 0 48px;height:48px;background:var(--atlas-identity-bg);border-radius:8px;}
 .atlas-marker-identity-text {display:grid;gap:.25rem;flex:1;min-width:0;overflow-wrap:anywhere;}
 .atlas-marker-identity-text strong {font-size:1.35rem;line-height:1.2;}
-.atlas-checkpoint-settings-root .atlas-marker-locate,.atlas-checkpoint-settings-root .atlas-marker-more-menu button,.atlas-checkpoint-settings-root .atlas-checkpoint-footer-save {width:auto!important;min-width:2rem;padding:0 .65rem!important;}
+.atlas-checkpoint-settings-root .atlas-marker-locate,.atlas-checkpoint-settings-root .atlas-marker-more-menu button {width:auto;min-width:2rem;padding:0 .65rem;}
 .atlas-marker-more {position:relative;flex:0 0 auto;}
 .atlas-checkpoint-settings-root .atlas-marker-more > button {cursor:pointer;width:2rem;height:2rem;display:grid;place-items:center;padding:0;margin:0;border:1px solid var(--atlas-marker-edge);border-radius:5px;font-size:1.25rem;}
 .atlas-marker-more-menu {position:fixed;inset:auto;margin:0;background:var(--atlas-marker-panel);color:var(--atlas-marker-text);border:1px solid var(--atlas-marker-edge);border-radius:6px;padding:8px;gap:6px;width:max-content;min-width:min(12rem,calc(100vw - 16px));max-width:calc(100vw - 16px);box-shadow:0 6px 16px #0008;}
@@ -23,28 +20,19 @@
 .atlas-checkpoint-settings-root input:not([type=checkbox]):not([type=range]),.atlas-checkpoint-settings-root select,.atlas-marker-preset-editor input:not([type=checkbox]):not([type=range]),.atlas-marker-preset-editor select {background:var(--atlas-marker-field);color:var(--atlas-marker-text);border-color:var(--atlas-marker-edge);border-radius:5px;}
 .atlas-checkpoint-settings-root input[type=range],.atlas-checkpoint-settings-root input[type=checkbox],.atlas-marker-preset-editor input[type=range],.atlas-marker-preset-editor input[type=checkbox] {accent-color:var(--atlas-marker-gold);}
 .atlas-checkpoint-settings-root :is(button,input,select,summary):focus-visible,.atlas-marker-preset-editor :is(button,input,select,summary):focus-visible {outline:2px solid var(--atlas-marker-gold);outline-offset:2px;}
-.atlas-checkpoint-settings-root [role=tablist] {gap:4px!important;}
-.atlas-checkpoint-settings-root [role=tab] {min-width:6rem!important;min-height:36px;border:0!important;background:var(--atlas-marker-panel)!important;color:var(--atlas-marker-muted);}
-.atlas-checkpoint-settings-root [role=tab][aria-selected=true],.atlas-marker-display-choices button[aria-pressed=true] {background:var(--atlas-marker-active)!important;color:var(--atlas-marker-gold)!important;font-weight:700;}
+.atlas-checkpoint-settings-root [role=tablist] {gap:4px;}
+.atlas-checkpoint-settings-root [role=tab] {min-width:6rem;min-height:36px;border:0;background:var(--atlas-marker-panel);color:var(--atlas-marker-muted);}
+.atlas-checkpoint-settings-root [role=tab][aria-selected=true],.atlas-marker-display-choices button[aria-pressed=true] {background:var(--atlas-marker-active);color:var(--atlas-marker-gold);font-weight:700;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page:not([hidden]) {display:grid;align-content:start;gap:16px;padding:2px 2px 8px;min-width:0;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {margin:0;min-width:0;border:0;border-radius:7px;padding:12px;background:var(--atlas-marker-panel);}
 .atlas-checkpoint-settings-root fieldset > legend,.atlas-marker-preset-editor fieldset > legend {color:var(--atlas-marker-gold);font-weight:600;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-customization-section {gap:10px;}
 .atlas-marker-map-sample {background-color:var(--atlas-map-sample-bg);background-image:linear-gradient(145deg,transparent 46%,var(--atlas-map-sample-road) 47%,var(--atlas-map-sample-road) 48%,transparent 49%),repeating-linear-gradient(60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px),repeating-linear-gradient(-60deg,transparent 0 34px,var(--atlas-map-sample-grid) 35px 36px);}
-.atlas-marker-style-toolbar {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr);gap:12px;align-items:start;}
-.atlas-marker-style-toolbar > label,.atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label,.atlas-marker-banner-fields .atlas-checkpoint-banner-inline > label,.atlas-marker-banner-fields > label,.atlas-marker-banner-fields .atlas-checkpoint-label-border-inline > label {display:flex!important;flex-direction:column;align-items:stretch!important;justify-content:flex-start!important;gap:5px!important;min-width:0;}
-.atlas-marker-style-toolbar > label > .atlas-number-range {max-width:100%!important;}
-.atlas-marker-style-toolbar input[type=color],.atlas-marker-banner-fields input[type=color] {width:100%!important;min-width:0!important;height:32px;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline {display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:end;}
-.atlas-marker-banner-fields .atlas-checkpoint-label-border-inline {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.atlas-marker-banner-fields .atlas-checkpoint-label-border-inline {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--atlas-gap-page);}
 .atlas-marker-banner-fields .atlas-checkpoint-banner-inline {display:grid;grid-template-columns:minmax(0,3fr) minmax(4rem,1fr);gap:10px;}
 .atlas-marker-display-choices {display:flex;gap:3px;flex-wrap:wrap;}
 .atlas-marker-display-choices button {flex:1 1 auto;min-height:32px;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-banner-settings {border:0;padding:0;gap:8px;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-footer-save {background:var(--atlas-marker-save)!important;color:var(--atlas-marker-ink)!important;border-color:var(--atlas-marker-save)!important;font-weight:700;}
 .atlas-checkpoint-settings-root .atlas-editor-danger {color:var(--atlas-marker-danger);}
-.atlas-checkpoint-settings-root .atlas-checkpoint-form-actions {background:var(--atlas-marker-panel);padding:.5rem!important;border-radius:6px;}
-.atlas-marker-draft-status {padding:0 .25rem;line-height:1.2;}
+.atlas-checkpoint-settings-root .atlas-checkpoint-form-actions {background:var(--atlas-marker-panel);padding:.5rem;border-radius:6px;}
 .atlas-transport-checkpoint-editor .atlas-marker-offer-card {background:var(--atlas-marker-panel,transparent);}
 .atlas-marker-offer-disclosure {min-width:0;}
 .atlas-marker-offer-disclosure summary {cursor:pointer;overflow-wrap:anywhere;line-height:1.35;}
@@ -56,11 +44,9 @@
 .atlas-marker-more-menu:not(:popover-open) {display:none;}
 .atlas-marker-more-menu:popover-open {display:grid;}
 .atlas-marker-more-menu button {justify-content:flex-start;min-height:2rem;text-align:left;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child {flex:auto;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child input {align-self:flex-start;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-connected-roads {border-color:var(--atlas-marker-edge);}
 .atlas-checkpoint-settings-root .atlas-marker-offer-disclosure summary:focus-visible {outline:2px solid var(--atlas-marker-gold);}
-.atlas-checkpoint-settings-root .atlas-marker-offer-card > div {flex-wrap:nowrap!important;}
+.atlas-checkpoint-settings-root .atlas-marker-offer-card > div {flex-wrap:nowrap;}
 
 /* Option A layout owns its sizing rather than inheriting system form layout. */
 .atlas-checkpoint-settings-root {
@@ -73,10 +59,10 @@
 .atlas-checkpoint-settings-root *, .atlas-marker-preset-editor * {box-sizing:border-box;}
 .atlas-checkpoint-settings-root p {margin:0;}
 .atlas-marker-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:var(--atlas-marker-panel);border-radius:7px;flex:0 0 auto;}
-.atlas-checkpoint-settings-root .atlas-marker-tabs > button {min-width:0!important;margin:0;padding:6px 3px;line-height:1.2;}
+.atlas-checkpoint-settings-root .atlas-marker-tabs > button {min-width:0;margin:0;padding:6px 3px;line-height:1.2;}
 .atlas-marker-details-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;background:var(--atlas-marker-panel);border-radius:8px;}
 .atlas-marker-details-fields > :first-child,.atlas-marker-details-fields > small,.atlas-marker-details-fields > p {grid-column:1/-1;}
-.atlas-marker-field {display:grid;gap:5px;min-width:0;align-content:start;}
+.atlas-marker-field {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
 .atlas-marker-field > span:first-child {color:var(--atlas-marker-muted);font-size:12px;font-weight:600;}
 .atlas-marker-field > :is(input:not([type=checkbox]),select) {width:100%;min-width:0;max-width:none;}
 .atlas-marker-preset-control {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap;}
@@ -89,18 +75,13 @@
 .atlas-checkpoint-settings-root button:not(:disabled):hover {border-color:var(--atlas-marker-gold);filter:brightness(1.12);}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page {flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--atlas-marker-edge) transparent;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-settings-page > fieldset {display:grid;gap:10px;}
-.atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;min-height:112px;gap:12px;padding:16px;border-radius:6px;overflow:hidden;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-marker-row {gap:8px;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-marker-controls {flex:1;max-width:none;}
-.atlas-marker-image-field {display:flex;gap:8px;align-items:center;}
-.atlas-marker-image-field > button {width:auto;flex:0 0 auto;}
-.atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;}
+.atlas-checkpoint-settings-root .atlas-marker-map-sample {display:flex;align-items:center;justify-content:center;gap:var(--atlas-gap-field);padding:var(--atlas-gap-field);border-radius:6px;overflow:hidden;}
+
+.atlas-marker-banner-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);}
 .atlas-marker-banner-fields > .atlas-checkpoint-banner-inline,.atlas-marker-banner-fields > .atlas-checkpoint-banner-settings {grid-column:1/-1;}
 .atlas-checkpoint-settings-root .atlas-number-range {flex-wrap:nowrap;gap:6px;}
 .atlas-checkpoint-settings-root .atlas-number-range > input[type=range] {min-width:0;flex:1 1 0;width:0;}
 .atlas-checkpoint-settings-root .atlas-number-range > input[type=number] {flex:0 0 3.6rem;width:3.6rem;min-width:0;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label {min-width:0;}
-.atlas-marker-style-toolbar .atlas-checkpoint-border-inline input[type=color] {min-width:0;width:100%;}
 .atlas-checkpoint-settings-root .atlas-marker-display-choices {background:var(--atlas-marker-bg);border-radius:5px;padding:3px;flex-wrap:nowrap;}
 .atlas-checkpoint-settings-root .atlas-marker-display-choices button {min-width:0;flex:1 1 0;width:auto;padding:3px 4px;margin:0;white-space:normal;}
 .atlas-marker-location > .atlas-marker-field {padding:12px;background:var(--atlas-marker-panel);border-radius:7px;}
@@ -110,15 +91,13 @@
 .atlas-checkpoint-settings-root .atlas-checkpoint-footer-right {margin-inline-start:auto;}
 .atlas-checkpoint-settings-root .atlas-checkpoint-footer-right > button {width:auto;}
 .atlas-checkpoint-settings-root .atlas-marker-more-menu button.atlas-editor-danger {margin:0;outline:0;}
-.atlas-checkpoint-settings-root .atlas-checkpoint-icon-popover {background:var(--atlas-marker-panel)!important;color:var(--atlas-marker-text);}
+.atlas-checkpoint-settings-root .atlas-checkpoint-icon-popover {background:var(--atlas-marker-panel);color:var(--atlas-marker-text);}
 .atlas-transport-checkpoint-editor .atlas-marker-offer-disclosure:not([open]) > .atlas-marker-offer-details {display:none;}
 .atlas-checkpoint-settings-root .atlas-transport-checkpoint-editor fieldset {border:1px solid var(--atlas-marker-edge);padding:9px;border-radius:7px;background:var(--atlas-marker-panel);}
 .atlas-checkpoint-settings-root .atlas-transport-checkpoint-editor .atlas-marker-offer-card {border-color:var(--atlas-marker-edge);background:var(--atlas-marker-field);}
 .atlas-checkpoint-settings-root .atlas-marker-offer-disclosure summary > strong {color:var(--atlas-marker-text);}
 @container (max-width: 440px) {
   .atlas-marker-details-fields,.atlas-marker-banner-fields {grid-template-columns:minmax(0,1fr);}
-  .atlas-marker-style-toolbar {grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
-  .atlas-marker-style-toolbar > label:first-child {grid-column:1/-1;}
   .atlas-marker-banner-fields .atlas-checkpoint-banner-inline {grid-template-columns:minmax(0,1fr);}
   .atlas-marker-identity {gap:6px;}
   .atlas-marker-identity-text strong {font-size:1.1rem;}
@@ -129,7 +108,7 @@
   display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;
   width:auto;max-width:none;height:auto;max-height:none;min-height:2rem;line-height:1.25;white-space:nowrap;
 }
-.atlas-checkpoint-settings-root .atlas-marker-more-menu button {display:flex;align-items:center;justify-content:flex-start;width:100%!important;min-width:0;max-width:none;height:auto;line-height:1.3;white-space:normal;}
+.atlas-checkpoint-settings-root .atlas-marker-more-menu button {display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;max-width:none;height:auto;line-height:1.3;white-space:normal;}
 .atlas-checkpoint-settings-root .atlas-marker-more-menu .atlas-editor-danger {color:var(--atlas-marker-danger);}
 .atlas-checkpoint-settings-root .atlas-checkpoint-banner-territory {display:block;min-width:0;}
 .atlas-checkpoint-banner-territory > summary {cursor:pointer;padding:6px 10px;border:1px solid var(--atlas-marker-edge);border-radius:5px;background:var(--atlas-marker-panel);overflow-wrap:anywhere;}
@@ -143,7 +122,3 @@
 .atlas-marker-generated-terrain > p {color:var(--atlas-marker-muted);}
 
 /* Align the Border label baseline with adjacent marker fields; no fixed heights at enlarged text sizes. */
-.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline {align-items:start;}
-.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label {margin:0;min-height:0;align-self:start;}
-.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child {align-items:start!important;}
-.atlas-checkpoint-settings-root .atlas-marker-style-toolbar .atlas-checkpoint-border-inline > label:first-child input[type=checkbox] {margin-block:7px 0;}

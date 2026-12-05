@@ -52,7 +52,7 @@ test("grouped settings selects serialize one selected option without losing grou
       {label:"Air",options:[["clear","Clear Skies"]]}
     ],{selectedId:"river"});
     assert.deepEqual(select.children.filter(item=>item.tag==="optgroup")
-      .map(item=>item.label),["Land","Water — River","Air"]);
+      .map(item=>item.label),["Air","Land","Water — River"]);
     assert.deepEqual(serializedSelected(select).map(option=>option.value),["river"]);
     assert.equal(select.value,"river");
     select.value="clear";
@@ -72,7 +72,7 @@ test("disabled locations stay visible but cannot be selected through the seriali
     ],{name:"regionId",selectedId:"used"});
     assert.equal(select.value,"","disabled entries cannot be preselected");
     const options=flatten(select).filter(item=>item.tag==="option");
-    assert.equal(options.at(-1).attributes.has("disabled"),true,
+    assert.equal(options.find(option=>option.value==="used").attributes.has("disabled"),true,
       "DialogV2 cloning must retain disabled alternatives");
     assert.deepEqual(serializedSelected(select).map(option=>option.value),[""]);
     const available=createSettingsGroupedSelect([
@@ -98,9 +98,9 @@ test("named Atlas dropdown choices sort A–Z without changing IDs, groups or sa
       {label:"Land",options:[["z","Zebra"],["a","Antelope"]]},
       {label:"Air",options:[["p","Pegasus"],["g","Griffon"]]}
     ],{selectedId:"p"});
-    assert.deepEqual(grouped.children.map(group=>group.label),["Land","Air"]);
-    assert.deepEqual(grouped.children[0].children.map(option=>option.value),["a","z"]);
-    assert.deepEqual(grouped.children[1].children.map(option=>option.value),["g","p"]);
+    assert.deepEqual(grouped.children.map(group=>group.label),["Air","Land"]);
+    assert.deepEqual(grouped.children[0].children.map(option=>option.value),["g","p"]);
+    assert.deepEqual(grouped.children[1].children.map(option=>option.value),["a","z"]);
     assert.deepEqual(serializedSelected(grouped).map(option=>option.value),["p"]);
     const ordered=createSettingsSelect([["last","Third"],["first","First"]],
       {selectedId:"last",alphabetize:false});
@@ -108,6 +108,62 @@ test("named Atlas dropdown choices sort A–Z without changing IDs, groups or sa
       "purposefully ordered action lists may opt out");
     const missing=createSettingsSelect([["z","Zebra"],["a","Antelope"]],
       {selectedId:"retired"});
-    assert.equal(missing.value,"z","an invalid saved ID keeps the prior fallback");
+    assert.equal(missing.value,"a","an invalid saved ID uses the first sorted available value");
   }finally{globalThis.document=previous;}
+});
+
+test("A–Z helper uses natural numbers, pinned defaults and unchanged stored order",async()=>{
+ const {sortAtlasByLabel,alphabetizeSettingsOptions}=await import("../scripts/settings-select.js");
+ assert.deepEqual(sortAtlasByLabel([{name:"Road 10"},{name:"Éclair"},{name:"road 2"}]).map(x=>x.name),
+  ["Éclair","road 2","Road 10"]);
+ assert.deepEqual(alphabetizeSettingsOptions([["z","Zulu"],["","None"],["a","Alpha"]]).map(x=>x[0]),
+  ["","a","z"]);
+});
+
+test("Architecture: named UI list renderers rely on the shared A–Z helper",async()=>{
+ const {readFileSync}=await import("node:fs");
+ for(const path of ["scripts/main.js","scripts/road-type-details.js",
+   "scripts/atlas-map-directory.js","scripts/travel-preset-settings.js",
+   "scripts/atlas-territory-settings.js","scripts/checkpoint-appearance.js",
+   "scripts/record-header-icons.js","scripts/settings-controls.js"]){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  if(path==="scripts/main.js")continue; // Road delegates to the shared picker.
+  assert.match(source,/sortAtlasByLabel|compareAtlasLabels|createSettingsGroupedSelect/,
+    path+" should share Atlas's collator");
+ }
+});
+
+test("Review 15 named-list renderers do not bypass the shared label collator",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const paths=["scripts/main.js","scripts/road-type-details.js","scripts/settings-controls.js",
+   "scripts/atlas-map-directory.js","scripts/atlas-territory-settings.js",
+   "scripts/travel-preset-settings.js","scripts/record-header-icons.js",
+   "scripts/checkpoint-appearance.js"];
+ for(const path of paths){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  assert.equal(source.includes(".localeCompare("),false,
+    path+" must use the common A–Z comparator for named UI lists");
+ }
+});
+
+test("Review 15 nonblank neutral choices remain pinned ahead of alphabetized items",async()=>{
+ const {alphabetizeSettingsOptions}=await import("../scripts/settings-select.js");
+ const entries=[["z","Zulu"],["x","General / Unspecified"],["b","Bravo"],
+  ["u","Unclassified"],["a","Alpha"]];
+ assert.deepEqual(alphabetizeSettingsOptions(entries).map(x=>x[1]),
+  ["General / Unspecified","Unclassified","Alpha","Bravo","Zulu"]);
+});
+test("Review 15 named presets and riders use the shared A-Z label helper",async()=>{
+ const {readFileSync}=await import("node:fs");
+ for(const path of ["scripts/territory-preset-settings.js",
+   "scripts/checkpoint-preset-settings.js",
+   "scripts/navigation-transport-settings.js",
+   "scripts/territory-checkpoint-presentation.js",
+   "scripts/road-settings-linked-items.js"]){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  assert.match(source,/sortAtlasByLabel|compareAtlasLabels/);
+  assert.equal(source.includes(".localeCompare("),false,path);
+ }
+ const code=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
+ assert.match(code,/if\(edit\)queueMicrotask\(\(\)=>edit.click\(\)\)/);
 });

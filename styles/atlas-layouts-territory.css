@@ -1,0 +1,22 @@
+/* Territory appearance follows the Map Marker reading order. */
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-settings-body {
+  display:grid;
+  gap:var(--atlas-gap-section);
+  align-content:start;
+}
+.application.atlas-cartography .window-content .atlas-territory-settings
+  .atlas-territory-settings-body > fieldset { margin:0; }
+
+.atlas-territory-preview-banner { text-align:center; }
+.atlas-territory-preview-first {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+}
+.atlas-territory-map-sample[data-label-mode="off"] .atlas-territory-preview-banner,
+.atlas-territory-map-sample[data-label-mode="hover"]:not(:hover):not(:focus-within) .atlas-territory-preview-banner,
+.atlas-territory-icon-row[hidden],
+.atlas-territory-banner-details[hidden] { display:none; }

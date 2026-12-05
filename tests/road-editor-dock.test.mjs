@@ -400,7 +400,7 @@ test("canvas authoring startup guidance is in docks, not duplicate notification 
   assert.doesNotMatch(main,/notifications\.info\(game\.i18n\.localize\("FVTTATLAS\.Junctions\.StartNotice"\)\)/);
   assert.doesNotMatch(main,/notifications\.info\("Click a Road to create a linked Map Marker/);
   assert.doesNotMatch(main,/notifications\.info\("Click a new map location, review the change/);
-  assert.match(main,/notifications\.info\("Atlas road settings saved\."\)/,
+  assert.match(main,/resetRoadDirty\(\)/,
     "success feedback must not be removed with redundant instructions");
 });
 

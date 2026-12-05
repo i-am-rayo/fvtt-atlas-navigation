@@ -60,7 +60,7 @@ test("Road ApplicationV2 keeps a named native form and returns staged values onl
     assert.equal(app.form.children[0],content,"original form controls are reused");
     const footer=app.form.children[1];
     assert.equal(footer.className,"form-footer");
-    const save=footer.children[0];
+    const save=footer.children.at(-1);
     assert.equal(save.type,"submit");
     assert.ok("atlasRoadSubmit" in save.dataset,"no DialogV2 action interception");
     let prevented=false;
@@ -148,9 +148,9 @@ test("Road linked Map Markers/Regions keep count legends inside bordered section
 test("Road Settings presentation uses one native form and a scroll-contained editor layout",()=>{
   const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
-  assert.match(source,/content\.className="atlas-road-settings-content"/);
+  assert.match(source,/content\.className="atlas-road-settings-content atlas-record-editor"/);
   assert.match(source,/scrollBody\.className="atlas-road-settings-scroll"/);
-  assert.match(source,/identity\.append\(headingTitle,explanation\)/);
+  assert.match(source,/identity\.append\(titleRow,explanation\)/);
   assert.match(css,/\.atlas-road-settings-content\s*\{[^}]*flex-direction:column/s);
   assert.match(css,/\.atlas-road-settings-scroll\s*\{[^}]*overflow-y:auto/s);
   assert.match(css,/\.form-footer\s*\{[^}]*flex:0 0 auto/s);
@@ -161,9 +161,9 @@ test("Road identity owns the only displayed saved distance and named tabs",()=>{
   const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   const block=source.slice(source.indexOf("async editRoadAppearance("),source.indexOf("async resetRoadAppearance("));
   assert.match(block,/modes:\[\["general","Details"\],\["style","Appearance"\]/);
-  assert.match(block,/explanation\.append\(presetSummary,distanceOutput\)/);
+  assert.match(block,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   assert.doesNotMatch(block,/panels\.general\.append\([^;]*distanceRow/);
-  assert.match(block,/content\.append\(heading,tabs,scrollBody,dirtyStatus,roadTools\)/);
+  assert.match(block,/content\.append\(heading,tabs,scrollBody,roadTools\)/);
   assert.match(block,/content\.dataset\.atlasRoadLive=roadDialogToken/);
 });
 
