@@ -199,6 +199,14 @@ try{
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"stage2-road-"+id+".png"),Buffer.from(screen.data,"base64"));
   }
+  const menuState=await command("Runtime.evaluate",{
+    expression:"showStage2RoadMenu()",returnByValue:true});
+  if(menuState.exceptionDetails||menuState.result?.value!==true)
+    throw Error("Road type Edit menu did not open with shared controls");
+  const menuScreen=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-menu-type-edit.png"),
+    Buffer.from(menuScreen.data,"base64"));
   for(const mode of ["land","water","air"]){
     for(const selectedView of ["terrain","appearance"]){
       const view=await command("Runtime.evaluate",{
