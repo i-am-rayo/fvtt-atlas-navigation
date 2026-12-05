@@ -3,7 +3,6 @@
  * No native Region Behavior is created or modified by this editor.
  */
 import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
-import {trackSettingsChanges} from "./settings-close-guard.js";
 import {settingsFormValues} from "./settings-input.js";
 import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfiles} from "./road-appearance-settings.js";
 import {readWorldRoadAppearance} from "./road-appearance.js";
@@ -196,7 +195,9 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     const status=createRecordSaveStatus(save);
     const readProfiles=()=>Object.fromEntries([...this.appearanceForms].map(([mode,form])=>
       [mode,roadAppearanceFromForm(settingsFormValues(form.querySelectorAll("[name]")))]));
+    let saving=false;
     const sync=()=>{
+      if(saving)return;
       try{status.update(JSON.stringify(readProfiles())!==this.appearanceSnapshot);}
       catch(error){status.update(true,{error:error.message});}
     };
@@ -204,7 +205,8 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     root.addEventListener("input",sync);root.addEventListener("change",sync);
     root.addEventListener("click",()=>queueMicrotask(sync));
     save.addEventListener("click",async()=>{
-      save.disabled=true;
+      if(saving||save.disabled)return;
+      saving=true;save.disabled=true;
       try{
         const profiles=readProfiles();
         await saveWorldRoadAppearanceProfiles(this.appearanceBaseline,profiles);
@@ -212,6 +214,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         this.appearanceSnapshot=JSON.stringify(profiles);
         status.update(false,{savedUntil:Date.now()+3000});
       }catch(error){status.update(true,{error:error.message});}
+      finally{saving=false;}
     });
     footer.append(status.element,save);root.appendChild(footer);
     sync();
@@ -432,11 +435,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     const latest=readWorldTravelPresets();
     const saved=latest.presets.find(item=>item.id===preset.id);
     if(existing&&JSON.stringify(saved??null)!==JSON.stringify(existing))
-      throw Error("This Surface preset changed elsewhere. Reopen it before saving.");
-    if(!existing&&saved)throw Error("A Surface preset already has this ID. Try again.");
+      throw Error("This Road type changed elsewhere. Reopen it before saving.");
+    if(!existing&&saved)throw Error("A Road type already has this ID. Try again.");
     const next = upsertTravelPreset(latest, preset);
     await game.settings.set(MODULE_ID, TRAVEL_PRESET_SETTING, next);
-    ui.notifications.info("Atlas travel preset saved.");
+    ui.notifications.info("Road type saved.");
     await this.render();
   }
 
@@ -459,12 +462,12 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     const latest=readWorldTravelPresets();
     if(JSON.stringify(latest.presets.find(item=>item.id===preset.id)??null)!==
         JSON.stringify(preset))
-      throw Error("This Surface preset changed elsewhere. Reopen before deleting.");
+      throw Error("This Road type changed elsewhere. Reopen before deleting.");
     if(worldPresetUses(preset.id).length)
-      throw Error("This Surface preset became assigned during the confirmation. Refresh before deleting.");
+      throw Error("This Road type became assigned during the confirmation. Refresh before deleting.");
     const next = removeTravelPreset(latest, preset.id);
     await game.settings.set(MODULE_ID, TRAVEL_PRESET_SETTING, next);
-    ui.notifications.info("Atlas travel preset deleted.");
+    ui.notifications.info("Road type deleted.");
     await this.render();
   }
 }

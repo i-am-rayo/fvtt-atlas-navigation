@@ -55,9 +55,7 @@ test("World Road Appearance settings show Land/Air/Water separately and only sav
     };
     globalThis.ui = { notifications: { info() {}, error(m) { throw Error(m); } } };
     registerWorldRoadAppearance();
-    assert.equal(menu.name,"Atlas — Road Appearance");
-    assert.equal(menu.label,"Configure Road Appearance");
-    assert.match(menu.hint,/does not edit native Region/);
+    assert.equal(menu,undefined,"Road Types owns the public menu");
     const app = new AtlasRoadAppearanceSettings();
     const root = await app._renderHTML();
     const nav=root.children.find(child=>child.className==="atlas-world-category-tabs");

@@ -958,7 +958,7 @@ function actions() {
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=roadType();
-        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"Road"),refreshRoadDistance());
+        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable Road type":"Road"),refreshRoadDistance());
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
         const costs=selected?presetCostSummary(selected):"";
@@ -1202,7 +1202,7 @@ function actions() {
         throw Error("Foundry did not return the Journal UUID field. No Road Settings were saved.");
       const selectedPresetId=stagedRoadPreset.value;
       if(selectedPresetId&&!readWorldTravelPresets().presets.some(p=>p.id===selectedPresetId))
-        throw Error("This travel preset no longer exists. Reopen Road Settings.");
+        throw Error("This Road type no longer exists. Reopen Road Settings.");
       const journalDraft=journalUuidFromForm(result.atlasJournalUuid);
       const nextJournal=journalDraft===null?null:normalizeJournalUuid(journalDraft);
       if(nextJournal&&!validJournalUuid(nextJournal))
