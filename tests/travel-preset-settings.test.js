@@ -228,7 +228,7 @@ test("assigned Road type locks Category with a tooltip and never writes on read"
     const {defaultTravelPresets}=await import("../scripts/travel-preset-model.js");
     const catalog=defaultTravelPresets();
     const assigned=catalog.presets.find(type=>type.mode==="land");
-    const atlas={schemaVersion:4,coordinateSpace:"image",revision:1,enabled:true,
+    const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,
       calibration:null,roads:[{id:"road-a",name:"Assigned",travelPresetId:assigned.id}],
       nodes:[{id:"a",x:0,y:0},{id:"b",x:10,y:10}],
       segments:[{id:"s",roadId:"road-a",from:"a",to:"b",via:[],bidirectional:true}],
