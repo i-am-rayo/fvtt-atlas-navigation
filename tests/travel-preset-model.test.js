@@ -4,7 +4,7 @@ import { validateAtlas, upgradeAtlasTravelPresets, TRAVEL_ATLAS_SCHEMA_VERSION }
   from "../scripts/atlas-model.js";
 import { addRoadCheckpoint, listRoadCheckpoints } from "../scripts/checkpoint-model.js";
 import { defaultTravelPresets, validateTravelPresets, upsertTravelPreset,
-  removeTravelPreset, validateRegionTravelFlag, defaultTravelPresetColor,legacyDefaultTravelPresets } from "../scripts/travel-preset-model.js";
+  removeTravelPreset, validateRegionTravelFlag, defaultTravelPresetColor } from "../scripts/travel-preset-model.js";
 
 function roadAtlas() {
   return {
