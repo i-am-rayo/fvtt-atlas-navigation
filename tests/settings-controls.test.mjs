@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
+import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { defaultCheckpointPresets } from "../scripts/checkpoint-preset-model.js";
 
 class FakeElement {
@@ -27,22 +27,22 @@ test("shared travel selector preserves IDs and groups Water, Land and Air",async
     globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
     globalThis.game={settings:{get:()=>defaultTravelPresets()}};
     const {createTravelPresetSelect}=await import("../scripts/settings-controls.js");
-    const select=createTravelPresetSelect({selectedId:"land-dirt",name:"roadPreset",
+    const select=createTravelPresetSelect({selectedId:"land-plains-road",name:"roadPreset",
       includeCosts:true});
     assert.equal(select.name,"roadPreset");
-    assert.equal(select.value,"land-dirt");
+    assert.equal(select.value,"land-plains-road");
     const groups=select.children.filter(item=>item.tag==="optgroup");
     assert.ok(groups.some(group=>group.label==="Land"));
     assert.ok(groups.some(group=>group.label==="Air"));
     assert.ok(groups.some(group=>group.label==="Water — River"));
-    assert.ok(descendants(select).some(item=>item.value==="land-dirt"));
+    assert.ok(descendants(select).some(item=>item.value==="land-plains-road"));
     assert.equal(select.children[0].value,"");
     assert.deepEqual(descendants(select).filter(item=>item.attributes.has("selected"))
-      .map(item=>item.value),["land-dirt"],
+      .map(item=>item.value),["land-plains-road"],
       "the selected option must survive DialogV2's HTML serialization");
-    const reopened=createTravelPresetSelect({selectedId:"land-dirt"});
+    const reopened=createTravelPresetSelect({selectedId:"land-plains-road"});
     assert.deepEqual(descendants(reopened).filter(item=>item.attributes.has("selected"))
-      .map(item=>item.value),["land-dirt"]);
+      .map(item=>item.value),["land-plains-road"]);
     const missing=createTravelPresetSelect({selectedId:"deleted-preset"});
     assert.deepEqual(descendants(missing).filter(item=>item.attributes.has("selected"))
       .map(item=>item.value),[""],"removed presets safely fall back to None");
@@ -58,20 +58,20 @@ test("Terrain Region generator reuses grouped options and invalidates native cos
     globalThis.game={settings:{get:()=>defaultTravelPresets()}};
     const {createTerrainRegionTravelPresetControl}=await import(
       "../scripts/terrain-region-generator-controls.js");
-    const draft={presetId:"land-dirt",presetEdited:false,
+    const draft={presetId:"land-plains-road",presetEdited:false,
       applyNativeCost:true,movementAction:"walk"};
     let rerenders=0;
     const control=createTerrainRegionTravelPresetControl(draft,{
       noneLabel:"No Atlas travel preset",onChange:()=>rerenders++});
-    assert.equal(control.value,"land-dirt");
+    assert.equal(control.value,"land-plains-road");
     assert.deepEqual(descendants(control).filter(item=>item.attributes.has("selected"))
-      .map(item=>item.value),["land-dirt"]);
+      .map(item=>item.value),["land-plains-road"]);
     assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Land"));
     assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Water — River"));
     assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Air"));
-    control.value="water-river";
+    control.value="water-calm";
     control.listeners.get("change")();
-    assert.equal(draft.presetId,"water-river");
+    assert.equal(draft.presetId,"water-calm");
     assert.equal(draft.presetEdited,true);
     assert.equal(draft.applyNativeCost,false,"changing surface requires a fresh native opt-in");
     assert.equal(draft.movementAction,"");
