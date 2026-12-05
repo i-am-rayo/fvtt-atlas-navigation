@@ -20,7 +20,7 @@ import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
 import { createSettingsSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
-import { createAtlasIconButton } from "./ui-action-button.js";
+import { createSettingsAddButton } from "./settings-controls.js";
 
 const TYPE_LABELS = { land: "Land", air: "Air", water: "Water" };
 
@@ -173,8 +173,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       const legend = node("legend");
       legend.className="atlas-world-category-legend";
       legend.appendChild(node("span","Road types"));
-      const add=createAtlasIconButton({icon:"plus",
-        label:"Add "+TYPE_LABELS[mode]+" Road type"});
+      const add=createSettingsAddButton("Add "+TYPE_LABELS[mode]+" Road type");
       add.addEventListener("click",async()=>{
         if(add.disabled)return;
         add.disabled=true;
@@ -185,7 +184,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       legend.appendChild(add);
       fieldset.appendChild(legend);
       const group=presets.presets.filter(p=>p.mode===mode);
-      if(!group.length)fieldset.appendChild(node("p","No Road types configured."));
+      if(!group.length)fieldset.appendChild(node("p","No Road types yet. Use + to add one."));
       const groups=mode==="land"?roadTypeGroups(group,mode):
         [...new Set(group.map(p=>roadTypeGroup(p)))].sort((a,b)=>
           a==="Other"?1:b==="Other"?-1:compareAtlasLabels(a,b));
