@@ -165,5 +165,5 @@ test("Review 15 named presets and riders use the shared A-Z label helper",async(
   assert.equal(source.includes(".localeCompare("),false,path);
  }
  const code=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
- assert.match(code,/if\(edit\)queueMicrotask\(\(\)=>edit.click\(\)\)/);
+ assert.match(code,/queueMicrotask\(\(\)=>void this\._editPreset\(preset,preset\.mode\)/);
 });
