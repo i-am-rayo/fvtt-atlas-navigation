@@ -32,6 +32,7 @@ class ElementStub {
   get value(){return this.liveValue??this.getAttribute("value")??"";}
   get checked(){return this.liveChecked??this.getAttribute("checked")!==null;}
   set checked(value){this.liveChecked=Boolean(value);}
+  querySelector(){return null;}
   querySelectorAll(selector){
     const children=this.children.flatMap(child=>[child,...child.querySelectorAll(selector)]);
     return selector==="[name]"?children.filter(child=>child.name):[];
