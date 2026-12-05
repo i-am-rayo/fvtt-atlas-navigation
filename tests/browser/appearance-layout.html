@@ -607,6 +607,24 @@ try{
          throw Error("Road type editor still exposes Native or Override");
        if([...grid.querySelectorAll('input[type="number"]')].some(field=>!field.value))
          throw Error("Every action needs an explicit numerical cost");
+       if(!custom){
+         const saveDraft=options.buttons.find(button=>button.action==="save");
+         const proposed=saveDraft.callback(null,null,dialog);
+         if(Object.keys(proposed.movementCosts).sort().join("|")!=="burrow|fly|swim|walk"||
+            proposed.movementCosts.fly!==1)
+           throw Error("Save must store every action, including neutral ×1.00");
+         const baselineColor=hex.value;
+         hex.value="#abcdef";
+         if(saveDraft.callback(null,null,dialog).color!=="#ABCDEF")
+           throw Error("Shared colour field must normalize valid six-digit hex");
+         hex.value="#12";
+         let invalid=false;
+         try{saveDraft.callback(null,null,dialog);}catch(error){
+           invalid=/six-digit hex/.test(error.message);
+         }
+         if(!invalid)throw Error("Invalid hex must block Save");
+         hex.value=baselineColor;
+       }
        if(custom){
          if(!save.disabled)throw Error("Add duplicate combination must block Save");
          const reveal=kind=>{
