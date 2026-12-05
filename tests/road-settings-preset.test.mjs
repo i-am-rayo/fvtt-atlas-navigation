@@ -147,7 +147,7 @@ test("Road Settings groups name and Road type in Details; distance is identity m
 test("Stage 2 Road picker delegates only to its single stored preset select",()=>{
  const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
  const picker=readFileSync(new URL("../scripts/road-type-details.js",import.meta.url),"utf8");
- assert.match(main,/typeChoice\.append\(roadTypePicker\.taxonomyRow,terrainSwatch\)/);
+ assert.match(main,/typeChoice\.append\(roadTypePicker\.taxonomyRow\)/);
  assert.match(picker,/name:"atlasRoadPresetId"/);
  assert.match(picker,/environment\.dataset\.atlasIgnoreDirty=""/);
  assert.match(picker,/condition\.dataset\.atlasIgnoreDirty=""/);
