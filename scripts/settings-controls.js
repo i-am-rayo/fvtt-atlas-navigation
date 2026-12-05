@@ -58,3 +58,10 @@ export function createSettingsActionButton({icon,label,onClick,danger=false}){
   if(typeof onClick!=="function")throw Error("Invalid Atlas settings action.");
   return createSettingsIconButton({icon,label,onClick,danger});
 }
+
+/** 32px shared icon-only Add control for record-list headings. */
+export function createSettingsAddButton(label,onClick=null){
+  if(typeof label!=="string"||!label.startsWith("Add "))
+    throw Error("An Atlas add button needs a specific Add action label.");
+  return createSettingsIconButton({icon:"plus",label,onClick});
+}
