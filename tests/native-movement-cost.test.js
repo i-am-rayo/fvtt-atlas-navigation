@@ -19,7 +19,9 @@ function setup() {
   const regionRecords = [], behaviorRecords = [];
   const regions = new Map();
   let world = defaultTravelPresets();
-  world.presets.find(p => p.id === "land-plains-paved-road").movementCostMultiplier = 1.5;
+  const single=world.presets.find(p => p.id === "land-plains-paved-road");
+  single.movementCostMultiplier=1.5;
+  single.movementCosts=null; // Explicit descriptive-only custom type; test legacy single-action native path.
   const scene = {
     id: "s", grid: {size:100}, regions, canUserModify:()=>true,
     state: {
