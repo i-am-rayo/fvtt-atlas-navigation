@@ -131,7 +131,7 @@ test("Add/Edit Road type uses six ordered fields and a standard bounded dialog",
       node.name?.startsWith("atlasAction_")).length,0,
       "Override checkboxes are removed");
     assert.equal(namedField(first,"atlasCost_walk").getAttribute("value"),"1.13");
-    assert.equal(namedField(first,"atlasCost_fly").getAttribute("value"),"1",
+    assert.equal(namedField(first,"atlasCost_fly").getAttribute("value"),"1.00",
       "missing historical action must render neutral without writing");
     assert.equal(namedField(seen[1].content,"presetColor").getAttribute("value"),"#4B9FBF");
     assert.equal(namedField(first,"presetColor").tag,"input",
