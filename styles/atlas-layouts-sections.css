@@ -446,6 +446,8 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-unknown-type {color:var(--atlas-marker-muted);font:inherit;margin:0;}
 
 /* The source layout must respect the native hidden state without !important. */
+.atlas-road-taxonomy > .atlas-road-type-tier-row[hidden],
+.atlas-road-taxonomy > .atlas-road-type-condition-row[hidden],
 .atlas-road-taxonomy > [hidden],
 .atlas-road-type-editor > [hidden],
 .atlas-road-type-editor .atlas-road-type-editor-section[hidden] {display:none;}
