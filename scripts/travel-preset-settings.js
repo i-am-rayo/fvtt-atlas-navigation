@@ -331,6 +331,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       existing?.color??defaultTravelPresetColor("",initialMode),
       {name:"presetColor",ariaLabel:"Terrain colour"});
     const colorRow=row("Terrain colour",color);
+    colorRow.className+=" atlas-settings-rows";
     const hint=node("small","Used in the terrain view. Existing Regions are not recoloured.");
     colorRow.appendChild(hint);root.appendChild(colorRow);
     const costSection=node("fieldset");costSection.className="atlas-road-type-cost-section";
@@ -450,6 +451,18 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             type.mode===selectedMode&&type.name.toLocaleLowerCase()===
               shown.textContent.toLocaleLowerCase()))
             message="A Road type with this name already exists.";
+          const hex=select("presetColor").value;
+          if(!message&&!/^#[0-9a-f]{6}$/i.test(hex))
+            message="Terrain colour needs a six-digit hex code (#RRGGBB).";
+          if(!message)for(const action of supported){
+            const field=select("atlasCost_"+action.id);
+            if(!field.value.trim()||!field.checkValidity()||
+               !Number.isFinite(Number(field.value))||
+               Number(field.value)<0.1||Number(field.value)>10){
+              message="Enter a movement cost between ×0.10 and ×10.00 for "+action.id+".";
+              break;
+            }
+          }
           notice.textContent=message;notice.hidden=!message;
           if(submit)submit.disabled=Boolean(message);
          };
