@@ -1,59 +1,58 @@
-# UI polish, fifteenth review: Road type section and the false unsaved-changes prompt
+# UI polish, fifteenth review: Road sections, A–Z lists and the false unsaved-changes prompt
 
-Source: PO review on 2026-12-05 of rc.3.88 (5 annotations). Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, the twelfth and fourteenth handoffs, then this file; this file wins. Nothing here is PO accepted until verified live in Foundry. Items marked **PO to confirm** are the reviewer's reading of an ambiguous annotation: implement them, list them in the PR, and keep them easy to change.
+Source: PO review on 2026-12-05 of rc.3.88 (5 annotations) and PO answers. Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, the twelfth and fourteenth handoffs, then this file; this file wins. Nothing here is PO accepted until verified live in Foundry.
 
-## 1. Movement cost as a 2×2 grid (annotation 1)
+## 1. Road Details structure (annotations 1 to 4, PO decision)
 
-The four cost controls stack in one column (the fieldset is about 375 px high). Make them a 2×2 grid to save space.
+Road Details tab, three static sections in the shared style:
 
-- Row 1: Walk | Fly. Row 2: Swim | Burrow. Two equal columns, caption above each control, the range and the number on one 32 px row, the × unit after the number.
-- Same grid rule as the other two-column rows (Name and Type, Territory Type and Parent Territory): stacks to one column below 480 px.
-- Unset values keep showing "Native". The controls stay disabled (fourteenth handoff item 1.3). The hint line ("Values from {type}…") stays under the grid, one line.
+**Road identity**
+- Name (full width).
+- Category: the Land | Water | Air toggle, full width. It starts on the category of the Road's current type (Land when no type is assigned) and only filters the Road type list below. It is not stored.
 
-## 2. "Edit Road type…" is unclear (annotation 2)
+**Movement cost**
+- Road type: the select, filtered by the category above, with the terrain colour dot to its left on the same row (the dot is outside the select; options are plain text). Sorted A–Z (item 3). "No type (uses Land)" is the first entry of Land. Switching category stages the first type of that category in A–Z order, nothing is saved until Save, and the keep-or-reset-look prompt still runs when the Road has a custom look.
+- The cost controls as a **2×2 grid**: Walk | Fly, then Swim | Burrow. Two equal columns, caption above, the range and the number on one 32 px row, the × unit after the number. Stacks to one column below 480 px. They stay disabled; unset values show "Native".
+- One hint line under the grid: "Values from {type}. ×1.00 is normal; higher is slower."
+- Button **Edit {type name} for all Roads…** (for example "Edit River for all Roads…"), standard secondary 32 px button, left aligned, with the tooltip "Opens {type name} in Road Types. Changes apply to every Road that uses it." It opens the World Road Types window on that category tab with that type's editor open. GMs only. A Road with no type shows no button.
+- Remove the line "Water · walk ×1.00, fly ×1.00…" (`div.atlas-road-look-source`); the sliders replace it. Remove the separate "Movement cost" fieldset that sits below the identity section today.
 
-The PO does not know what the button opens.
+**Linked Journal Entry or Page** stays as it is.
 
-- Rename it to say what it does and its scope: **Edit {type name} for all Roads…** (for example "Edit River for all Roads…"). Add the tooltip "Opens {type name} in Road Types. Changes apply to every Road that uses it."
-- It opens the World Road Types window on that category tab with that type's editor open (not just the window). Show it only to GMs. If the Road has no type, show **Choose a Road type** wording and do not show the button.
-- Style: the standard secondary button, left aligned under the cost grid, 32 px.
+No per-Road cost override, no Stage 2.
 
-## 3. Remove the duplicated summary line (annotation 3)
-
-The line "Water · walk ×1.00, fly ×1.00, swim ×1.00, burrow ×1.00" repeats what the sliders show. Delete the text. Keep the terrain colour dot, placed to the left of the Road type select on the same row (the dot is outside the select, not inside the options, as agreed). Remove the `div.atlas-road-look-source` row.
-
-## 4. Road type section and A–Z order (annotation 4, PO to confirm the first part)
-
-The annotation says "move this to the Movement Cost section instead", and its target is the Road type select. Reviewer's reading: the whole type picker belongs with the costs.
-
-- Road identity then holds only **Name**.
-- A new section **Road type** holds, in order: the Land | Water | Air toggle, the Road type select (with the colour dot), the 2×2 Movement cost grid with its caption "Movement cost", the hint line, and the **Edit {type} for all Roads…** button. The separate "Movement cost" fieldset goes away.
-- Road Details tab is then: Road identity, Road type, Linked Journal Entry or Page. All static sections in the shared style.
-- If the PO meant something else (for example only the colour dot), the PO will say so; keep the structure in one place so it is easy to change.
-
-**A–Z order (PO decision).** Sort the Road type select alphabetically within the chosen category: locale-aware, case-insensitive. The unassigned entry "No type (uses Land)" stays first in Land. Sorting separates names such as "River" and "Calm River"; that is accepted. The order of the lists inside the Road Types window is not changed by this item (**PO to confirm** whether to sort those too).
-
-## 5. Closing a clean window shows "You have unsaved changes" (annotation 5)
+## 2. The false unsaved-changes prompt (annotation 5)
 
 The PO changed nothing, closed a settings window, and got the prompt (Save changes / Discard changes / Continue editing). This is the same fault as the earlier clean-window report (eleventh handoff item 9), and the new Road type controls may have made it worse. It is a defect, not a layout item, and the highest priority in this file.
 
-- Reproduce in the browser for every window: Territory, Map Marker, Road, and the Road Types window. Open, touch nothing, close. Repeat after switching tabs, after opening and closing the Journal field, and after toggling the Road type category and back. Record which windows and steps prompt, and what field is considered changed (log the field name from the dirty comparison while debugging, remove the logging afterwards).
+- Reproduce in the browser for every window: Territory, Map Marker, Road, and the Road Types window. Open, touch nothing, close. Repeat after switching tabs, after opening and closing the Journal field, and after toggling the Road category and back. Record which windows and steps prompt, and what field is considered changed (log the field name from the dirty comparison while debugging, remove the logging afterwards).
 - Likely causes to check: a field normalised or defaulted on open after the snapshot is taken; the category toggle or other non-stored controls counted as form data; disabled range and number inputs; a staged select value written on render; fields written by the header icons.
 - Fix: one `isDirty()` function per window, computed by comparing the current staged values with the snapshot taken after the first full render, ignoring controls marked as not stored. The close prompt, the footer "Unsaved changes" status and the Save button state all use that same function, so they cannot disagree. Changing a value and changing it back returns to clean.
 - Do not change the wording or the three buttons of the Foundry prompt.
-- Add tests for every window: open and close without a prompt; edit one field, prompt appears; revert it, no prompt; switching tabs and toggling the category alone never marks the window dirty; with a linked Journal in each window.
 - Say in the PR what was wrong. Do not mark this done on tests alone: the PO verifies it live.
+
+## 3. Every list is sorted A–Z (PO decision)
+
+PO: every list in the module should be sorted A–Z so it is easy to navigate.
+
+- One shared helper compares labels with `Intl.Collator` using the Foundry language (case-insensitive, accent-insensitive, numeric-aware, so "Road 2" comes before "Road 10"). Every list uses it; no list implements its own sort.
+- Applies to: all selects and their option groups (groups A–Z, options A–Z within a group), the Road type select and the lists in the Road Types window (types within a category), the Map Marker type and preset lists, Territory presets, Parent Territory and Linked Map Marker selects, transportation methods and their tooltip lists, the Journal reader lists in tooltips (player names), the Map directory lists of Territories, Roads and Map Markers where they are not already a user-chosen order, and any other list of named items. Include the icon picker's search results by label unless the bundled order is curated; say which in the PR.
+- Pinned entries stay first, outside the sort: "None", "Unclassified", "No type (uses Land)", "Automatic / none", "General / Unspecified", and similar neutral defaults.
+- Not sorted, because the order carries meaning: tabs, toggles with a natural order (Off / On hover / Always, Near / Far, Land / Water / Air, GM / Player), movement modes (Walk, Fly, Swim, Burrow), ranked Region order, Journey legs and route order, and drag-ordered lists the GM arranges.
+- In the PR, list every list you sorted and every list you left in a meaningful order, with the reason. The PO reviews that list.
+- Record the rule in `docs/ATLAS_UI_STANDARDS.md` (one short section) and add an architecture test that fails when a select builder or list renderer bypasses the shared helper, or when a rendered list in the Chromium fixtures is not sorted.
 
 ## Process
 
-- Attach screenshots: the Road type section for Land, Water and Air and for an unassigned Road; the 2×2 grid at normal and narrow width; the button tooltip. Look at them before reporting, and say which you could not inspect.
-- Keep stored field names and values (the category toggle is not stored; no writes on read); never change native Region shapes, colours, Levels or Behaviors; no per-Road cost override; do not start Stage 2.
+- Attach screenshots: the Road Details tab for Land, Water and Air and for an unassigned Road; the 2×2 grid at normal and narrow width; the button tooltip; a sorted select with groups; the Road Types window. Look at them before reporting, and say which you could not inspect.
+- Keep stored field names and values (the category toggle is not stored; no writes on read); never change native Region shapes, colours, Levels or Behaviors.
 - Bump the version for each build.
 
 ## Tests
 
-- The movement cost controls are a 2×2 grid at normal width and one column below 480 px.
+- Road identity holds Name and the Category toggle; the Movement cost section holds the Road type select, dot, 2×2 grid, hint and button; no separate cost fieldset and no summary line remain.
+- The cost controls are a 2×2 grid at normal width and one column below 480 px.
 - The button shows the type name and scope, opens the Road Types window with that type's editor, and is hidden for non-GMs and for Roads without a type.
-- The summary line is gone; the colour dot sits beside the select.
-- Road identity holds only Name; the Road type section holds toggle, select, grid, hint and button; the select is sorted A–Z per category with "No type (uses Land)" first in Land.
-- No clean window shows the close prompt, in any window, tab or state listed in item 5; editing and reverting a field returns to clean; the prompt, the footer status and the Save state agree.
+- The category toggle filters the select, is not stored, and switching it writes nothing until Save.
+- No clean window shows the close prompt, in any window, tab or state listed in item 2; editing and reverting a field returns to clean; the prompt, the footer status and the Save state agree.
+- Every list in the Chromium fixtures is sorted by the shared helper, except the documented meaningful-order lists; pinned entries come first.
