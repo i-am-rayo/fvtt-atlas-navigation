@@ -485,7 +485,7 @@ try{
    const {AtlasTravelPresetSettings}=await import("/scripts/travel-preset-settings.js");
    const app=new AtlasTravelPresetSettings();
    app.activeCategory=mode;
-   const body=records[2].editor.querySelector(".window-content");
+   const body=records[2].editor.closest(".window-content");
    body.replaceChildren(await app._renderHTML());
    if(legacy&&!body.querySelector(".atlas-migration-banner"))
      throw Error("Legacy GM migration banner is absent");
@@ -512,7 +512,7 @@ try{
      DialogV2:{input:async options=>{
        if(!options.content||options.content.tagName!=="DIV")
          throw Error("Type editor must supply native DialogV2 content");
-       const body=records[2].editor.querySelector(".window-content");
+       const body=records[2].editor.closest(".window-content");
        body.replaceChildren(options.content);
        if(!body.textContent.includes("Travel")||
           !body.textContent.includes("Map look")||
@@ -578,7 +578,7 @@ try{
    }}};
    const {AtlasRoadTypeMigrationWindow}=await import("/scripts/road-type-migration-window.js");
    const win=new AtlasRoadTypeMigrationWindow();
-   const body=records[2].editor.querySelector(".window-content");
+   const body=records[2].editor.closest(".window-content");
    if(stage==="result"){
      const plan=planRoadTypeMigration(captureRoadTypeMigration());
      const outcome=await applyRoadTypeMigration(plan,{backupAcknowledged:true});
