@@ -465,7 +465,9 @@ try{
    const typeRow=el("div");typeRow.className="atlas-road-type-selection";
    const dot=el("span");dot.className="atlas-road-type-swatch";
    dot.style.backgroundColor=chosen.color;
-   typeRow.append(picker.taxonomyRow,dot);
+   const target=chosen.mode==="land"?picker.tierRow:picker.conditionRow;
+   target.append(dot);
+   typeRow.append(picker.taxonomyRow);
    section.append(picker.environmentRow);
    costs.section.insertBefore(typeRow,costs.section.children[1]);
    costs.section.append(el("button","Edit "+chosen.name+" for all Roads…"));
