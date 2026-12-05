@@ -246,6 +246,24 @@ try{
    if(index===2)icons.setConnections([{icon:"route",label:"Road type: Stone Road · Land"}]);
   }
  };
+ globalThis.showRoadLookFixture=(state,tab)=>{
+  const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
+  const section=el("fieldset");section.dataset.atlasSection="static";
+  section.append(el("legend",tab==="details"?"Road identity":"Road line"));
+  if(tab==="details"){
+   const name=input("text");name.value="Sample Road";
+   const type=el("select");type.append(el("option","Stone Road"));
+   section.append(field("Name",name),field("Road type",type),el("small","Land · walk ×1.25"),el("button","Edit Road types…"));
+  }else section.append(el("small",state==="custom"?"Look: customized for this Road":"Look: Land default"),
+    el("button","Reset to default look"));
+  body.replaceChildren(section);
+  if(tab==="prompt"){
+   const dialog=el("div");dialog.className="atlas-record-test-footer";
+   dialog.append(el("strong","Change Road type"),el("button","Keep my custom look"),
+     el("button","Reset to the new type’s look"),el("button","Cancel"));
+   body.append(dialog);
+  }
+ };
  globalThis.showRoadTypesFixture=async mode=>{
   const apps=[...document.querySelectorAll("article")];
   const shell=apps[2].querySelector(".window-content");

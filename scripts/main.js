@@ -708,6 +708,15 @@ function actions() {
       const presetSelect=createTravelPresetSelect({selectedId:actual.travelPresetId,
         name:"atlasRoadPresetId",noneLabel:"None (Land fallback)"});
       presetSelect.setAttribute("aria-label","Road type");
+      presetSelect.classList.add("atlas-road-type-select");
+      const typeColors=new Map(readWorldTravelPresets().presets.map(type=>[type.id,type.color]));
+      for(const option of presetSelect.options){
+        const color=typeColors.get(option.value);
+        if(!color)continue;
+        const dot=document.createElement("span");dot.className="atlas-road-type-option-dot";
+        dot.style.backgroundColor=color;dot.setAttribute("aria-hidden","true");
+        option.prepend(dot);
+      }
       const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
       terrainSwatch.setAttribute("aria-hidden","true");
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=

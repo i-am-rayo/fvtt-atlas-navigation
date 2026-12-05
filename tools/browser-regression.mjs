@@ -136,6 +136,12 @@ try{
       clip:{x:index*646,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
   }
+  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"],["custom","prompt"]]){
+    const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+  }
   for(const mode of ["land","water","air"]){
     const result=await command("Runtime.evaluate",{expression:`showRoadTypesFixture(${JSON.stringify(mode)})`,awaitPromise:true});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
