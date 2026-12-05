@@ -192,7 +192,9 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     }
     const footer=node("footer");footer.className="atlas-world-category-footer";
     const save=createSettingsSaveButton("Save");
-    const status=createRecordSaveStatus(save);
+    const status=createRecordSaveStatus(save,{
+      dirtyLabel:"Unsaved category look changes",savedLabel:"Category looks saved"
+    });
     const readProfiles=()=>Object.fromEntries([...this.appearanceForms].map(([mode,form])=>
       [mode,roadAppearanceFromForm(settingsFormValues(form.querySelectorAll("[name]")))]));
     let saving=false;

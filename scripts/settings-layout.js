@@ -143,7 +143,7 @@ export function createSettingsRecordMenu(label){
   return {element,trigger,menu};
 }
 
-export function createRecordSaveStatus(save){
+export function createRecordSaveStatus(save,{dirtyLabel="Unsaved changes",savedLabel="Saved"}={}){
   const element=document.createElement("small");
   element.className="atlas-record-save-status";
   element.setAttribute("role","status");
@@ -151,10 +151,10 @@ export function createRecordSaveStatus(save){
   const update=(dirty,{savedUntil=0,error="",disabled=false,allowClean=false}={})=>{
     clearTimeout(timer);
     const remaining=savedUntil-Date.now();
-    const message=error||(dirty?"Unsaved changes":remaining>0?"Saved":"");
+    const message=error||(dirty?dirtyLabel:remaining>0?savedLabel:"");
     if(element.textContent!==message)element.textContent=message;
     save.disabled=disabled||(!dirty&&!allowClean);
-    if(message==="Saved")timer=setTimeout(()=>update(false),remaining);
+    if(!error&&!dirty&&remaining>0)timer=setTimeout(()=>update(false),remaining);
   };
   return {element,update};
 }

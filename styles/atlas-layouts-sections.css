@@ -339,11 +339,3 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   border-radius:50%;border:1px solid var(--atlas-marker-edge);
 }
 
-.atlas-road-type-option-dot {display:none;}
-@supports (appearance:base-select) {
-  .atlas-road-type-select,.atlas-road-type-select::picker(select) {appearance:base-select;}
-  .atlas-road-type-select option {display:flex;align-items:center;gap:var(--atlas-gap-field);}
-  .atlas-road-type-option-dot {
-    display:inline-block;width:var(--atlas-gap-field);height:var(--atlas-gap-field);border-radius:50%;
-  }
-}
