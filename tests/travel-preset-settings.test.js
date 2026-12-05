@@ -78,6 +78,9 @@ test("Add/Edit Road type uses six ordered fields and a standard bounded dialog",
       scenes:[],settings:{get:()=>undefined}};
     globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
       static schema={fields:{difficulties:{}}};
+      constructor(data){this.data=data;}
+      validate(){return true;}
+      toObject(){return this.data;}
     }}},Token:{movement:{actions:{
       walk:{label:"Walk"},fly:{label:"Fly"},swim:{label:"Swim"},
       burrow:{label:"Burrow"}
@@ -137,6 +140,9 @@ test("Road type editor merges independent IDs, rewrites only saved derived names
       settings:{get:()=>stored,async set(_mod,_key,value){stored=value;writes++;}}};
     globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
       static schema={fields:{difficulties:{}}};
+      constructor(data){this.data=data;}
+      validate(){return true;}
+      toObject(){return this.data;}
     }}},Token:{movement:{actions:{walk:{label:"Walk"},fly:{label:"Fly"}}}}};
     let draft=null;
     globalThis.foundry={applications:{api:{ApplicationV2:class{},
