@@ -6,30 +6,28 @@ Source: PO live test on 2026-12-05 of the build after the Road Settings fix (6 a
 
 The Road type editor (opened from Road Types, Add or Edit) still shows the Phase A fields in a long, mixed layout (about 990 px high): Preset name, Travel type, Native Region highlight color, a single movement-cost multiplier, per-action costs, then Group (Environment), Variant (Road type / property) and Rank. The PO finds Group a duplicate of the travel type, cannot tell the Name and the Variant apart, and wants the screen organised with clearer wording.
 
-## 1. One organised editor (annotations 1 to 4)
+## 1. One organised editor (annotations 1 to 4; PO supersedes earlier item 1)
 
-Title: **Edit Road type** (**Add Road type** when creating). No "preset" or "travel type" wording anywhere in the editor. One short line under the title: "Used by N Roads in this World" ("at least N" when some Scenes are not readable), shown only when editing.
+Title **Edit Road type** or **Add Road type**. On Edit, show `Used by N Roads in this World`; when unreadable Scenes exist, use `Used by at least N Roads in this World`. No user-facing `preset`, `Travel type`, `Conditions` caption, Name input or Rank input.
 
-Fields, in this order, in the shared captions, toggles, selects and sections:
+Fields in this exact order, for **all** Land, Water and Air categories:
 
-1. **Category**: the Land | Water | Air toggle. Replaces "Travel type". It cannot be changed for a type that is in use by Roads (disable it with the tooltip "This type is used by Roads").
-2. **Environment** (Land only; hidden for Water and Air): a select of the existing environments (A–Z) plus **New environment…**, which reveals one text field. This replaces "Group (Environment)". For Water and Air there is no group field: the group is the category and is set automatically.
-3. **Road type** (Land) or **Conditions** (Water and Air):
-   - Land: a select of the five tiers in order (Open terrain, Natural path, Trail, Road, Paved road) plus **Other…**, which reveals one text field for a custom tier name and a position (before or after an existing tier). This replaces "Variant (Road type / property)" and "Rank": the tier sets the variant and the rank. There is no separate rank field.
-   - Water and Air: a select of Calm, Turbulent, Rough plus **Other…** (same behavior).
-4. **Name shown**: a read-only line that shows the name the type will have, built from the fields above: Land "{Environment} — {Road type}" (for example "Plains — Trail"), Water and Air "{Conditions} {Category}" (for example "Calm Water"). There is no separate editable Name field; this resolves the PO's question about the difference between Name and Variant (they were two inputs for one thing). Names stay unique inside each category; if the derived name already exists, block Save with an inline message. Existing types keep their stored names until the GM saves them in this editor.
-5. **Terrain colour**: one colour control with the caption "Terrain colour" (not "Native Region highlight color"). One hint line: "Used in the terrain view. Existing Regions are not recoloured."
-6. **Movement cost**: the same 2×2 grid as Road Settings (Walk | Fly, Swim | Burrow; the movement actions the active system registers, in the grid pattern). Each has the standard range and number control and an **Override** checkbox in the shared checkbox style; unchecked shows "Native" and stores no override. One hint line: "×1.00 is normal; higher is slower."
+1. **Category** — the shared **Land | Water | Air** segmented toggle. When the existing type is assigned to any Road, disable the toggle and explain `This type is used by Roads` in its tooltip. No custom categories.
+2. **Environment** — select populated *on render* from the current catalog's distinct group values for that category plus the defaults `Water` and `Air` in their respective categories, alphabetically using the shared A–Z helper, followed by **Custom...**. Selecting Custom reveals one text field. Trim, reuse existing case-insensitively (`desert` resolves to `Desert`). The lists are derived from types and not persisted as separate catalogs; removing the last type using an environment removes that option.
+3. **Road type** — select populated from the category's existing distinct variants in **rank order**, followed by **Custom...**. The custom state reveals one text field and **Place after** select (the existing ranked variants and beginning option; default last). The saved position determines `rank`; renumber the affected category's variant ranks together in the one explicit World catalog Save. No separate rank field.
+4. **Name shown** — read-only generated from the selected values as `{Road type} - {Environment}`, e.g. `Open terrain - Desert`, `Calm - Water`, `Calm - Ocean`. Changing any selection updates the preview only. Historical stored names are untouched on read and only the explicitly saved type is renamed by the editor.
+5. **Terrain colour** — caption exactly `Terrain colour`; one hint `Used in the terrain view. Existing Regions are not recoloured.`
+6. **Movement cost** — shared 2 × 2 grid in Walk | Fly / Swim | Burrow order where those native actions are supported. An **Override** checkbox per action; unchecked displays **Native** and does not store that action override; checked shows the range and numeric entry. Retain unsupported historical action entries on edit.
 
-Footer: the standard **Save Road type** and **Cancel** buttons. Target height: no taller than about 700 px at normal width; the dialog scrolls inside, never grows past the viewport.
+The footer is **Cancel** then **Save Road type**, both with native validation and focus behavior. Target height about 700 px with bounded scroll, 32 px controls, 16 px titles, 13 px body and Foundry font. Derive options from the live catalog after Save/Delete. Duplicate `Category + Environment + Road type`, matched case-insensitively, blocks Save with an inline message, not a silent overwrite. An editor Save also guards concurrent changes to the same type.
 
-The stored fields do not change shape: `group` and `variant` are written from the Environment and Road type or Conditions fields, `rank` from the tier position, `name` from the derived name, `mode` from the Category.
+Persisted shape and names remain `group`, `variant`, `rank`, `name`, `mode`, `color`, `movementCostMultiplier`, `movementCosts`; no automatic migrations or writes on read. Existing names are preserved until their own explicit Edit Save. Native Region geometry, colours, Levels and Behaviors are never changed.
 
 ## 2. Remove the all-actions multiplier (annotation 5)
 
 PO: costs are set per movement action, so the single "Suggested movement-cost multiplier (×0.25–×10.00)" is not needed.
 
-- Remove the control and its label from the editor. New and edited types always save a per-action cost map.
+- Remove the control and its label from the editor. New and edited types save a per-action cost map, preserving historical unsupported action overrides.
 - The stored `movementCostMultiplier` stays as a fixed value `1` for now (the validator still requires it).
 - Check whether any preset in a normally migrated World has `movementCosts: null` (the old single-action mode). If none can exist after Phase B, say so in the PR and list the legacy single-multiplier code paths (native cost application, previews and summaries) for a later removal; do not change native cost application code in this build.
 
@@ -43,15 +41,18 @@ PO: move the "Edit {type} for all Roads…" button into the hamburger menu.
 
 ## Process
 
-- Attach screenshots of: the editor for a Land type, a Water type and an Air type; Add with New environment… and Other… open; the derived name; the Road menu with Edit Road type…; the Road Details tab without the button. Look at them before reporting and say which you could not inspect.
+- Attach screenshots of: the editor for a Land type, a Water type and an Air type; Add with Custom... open for Environment and for Road type; the derived name; the Road menu with Edit Road type…; the Road Details tab without the button. Look at them before reporting and say which you could not inspect.
 - Keep stored field names; no writes on read; never change native Region shapes, colours, Levels or Behaviors; bump the version for each build.
 - Do not mark Save in the editor done on tests alone; the PO verifies live (create a custom Land type with a new environment and tier, a custom Water type, edit an existing one, and delete an unused one).
 
 ## Tests
 
-- The editor shows the six fields in order; Environment is hidden for Water and Air; there is no Name input, no Rank input, no group or variant text field except behind New environment… and Other…; no "preset" or "Travel type" wording.
-- The derived name follows the examples; duplicates inside a category block Save with a message; existing names are unchanged until saved.
-- The category is disabled for a type used by Roads.
-- The per-action cost grid is a 2×2 grid; Override unchecked stores no override; the single multiplier is gone and stored as 1.
-- Saving writes `mode`, `group`, `variant`, `rank`, `name`, `color` and `movementCosts` consistently, and reloading shows the same values.
-- The Road menu has Edit Road type… (GM only, first item, disabled without a type) and the Road Details tab has no edit button; the action opens the right category and type.
+- Field order and exact wording for all Land, Water and Air; no edit Name/Rank text input, `Conditions` caption, `preset` or `Travel type` wording.
+- Environment dropdown has category-specific distinct group values (and Water/Air defaults), A–Z, then Custom...; variant dropdown has category-specific distinct variants in rank order, then Custom...; selections recompute from the catalog after Save and after deletion of the last user of a value.
+- Each Custom... reveals one text input; Road type Custom... also reveals Place after, default last. Trimmed case-insensitive matches select the canonical existing value. Rank insertion renumbers other affected types while retaining their stored names.
+- Derived read-only names: `Open terrain - Desert`, `Calm - Water`, `Calm - Ocean`; case-insensitive duplicate Category + Environment + Road type produces inline feedback and **blocks Save**.
+- Category disabled with tooltip if editing an assigned type.
+- Movement cost controls are a 2×2 grid, Override unchecked = Native/no stored action; no all-actions multiplier control; saves always store `movementCostMultiplier:1`.
+- Save changes `mode`, `group`, `variant`, `rank`, `name`, `color`, `movementCosts` coherently without automatic rename of other types; editing an old stored name only updates that name on Save.
+- Road menu has **Edit Road type...** first, GM only, disabled without a selected type; Road Details has no Edit button; action opens the correct Road Types Terrain category and selected editor. Land always shows Environment; Water/Air show it only for multiple environments.
+- Screenshot process adds editor with Custom... Environment open and with Custom... Road type open. PO still verifies editor Save live.
