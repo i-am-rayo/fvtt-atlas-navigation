@@ -253,6 +253,14 @@ try{
     'getComputedStyle(document.querySelector(".atlas-road-type-editor .atlas-road-type-choice-row")).gridTemplateColumns.trim().split(/\\s+/).length',
     returnByValue:true});
   if(narrowColumns.result?.value!==1)throw Error("Narrow editor taxonomy fields did not stack");
+  const narrowOverflow=await command("Runtime.evaluate",{expression:
+    '(function(){const content=document.querySelectorAll("article")[2].querySelector(".window-content");'+
+    'const grid=content.querySelector(".atlas-road-type-cost-grid");'+
+    'return {content:content.scrollWidth-content.clientWidth,'+
+    'grid:grid.scrollWidth-grid.clientWidth};})()',returnByValue:true});
+  const overflow=narrowOverflow.result?.value;
+  if(!overflow||overflow.content>1||overflow.grid>1)
+    throw Error("Narrow Road type editor has horizontal overflow: "+JSON.stringify(overflow));
   const narrowImage=await command("Page.captureScreenshot",{format:"png",
     clip:{x:1292,y:0,width:460,height:720,scale:1}});
   await writeFile(resolve(output,"road-type-editor-narrow.png"),
