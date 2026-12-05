@@ -1,3 +1,4 @@
+import {createRecordHeaderIcons,recordHeaderIcon} from "./record-header-icons.js";
 import {createLinkedJournalField} from "./atlas-journal-fields.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {territoryBanner,territoryBannerScreenSizes} from "./territory-banner.js";
@@ -182,10 +183,16 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory","atlas-record-name");
     const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
     const title=el("div",undefined,"atlas-record-title-row");title.appendChild(heading);
-    if(summary?.linked){
-      const link=el("i",undefined,"fa-solid fa-link");link.title="Linked to Atlas Territory";
-      link.setAttribute("role","img");link.setAttribute("aria-label",link.title);title.appendChild(link);
-    }
+    if(summary?.linked)title.appendChild(recordHeaderIcon({icon:"link",label:"Linked to Atlas Territory"}));
+    const headerIcons=createRecordHeaderIcons();
+    title.appendChild(headerIcons.element);
+    const linkedMarker=atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
+    const journalSource=this.journalDraft===undefined?savedJournal:this.journalDraft;
+    void headerIcons.setJournal(journalSource?.source==="direct"?journalSource.uuid:
+      journalSource?.source==="checkpoint"?journalUuidFor(journalLinks,"checkpoint",journalSource.checkpointId):null);
+    if(linkedMarker)headerIcons.setConnections([{icon:"location-dot",label:"Map Marker: "+linkedMarker.name,
+      action:typeof this.actions.editCheckpointAppearance==="function"?
+        ()=>this.actions.editCheckpointAppearance(this.scene,linkedMarker,this.externalRefresh):null}]);
     copy.append(title,el("small",settingsRecordSubtitle(kindLabel,formatTerritoryArea(measureTerritoryArea(native,this.scene)))));
     const headerControls=el("div",undefined,"atlas-territory-header-controls");
     if(this.onLocate){
@@ -505,7 +512,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
           journalUuidFor(journalLinks,"checkpoint",effectiveJournal.checkpointId):null,
         onInput:direct?value=>{
           this.journalDraft={source:"direct",uuid:normalizeJournalUuid(value)};
-          this._saveError="";syncDraft();
+          this._saveError="";syncDraft();void headerIcons.setJournal(value);
         }:undefined});
       body.appendChild(journal);
     }
@@ -790,6 +797,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const updateSharingAction=()=>{
       const value=this.identityDraft??baseline;
       const shown=value.playerShared;
+      headerIcons.setVisibility(shown,shown?"Territory boundary shared with players":"Territory boundary hidden from players");
       sharingAction.title=shown?"Hide Territory boundary from players":"Share explored Territory boundary with players";
       sharingAction.setAttribute("aria-label",sharingAction.title);
       sharingAction.setAttribute("aria-pressed",String(shown));

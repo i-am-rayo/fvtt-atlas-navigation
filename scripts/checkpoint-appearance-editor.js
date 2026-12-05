@@ -1,3 +1,5 @@
+import {createRecordHeaderIcons,headerTooltipLines} from "./record-header-icons.js";
+import {listTransportationPresets} from "./navigation-transport-catalog.js";
 import {validateSettingsFields} from "./settings-input.js";
 import {settingsLabel} from "./settings-labels.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
@@ -60,7 +62,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     position: { width: 630, height: "auto", left: 24 }
   };
 
-  constructor({ scene, checkpointId, expectedRevision, onSaved, createDraft = null, onCreate = null, onTerrainAction = null, onDelete = null, onMove = null, onRoad = null, onLocate = null }) {
+  constructor({ scene, checkpointId, expectedRevision, onSaved, createDraft = null, onCreate = null, onTerrainAction = null, onDelete = null, onMove = null, onRoad = null, onLocate = null, onOpenRoad = null, onOpenTerritory = null }) {
     const checkpointName=createDraft?null:
       readAtlas(scene).checkpoints?.find(checkpoint=>checkpoint.id===checkpointId)?.name;
     super({ ...(scene?.id&&checkpointId&&!createDraft?
@@ -80,7 +82,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     this.onTerrainAction = onTerrainAction;
     this.onDelete = onDelete;
     this.onMove = onMove;
-    this.onRoad = onRoad;
+    this.onRoad = onRoad;this.onOpenRoad=onOpenRoad;this.onOpenTerritory=onOpenTerritory;
     this.onLocate = onLocate;
     this.activePage = "Details";
     this.createResolved = false;
@@ -144,7 +146,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const root = el("div");
     root.className="atlas-checkpoint-settings-root atlas-record-editor";
 
+    const headerIcons=createRecordHeaderIcons();
     let refreshDraftStatus=()=>{};
+    let updateTransportIcons=()=>{};
     let fields = el("div");
     fields.className="atlas-record-detail-fields";
     const field = (title, control) => {
@@ -223,6 +227,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       let knownState=state==="unknown"?"visited":state;
       updateVisibility=()=>{
         const shown=discovery.value!=="unknown";
+        headerIcons.setVisibility(shown,shown?(discovery.value==="lore"?"Shown: Known through Lore":"Shown: Seen / Visited"):"Hidden from players: Undiscovered");
         visibility.title=shown?"Hide Map Marker":"Show Map Marker";
         visibility.setAttribute("aria-label",visibility.title);
         visibility.setAttribute("aria-pressed",String(shown));
@@ -259,6 +264,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       visibilityAction=row;
       updateVisibility=()=>{
         const shown=playerVisibility.checked;
+        headerIcons.setVisibility(shown,shown?"Shown to players":"Hidden from players");
         visibility.title=shown?"Hide Map Marker":"Show Map Marker";
         visibility.setAttribute("aria-label",visibility.title);
         visibility.setAttribute("aria-pressed",String(shown));
@@ -291,7 +297,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const pageTransport=el("section");pageTransport.setAttribute("data-atlas-static-sections","");
     const transportEditor=createCheckpointTransportationEditor({offers:this.createDraft?[]:
       checkpointOffers(this.scene,this.checkpointId),
-      saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker",onChange:()=>refreshDraftStatus()});
+      saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker",onChange:()=>{refreshDraftStatus();updateTransportIcons();}});
     pageTransport.append(transportEditor.element);
     const details=el("fieldset");details.append(el("legend","Map Marker identity"),fields);
     pageGeneral.setAttribute("data-atlas-static-sections","");
@@ -447,7 +453,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const identityIcon=el("span");identityIcon.className="atlas-marker-identity-icon";
     const identityText=el("div");identityText.className="atlas-marker-identity-text";
     const identityName=el("strong"),identityType=el("small");identityName.className="atlas-record-name";
-    identityText.append(identityName,identityType);identity.append(identityIcon,identityText);
+    const titleRow=el("div");titleRow.className="atlas-record-title-row";titleRow.append(identityName,headerIcons.element);
+    identityText.append(titleRow,identityType);identity.append(identityIcon,identityText);
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;
       const bannerOff=mode.value==="off";
@@ -700,6 +707,43 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       activePage:this.activePage,tabPrefix:this.options?.id??"atlas-checkpoint-settings",
       onActivate:page=>{this.activePage=page;}});
     const journalInput = journalControls.querySelector('input[name="atlasJournalUuid"]');
+    const updateJournalIcon=()=>void headerIcons.setJournal(journalInput.value);
+    journalInput.addEventListener("input",updateJournalIcon);
+    updateJournalIcon();
+    const headerAtlas=readAtlas(this.scene);
+    const connectedRoads=[...new Set(headerAtlas.segments.filter(segment=>
+      segment.from===current.nodeId||segment.to===current.nodeId).map(segment=>segment.roadId))]
+      .map(id=>headerAtlas.roads.find(road=>road.id===id)).filter(Boolean);
+    const territory=territoryCheckpointLinks(this.scene).find(item=>item.link?.checkpointId===this.checkpointId);
+    const region=this.scene.regions?.get?.(territory?.regionId);
+    const connections=[];
+    if(connectedRoads.length)connections.push({icon:"route",label:"Roads:\n"+headerTooltipLines(connectedRoads.map(road=>road.name)),
+      action:async()=>{
+        if(connectedRoads.length===1)return this.onOpenRoad?.(connectedRoads[0]);
+        const select=createSettingsSelect(connectedRoads.map(road=>[road.id,road.name]),{name:"atlasHeaderRoad"});
+        select.name="atlasHeaderRoad";
+        const result=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+          window:{title:"Open Road Settings"},content:select,rejectClose:false});
+        const road=connectedRoads.find(item=>item.id===result?.atlasHeaderRoad);
+        if(road)await this.onOpenRoad?.(road);
+      }});
+    if(region)connections.push({icon:"map",label:"Territory: "+region.name,action:()=>this.onOpenTerritory?.(region.id)});
+    headerIcons.setConnections(connections);
+    const methods=listTransportationPresets(game.settings,game.system?.id);
+    updateTransportIcons=()=>{
+      const offered=new Set(transportEditor.getOffers().map(offer=>offer.methodId));
+      const icons=[];
+      for(const [surface,icon] of [["land","cart-shopping"],["water","ship"],["air","plane"]]){
+        const names=methods.filter(method=>offered.has(method.id)&&(method.surface===surface||
+          surface==="water"&&method.surface==="sea")).map(method=>method.name);
+        if(names.length)icons.push({icon,label:headerTooltipLines(names),action:()=>{
+          const tab=[...root.querySelectorAll('[role="tab"]')].find(node=>node.textContent==="Transport");
+          tab?.click();
+        }});
+      }
+      headerIcons.setTransport(icons);
+    };
+    updateTransportIcons();
     const controls = el("div");
     controls.className = "atlas-checkpoint-form-actions";
 

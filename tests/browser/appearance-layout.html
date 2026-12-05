@@ -21,6 +21,7 @@
 </style>
 <div id="result" hidden></div>
 <script type="module">
+import {createRecordHeaderIcons} from "/scripts/record-header-icons.js";
 import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
 import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
 import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
@@ -221,6 +222,28 @@ try{
    const expected={clean:"",edited:"Unsaved changes",saved:"Saved"}[state];
    if(record.status.element.textContent!==expected||record.save.disabled===(state==="edited"))
     throw Error("Record status mismatch in "+state);
+  }
+ };
+ globalThis.showHeaderIconsFixture=async()=>{
+  globalThis.game={users:[{id:"observer",name:"Sample Player",isGM:false}]};
+  globalThis.fromUuid=async uuid=>uuid.endsWith("1")?{
+    name:"Public Journal",testUserPermission:(_user,level)=>level==="OBSERVER"
+  }:uuid.endsWith("2")?{name:"Private Journal",testUserPermission:()=>false}:null;
+  for(const [index,record] of records.entries()){
+   const header=record.original[0],icons=createRecordHeaderIcons();
+   const uuid="JournalEntry."+String(index+1).padStart(16,"0");
+   header.insertBefore(icons.element,header.lastElementChild);
+   await icons.setJournal(uuid);
+   const icon=icons.element.querySelector(".atlas-record-header-icon");
+   if(!icon?.title)throw Error("Header icon lacks a title");
+   if(index===0&&!icon.title.includes("Sample Player: Observer"))throw Error("Journal reader tooltip missing");
+   icons.setVisibility(index===0,index===0?"Shown to players":"Hidden from players");
+   if(index===0)icons.setConnections([{icon:"location-dot",label:"Map Marker: Sample Marker"}]);
+   if(index===1){
+    icons.setConnections([{icon:"route",label:"Roads: Sample Road"},{icon:"map",label:"Territory: Sample Territory"}]);
+    icons.setTransport([{icon:"ship",label:"Ferry"}]);
+   }
+   if(index===2)icons.setConnections([{icon:"route",label:"Road type: Stone Road · Land"}]);
   }
  };
  globalThis.assertSavedCleared=()=>{

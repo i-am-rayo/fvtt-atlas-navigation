@@ -150,7 +150,7 @@ test("Road Settings presentation uses one native form and a scroll-contained edi
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
   assert.match(source,/content\.className="atlas-road-settings-content atlas-record-editor"/);
   assert.match(source,/scrollBody\.className="atlas-road-settings-scroll"/);
-  assert.match(source,/identity\.append\(headingTitle,explanation\)/);
+  assert.match(source,/identity\.append\(titleRow,explanation\)/);
   assert.match(css,/\.atlas-road-settings-content\s*\{[^}]*flex-direction:column/s);
   assert.match(css,/\.atlas-road-settings-scroll\s*\{[^}]*overflow-y:auto/s);
   assert.match(css,/\.form-footer\s*\{[^}]*flex:0 0 auto/s);

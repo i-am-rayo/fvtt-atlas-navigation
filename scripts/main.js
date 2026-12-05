@@ -1,3 +1,5 @@
+import {createRecordHeaderIcons} from "./record-header-icons.js";
+import {openAtlasTerritorySettings} from "./atlas-territory-settings.js";
 import {createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle} from "./settings-layout.js";
 import {registerTerritoryPresets,readTerritoryAppearance,readTerritoryPresets,saveTerritoryPresets} from "./territory-appearance-store.js";
 import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territory-preset-settings.js";
@@ -716,7 +718,9 @@ function actions() {
       const visibleIcon=createSettingsIconButton({icon:visibility.checked?"eye":"eye-slash",
         label:(visibility.checked?"Hide ":"Show ")+actual.name+" from players"});
       visibleIcon.dataset.atlasRoadVisibility="";
+      const headerIcons=createRecordHeaderIcons();
       const syncVisible=()=>{
+        headerIcons.setVisibility(visibility.checked,visibility.checked?"Road shown to players":"Road hidden from players");
         const shown=visibility.checked;
         visibleIcon.title=(shown?"Hide ":"Show ")+actual.name+" from players";
         visibleIcon.setAttribute("aria-label",visibleIcon.title);
@@ -950,6 +954,12 @@ function actions() {
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
         explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"Road"),refreshRoadDistance());
+        const category=selected?.mode??"land";
+        const categoryLabel=category[0].toUpperCase()+category.slice(1);
+        const costs=Object.entries(selected?.movementCosts??{}).map(([mode,cost])=>mode+" ×"+Number(cost).toFixed(2)).join(", ");
+        headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
+          label:selected?"Road type: "+selected.name+" · "+categoryLabel+(costs?"\n"+costs:""):"No Road type assigned (uses Land)",
+          action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
@@ -959,7 +969,13 @@ function actions() {
       presetSelect.addEventListener("change",syncIdentity);
       syncIdentity();
       const identity=document.createElement("div");identity.className="atlas-road-identity-text";
-      identity.append(headingTitle,explanation);
+      const titleRow=document.createElement("div");titleRow.className="atlas-record-title-row";
+      titleRow.append(headingTitle,headerIcons.element);
+      identity.append(titleRow,explanation);
+      const journalField=journalControls.querySelector('input[name="atlasJournalUuid"]');
+      const updateJournal=()=>void headerIcons.setJournal(journalField.value);
+      journalField.addEventListener("input",updateJournal);updateJournal();
+      syncVisible();
       const tile=document.createElement("span");tile.className="atlas-road-identity-icon";
       const glyph=document.createElement("i");glyph.className="fa-solid fa-route";
       glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
@@ -1729,6 +1745,8 @@ function actions() {
         onMove:()=>actions().moveMapMarker(scene,checkpoint.id,refresh),
         onLocate:()=>actions().selectCheckpoint(scene,checkpoint.id),
         onRoad:()=>actions().manageCheckpointRoad(scene,checkpoint.id,refresh),
+        onOpenRoad:road=>actions().editRoadAppearance(scene,road,refresh),
+        onOpenTerritory:id=>openAtlasTerritorySettings(scene,id,actions(),refresh),
         onTerrainAction:async (action,regionId)=>{
           if(action==="clearPreview")return roadCanvas.clearRegionPreview();
           const api=actions();
@@ -3058,17 +3076,19 @@ Hooks.once("init", () => {
     transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings,
     roads:AtlasRoadAppearanceSettings};
   const openedPresets=new Map();
-  roadActions.openWorldPresetEditor=async kind=>{
+  roadActions.openWorldPresetEditor=async (kind,category,presetId)=>{
     if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.");
     const Editor=presetEditors[kind];
     if(!Editor)throw Error("Unknown World preset editor.");
     let app=openedPresets.get(kind);
     if(app?.rendered){
+      if(category){app.activeCategory=category;app.focusPresetId=presetId;await app.render(true);}
       if(app.minimized)await app.maximize();
       app.bringToFront?.();
       return app;
     }
     app=new Editor();
+    if(category){app.activeCategory=category;app.focusPresetId=presetId;}
     openedPresets.set(kind,app);
     try{
       await app.render(true);

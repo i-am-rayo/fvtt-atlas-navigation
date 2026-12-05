@@ -129,6 +129,13 @@ try{
   await delay(3100);
   const cleared=await command("Runtime.evaluate",{expression:"assertSavedCleared()"});
   if(cleared.exceptionDetails)throw Error(cleared.exceptionDetails.exception?.description??cleared.exceptionDetails.text);
+  const icons=await command("Runtime.evaluate",{expression:"showHeaderIconsFixture()",awaitPromise:true});
+  if(icons.exceptionDetails)throw Error(icons.exceptionDetails.exception?.description??icons.exceptionDetails.text);
+  for(const [index,name] of ["territory","map-marker","road"].entries()){
+    const capture=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
+  }
   console.log(appearanceResult);
 
 }catch(error){
