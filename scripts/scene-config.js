@@ -19,6 +19,7 @@ import { createSettingsActionButton } from "./settings-controls.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { createSettingsInput } from "./settings-input.js";
 import { createTerrainRegionTravelPresetControl } from "./terrain-region-generator-controls.js";
+import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
 import { presetCostSummary } from "./travel-preset-model.js";
 import { readWorldRoadAppearance, resolveRoadAppearance, roadAppearanceMode }
   from "./road-appearance.js";
@@ -1132,13 +1133,13 @@ function atlasPanel(scene, atlas, actions, refresh,
   const generatedSection = node("fieldset");
   if(surfacesOnly)generatedSection.setAttribute("data-atlas-surfaces-panel","");
   generatedSection.appendChild(node("legend", generatorOnly
-    ? "Generation settings" : surfacesOnly ? "Create a native Region" : label("FVTTATLAS.Generated.Title") + " · Native Regions"));
+    ? "Generate Terrain" : surfacesOnly ? "Create Terrain" : "Terrain"));
   if (generatorOnly) generatedSection.appendChild(node("p",
-    "Create one native Foundry Region centered on a Map Marker or following the path between two Map Markers.", "hint"));
-  else if (surfacesOnly) generatedSection.appendChild(node("p","Choose a Road and Map Markers to preview a Region.","hint"));
+    "Create Terrain covering one Map Marker or following a road. Review confirms creation of a native Foundry Region.", "hint"));
+  else if (surfacesOnly) generatedSection.appendChild(node("p","Choose a Road and Map Markers to preview Terrain.","hint"));
   else generatedSection.appendChild(node("p", label("FVTTATLAS.Generated.Hint"), "hint"));
   if (!generatorOnly && !surfacesOnly) generatedSection.appendChild(node("p",
-    "REGION SETTINGS — Preset colors and movement costs affect native Foundry Regions only " +
+    "TERRAIN SETTINGS — Road type colors and movement costs affect native Foundry Regions only " +
     "after a separate GM-confirmed action. They do not change Atlas road lines or labels.", "hint"));
   const available = atlas.schemaVersion >= 4 ? atlas.roads.filter(r =>
     (generatorOnly ? r.id===generatorRoads.get(scene.id) : (!sharedFilter || shownRoads.has(r.id))) &&
@@ -1192,9 +1193,9 @@ function atlasPanel(scene, atlas, actions, refresh,
     const addField = (title, control) => appendSettingsField(
       generatedSection,label(title),control,{variant:"native-div"});
     const checkpoints = atlas.checkpoints.filter(c => c.roadId === selected.roadId);
-    addField("Region shape", makeSelect([
-      ["checkpoint", "Area around one Map Marker"],
-      ["corridor", "Path between two Map Markers"]
+    addField("Terrain coverage", makeSelect([
+      ["checkpoint", "Around Map Marker"],
+      ["corridor", "Along road"]
     ], selected.kind, value => {
       selected.kind = value;
       selected.applyNativeCost = false;
@@ -1215,90 +1216,68 @@ function atlasPanel(scene, atlas, actions, refresh,
     }
     const widthControl=createCheckpointRegionWidth(selected.widthCells??.5,{
       label:selected.kind==="corridor"
-        ? "Distance on either side of the road in grid cells"
-        : "Radius around Map Marker in grid cells",
+        ? "Reach each side (grid cells)"
+        : "Radius (grid cells)",
       onChange:value=>{selected.widthCells=value;},
       onInvalid:()=>{selected.widthCells=NaN;}
     });
     addField(selected.kind === "corridor"
-      ? "Distance on either side of road (cells)" : "Radius around Map Marker (cells)", widthControl.element);
+      ? "Reach each side (grid cells)" : "Radius (grid cells)", widthControl.element);
+    if(selected.kind==="corridor")generatedSection.appendChild(node("p",
+      "Terrain extends this far on both sides of the road.","hint"));
     // Shared with the Preview button state below; keep it outside the
     // corridor-only block so opting in cannot crash the Atlas render.
-    const presetForCost = presetById.get(selected.presetId);
-    const perMode = selected.kind === "corridor" &&
-      !!presetForCost && presetForCost.movementCosts !== null;
-    {
-      // Same categorized option catalog as Road Settings. The generator owns
-      // preview/native-cost resets; the shared select never writes Regions.
-      const travelSelect=createTerrainRegionTravelPresetControl(selected,{
-        noneLabel:label("FVTTATLAS.Travel.None"),onChange:refresh
-      });
-      addField("Travel preset",travelSelect);
-      const supported = availableMovementActions();
-      const selectedPreset = presetForCost;
-      if (selected.kind === "corridor") {
-      const costOption = node("label");
-      costOption.style.display = "flex";
-      costOption.style.gap = "0.5rem";
-      costOption.style.alignItems = "center";
-      const checkbox = node("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = !!selected.applyNativeCost;
-      checkbox.disabled = !selected.presetId || supported.length === 0;
-      checkbox.addEventListener("change", () => {
-        selected.applyNativeCost = checkbox.checked;
-        if (!checkbox.checked) selected.movementAction = "";
-        refresh();
-      });
-      costOption.append(checkbox, node("span", "Apply movement costs in Foundry (optional)"));
-      generatedSection.appendChild(costOption);
-      if (selected.applyNativeCost && perMode) {
-        generatedSection.appendChild(node("p",
-          "One native Behavior with selected movement modes: " +
-            presetCostSummary(selectedPreset), "hint"));
+    const selectedRoad=available.find(road=>road.id===selected.roadId);
+    const category=roadAppearanceMode(selectedRoad,readWorldTravelPresets().presets);
+    const travelSelect=createTerrainRegionTravelPresetControl(selected,{
+      category,noneLabel:"Choose Road type",onChange:refresh
+    });
+    addField("Road type",travelSelect);
+    const selectedPreset=presetById.get(selected.presetId);
+    const supported=availableMovementActions();
+    if(selectedPreset&&selectedPreset.mode!==category){
+      selected.nativeCostPreview={ok:false,message:"Choose a Road type for this Road's category."};
+      selected.costDraft=null;
+    }else if(selectedPreset&&supported.length){
+      if(selected.costDraftPresetId!==selectedPreset.id||!selected.costDraft){
+        selected.costDraft=Object.fromEntries(supported.map(({id})=>
+          [id,selectedPreset.movementCosts?.[id]??1]));
+        selected.costDraftPresetId=selectedPreset.id;
       }
-      if (selected.applyNativeCost && !perMode && supported.length && selected.presetId) {
-        addField("FVTTATLAS.Cost.Action", makeSelect([
-          ["", label("FVTTATLAS.Cost.Choose")],
-          ...supported.map(action => [action.id,
-            game.i18n.localize(action.label) || action.label])
-        ], selected.movementAction || "", value => { selected.movementAction = value; }));
-      }
-      // Validate the actual preset value before offering the create/preview
-      // action; the action-availability probe only uses a sample value.
-      if (selected.applyNativeCost && selected.presetId &&
-          (perMode || selected.movementAction)) {
-        try {
-          selected.nativeCostPreview =
-            previewNativeMovementCost(selected.presetId,
-              perMode ? null : selected.movementAction);
-        } catch (error) {
-          selected.nativeCostPreview = { ok: false, message: error.message };
+      const costs=createAtlasMovementCostGrid({
+        actions:supported,costs:selected.costDraft,
+        onChange:value=>{
+          selected.costDraft=value;
+          selected.nativeCostPreview=null; // Revalidated at preview/save, never stored on input.
         }
-        if (!selected.nativeCostPreview.ok) {
-          const warning = node("p", selected.nativeCostPreview.message, "hint");
-          warning.style.color = "var(--color-text-danger, #a33131)";
-          generatedSection.appendChild(warning);
-        }
-      } else {
-        selected.nativeCostPreview = null;
-      }
-      if (selected.applyNativeCost) generatedSection.appendChild(node("p",
-        supported.length
-          ? "Foundry's native Region rules will use the supported movement costs from this preset."
-          : "Native movement-cost rules are unavailable for this game system.", "hint"));
-      // A selectable Token action is not necessarily a configurable Region-cost
-      // action (for example, Fly/Swim may be fixed or system-derived).
-      const unavailable = unavailableMovementActions();
-      if (selected.applyNativeCost && unavailable.length) {
-        const names = unavailable.slice(0, 5).map(action =>
-          game.i18n.localize(action.label) || action.label).join(", ");
-        generatedSection.appendChild(node("p",
-          "Some movement modes cannot be customized in Foundry: " +
-          names + (unavailable.length > 5 ? "…" : "") + ".",
-          "hint"));
-      }
-      }
+      });
+      const costsSection=node("fieldset");
+      costsSection.className="atlas-terrain-generator-costs";
+      costsSection.append(node("legend","Movement cost"),costs.grid,
+        node("small","×1.00 is normal; higher is slower."));
+      generatedSection.appendChild(costsSection);
+      const allNeutral=Object.values(selected.costDraft).every(cost=>cost===1);
+      selected.nativeCostPreview=allNeutral?{ok:true,neutral:true}:
+        previewNativeMovementCost(selectedPreset.id,null,globalThis.CONFIG,selected.costDraft);
+      if(!selected.nativeCostPreview.ok)
+        generatedSection.appendChild(node("p",selected.nativeCostPreview.message,"hint"));
+      generatedSection.appendChild(node("p",allNeutral?
+        "All costs are ×1.00: the native Foundry Region will have no movement-cost Behavior.":
+        "One native Modify Movement Cost Behavior will use these exact editable costs.",
+        "hint"));
+      generatedSection.appendChild(node("p",
+        "Overlapping native Terrain effects are combined by the active game system, not Atlas routing priority.",
+        "hint"));
+      const unavailable=unavailableMovementActions();
+      if(unavailable.length)generatedSection.appendChild(node("p",
+        "Unsupported native movement actions are not shown: "+
+        unavailable.map(action=>game.i18n?.localize?.(action.label)??action.label).join(", ")+".",
+        "hint"));
+    }else{
+      selected.nativeCostPreview={ok:false,message:selectedPreset?
+        "This game system exposes no editable native movement actions.":
+        "Choose a Road type before generating Terrain."};
+      generatedSection.appendChild(node("p",selected.nativeCostPreview.message,"hint"));
     }
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()
@@ -1315,13 +1294,14 @@ function atlasPanel(scene, atlas, actions, refresh,
         endCheckpointId: selected.kind === "corridor" ? selected.last : null,
         widthCells: Number(widthControl.input.value),
         presetId: selected.presetId ?? null,
-        applyNativeCost: selected.kind === "corridor" && !!selected.applyNativeCost,
-        movementAction: selected.kind === "corridor" ? selected.movementAction : null
+        applyNativeCost: Object.values(selected.costDraft??{}).some(cost=>cost!==1),
+        movementCosts: {...(selected.costDraft??{})},
+        movementAction: null
       }, refresh));
-    create.disabled = !!draft || (selected.kind === "corridor" && checkpoints.length < 2) ||
-      (selected.kind === "corridor" && selected.applyNativeCost &&
-        ((!perMode && !selected.movementAction) ||
-          selected.nativeCostPreview?.ok !== true));
+    create.disabled = !!draft || !selectedPreset ||
+      selectedPreset.mode!==category || !supported.length ||
+      (selected.kind === "corridor" && checkpoints.length < 2) ||
+      selected.nativeCostPreview?.ok !== true;
     if (existingInterval) generatedSection.appendChild(node("p",
       "A Region already exists for this location. Use Terrain Regions under this road to edit or regenerate it.",
       "hint"));
