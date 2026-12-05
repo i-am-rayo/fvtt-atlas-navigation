@@ -465,7 +465,10 @@ try{
    const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
    const edit=createRecordMenuItem({icon:"sliders",label:"Edit Road type…"});
    menu.append(edit,createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true}));
-   section.append(roadMenu);
+   const header=records[2].editor.querySelector("header");
+   if(!header)throw Error("Road fixture header absent");
+   header.querySelector(".atlas-record-menu")?.remove();
+   header.append(roadMenu);
    if(menu.firstElementChild.textContent!=="Edit Road type…")
      throw Error("Road type Edit is not first in the Road menu");
    body.replaceChildren(section,costs.section);
@@ -481,7 +484,7 @@ try{
  globalThis.showStage2RoadMenu=()=>{
    globalThis.showStage2Road("land-desert-open-terrain");
    const panel=document.querySelectorAll("article")[2]
-     .querySelector(".atlas-record-test-body .atlas-record-menu-popover");
+     .querySelector(".atlas-record-test-shell .atlas-record-menu-popover");
    if(!panel||!panel.firstElementChild?.textContent.includes("Edit Road type"))
      throw Error("Road type menu entry missing");
    panel.showPopover();
