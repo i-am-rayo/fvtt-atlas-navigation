@@ -71,3 +71,30 @@ test("small checkpoint preset Region overrides road fallback in Atlas estimates"
     assert.ok(result.cost<result.distance*1.25);
   }finally{globalThis.game=prior;}
 });
+
+
+test("Atlas route estimates prefer Road overrides without changing World or native Regions",()=>{
+  const prior=globalThis.game;
+  try{
+    const presets=defaultTravelPresets();
+    globalThis.game={settings:{get:()=>presets}};
+    const measuredScene={...scene,regions:{contents:[]},getFlag:()=>null};
+    const measuredView={...view,scene:measuredScene};
+    const withOverrides={...atlas,schemaVersion:11,checkpoints:[],
+      roads:[{id:"r",name:"Road",travelPresetId:"land-plains-trail",
+        appearance:null,playerVisible:false,
+        movementCostOverrides:{walk:1.75,"future.action":2}}]};
+    const before=JSON.stringify(withOverrides);
+    const walked=calculateSceneRoadRoute(measuredView,measuredScene,withOverrides,
+      {x:0,y:0},{x:100,y:0},{movementAction:"walk"});
+    assert.equal(walked.status,"ok");
+    assert.equal(walked.terrainAware,true);
+    assert.ok(Math.abs(walked.cost-walked.distance*1.75)<1e-6);
+    const flew=calculateSceneRoadRoute(measuredView,measuredScene,withOverrides,
+      {x:0,y:0},{x:100,y:0},{movementAction:"fly"});
+    assert.equal(flew.status,"ok");
+    assert.ok(Math.abs(flew.cost-flew.distance)<1e-6);
+    assert.equal(JSON.stringify(withOverrides),before,
+      "route preview does not write Road overrides");
+  }finally{globalThis.game=prior;}
+});
