@@ -10,9 +10,9 @@ import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 // Compile the actual callback expressions from main.js. These tests deliberately
 // execute production handler text, not an independently rewritten fixture.
 const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
-const editHandler=main.match(/editTypes\.addEventListener\("click",(\(\)=>\{[\s\S]*?\n      \})\);/)?.[1];
+const editHandler=main.match(/editRoadType\.addEventListener\("click",(\(\)=>\{[\s\S]*?\n      \})\);/)?.[1];
 const canSaveExpression=main.match(/canSave:(\(\)=>[^\n]+)\n/)?.[1];
-assert.ok(editHandler,"real Road Settings Edit handler must exist");
+assert.ok(editHandler,"real Road menu Edit handler must exist");
 assert.ok(canSaveExpression,"real Road Settings canSave callback must exist");
 
 class Element {
@@ -59,7 +59,7 @@ function roadScene(){
 
 test("real Edit handler dispatches Land, Water and Air to GM-only World editor",async()=>{
   const install=runInNewContext(
-    "(function(editTypes,roadType,game,ui){editTypes.addEventListener(\"click\","+editHandler+");})");
+    "(function(editRoadType,roadType,game,ui){editRoadType.addEventListener(\"click\","+editHandler+");})");
   const presets=defaultTravelPresets().presets;
   for(const mode of ["land","water","air"]){
     const type=presets.find(p=>p.mode===mode);
@@ -79,8 +79,8 @@ test("real Edit handler dispatches Land, Water and Air to GM-only World editor",
     await new Promise(resolve=>setImmediate(resolve));
     assert.deepEqual(playerCalls,[],"non-GM click cannot open World editor");
   }
-  assert.match(main,/editTypes\.hidden=!game\.user\?\.isGM\|\|!selected/,
-    "non-GM button must be omitted from display");
+  assert.match(main,/editRoadType\.disabled=!game\.user\?\.isGM\|\|!selected/,
+    "non-GM menu action is disabled");
   assert.doesNotMatch(main.slice(main.indexOf("async editRoadAppearance("),
     main.indexOf("async resetRoadAppearance(")),/\broadActions\b/,
     "Road Settings must not capture a variable outside its lexical scope");
