@@ -1,3 +1,4 @@
+import {settingsFormValues} from "./settings-input.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {openAtlasTerritorySettings} from "./atlas-territory-settings.js";
 import {createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle} from "./settings-layout.js";
@@ -95,7 +96,6 @@ import { createSettingsInput } from "./settings-input.js";
 import {confirmAtlasVisibilityChange} from "./atlas-visibility-confirmation.js";
 import { promptNativeMovementAction } from "./native-movement-action-picker.js";
 import { createRoadPresetStage } from "./road-settings-preset.js";
-import { createRoadTravelPresetRow } from "./road-settings-preset-view.js";
 import {createRoadMeasuredDistanceRow} from "./road-settings-distance-view.js";
 import { arrangeRoadDialogFooter } from "./road-settings-dialog-footer.js";
 import { openRoadSettingsWindow } from "./road-settings-window.js";
@@ -108,7 +108,7 @@ import { appendSettingsField,createSettingsFieldRow } from "./settings-layout.js
 import { registerWorldCheckpointPresets,AtlasCheckpointPresetSettings }
   from "./checkpoint-preset-settings.js";
 import { roadAppearanceForm, roadAppearanceFromForm,
-  registerWorldRoadAppearance,AtlasRoadAppearanceSettings }
+  registerWorldRoadAppearance }
   from "./road-appearance-settings.js";
 import { readWorldRoadAppearance, resolveRoadAppearance, roadAppearanceMode }
   from "./road-appearance.js";
@@ -705,8 +705,11 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
-      const {select:presetSelect}=
-        createRoadTravelPresetRow(actual.travelPresetId);
+      const presetSelect=createTravelPresetSelect({selectedId:actual.travelPresetId,
+        name:"atlasRoadPresetId",noneLabel:"None (Land fallback)"});
+      presetSelect.setAttribute("aria-label","Road type");
+      const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
+      terrainSwatch.setAttribute("aria-hidden","true");
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
           atlasProvider:()=>readAtlas(scene)});
@@ -759,27 +762,27 @@ function actions() {
       }
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
-      const changeRoadPreset=createRecordMenuItem({icon:"sliders",label:"Change preset…"});
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
-      changeRoadPreset.addEventListener("click",async()=>{
-        const selector=presetSelect.cloneNode(true);
-        selector.value=stagedRoadPreset.value??"";selector.hidden=false;
-        const result=await DialogV2.input({classes:["atlas-cartography"],
-          window:{title:"Change Road travel preset"},content:selector,rejectClose:false});
-        if(!result||!Object.hasOwn(result,selector.name))return;
-        presetSelect.value=result[selector.name];
-        presetSelect.dispatchEvent(new Event("change",{bubbles:true}));
-      });
-      menu.append(changeRoadPreset,removeRoad);
+      menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
-      const presetDraft=document.createElement("div");presetDraft.hidden=true;presetDraft.append(presetSelect);
-      identityCard.append(identityLegend,nameRow,presetDraft,visibilityRow);
+      const roadTypeRow=createSettingsFieldRow("Road type",presetSelect);
+      roadTypeRow.className+=" atlas-road-name-field";
+      const typeSummary=document.createElement("small");
+      const editTypes=document.createElement("button");editTypes.type="button";editTypes.textContent="Edit Road types…";
+      editTypes.hidden=!game.user?.isGM;
+      const summaryRow=document.createElement("div");summaryRow.className="atlas-road-look-source";
+      summaryRow.append(terrainSwatch,typeSummary,editTypes);
+      identityCard.append(identityLegend,nameRow,roadTypeRow,summaryRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       panels.general.append(identityCard,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
-      const appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
-      panels.style.appendChild(appearanceForm);
+      let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
+      const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
+      const lookLabel=document.createElement("small");
+      const resetLook=document.createElement("button");resetLook.type="button";resetLook.textContent="Reset to default look";
+      lookSource.append(lookLabel,resetLook);
+      panels.style.append(lookSource,appearanceForm);
       const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
       namedAction(addCheckpoint,"Add Map Marker");
@@ -950,19 +953,65 @@ function actions() {
       headingTitle.textContent=actual.name;
       const explanation=document.createElement("p");
 
+      const roadType=()=>readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
+      const defaultLook=()=>resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),roadType()?.mode??"land");
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
-        const selected=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
+        const selected=roadType();
         explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable travel preset":"Road"),refreshRoadDistance());
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
-        const costs=Object.entries(selected?.movementCosts??{}).map(([mode,cost])=>mode+" ×"+Number(cost).toFixed(2)).join(", ");
+        const costs=selected?presetCostSummary(selected):"";
+        typeSummary.textContent=categoryLabel+(costs?" · "+costs:"");
+        terrainSwatch.hidden=!selected;
+        terrainSwatch.style.backgroundColor=selected?.color??"";
+        let custom=false;
+        try{const values=roadAppearanceFromForm(settingsFormValues(appearanceForm.querySelectorAll("[name]")));
+          const defaults=defaultLook();
+          custom=Object.keys(values).some(key=>values[key]!==defaults[key]);
+        }catch{custom=true;}
+        lookLabel.textContent=custom?"Look: customized for this Road":"Look: "+categoryLabel+" default";
+        resetLook.disabled=!custom;
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
           label:selected?"Road type: "+selected.name+" · "+categoryLabel+(costs?"\n"+costs:""):"No Road type assigned (uses Land)",
           action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
+      const setDefaultLook=()=>{
+        const next=roadAppearanceForm(defaultLook(),{previewFirst:true,roadName:name.value});
+        appearanceForm.replaceWith(next);appearanceForm=next;
+        next.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      resetLook.addEventListener("click",setDefaultLook);
+      editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
+      let priorType=presetSelect.value,roadTypePending=false;
+      presetSelect.addEventListener("change",async()=>{
+        if(roadTypePending||priorType===presetSelect.value)return;
+        const candidate=presetSelect.value;
+        const hadCustom=!resetLook.disabled;
+        roadTypePending=true;
+        try{
+          const choice=hadCustom?await DialogV2.wait({classes:["atlas-cartography"],
+            window:{title:"Change Road type"},modal:true,rejectClose:false,
+            content:"<p>Choose how to handle this Road’s custom look.</p>",
+            buttons:[{action:"keep",label:"Keep my custom look"},
+              {action:"reset",label:"Reset to the new type’s look"},{action:"cancel",label:"Cancel",default:true}]}):"reset";
+          if(choice!=="keep"&&choice!=="reset"){
+            presetSelect.value=priorType;
+            presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
+          }else{
+            priorType=candidate;
+            if(choice==="reset")setDefaultLook();
+          }
+          syncIdentity();
+        }catch(error){
+          presetSelect.value=priorType;presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
+          ui.notifications.error(error.message??String(error));
+        }finally{roadTypePending=false;}
+      });
+      panels.style.addEventListener("input",syncIdentity);
+      panels.style.addEventListener("change",syncIdentity);
       distanceOutput.setAttribute("aria-label","Saved Road distance");
       distanceOutput.title=distanceHint.textContent;
       name.addEventListener("input",syncIdentity);
@@ -1234,7 +1283,7 @@ function actions() {
           position:{left:24,width:Math.min(560,Math.max(360,window.innerWidth-60)),
             height:Math.min(740,Math.max(440,window.innerHeight-70))},
           content,onRender:renderRoadDialog,onSave:persistRoadSettings,
-          canSave:()=>roadDirty()&&!roadSaveBlocked
+          canSave:()=>roadDirty()&&!roadSaveBlocked&&!roadTypePending
         });
       } finally {
         regionLocator.clear();
@@ -3073,8 +3122,7 @@ Hooks.once("init", () => {
   // Atlas Workspace and its older Travel shortcut launch the same GM World
   // editors registered under module settings; no Scene flags or duplicate stores.
   const presetEditors={markers:AtlasCheckpointPresetSettings,territories:AtlasTerritoryPresetSettings,
-    transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings,
-    roads:AtlasRoadAppearanceSettings};
+    transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings};
   const openedPresets=new Map();
   roadActions.openWorldPresetEditor=async (kind,category,presetId)=>{
     if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.");

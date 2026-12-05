@@ -226,8 +226,7 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
         ["markers","Map Marker Presets","Reusable Map Marker and discovery defaults"],
         ["territories","Territory Presets","World geographic label and icon defaults"],
         ["transport","Transportation Presets","World mounts, vehicles, services and estimates"],
-        ["surfaces","Surface Presets","Land, Water and Air movement-cost and Region-color suggestions"],
-        ["roads","Road Appearance","World Road line and name-style defaults"]
+        ["surfaces","Road Types","World Road travel types and default map appearance"]
       ]){
         const row=make("div",undefined,"atlas-workspace-preset-shortcut");
         row.appendChild(action(label,"Open World "+label,

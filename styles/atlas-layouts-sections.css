@@ -326,3 +326,15 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-record-header-icon.is-readable {color:#81c995;}
 .atlas-record-header-icon.is-danger {color:var(--atlas-marker-danger);}
 .atlas-record-header-badge {position:absolute;inset-inline-end:0;inset-block-end:0;font-size:var(--atlas-label-size);}
+
+.atlas-road-types {
+  display:flex;flex-direction:column;height:100%;min-height:0;gap:var(--atlas-gap-field);
+}
+.atlas-road-types > .atlas-world-category-scroll {flex:1;min-height:0;overflow:auto;}
+.atlas-road-type-row,.atlas-road-look-source {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);flex-wrap:wrap;
+}
+.atlas-road-type-swatch {
+  display:inline-block;width:var(--atlas-checkbox-size);height:var(--atlas-checkbox-size);
+  border-radius:50%;border:1px solid var(--atlas-marker-edge);
+}

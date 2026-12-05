@@ -23,11 +23,11 @@ const element = (tag, value = "") => {
  * Reading order mirrors the Map Marker editor:
  *   Line:  pattern toggle | width, opacity | color, border, border color
  *   Name:  banner toggle  | (when not Off) size, text color, outline, outline color */
-export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name" } = {}) {
+export function roadAppearanceForm(appearance, { previewFirst = false, roadName = "Road name", lineTitle } = {}) {
   const current=validateRoadAppearance(appearance);
   const root=element("div");
   root.className="atlas-road-customization";
-  root.style.cssText="display:grid;gap:var(--atlas-gap-section);min-width:0;";
+  root.className+=" atlas-settings-rows";
   const group=title=>{
     const section=element("fieldset");
     section.className="atlas-road-customization-section atlas-settings-rows";
@@ -36,7 +36,7 @@ export function roadAppearanceForm(appearance, { previewFirst = false, roadName 
     return section;
   };
   const preview=previewFirst?group("Map preview"):null;
-  let section=group(previewFirst?"Road line":"Road settings");
+  let section=group(lineTitle??(previewFirst?"Road line":"Road settings"));
   const isRange=name=>name==="atlasRoadWidth"||name==="atlasRoadOpacity"||name==="atlasRoadLabelFontSize";
   const input=(label,name,type,value,options={})=>{
     const row=element("label");row.className="form-group";
@@ -265,24 +265,7 @@ export class AtlasRoadAppearanceSettings extends foundry.applications.api.Applic
             throw error;
           }
         }
-        // Merge only the profiles actually edited in this window; a change to
-        // the same mode still conflicts instead of replacing another GM's work.
-        const latest=readWorldRoadAppearance();
-        // These validated profiles contain only scalar fields. Compare values,
-        // not JSON property insertion order (form objects use a different order).
-        const equal=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&
-          Object.keys(a).every(key=>a[key]===b[key]);
-        const changed=ROAD_APPEARANCE_MODES.filter(mode=>
-          !equal(profiles[mode],catalog.profiles[mode]));
-        const conflicts=changed.filter(mode=>
-          !equal(latest.profiles[mode],catalog.profiles[mode]));
-        if(conflicts.length)
-          throw Error("World Road appearance "+conflicts.join(", ")+" mode changed elsewhere. Reopen and review.");
-        if(changed.length)
-          await game.settings.set(MODULE_ID, ROAD_APPEARANCE_SETTING,
-            validateWorldRoadAppearance({schemaVersion:2,profiles:{
-              ...latest.profiles,...Object.fromEntries(changed.map(mode=>[mode,profiles[mode]]))
-            }}));
+        await saveWorldRoadAppearanceProfiles(catalog,profiles);
         ui.notifications.info("Atlas world road appearance defaults saved.");
         this.close();
       } catch (error) {
@@ -302,6 +285,20 @@ export class AtlasRoadAppearanceSettings extends foundry.applications.api.Applic
   _replaceHTML(result, content) { content.replaceChildren(result); }
 }
 
+export async function saveWorldRoadAppearanceProfiles(baseline,profiles){
+  if(!game.user?.isGM)throw Error("Only a GM may edit Road look defaults.");
+  const latest=readWorldRoadAppearance();
+  const equal=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>a[key]===b[key]);
+  const changed=ROAD_APPEARANCE_MODES.filter(mode=>!equal(profiles[mode],baseline.profiles[mode]));
+  const conflicts=changed.filter(mode=>!equal(latest.profiles[mode],baseline.profiles[mode]));
+  if(conflicts.length)throw Error("World Road appearance "+conflicts.join(", ")+" mode changed elsewhere. Reopen and review.");
+  if(!changed.length)return latest;
+  const next=validateWorldRoadAppearance({schemaVersion:2,profiles:{
+    ...latest.profiles,...Object.fromEntries(changed.map(mode=>[mode,profiles[mode]]))}});
+  await game.settings.set(MODULE_ID,ROAD_APPEARANCE_SETTING,next);
+  return next;
+}
+
 export function registerWorldRoadAppearance(onChange = () => {}) {
   game.settings.register(MODULE_ID, ROAD_CURVE_SETTING, {
     name: "Atlas — Global Road Curvature",
@@ -318,10 +315,5 @@ export function registerWorldRoadAppearance(onChange = () => {}) {
     hint: "Land / Air / Water World-shared line and road-name styles; separate from native Regions.",
     scope: "world", config: false, type: Object,
     default: structuredClone(DEFAULT_WORLD_ROAD_APPEARANCE), onChange
-  });
-  game.settings.registerMenu(MODULE_ID, "atlasRoadAppearanceMenu", {
-    name: "Atlas — Road Appearance", label: "Configure Road Appearance",
-    hint: "World Land, Water and Air Road line and label defaults. This does not edit native Region colors, Shapes or movement Behaviors.",
-    icon: "fa-solid fa-palette", type: AtlasRoadAppearanceSettings, restricted: true
   });
 }

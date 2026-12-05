@@ -879,7 +879,7 @@ test("Map Directory metadata layout wraps without moving actions ahead of counts
   assert.match(css,/\.atlas-map-directory \.atlas-directory-actions\s*\{[^}]*margin-inline-start:auto/s);
 });
 
-test("Workspace Presets opens five GM-only World editors without Scene writes",async()=>{
+test("Workspace Presets opens four GM-only World editors without Scene writes",async()=>{
   const ctx=context();
   let ws;
   try{
@@ -892,11 +892,11 @@ test("Workspace Presets opens five GM-only World editors without Scene writes",a
       node.className==="atlas-workspace-preset-shortcuts")[0];
     assert.ok(choices);
     assert.deepEqual(buttons(choices).map(node=>node.textContent),
-      ["Map Marker Presets","Territory Presets","Transportation Presets","Surface Presets","Road Appearance"]);
+      ["Map Marker Presets","Territory Presets","Transportation Presets","Road Types"]);
     assert.deepEqual(ctx.calls,[],"opening World shortcuts never saves a Scene");
     for(const [kind,label] of [
       ["markers","Map Marker Presets"],["territories","Territory Presets"],["transport","Transportation Presets"],
-      ["surfaces","Surface Presets"],["roads","Road Appearance"]
+      ["surfaces","Road Types"]
     ]){
       const control=buttons(choices).find(node=>node.textContent===label);
       assert.equal(control.title,"Open World "+label);
@@ -907,7 +907,7 @@ test("Workspace Presets opens five GM-only World editors without Scene writes",a
         "opening a World editor must leave the Workspace on Presets");
       assert.equal(ws.rendered,true);
     }
-    assert.equal(ctx.calls.length,5);
+    assert.equal(ctx.calls.length,4);
     assert.equal(ctx.scene.id,"scene-1");
     const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
     assert.ok(source.includes("roadActions.openWorldPresetEditor=async (kind,category,presetId)=>"));

@@ -37,7 +37,7 @@ try{
   const content=el("div");content.className="window-content";app.append(content);document.body.append(app);
   const menu=createSettingsRecordMenu("More "+title+" actions");
   const record=title==="Map Marker"?"Marker":title;
-  menu.menu.append(createRecordMenuItem({label:"Change preset…",icon:"sliders"}));
+  if(title!=="Road")menu.menu.append(createRecordMenuItem({label:"Change preset…",icon:"sliders"}));
   if(title!=="Road")menu.menu.append(createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"}));
   if(title==="Territory")menu.menu.append(
     createRecordMenuItem({label:"Native Region settings",icon:"vector-square"}),
@@ -245,6 +245,20 @@ try{
    }
    if(index===2)icons.setConnections([{icon:"route",label:"Road type: Stone Road · Land"}]);
   }
+ };
+ globalThis.showRoadTypesFixture=async mode=>{
+  const apps=[...document.querySelectorAll("article")];
+  const shell=apps[2].querySelector(".window-content");
+  globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
+  globalThis.game={user:{isGM:true},settings:{get(){},set(){throw Error("Road Types wrote on open");}}};
+  const {AtlasTravelPresetSettings}=await import("/scripts/travel-preset-settings.js");
+  const app=new AtlasTravelPresetSettings();
+  app.activeCategory=mode;
+  shell.replaceChildren(await app._renderHTML());
+  if(shell.querySelector('[aria-selected="true"]')?.textContent!==mode[0].toUpperCase()+mode.slice(1))
+   throw Error("Road Types category mismatch");
+  if(!shell.textContent.includes("Default look")||!shell.textContent.includes("Road types"))
+   throw Error("Road Types sections missing");
  };
  globalThis.assertSavedCleared=()=>{
   if(records.some(record=>record.status.element.textContent||!record.save.disabled))
