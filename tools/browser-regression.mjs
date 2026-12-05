@@ -136,11 +136,36 @@ try{
       clip:{x:index*646,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
   }
+  for(const visible of [true,false]){
+    const state=await command("Runtime.evaluate",{
+      expression:`showReview20RoadHeaderEye(${visible})`,returnByValue:true});
+    if(state.exceptionDetails||state.result?.value!==true)
+      throw Error("Road header eye did not render "+visible);
+    const eyeShot=await command("Page.captureScreenshot",{
+      format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-settings-header-eye-"+(visible?"shown":"hidden")+".png"),
+      Buffer.from(eyeShot.data,"base64"));
+  }
   for(const state of ["land","water","air","none","custom"]){
     const result=await command("Runtime.evaluate",{expression:`showReview14("${state}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
+    if(state==="custom"){
+      await writeFile(resolve(output,"road-details-custom-costs.png"),
+        Buffer.from(capture.data,"base64"));
+      const reset=await command("Runtime.evaluate",{expression:
+        '(function(){const section=document.querySelector(".atlas-road-movement-cost");'+
+        'const button=section.querySelector("button.atlas-road-reset-cost");'+
+        'button.click();return section.querySelector(".atlas-road-custom-cost-badge").textContent;})()',
+        returnByValue:true});
+      if(reset.exceptionDetails||reset.result?.value!=="Inherited from Road type")
+        throw Error("Road Reset to type did not restore inherited draft");
+      const resetShot=await command("Page.captureScreenshot",{
+        format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,"road-details-cost-reset.png"),
+        Buffer.from(resetShot.data,"base64"));
+    }
   }
   const detailsCheck=await command("Runtime.evaluate",{expression:
     '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
