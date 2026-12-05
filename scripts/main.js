@@ -781,6 +781,7 @@ function actions() {
       panels.general.append(identityCard,movementCosts.section,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode,readWorldTravelPresets().presets);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
+      let appearanceEdited=false;
       const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
       const lookLabel=document.createElement("small");
       const resetLook=document.createElement("button");resetLook.type="button";resetLook.textContent="Reset to default look";
@@ -1001,8 +1002,8 @@ function actions() {
       editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
       // The selected ID alone stages travel/terrain. Never change the look draft.
       presetSelect.addEventListener("change",syncIdentity);
-      panels.style.addEventListener("input",syncIdentity);
-      panels.style.addEventListener("change",syncIdentity);
+      panels.style.addEventListener("input",()=>{appearanceEdited=true;syncIdentity();});
+      panels.style.addEventListener("change",()=>{appearanceEdited=true;syncIdentity();});
       distanceOutput.setAttribute("aria-label","Saved Road distance");
       distanceOutput.title=distanceHint.textContent;
       name.addEventListener("input",syncIdentity);
@@ -1229,7 +1230,8 @@ function actions() {
         roadId: road.id, name: nextName,
         playerVisible: result.atlasRoadVisible === true ||
           result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
-        appearance: inherits ? null : selected, presetId:selectedPresetId,
+        appearance: appearanceEdited?(inherits?null:selected):(actual.appearance??null),
+        presetId:selectedPresetId,
         expectedRevision: currentAtlas.revision
       });
       const persisted=readAtlas(scene).roads.find(item=>item.id===road.id);
