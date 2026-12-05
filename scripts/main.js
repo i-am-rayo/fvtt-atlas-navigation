@@ -3145,13 +3145,20 @@ Hooks.once("init", () => {
     if(!Editor)throw Error("Unknown World preset editor.");
     let app=openedPresets.get(kind);
     if(app?.rendered){
-      if(category){app.activeCategory=category;app.focusPresetId=presetId;await app.render(true);}
+      if(category){
+        app.activeCategory=category;app.focusPresetId=presetId;
+        if(kind==="surfaces"&&presetId)app.activeView="terrain";
+        await app.render(true);
+      }
       if(app.minimized)await app.maximize();
       app.bringToFront?.();
       return app;
     }
     app=new Editor();
-    if(category){app.activeCategory=category;app.focusPresetId=presetId;}
+    if(category){
+      app.activeCategory=category;app.focusPresetId=presetId;
+      if(kind==="surfaces"&&presetId)app.activeView="terrain";
+    }
     openedPresets.set(kind,app);
     try{
       await app.render(true);
