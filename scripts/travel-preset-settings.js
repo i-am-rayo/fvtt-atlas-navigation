@@ -22,6 +22,14 @@ import { createAtlasIconButton } from "./ui-action-button.js";
 const TYPE_LABELS = { land: "Land", air: "Air", water: "Water" };
 
 
+/** Read-only grouping for Road Type and Region projections; no old-ID catalog. */
+export function travelPresetDisplayGroup(preset){
+  const mode=TYPE_LABELS[preset?.mode]??preset?.mode??"Land";
+  const name=String(preset?.name??"Unknown Road type");
+  const group=String(preset?.group??mode);
+  return {group:mode,subgroup:preset?.group?group:null,name:preset?.variant??name};
+}
+
 export function readWorldTravelPresets() {
   return validateTravelPresets(globalThis.game?.settings?.get?.(MODULE_ID, TRAVEL_PRESET_SETTING)
     ?? defaultTravelPresets());
