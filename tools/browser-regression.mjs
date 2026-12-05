@@ -249,10 +249,13 @@ try{
     returnByValue:true,awaitPromise:true});
   if(narrowEditor.exceptionDetails)throw Error("Narrow Road type editor: "+
     (narrowEditor.exceptionDetails.exception?.description??narrowEditor.exceptionDetails.text));
-  const narrowColumns=await command("Runtime.evaluate",{expression:
-    'getComputedStyle(document.querySelector(".atlas-road-type-editor .atlas-road-type-choice-row")).gridTemplateColumns.trim().split(/\\s+/).length',
-    returnByValue:true});
-  if(narrowColumns.result?.value!==1)throw Error("Narrow editor taxonomy fields did not stack");
+  const narrowFields=await command("Runtime.evaluate",{expression:
+    '(function(){const editor=document.querySelector(".atlas-road-type-editor");'+
+    'const env=editor.querySelector("[name=atlasPresetGroup]").getBoundingClientRect();'+
+    'const type=editor.querySelector("[name=atlasPresetVariant]").getBoundingClientRect();'+
+    'return env.bottom<=type.top&&Math.abs(env.left-type.left)<2;})()',returnByValue:true});
+  if(narrowFields.result?.value!==true)
+    throw Error("Narrow editor Environment and Road type fields must stack vertically");
   const narrowOverflow=await command("Runtime.evaluate",{expression:
     '(function(){const content=document.querySelectorAll("article")[2].querySelector(".window-content");'+
     'const grid=content.querySelector(".atlas-road-type-cost-grid");'+
