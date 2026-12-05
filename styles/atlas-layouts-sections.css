@@ -414,3 +414,18 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor-section legend {font-size:var(--atlas-font-title-size,16px);}
 .atlas-road-type-editor-section input,.atlas-road-type-editor-section select {min-height:var(--atlas-control-height);font:inherit;}
 .atlas-road-type-editor-section .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);}
+
+/* Explicit GM-only Stage 2 migration dialog; no inline layout declarations. */
+.atlas-migration-banner {display:flex;align-items:center;justify-content:space-between;gap:var(--atlas-gap-field);padding:var(--atlas-panel-padding,12px);border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);}
+.atlas-road-type-migration {display:grid;gap:var(--atlas-gap-field);font:400 var(--atlas-font-body-size,13px) var(--font-primary,inherit);min-width:0;}
+.atlas-migration-section {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-migration-section h3,.atlas-road-type-migration > h3 {font:600 var(--atlas-font-title-size,16px) var(--font-primary,inherit);margin:0;}
+.atlas-migration-scroll {overflow:auto;max-height:280px;min-width:0;}
+.atlas-migration-preview {width:100%;border-collapse:collapse;font:inherit;}
+.atlas-migration-preview th,.atlas-migration-preview td {text-align:start;padding:var(--atlas-gap-field);border-block-end:1px solid var(--atlas-marker-edge);}
+.atlas-migration-preview th {position:sticky;top:0;background:var(--atlas-marker-field);}
+.atlas-migration-custom-list {display:grid;gap:var(--atlas-gap-field);}
+.atlas-migration-backup,.atlas-migration-footer {display:flex;align-items:center;flex-wrap:wrap;gap:var(--atlas-gap-field);}
+.atlas-migration-footer {justify-content:flex-end;}
+.atlas-road-type-migration button,.atlas-road-type-migration select {min-height:var(--atlas-control-height);font:inherit;}
+.atlas-migration-results {border-block-start:1px solid var(--atlas-marker-edge);padding-block-start:var(--atlas-gap-field);}
