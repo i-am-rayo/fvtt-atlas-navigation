@@ -405,3 +405,12 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-taxonomy .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;}
 .atlas-road-taxonomy select {width:100%;min-height:var(--atlas-control-height);font:inherit;}
 .atlas-road-taxonomy .atlas-settings-banner-choice {min-width:0;}
+
+/* Stage 2: World Road Types and plain, non-collapsible Environment headings. */
+.atlas-road-type-group {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-group-heading {font:600 var(--atlas-font-title-size,16px) var(--font-primary,inherit);margin:var(--atlas-gap-field) 0 0;}
+.atlas-road-type-editor {display:grid;gap:var(--atlas-gap-field);font:400 var(--atlas-font-body-size,13px) var(--font-primary,inherit);}
+.atlas-road-type-editor-section {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-editor-section legend {font-size:var(--atlas-font-title-size,16px);}
+.atlas-road-type-editor-section input,.atlas-road-type-editor-section select {min-height:var(--atlas-control-height);font:inherit;}
+.atlas-road-type-editor-section .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);}

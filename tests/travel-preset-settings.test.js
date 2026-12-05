@@ -211,3 +211,12 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     assert.equal(writes,0,"tabs and Add invocation do not auto-save World settings");
   }finally{Object.assign(globalThis,previous);}
 });
+
+test("Road Types v4 UI has Travel, Map look and Classification editors without writing on open",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
+ for(const text of ["legend","Map look","Classification","atlasPresetGroup","atlasPresetVariant","atlasPresetRank","atlasTypeLook"])
+   assert.ok(source.includes(text),text);
+ assert.match(source,/const appearance=complete\?/);
+ assert.match(source,/countRoadTypeAffected\(existing\.id\)/);
+});

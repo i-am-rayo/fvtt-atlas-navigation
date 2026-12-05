@@ -1,3 +1,5 @@
+import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
+import {createSettingsCaption} from "./settings-layout.js";
 /**
  * Foundry v14 world-scoped Travel Preset configuration submenu.
  * No native Region Behavior is created or modified by this editor.
@@ -5,14 +7,14 @@
 import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
 import {settingsFormValues} from "./settings-input.js";
 import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfiles} from "./road-appearance-settings.js";
-import {readWorldRoadAppearance} from "./road-appearance.js";
+import {readWorldRoadAppearance,resolveRoadAppearance} from "./road-appearance.js";
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
 import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
   defaultTravelPresets, validateTravelPresets, upsertTravelPreset,
   removeTravelPreset, presetCostSummary, defaultTravelPresetColor,
   addMissingRecommendedWaterPresets, addMissingRecommendedLandPresets } from "./travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
-import { createSettingsSelect,sortAtlasByLabel } from "./settings-select.js";
+import { createSettingsSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createAtlasIconButton } from "./ui-action-button.js";
 
@@ -91,6 +93,17 @@ function worldPresetUses(presetId) {
   return users;
 }
 
+/** Count only authored Roads; no writes or native Region inference. */
+export function countRoadTypeAffected(id){
+  let total=0;
+  for(const scene of game.scenes??[]){
+    let atlas;
+    try{atlas=readAtlas(scene);}catch{continue;}
+    total+=(atlas.roads??[]).filter(r=>r.travelPresetId===id&&r.appearance==null).length;
+  }
+  return total;
+}
+
 export class AtlasTravelPresetSettings extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes:["atlas-cartography"],
@@ -136,46 +149,38 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       });
       legend.appendChild(add);
       fieldset.appendChild(legend);
-      const group=sortAtlasByLabel(presets.presets.filter(p=>p.mode===mode),
-        p=>{const part=travelPresetDisplayGroup(p);
-          return (part.subgroup??"")+" / "+part.name;});
-      if (!group.length) fieldset.appendChild(node("p", "No presets configured."));
-      const waterGroups=new Map();
-      for (const preset of group) {
-        const hierarchy=travelPresetDisplayGroup(preset);
-        let destination=fieldset;
-        if(mode==="water" && hierarchy.subgroup){
-          if(!waterGroups.has(hierarchy.subgroup)){
-            const section=node("section");
-            section.className="atlas-settings-rows";
-            const heading=node("h4",hierarchy.subgroup);
-
-            section.appendChild(heading);
-            waterGroups.set(hierarchy.subgroup,section);
-            fieldset.appendChild(section);
-          }
-          destination=waterGroups.get(hierarchy.subgroup);
+      const group=presets.presets.filter(p=>p.mode===mode);
+      if(!group.length)fieldset.appendChild(node("p","No Road types configured."));
+      const groups=mode==="land"?roadTypeGroups(group,mode):
+        [...new Set(group.map(p=>roadTypeGroup(p)))].sort((a,b)=>
+          a==="Other"?1:b==="Other"?-1:compareAtlasLabels(a,b));
+      for(const groupName of groups){
+        const list=sortedRoadTypes(group,mode,groupName);
+        const destination=node("section");destination.className="atlas-road-type-group";
+        if(mode==="land"||groupName==="Other"||groups.length>1){
+          const heading=node("h4",groupName);
+          heading.className="atlas-road-type-group-heading";
+          destination.appendChild(heading);
         }
-        const row = node("div");
-        row.className="atlas-road-type-row";
-        row.dataset.roadTypeId=preset.id;
-        const swatch = node("span");
-        swatch.className="atlas-road-type-swatch";swatch.style.backgroundColor=preset.color;
-        swatch.title = "Native Region color " + preset.color;
-        row.appendChild(swatch);
-        const info=node("div");
-        info.className="atlas-road-type-details";
-        const details = node("span", (hierarchy.subgroup?
-          hierarchy.name:preset.name)+" ("+preset.color+")");
-        const metadata=node("div");metadata.className="atlas-road-type-meta";
-        const cost=node("span",presetCostSummary(preset));
-        const look=node("small","Look: "+TYPE_LABELS[mode]+" default");
-        metadata.append(look,cost);info.append(details,metadata);
-        const actions=node("div");actions.className="atlas-road-type-actions";
-        actions.append(button("Edit", () => this._editPreset(preset)),
-          button("Delete", () => this._deletePreset(preset)));
-        row.append(info,actions);
-        destination.appendChild(row);
+        for(const preset of list){
+          const row=node("div");row.className="atlas-road-type-row";
+          row.dataset.roadTypeId=preset.id;
+          const swatch=node("span");swatch.className="atlas-road-type-swatch";
+          swatch.style.backgroundColor=preset.color;
+          swatch.title="Native Region color "+preset.color;
+          const info=node("div");info.className="atlas-road-type-details";
+          info.appendChild(node("span",mode==="land"?roadTypeVariant(preset):
+            (groupName==="Other"?preset.name:roadTypeVariant(preset))));
+          const metadata=node("div");metadata.className="atlas-road-type-meta";
+          const look=preset.appearance?"Custom map look":TYPE_LABELS[mode]+" default look";
+          metadata.append(node("small",look),node("span",presetCostSummary(preset)));
+          info.appendChild(metadata);
+          const actions=node("div");actions.className="atlas-road-type-actions";
+          actions.append(button("Edit",()=>this._editPreset(preset)),
+            button("Delete",()=>this._deletePreset(preset)));
+          row.append(swatch,info,actions);destination.appendChild(row);
+        }
+        fieldset.appendChild(destination);
       }
       if(mode==="land"){
         const next=addMissingRecommendedLandPresets(presets);
@@ -300,28 +305,30 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
   }
 
 
-  async _editPreset(existing, initialMode = "land") {
+  async _editPreset(existing, initialMode = "land", {initialLook=null}={}) {
     if (!game.user?.isGM) throw new Error("Only a GM can configure Atlas presets.");
     const container = node("div");
-    container.style.cssText = "display:grid;gap:0.4rem";
+    container.className="atlas-road-type-editor";
     const nameLabel = node("label", "Preset name");
     const name = node("input");
     name.name = "presetName"; name.required = true; name.maxLength = 120;
     // DialogV2 serializes its content element, so use reflected HTML defaults.
     name.defaultValue = existing?.name ?? "";
-    container.append(nameLabel, name);
-    container.appendChild(node("label", "Travel type"));
+    const travel=node("fieldset");travel.className="atlas-road-type-editor-section";
+    travel.appendChild(node("legend","Travel"));
+    travel.append(nameLabel,name);
+    travel.appendChild(node("label", "Travel type"));
     const mode=createSettingsSelect(Object.entries(TYPE_LABELS),{
       name:"presetMode",selectedId:existing?.mode??initialMode});
-    container.appendChild(mode);
-    container.appendChild(node("label", "Native Region highlight color"));
+    travel.appendChild(mode);
+    travel.appendChild(node("label", "Native Region highlight color"));
     const color = node("input");
     color.type = "color"; color.name = "presetColor";
     color.defaultValue = existing?.color ??
       defaultTravelPresetColor(existing?.id ?? "", existing?.mode ?? initialMode);
-    container.appendChild(color);
-    container.appendChild(node("p",
-      "New generated corridors use this color. Editing a global preset never recolors existing Regions. Existing corridors offer an explicitly confirmed Apply Color action."));
+    travel.appendChild(color);
+    travel.appendChild(node("p",
+      "Region colour is independent of map line colour. Existing native Regions are never recoloured here."));
     const originalCost = existing?.movementCostMultiplier ?? 1;
     const quarterStep = originalCost >= 0.25 &&
       Math.abs(originalCost * 4 - Math.round(originalCost * 4)) < 1e-8;
@@ -405,6 +412,46 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       ") will be preserved, but cannot be applied to this game's native Region Behaviors."));
     container.appendChild(node("p",
       "The sliders use quarter steps observed in Foundry v14, up to ×10. Other systems may impose different limits. Atlas validates the entire set in the native model before saving any Behavior. Editing presets never updates already-created Regions."));
+    // All legacy movement fields remain in the Travel section.
+    for(const field of [...container.children])travel.appendChild(field);
+    container.appendChild(travel);
+    const mapLook=node("fieldset");mapLook.className="atlas-road-type-editor-section";
+    mapLook.appendChild(node("legend","Map look"));
+    const lookChoice=createSettingsSelect([["inherit","Inherit category default"],
+      ["custom","Custom map line look"]],{
+      name:"atlasTypeLook",selectedId:existing?.appearance||initialLook?"custom":"inherit",
+      alphabetize:false});
+    mapLook.appendChild(lookChoice);
+    const sourceLook=initialLook??existing?.appearance;
+    const modeLook=readWorldRoadAppearance().profiles[existing?.mode??initialMode];
+    const appearanceRoot=roadAppearanceForm({
+      ...modeLook,...(sourceLook??{})
+    },{roadName:existing?.name??"Road type"});
+    appearanceRoot.classList.add("atlas-road-type-look-editor");
+    appearanceRoot.hidden=lookChoice.value!=="custom";
+    lookChoice.addEventListener("change",()=>{appearanceRoot.hidden=lookChoice.value!=="custom";});
+    mapLook.appendChild(appearanceRoot);
+    container.appendChild(mapLook);
+    const classification=node("fieldset");classification.className="atlas-road-type-editor-section";
+    classification.appendChild(node("legend","Classification"));
+    const classificationValues=[
+      ["atlasPresetGroup","Group (Environment)",existing?.group??""],
+      ["atlasPresetVariant","Variant (Road type / property)",existing?.variant??""],
+      ["atlasPresetRank","Variant rank (0–99)",existing?.rank??""]
+    ];
+    for(const [field,label,value] of classificationValues){
+      const row=node("label");row.className="atlas-settings-captioned-control";
+      row.appendChild(createSettingsCaption(label));
+      const input=node("input");input.name=field;
+      if(field==="atlasPresetRank"){input.type="number";input.min="0";input.max="99";input.step="1";}
+      else{input.type="text";input.maxLength=120;}
+      input.defaultValue=String(value);
+      row.appendChild(input);
+      classification.appendChild(row);
+    }
+    classification.appendChild(node("p",
+      "Leave Group and Variant empty for legacy/custom entries under Other. Optional rank orders variants within a group."));
+    container.appendChild(classification);
     // Foundry v14 requires a plain, attribute-free outer div for HTMLElement dialog content.
     const dialogContent = node("div");
     dialogContent.appendChild(container);
@@ -435,7 +482,21 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         } else delete movementCosts[action.id];
       }
     }
+    const rawGroup=String(result.atlasPresetGroup??"").trim();
+    const rawVariant=String(result.atlasPresetVariant??"").trim();
+    const rawRank=String(result.atlasPresetRank??"").trim();
+    const group=rawGroup?{group:rawGroup}:{};
+    const variant=rawVariant?{variant:rawVariant}:{};
+    const rank=rawRank?{rank:Number(rawRank)}:{};
+    const customLook=String(result.atlasTypeLook??"inherit")==="custom";
+    const complete=customLook?roadAppearanceFromForm(result):null;
+    const appearance=complete?{
+      color:complete.color,width:complete.width,opacity:complete.opacity,
+      pattern:complete.pattern,labelVisibility:complete.labelVisibility,
+      textColor:complete.textColor
+    }:null;
     const preset = {
+      ...group,...variant,...rank,appearance,
       id: existing?.id ?? "custom-" + foundry.utils.randomID(16),
       mode: String(result.presetMode ?? ""),
       name: String(result.presetName ?? ""),
@@ -447,6 +508,21 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     if(existing&&JSON.stringify(saved??null)!==JSON.stringify(existing))
       throw Error("This Road type changed elsewhere. Reopen it before saving.");
     if(!existing&&saved)throw Error("A Road type already has this ID. Try again.");
+    const affected=existing?countRoadTypeAffected(existing.id):0;
+    if(existing&&affected>0&&JSON.stringify(saved)!==JSON.stringify(preset)){
+      const confirmed=await foundry.applications.api.DialogV2.confirm({
+        classes:["atlas-cartography"],window:{title:"Update shared Road type"},
+        modal:true,rejectClose:false,
+        content:"<p>Changing this type can change routing costs and the map look of "+
+          affected+" Roads without per-Road overrides. Existing native Region "+
+          "colours, shapes and Behaviors remain untouched.</p>",
+        yes:{label:"Update "+affected+" Roads",default:false},
+        no:{label:"Cancel",default:true}
+      });
+      if(!confirmed)return;
+      if(JSON.stringify(readWorldTravelPresets().presets.find(p=>p.id===preset.id))!==
+        JSON.stringify(saved))throw Error("Road type changed during confirmation. Reopen it.");
+    }
     const next = upsertTravelPreset(latest, preset);
     await game.settings.set(MODULE_ID, TRAVEL_PRESET_SETTING, next);
     ui.notifications.info("Road type saved.");
