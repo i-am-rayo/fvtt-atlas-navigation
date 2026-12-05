@@ -142,6 +142,14 @@ try{
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
   }
+  const scrollToEdit=await command("Runtime.evaluate",{expression:
+    '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
+    'body.scrollTop=body.scrollHeight;return body.querySelector(".atlas-road-type-edit")?.textContent;})()',returnByValue:true});
+  if(scrollToEdit.result?.value!=="Edit Road type…")throw Error("Missing Road type edit link");
+  const costLink=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-identity-movement-cost-edit.png"),Buffer.from(costLink.data,"base64"));
+  await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body").scrollTop=0'});
   const marker=await command("Runtime.evaluate",{expression:"showReview14Marker()"});
   if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
   const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});

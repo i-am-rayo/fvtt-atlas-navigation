@@ -267,9 +267,9 @@ try{
   }
  };
  globalThis.showReview14=(state)=>{
-  const types=[{id:"stone",name:"Stone Road",mode:"land",movementCosts:{walk:1.25}},
-    {id:"river",name:"River Passage",mode:"water",movementCosts:{swim:2}},
-    {id:"airway",name:"Airway",mode:"air",movementCosts:{fly:0.75}}];
+  const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},
+    {id:"river",name:"River Passage",mode:"water",color:"#3e9cba",movementCosts:{swim:2}},
+    {id:"airway",name:"Airway",mode:"air",color:"#86bdeb",movementCosts:{fly:0.75}}];
   const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
   const picker=createRoadTypePicker(types,state==="none"?"":"stone");
   const costs=createRoadMovementCosts({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id}))});
@@ -289,9 +289,13 @@ try{
   const edit=el("button","Edit Road type…");edit.className="atlas-road-type-edit";
   costs.section.appendChild(edit);
   const chosen=types.find(type=>type.id===picker.select.value);
+  const swatch=el("span");swatch.className="atlas-road-type-swatch";
+  swatch.hidden=!chosen;swatch.style.backgroundColor=chosen?.color??"";
   const summary=el("small",(chosen?.mode??"land")+" · "+(chosen?.movementCosts?.walk??"Native"));
-  section.append(summary);
+  const summaryRow=el("div");summaryRow.className="atlas-road-look-source";
+  summaryRow.append(swatch,summary);section.append(summaryRow);
   body.replaceChildren(section,costs.section);
+  if(Boolean(swatch.hidden)===Boolean(chosen))throw Error("Road type swatch visibility");
   if(edit.parentElement!==costs.section)throw Error("Edit link outside Movement cost");
   if([...picker.select.options].some(option=>option.querySelector("span")))throw Error("Road type has old option dot spans");
   if(state==="none"&&picker.select.options[0].textContent!=="No type (uses Land)")
@@ -306,9 +310,20 @@ try{
   const body=records[1].editor.querySelector(".atlas-record-test-body");
   const fields=el("div");fields.className="atlas-marker-identity-fields";
   fields.append(field("Name",input("text")),field("Type",el("select")));
+  const discovery=el("select");discovery.hidden=true;
+  for(const [id,label] of [["automatic","Automatic"],["manual","Manual"]]){
+    const option=el("option",label);option.value=id;discovery.append(option);
+  }
+  const discoveryRow=el("div");discoveryRow.className="atlas-settings-banner-choice";
+  discoveryRow.append(createSettingsCaption("Discovery method"),discovery,
+    createSettingsSegmentedChoice(discovery,[["automatic","Automatic"],["manual","Manual"]],
+      {label:"Discovery method"}).element);
   const section=el("fieldset");section.append(el("legend","Map Marker identity"),fields,
-    field("Elevation (m)",createSettingsNumberRange(100,{min:0,max:500,unit:"m"}).element));
+    field("Elevation (m)",createSettingsNumberRange(100,{min:0,max:500,unit:"m"}).element),
+    discoveryRow);
   body.replaceChildren(section);
+  if(discoveryRow.getBoundingClientRect().width<fields.getBoundingClientRect().width-2)
+    throw Error("Discovery method toggle row is not full width");
   near(rect(fields.firstElementChild).top,rect(fields.lastElementChild).top,"Marker identity alignment");
   const candidates=el("div");candidates.className="atlas-record-title-row";
   for(const icon of LAND_TRANSPORT_ICON_CANDIDATES){
