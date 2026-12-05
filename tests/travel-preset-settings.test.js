@@ -187,7 +187,8 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
     const app=new AtlasTravelPresetSettings();
     const root=await app._renderHTML();
-    const nav=root.children[0],scroll=root.children[1];
+    const nav=root.children[0],view=root.children[1],scroll=root.children[2];
+    assert.equal(view.children[1].getAttribute("aria-label"),"Road Types view");
     assert.equal(nav.getAttribute("role"),"tablist");
     assert.deepEqual(nav.children.map(tab=>tab.text),["Land","Water","Air"]);
     assert.equal(scroll.children.length,3);
@@ -216,11 +217,11 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
   }finally{Object.assign(globalThis,previous);}
 });
 
-test("Road Types v4 UI has Travel, Map look and Classification editors without writing on open",async()=>{
+test("Road Types editor limits changes to Travel/Classification and supports distinct views",async()=>{
  const {readFileSync}=await import("node:fs");
  const source=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
- for(const text of ["legend","Map look","Classification","atlasPresetGroup","atlasPresetVariant","atlasPresetRank","atlasTypeLook"])
+ for(const text of ["Travel","Classification","atlasPresetGroup","atlasPresetVariant","atlasPresetRank","atlas-road-types-appearance","atlas-road-types-terrain"])
    assert.ok(source.includes(text),text);
- assert.match(source,/const appearance=complete\?/);
- assert.match(source,/countRoadTypeAffected\(existing\.id\)/);
+ assert.doesNotMatch(source,/atlasTypeLook|mapLook=node/);
+ assert.match(source,/roadTypeUsage\(existing\.id\)/);
 });
