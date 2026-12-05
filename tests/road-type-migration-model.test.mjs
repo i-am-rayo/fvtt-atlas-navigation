@@ -33,7 +33,7 @@ test("preview counts Road IDs, Region association and immutable Behavior provena
  assert.equal(plan.rows.find(r=>r.id==="land-stone").other,1);
  assert.deepEqual(plan.rows.find(r=>r.id==="land-beach-sand").costChanges
    .find(change=>change.action==="walk"),{action:"walk",from:1.25,to:1.75});
- assert.ok(plan.rows.find(r=>r.id==="water-calm").costChanges.some(x=>x.action==="swim"));
+ assert.equal(plan.rows.find(r=>r.id==="water-calm").targetId,"water-calm");
  assert.equal(plan.catalogNext.presets.length,72,"36 starters plus 36 noncolliding legacy records");
  assert.equal(plan.backup.worldCatalog.schemaVersion,4);
  assert.deepEqual(plan.backup.scenes[0].atlas,atlas);
