@@ -332,6 +332,15 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   display:flex;flex-direction:column;height:100%;min-height:0;gap:var(--atlas-gap-field);
 }
 .atlas-road-types > .atlas-world-category-scroll {flex:1;min-height:0;overflow:auto;}
+.atlas-road-types-view-toggle {display:flex;justify-content:center;min-width:0;}
+.atlas-road-types-view-toggle > .atlas-settings-segmented-choice {width:100%;}
+.atlas-road-types-appearance,.atlas-road-types-terrain {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;align-content:start;
+}
+.atlas-road-types-appearance[hidden],.atlas-road-types-terrain[hidden] {display:none;}
+.atlas-road-types-appearance > .atlas-road-customization {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;
+}
 .atlas-road-look-source {
   display:flex;align-items:center;gap:var(--atlas-gap-field);flex-wrap:wrap;
 }
