@@ -553,6 +553,31 @@ try{
    card.appendChild(field.cloneNode(true));shell.replaceChildren(card);
    return section;
  };
+ // Chromium executes the production callbacks from main.js, not a hand-built
+ // button fixture: catch undefined closure variables before the GM sees them.
+ const mainSource=await (await fetch("/scripts/main.js")).text();
+ const editSource=mainSource.match(/editTypes\\.addEventListener\\("click",(\\(\\)=>\\{[\\s\\S]*?\\n      \\})\\);/)?.[1];
+ const canSaveSource=mainSource.match(/canSave:(\\(\\)=>[^\\n]+)\\n/)?.[1];
+ if(!editSource||!canSaveSource)throw Error("Actual Road Settings handlers were not found");
+ const installEdit=new Function("editTypes","roadType","game","ui",
+   'editTypes.addEventListener("click",'+editSource+');');
+ const buildCanSave=new Function("roadDirty","roadSaveBlocked","return "+canSaveSource);
+ if(!buildCanSave(()=>true,false)()||buildCanSave(()=>true,true)())
+   throw Error("Real Road Settings canSave rejected safe or allowed blocked draft");
+ for(const mode of ["land","water","air"]){
+   const type=defaultTravelPresets().presets.find(p=>p.mode===mode);
+   const button=document.createElement("button"),calls=[];
+   installEdit.call({openWorldPresetEditor:async(...args)=>calls.push(args)},
+     button,()=>type,{user:{isGM:true}},
+     {notifications:{error:message=>{throw Error(message);}}});
+   button.click();await Promise.resolve();
+   if(calls.length!==1||calls[0].join("|")!==["surfaces",mode,type.id].join("|"))
+     throw Error("Actual GM Edit handler failed for "+mode);
+   const playerButton=document.createElement("button");
+   installEdit.call({openWorldPresetEditor:()=>{throw Error("Non-GM Edit invoked");}},
+     playerButton,()=>type,{user:{isGM:false}}, {notifications:{error:()=>{}}});
+   playerButton.click();
+ }
  globalThis.assertSavedCleared=()=>{
    if(records.some(record=>record.status.element.textContent||!record.save.disabled))
      throw Error("Saved should clear automatically");
