@@ -203,6 +203,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       this.value = "";
       this.textContent = "";
       this.attributes=new Map();
+      this.dataset={};
     }
     append(...items) { for (const item of items) this.appendChild(item); }
     prepend(...items) {
@@ -239,6 +240,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     }
     addEventListener(name, listener) { this.listeners.set(name, listener); }
     setAttribute(name,value){this.attributes.set(name,String(value));}
+    getAttribute(name){return this.attributes.get(name)??null;}
     focus(){this.focused=true;}
     hidePopover(){this.popoverClosed=true;}
     focus(){this.focused=true;}
@@ -248,7 +250,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
   let approveVisibility=false;
   try {
     globalThis.foundry = { applications: { api: {
-      ApplicationV2: class { constructor(options) { this.options=options; } },
+      ApplicationV2: class { constructor(options) { this.options=options; } async render(){} },
       DialogV2: {confirm:async config=>{
         confirmations.push(config);return approveVisibility;
       }}
