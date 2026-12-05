@@ -1,6 +1,6 @@
 # UI polish, tenth review: Details tab handoff
 
-Source: PO review on 2026-12-05 of the Details tab (and Location tab) in Territory, Map Marker and Road Settings (19 annotations and a three-window screenshot). The Appearance tab is accepted and is the standard for borders, captions, toggles and spacing (see `docs/ATLAS_UI_STANDARDS.md`). The remaining tabs are reviewed one at a time; this file covers Details. Nothing here is PO accepted until verified live in Foundry.
+Source: PO review on 2026-12-05 of the Details tab (and Location tab) in Territory, Map Marker and Road Settings (19 annotations and a three-window screenshot), and PO answers. The Appearance tab is accepted and is the standard for borders, captions, toggles and spacing (see `docs/ATLAS_UI_STANDARDS.md`). The remaining tabs are reviewed one at a time; this file covers Details. Nothing here is PO accepted until verified live in Foundry.
 
 ## 1. Territory Details
 
@@ -29,6 +29,7 @@ Build one shared `createLinkedJournalField` and use it in Territory, Map Marker 
 - One short help line under the field, the same in all three windows, and it says dropping works: "Paste a Journal link, or drag a Journal Entry or Page here." Player access stays native: add one more short sentence only if it is still needed after the PO reads it; do not keep the current two-sentence paragraph.
 - Remove the inline styles on the Road field and button (`style="width:100%; margin…"`); layout comes from the shared stylesheet.
 - The stored fields and the drop behavior do not change.
+- **Show the name, not only the UUID (added by the reviewer, PO to confirm).** Once a Journal or Page is linked, show its resolved name (for example "Atlas Journey — Paedor") and a Journal icon above or inside the field, with the raw UUID in a tooltip. The Map Marker window currently shows a bare `JournalEntry.vGsKs4cWKdHXIS3V`, which is hard to read. If the UUID cannot be resolved, show "Journal not found" with the field marked invalid (inline message, shared validation style), and keep the stored value.
 
 ## 3. Map Marker Details
 
@@ -44,7 +45,7 @@ Build one shared `createLinkedJournalField` and use it in Territory, Map Marker 
 
 **4.1 Remove the Travel preset row (annotation 15).** "Travel preset / Dirt Road / Applies to this Road when saved…" is removed. Change preset… stays in the hamburger menu.
 
-**4.2 Name and Linked Journal** remain, in the shared section style.
+**4.2 Name and Linked Journal** remain, in the shared section style. The tab will be short; do not fill the space with new content, and do not stretch the sections.
 
 ## 5. One section style in every tab (annotation 14)
 
@@ -62,15 +63,23 @@ Compared with Territory and Road, the Map Marker footer (Cancel, Save Marker and
 - Fix it in the shared window layout, not with per-tab heights. Check every tab of all three windows with short and with long content, and after resizing the window.
 - Add a test: the footer's bottom edge equals the window content's bottom edge in every tab.
 
-## 7. Location tab (PO question, annotations 17 to 19)
+## 7. Location tab (PO decision)
 
-The PO asked whether Road connection, Geographic Territory & travel terrain and Generated travel terrain should also move to Details.
+The PO keeps the three sections on the **Location** tab: Road connection, Geographic Territory & travel terrain, Generated travel terrain. Only Elevation moves to Details (item 3.3). The Location tab is reviewed after Details. Its sections use the shared section style (item 5).
 
-Recommendation (pending the PO's decision; implement only Elevation now, item 3.3): keep a **Location** tab for how the marker relates to the map: Road connection, Geographic Territory & travel terrain, Generated travel terrain. Details already holds identity, elevation, discovery and Journal; adding three more sections would make it the long, scrolling page the Appearance rework removed. Reasons: progressive disclosure (the common settings in Details, the relationships one click away), and these three sections are read far more than edited.
+## 8. Unsaved changes indicator (found by the reviewer, PO to confirm)
 
-If the PO prefers to move them anyway, remove the Location tab and place the three sections in Details in this order after the Journal, in the shared section style.
+In the PO's three-window screenshot, all three footers show "Unsaved changes" next to the buttons, including windows the PO had not edited.
 
-The Location tab is reviewed after Details.
+- Check in the browser whether the indicator shows on a clean window. If it does, that is a bug.
+- The indicator appears only after a real change, disappears after Save or Cancel, and one shared component draws it in the three windows (same text, position and style).
+- Save is disabled while nothing has changed. Cancel stays enabled.
+- Add a test: opening each window shows no indicator and a disabled Save; editing one field shows the indicator and enables Save.
+
+## Notes for later tabs (not part of this build)
+
+- Tab names differ between windows ("Map Markers & Roads" in Territory, "Map Markers" in Road, "Terrain Regions" in Road). Review the names when each tab is reviewed and choose one wording list, as in Appearance.
+- The footer's left icon buttons differ per window (visibility, edit or move, link). They are icon-only; keep the order the UI standards already define and give each a tooltip.
 
 ## Process
 
@@ -82,8 +91,9 @@ The Location tab is reviewed after Details.
 
 - Territory header shows the chain icon with the tooltip only for a linked Territory; the Details tab has no facts list and no Remove Atlas link block; the menu has Remove Atlas link… with the confirmation.
 - Territory Type and Parent Territory share one row.
-- The Journal field is the same shared component in all three windows; Territory has a three-button source toggle; Map Marker Journal is disabled without a linked Map Marker.
+- The Journal field is the same shared component in all three windows; Territory has a three-button source toggle; Map Marker Journal is disabled without a linked Map Marker; a linked Journal shows its name; an unresolved UUID shows "Journal not found" and keeps the stored value.
 - Map Marker Details has no Preset field, a Discovery toggle, and Elevation; Location has no Elevation.
 - Road Details has no Travel preset row.
 - All sections in all tabs of the three windows share the same computed border, radius and padding; no inline section styles remain.
 - The footer bottom edge equals the window content bottom edge in every tab of every window.
+- The unsaved-changes indicator and Save state follow item 8.
