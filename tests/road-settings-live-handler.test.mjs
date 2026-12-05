@@ -89,7 +89,7 @@ test("real Edit handler dispatches Land, Water and Air to GM-only World editor",
 test("real canSave runs through ApplicationV2 submitDraft and commits a Road",async()=>{
   const old={game:globalThis.game,foundry:globalThis.foundry,
     document:globalThis.document,ui:globalThis.ui};
-  let windowApp;
+  let windowApp,writeFailure;
   const {scene,getWrites}=roadScene();
   const preset=defaultTravelPresets().presets.find(p=>p.mode==="land");
   const makeEligibility=runInNewContext(
@@ -103,18 +103,22 @@ test("real canSave runs through ApplicationV2 submitDraft and commits a Road",as
       }}}};
     globalThis.ui={notifications:{error:()=>{}}};
     const canSave=makeEligibility(()=>true,false);
+    assert.equal(canSave(),true,"actual main.js Save eligibility accepts a dirty safe Road");
     const pending=openRoadSettingsWindow({id:"real-save",title:"Road Settings",
       position:{width:560},content:new Element("div"),canSave,
       onRender:(_event,app)=>{windowApp=app;},
       onSave:async result=>{
         assert.equal(result.atlasRoadName,"Road Updated");
-        await saveRoadSettings(scene,{roadId:"r",name:result.atlasRoadName,
-          playerVisible:false,appearance:null,presetId:preset.id,expectedRevision:6});
-        return true;
+        try{
+          await saveRoadSettings(scene,{roadId:"r",name:result.atlasRoadName,
+            playerVisible:false,appearance:null,presetId:preset.id,expectedRevision:6});
+          return true;
+        }catch(error){writeFailure=error;throw error;}
       }});
     await new Promise(resolve=>setImmediate(resolve));
     assert.ok(windowApp?.form,"native Road Settings form was rendered");
-    assert.equal(await windowApp.submitDraft({close:false}),true);
+    const submitted=await windowApp.submitDraft({close:false});
+    assert.equal(submitted,true,writeFailure?.stack??"Road form was blocked before persistence");
     assert.equal(getWrites(),1,"Save commits the Road once");
     assert.equal(readAtlas(scene).roads[0].name,"Road Updated");
     assert.equal(readAtlas(scene).roads[0].travelPresetId,preset.id);
