@@ -765,18 +765,16 @@ function actions() {
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
-      const saveAsType=createRecordMenuItem({icon:"palette",
-        label:"Save as Road type…"});
-      saveAsType.title="Copy this Road's staged map line look to its shared World type. Review and confirm affected Roads.";
-      menu.append(saveAsType,removeRoad);
+      menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
       const editTypes=document.createElement("button");editTypes.type="button";
       editTypes.className="atlas-road-type-edit";
       const typeChoice=document.createElement("div");
       typeChoice.className="atlas-road-type-selection";
-      typeChoice.append(terrainSwatch,roadTypePicker.taxonomyRow);
-      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow);
+      typeChoice.append(roadTypePicker.taxonomyRow,terrainSwatch);
+      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,
+        roadTypePicker.environmentRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
       movementCosts.section.appendChild(editTypes);
@@ -823,27 +821,6 @@ function actions() {
       // Track the user's actual dropdown change before DialogV2 serializes or
       // removes its content. FormData alone has proven unreliable for this field.
       const stagedRoadPreset=createRoadPresetStage(actual.travelPresetId,roadDialogToken);
-      saveAsType.addEventListener("click",async event=>{
-        event.preventDefault();event.stopPropagation();
-        if(roadDialog?.savePending||roadSaveBlocked)return;
-        saveAsType.disabled=true;
-        try{
-          const type=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
-          if(!type)throw Error("Select an existing Road type first.");
-          const selected=roadAppearanceFromForm(
-            settingsFormValues(appearanceForm.querySelectorAll("[name]")));
-          const initialLook={color:selected.color,width:selected.width,
-            opacity:selected.opacity,pattern:selected.pattern,
-            labelVisibility:selected.labelVisibility,textColor:selected.textColor};
-          const editor=new AtlasTravelPresetSettings();
-          editor.activeCategory=type.mode;
-          // The shared editor stages this look; only its own Save + affected
-          // Road confirmation can change World presets. Scene stays unchanged.
-          await editor._editPreset(type,type.mode,{initialLook});
-        }catch(error){ui.notifications.error(error.message??String(error));}
-        finally{saveAsType.disabled=false;}
-      });
-
       // Rebuild only the two lists. Tabs, unsaved form fields and scroll
       // positions remain untouched during live Scene/Region updates.
       const populateRelatedLists = (checkpointTarget, regionTarget) => {
@@ -995,7 +972,7 @@ function actions() {
         editTypes.hidden=!game.user?.isGM||!selected;
         editTypes.textContent=selected?"Edit "+selected.name+" for all Roads…":"";
         editTypes.title=selected?"Opens "+selected.name+
-          " in Road Types. Changes apply to every Road that uses it.":"";
+          " in Road Types. Costs and terrain colour apply to every Road that uses it.":"";
         terrainSwatch.hidden=!selected;
         terrainSwatch.style.backgroundColor=selected?.color??"";
         let custom=false;
@@ -1022,31 +999,8 @@ function actions() {
       };
       resetLook.addEventListener("click",setDefaultLook);
       editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
-      let priorType=presetSelect.value,roadTypePending=false;
-      presetSelect.addEventListener("change",async()=>{
-        if(roadTypePending||priorType===presetSelect.value)return;
-        const candidate=presetSelect.value;
-        const hadCustom=!resetLook.disabled;
-        roadTypePending=true;
-        try{
-          const choice=hadCustom?await DialogV2.wait({classes:["atlas-cartography"],
-            window:{title:"Change Road type"},modal:true,rejectClose:false,
-            content:"<p>Choose how to handle this Road’s custom look.</p>",
-            buttons:[{action:"keep",label:"Keep my custom look"},
-              {action:"reset",label:"Reset to the new type’s look"},{action:"cancel",label:"Cancel",default:true}]}):"reset";
-          if(choice!=="keep"&&choice!=="reset"){
-            roadTypePicker.restore(priorType);
-            presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
-          }else{
-            priorType=candidate;
-            if(choice==="reset")setDefaultLook();
-          }
-          syncIdentity();
-        }catch(error){
-          roadTypePicker.restore(priorType);presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
-          ui.notifications.error(error.message??String(error));
-        }finally{roadTypePending=false;}
-      });
+      // The selected ID alone stages travel/terrain. Never change the look draft.
+      presetSelect.addEventListener("change",syncIdentity);
       panels.style.addEventListener("input",syncIdentity);
       panels.style.addEventListener("change",syncIdentity);
       distanceOutput.setAttribute("aria-label","Saved Road distance");
