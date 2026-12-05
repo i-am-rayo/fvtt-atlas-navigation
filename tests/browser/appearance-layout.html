@@ -581,8 +581,10 @@ try{
        if(labels.join("|")!=="Category|Name shown|Terrain colour"||
           choiceLabels.join("|")!=="Environment|Road type")
          throw Error("Editor taxonomy field order incorrect: "+labels.join("|")+" / "+choiceLabels.join("|"));
-       if(getComputedStyle(choices).gridTemplateColumns.trim().split(/\s+/).length!==2)
-         throw Error("Environment and Road type must share equal columns");
+       const count=getComputedStyle(choices).gridTemplateColumns.trim().split(/\s+/).length;
+       const expected=choices.getBoundingClientRect().width<=480?1:2;
+       if(count!==expected)
+         throw Error("Taxonomy columns: expected "+expected+", saw "+count);
        const hex=editor.querySelector('[name="presetColor"]');
        if(hex.tagName!=="COLOR-PICKER"||
           hex.querySelectorAll('input').length!==2 ||
