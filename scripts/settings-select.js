@@ -5,8 +5,18 @@
  * This module deliberately has no Foundry imports or persistence side effects.
  */
 /** Sort visible, localized labels only; never reorder persisted catalogs. */
-const labelCollator=new Intl.Collator(undefined,{sensitivity:"base",numeric:true});
-export const compareAtlasLabels=(a,b)=>labelCollator.compare(String(a),String(b));
+let labelCollator,language;
+export const compareAtlasLabels=(a,b)=>{
+  const current=globalThis.game?.i18n?.lang??undefined;
+  if(!labelCollator||language!==current){
+    language=current;
+    labelCollator=new Intl.Collator(current,{sensitivity:"base",numeric:true});
+  }
+  return labelCollator.compare(String(a),String(b));
+};
+export const sortAtlasByLabel=(items,label=item=>item?.name??item?.label??"")=>
+  [...items].sort((a,b)=>compareAtlasLabels(label(a),label(b))||
+    compareAtlasLabels(a?.id??"",b?.id??""));
 export const alphabetizeSettingsOptions=choices=>[...choices].sort((a,b)=>{
   // The blank action (None, Choose…, Automatic…) remains the first option.
   if(String(a[0])==="")return String(b[0])===""?0:-1;

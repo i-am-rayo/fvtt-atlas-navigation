@@ -770,14 +770,14 @@ function actions() {
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
       const roadTypeRow=createSettingsFieldRow("Road type",presetSelect);
       roadTypeRow.className+=" atlas-road-name-field";
-      const typeSummary=document.createElement("small");
-      const editTypes=document.createElement("button");editTypes.type="button";editTypes.textContent="Edit Road type…";
-      editTypes.hidden=!game.user?.isGM;
+      const editTypes=document.createElement("button");editTypes.type="button";
       editTypes.className="atlas-road-type-edit";
-      const summaryRow=document.createElement("div");summaryRow.className="atlas-road-look-source";
-      summaryRow.append(terrainSwatch,typeSummary);
-      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,roadTypeRow,summaryRow,visibilityRow);
+      const typeChoice=document.createElement("div");
+      typeChoice.className="atlas-road-type-selection";
+      typeChoice.append(terrainSwatch,roadTypeRow);
+      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
+      movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
       movementCosts.section.appendChild(editTypes);
       panels.general.append(identityCard,movementCosts.section,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
@@ -970,7 +970,10 @@ function actions() {
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
         const costs=selected?presetCostSummary(selected):"";
-        typeSummary.textContent=categoryLabel+(costs?" · "+costs:"");
+        editTypes.hidden=!game.user?.isGM||!selected;
+        editTypes.textContent=selected?"Edit "+selected.name+" for all Roads…":"";
+        editTypes.title=selected?"Opens "+selected.name+
+          " in Road Types. Changes apply to every Road that uses it.":"";
         terrainSwatch.hidden=!selected;
         terrainSwatch.style.backgroundColor=selected?.color??"";
         let custom=false;

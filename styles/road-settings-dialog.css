@@ -338,3 +338,5 @@
   .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {flex-wrap:wrap;}
   .application.atlas-cartography:has([data-atlas-road-live]) .form-footer {margin-inline:8px;}
 }
+
+.application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll {container-type:inline-size;}

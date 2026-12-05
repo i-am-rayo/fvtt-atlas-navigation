@@ -1,7 +1,7 @@
 /** Shared unsaved-changes policy for Atlas settings windows. */
 export function editableSettingsSnapshot(root, extra = () => null) {
   const controls = Array.from(root?.querySelectorAll?.("input, select, textarea") ?? [])
-    .filter(control => control.type !== "search" && !control.dataset.atlasIgnoreDirty)
+    .filter(control => control.type !== "search" && !control.disabled && !Object.hasOwn(control.dataset??{}, "atlasIgnoreDirty"))
     .map(control => ({
       name: control.name || control.getAttribute("aria-label") || "",
       type: control.type,

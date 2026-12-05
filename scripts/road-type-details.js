@@ -2,7 +2,7 @@ import {availableMovementActions} from "./native-movement-cost.js";
 import {createSettingsCaption} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
-import {createSettingsSelect} from "./settings-select.js";
+import {createSettingsSelect,sortAtlasByLabel,compareAtlasLabels} from "./settings-select.js";
 
 const categories=[["land","Land"],["water","Water"],["air","Air"]];
 const element=(tag,text)=>{
@@ -16,11 +16,14 @@ export function createRoadTypePicker(types,initialId){
   const choices=categories.map(([mode,label])=>[mode,label,{
     disabled:mode!=="land"&&!types.some(type=>type.mode===mode)
   }]);
-  const category=createSettingsSelect(choices,{selectedId:modeFor(initialId)});
+  const category=createSettingsSelect(choices,{selectedId:modeFor(initialId),alphabetize:false});
   category.hidden=true;category.dataset.atlasIgnoreDirty="";
   const select=createSettingsSelect([],{name:"atlasRoadPresetId",ariaLabel:"Road type"});
+  const selectedByCategory=new Map([[modeFor(initialId),initialId??""]]);
+  let displayedCategory=modeFor(initialId);
   const populate=(mode,selected)=>{
-    const options=types.filter(type=>type.mode===mode).map(type=>[type.id,type.name]);
+    const options=sortAtlasByLabel(types.filter(type=>type.mode===mode),type=>type.name)
+      .map(type=>[type.id,type.name]);
     if(mode==="land")options.unshift(["","No type (uses Land)"]);
     if(selected&&!options.some(([id])=>id===selected))
       options.push([selected,"Unavailable Road type"]);
@@ -29,14 +32,19 @@ export function createRoadTypePicker(types,initialId){
     select.value=selected;
   };
   const toggle=createSettingsSegmentedChoice(category,choices,{label:"Road category",onChange:mode=>{
-    const candidate=types.find(type=>type.mode===mode)?.id??"";
+    selectedByCategory.set(displayedCategory,select.value);
+    const candidate=selectedByCategory.has(mode)?selectedByCategory.get(mode):
+      sortAtlasByLabel(types.filter(type=>type.mode===mode),type=>type.name)[0]?.id??"";
+    displayedCategory=mode;
     populate(mode,candidate);
     select.dispatchEvent(new Event("change",{bubbles:true}));
   }});
+  select.addEventListener("change",()=>selectedByCategory.set(displayedCategory,select.value));
   const categoryRow=element("div");categoryRow.className="atlas-settings-banner-choice";
   categoryRow.append(createSettingsCaption("Category"),category,toggle.element);
   const restore=id=>{
-    category.value=modeFor(id);toggle.sync();populate(category.value,id??"");
+    category.value=modeFor(id);displayedCategory=category.value;
+    selectedByCategory.set(displayedCategory,id??"");toggle.sync();populate(category.value,id??"");
   };
   restore(initialId);
   return {categoryRow,select,restore};
@@ -45,12 +53,18 @@ export function createRoadTypePicker(types,initialId){
 export function createRoadMovementCosts({actions=availableMovementActions(),
   localize=label=>globalThis.game?.i18n?.localize?.(label)??label}={}){
   const section=element("fieldset");section.className="atlas-road-movement-cost";
-  const controls=element("div");controls.className="atlas-settings-rows";
+  const controls=element("div");controls.className="atlas-road-cost-grid";
   const help=element("small");
   section.append(element("legend","Movement cost"),controls,help);
   const update=type=>{
     controls.replaceChildren();
-    for(const {id,label} of actions){
+    const order=["walk","fly","swim","burrow"];
+    const sorted=[...actions].sort((a,b)=>{
+      const left=order.indexOf(a.id),right=order.indexOf(b.id);
+      return (left<0?order.length:left)-(right<0?order.length:right)||
+        compareAtlasLabels(a.id,b.id);
+    });
+    for(const {id,label} of sorted){
       const localized=String(localize(label)??label);
       const caption=localized[0]?.toUpperCase()+localized.slice(1);
       const value=type?.movementCosts?.[id];

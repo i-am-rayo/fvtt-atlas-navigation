@@ -347,6 +347,17 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   .atlas-marker-identity-fields {grid-template-columns:minmax(0,1fr);}
 }
 
+
+/* Review 15: one cost section, two equal columns and a native-width picker. */
+.atlas-road-type-selection {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-selection .atlas-road-type-swatch {margin-block-end:calc((var(--atlas-control-height) - var(--atlas-checkbox-size))/2);}
+.atlas-road-cost-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-cost-grid .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
+.atlas-road-cost-grid .atlas-number-range {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-cost-grid .atlas-number-range input[type="range"] {flex:1 1 0;min-width:48px;max-width:none;}
+.atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-width);width:var(--atlas-number-width);}
+.atlas-road-cost-grid .atlas-number-range-unit {flex:0 0 auto;}
+@container (max-width:480px) {.atlas-road-cost-grid {grid-template-columns:minmax(0,1fr);}}
 /* Road identity: its movement costs are always descriptive, never writable.
  * The World editor action is a link in the same section, not a second save bar. */
 .atlas-road-movement-cost .atlas-road-native-cost {
@@ -354,9 +365,10 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   color:var(--atlas-marker-muted);
 }
 .atlas-road-movement-cost .atlas-road-type-edit {
-  justify-self:start;width:auto;min-height:var(--atlas-control-height);
-  padding:var(--atlas-control-padding);background:transparent;
-  border:0;color:var(--atlas-marker-gold);text-decoration:underline;
+  justify-self:start;align-self:start;width:auto;height:var(--atlas-control-height);
+  min-height:var(--atlas-control-height);padding:var(--atlas-control-padding);
+  color:var(--atlas-marker-text);background:var(--atlas-marker-field);
+  border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);
   cursor:pointer;
 }
 .atlas-road-movement-cost .atlas-road-type-edit:focus-visible {
