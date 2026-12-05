@@ -169,7 +169,7 @@ try{
   if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
   const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),Buffer.from(markerCapture.data,"base64"));
-  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"],["custom","prompt"]]){
+  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"]]){
     const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
@@ -200,21 +200,23 @@ try{
     await writeFile(resolve(output,"stage2-road-"+id+".png"),Buffer.from(screen.data,"base64"));
   }
   for(const mode of ["land","water","air"]){
-    const view=await command("Runtime.evaluate",{
-      expression:`showStage2WorldTypes(${JSON.stringify(mode)})`,
-      returnByValue:true,awaitPromise:true});
-    if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
-      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
-    const image=await command("Page.captureScreenshot",{format:"png",
-      clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"stage2-road-types-"+mode+".png"),
-      Buffer.from(image.data,"base64"));
+    for(const selectedView of ["terrain","appearance"]){
+      const view=await command("Runtime.evaluate",{
+        expression:`showStage2WorldTypes(${JSON.stringify(mode)},false,${JSON.stringify(selectedView)})`,
+        returnByValue:true,awaitPromise:true});
+      if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
+        (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+      const image=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:1292,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,"stage2-road-types-"+mode+"-"+selectedView+".png"),
+        Buffer.from(image.data,"base64"));
+    }
   }
   const typeEditor=await command("Runtime.evaluate",{
     expression:"showStage2TypeEditor()",awaitPromise:true});
   if(typeEditor.exceptionDetails)throw Error("Stage 2 type editor: "+
     (typeEditor.exceptionDetails.exception?.description??typeEditor.exceptionDetails.text));
-  for(const section of ["Travel","Map look","Classification"]){
+  for(const section of ["Travel","Classification"]){
     const show=await command("Runtime.evaluate",{
       expression:`showStage2TypeEditorSection(${JSON.stringify(section)})`,returnByValue:true});
     if(show.exceptionDetails)throw Error("Type editor "+section+": "+
