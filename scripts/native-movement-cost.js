@@ -72,7 +72,7 @@ export function sameMovementCosts(left, right) {
 
 /** A single-action v1 cost remains readable; v2 costs are applied together. */
 export function previewNativeMovementCost(presetId, action = null,
-  config = globalThis.CONFIG) {
+  config = globalThis.CONFIG, overrideCosts = null) {
   const preset = readPreset(presetId);
   const Type = nativeBehaviorClass(config);
   if (!Type) {
@@ -83,7 +83,16 @@ export function previewNativeMovementCost(presetId, action = null,
   }
   const choices = availableMovementActions(config);
   let costs;
-  if (preset.movementCosts === null) {
+  if (overrideCosts !== null) {
+    if(action!==null||!overrideCosts||typeof overrideCosts!=="object"||
+       Array.isArray(overrideCosts)||!Object.keys(overrideCosts).length||
+       Object.keys(overrideCosts).length>24)
+      return {ok:false,message:"Select valid movement costs before creating Terrain."};
+    costs={...overrideCosts};
+    if(Object.entries(costs).some(([id,cost])=>!choices.some(entry=>entry.id===id)||
+      !Number.isFinite(cost)||cost<0.1||cost>10))
+      return {ok:false,message:"The selected Terrain movement costs contain unsupported actions or values."};
+  } else if (preset.movementCosts === null) {
     if (!action || !choices.some(entry => entry.id === action)) {
       return { ok: false, message: "That movement action cannot store an independent native Region cost in this game system. Choose a listed action, or create a corridor without a native cost Behavior." };
     }
@@ -137,14 +146,15 @@ export function previewNativeMovementCost(presetId, action = null,
 
 /** No approximation or writes on incompatible Foundry systems. */
 export function buildNativeMovementCostBehavior(presetId, action = null,
-  config = globalThis.CONFIG) {
-  const result = previewNativeMovementCost(presetId, action, config);
+  config = globalThis.CONFIG, overrideCosts = null) {
+  const result = previewNativeMovementCost(presetId, action, config, overrideCosts);
   if (!result.ok) throw new Error(result.message);
   const { preset, nativeData, actionLabel, costs } = result;
-  const legacy = preset.movementCosts === null;
+  const legacy = overrideCosts === null && preset.movementCosts === null;
   const translated = legacy
     ? (globalThis.game?.i18n?.localize?.(actionLabel) || actionLabel)
-    : presetCostSummary(preset);
+    : overrideCosts === null ? presetCostSummary(preset) :
+      Object.entries(costs).map(([id,cost])=>id+" ×"+cost.toFixed(2)).join(", ");
   const provenance = legacy ? {
     schemaVersion: 1, presetId: preset.id,
     action, multiplier: preset.movementCostMultiplier
