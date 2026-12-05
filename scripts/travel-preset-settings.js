@@ -26,8 +26,7 @@ const TYPE_LABELS = { land: "Land", air: "Air", water: "Water" };
 export function travelPresetDisplayGroup(preset){
   const mode=TYPE_LABELS[preset?.mode]??preset?.mode??"Land";
   const name=String(preset?.name??"Unknown Road type");
-  const group=String(preset?.group??mode);
-  return {group:mode,subgroup:preset?.group?group:null,name:preset?.variant??name};
+  return {group:mode,subgroup:null,name};
 }
 
 export function readWorldTravelPresets() {
