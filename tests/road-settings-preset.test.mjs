@@ -153,3 +153,11 @@ test("Stage 2 Road picker delegates only to its single stored preset select",()=
  assert.match(picker,/condition\.dataset\.atlasIgnoreDirty=""/);
  assert.match(picker,/select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
 });
+
+test("Road Save as Road type reuses type editor without committing its Road draft",()=>{
+ const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+ assert.match(main,/label:"Save as Road type…"/);
+ assert.match(main,/new AtlasTravelPresetSettings\(\)/);
+ assert.match(main,/\._editPreset\(type,type\.mode,\{initialLook\}\)/);
+ assert.doesNotMatch(main,/saveAsType\.addEventListener[\s\S]*?scene\.setFlag\(/);
+});

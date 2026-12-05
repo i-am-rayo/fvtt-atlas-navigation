@@ -765,7 +765,10 @@ function actions() {
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
-      menu.append(removeRoad);
+      const saveAsType=createRecordMenuItem({icon:"palette",
+        label:"Save as Road type…"});
+      saveAsType.title="Copy this Road's staged map line look to its shared World type. Review and confirm affected Roads.";
+      menu.append(saveAsType,removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
       const editTypes=document.createElement("button");editTypes.type="button";
@@ -820,6 +823,27 @@ function actions() {
       // Track the user's actual dropdown change before DialogV2 serializes or
       // removes its content. FormData alone has proven unreliable for this field.
       const stagedRoadPreset=createRoadPresetStage(actual.travelPresetId,roadDialogToken);
+      saveAsType.addEventListener("click",async event=>{
+        event.preventDefault();event.stopPropagation();
+        if(roadDialog?.savePending||roadSaveBlocked)return;
+        saveAsType.disabled=true;
+        try{
+          const type=readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
+          if(!type)throw Error("Select an existing Road type first.");
+          const selected=roadAppearanceFromForm(
+            settingsFormValues(appearanceForm.querySelectorAll("[name]")));
+          const initialLook={color:selected.color,width:selected.width,
+            opacity:selected.opacity,pattern:selected.pattern,
+            labelVisibility:selected.labelVisibility,textColor:selected.textColor};
+          const editor=new AtlasTravelPresetSettings();
+          editor.activeCategory=type.mode;
+          // The shared editor stages this look; only its own Save + affected
+          // Road confirmation can change World presets. Scene stays unchanged.
+          await editor._editPreset(type,type.mode,{initialLook});
+        }catch(error){ui.notifications.error(error.message??String(error));}
+        finally{saveAsType.disabled=false;}
+      });
+
       // Rebuild only the two lists. Tabs, unsaved form fields and scroll
       // positions remain untouched during live Scene/Region updates.
       const populateRelatedLists = (checkpointTarget, regionTarget) => {
