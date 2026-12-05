@@ -135,7 +135,7 @@ export function legacyDefaultTravelPresets() {
       id, mode, name, movementCostMultiplier: 1,
       movementCosts:mode==="water"?{...NEUTRAL_MOVEMENT_COSTS}:
         (RECOMMENDED_LAND_COSTS[id]?{...RECOMMENDED_LAND_COSTS[id]}:null),
-      color: defaultTravelPresetColor(id, mode),appearance:null
+      color: defaultTravelPresetColor(id, mode)
     })) };
 }
 
