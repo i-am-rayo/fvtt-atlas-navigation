@@ -98,7 +98,7 @@ export function planRoadTypeMigration({catalog,scenes=[],skipped=[],overrides={}
   const unmapped=[];
   for(const item of normalized.presets){
     if(!nextById.has(item.id))nextById.set(item.id,item);
-    if(!canonical.has(item.id)&&!Object.hasOwn(overrides,item.id))
+    if(!canonical.has(item.id)&&!starters.has(item.id))
       unmapped.push(item);
   }
   const candidate={schemaVersion:4,presets:[...nextById.values()]};

@@ -83,3 +83,10 @@ test("an old road reference survives a World with no persisted v3 preset catalog
  assert.deepEqual(plan.updates[0].roadIds,["a","b"]);
  assert.equal(plan.catalogNext.presets.length,36);
 });
+
+test("new 36-item catalogue is not presented as custom/unmapped during migration",()=>{
+ const plan=planRoadTypeMigration({catalog:defaultTravelPresets()});
+ assert.deepEqual(plan.unmapped,[]);
+ assert.deepEqual(plan.rows,[]);
+ assert.equal(plan.catalogNext.presets.length,36);
+});

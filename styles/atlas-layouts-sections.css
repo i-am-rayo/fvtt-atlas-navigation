@@ -429,3 +429,8 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-migration-footer {justify-content:flex-end;}
 .atlas-road-type-migration button,.atlas-road-type-migration select {min-height:var(--atlas-control-height);font:inherit;}
 .atlas-migration-results {border-block-start:1px solid var(--atlas-marker-edge);padding-block-start:var(--atlas-gap-field);}
+
+/* The source layout must respect the native hidden state without !important. */
+.atlas-road-taxonomy > [hidden],
+.atlas-road-type-editor > [hidden],
+.atlas-road-type-editor .atlas-road-type-editor-section[hidden] {display:none;}

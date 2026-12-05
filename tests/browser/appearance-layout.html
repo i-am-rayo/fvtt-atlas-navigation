@@ -504,8 +504,10 @@ try{
      if(headings.join("|")!=="Desert|Forest|Ice|Mountain|Plains|Swamp")
        throw Error("Land Environment headings not A-Z");
    }
-   panel.firstElementChild.hidden=true;
-   panel.querySelector(".atlas-road-type-row")?.scrollIntoView({block:"start"});
+   if(!legacy){
+     panel.firstElementChild.hidden=true;
+     panel.querySelector(".atlas-road-type-row")?.scrollIntoView({block:"start"});
+   }else body.querySelector(".atlas-migration-banner")?.scrollIntoView({block:"start"});
    return rows.length;
  };
  globalThis.showStage2TypeEditor=async()=>{
@@ -515,6 +517,7 @@ try{
        if(!options.content||options.content.tagName!=="DIV")
          throw Error("Type editor must supply native DialogV2 content");
        const body=document.querySelectorAll("article")[2].querySelector(".window-content");
+       globalThis.stage2EditorContent=options.content;
        body.replaceChildren(options.content);
        if(!body.textContent.includes("Travel")||
           !body.textContent.includes("Map look")||
@@ -533,6 +536,17 @@ try{
      p.id==="land-forest-trail"),"land");
  };
  let stage2MigrationWorld;
+ globalThis.showStage2TypeEditorSection=section=>{
+   const content=globalThis.stage2EditorContent;
+   if(!content)throw Error("No rendered type editor");
+   const field=[...content.children].find(item=>
+     item.tagName==="FIELDSET"&&item.querySelector("legend")?.textContent===section);
+   if(!field)throw Error("Type editor missing section "+section);
+   const shell=document.querySelectorAll("article")[2].querySelector(".window-content");
+   const card=document.createElement("div");card.className="atlas-road-type-editor";
+   card.appendChild(field.cloneNode(true));shell.replaceChildren(card);
+   return section;
+ };
  globalThis.showStage2Migration=async stage=>{
    if(!stage2MigrationWorld||stage==="preview"){
      const source=legacyDefaultTravelPresets();

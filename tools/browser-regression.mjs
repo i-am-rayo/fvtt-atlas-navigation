@@ -214,13 +214,14 @@ try{
     expression:"showStage2TypeEditor()",awaitPromise:true});
   if(typeEditor.exceptionDetails)throw Error("Stage 2 type editor: "+
     (typeEditor.exceptionDetails.exception?.description??typeEditor.exceptionDetails.text));
-  for(const position of ["top","middle","bottom"]){
-    await command("Runtime.evaluate",{expression:
-      `(function(){const body=document.querySelectorAll("article")[2].querySelector(".window-content");`+
-      `body.scrollTop=body.scrollHeight*${position==="top"?0:position==="middle"?.5:1};})()`});
+  for(const section of ["Travel","Map look","Classification"]){
+    const show=await command("Runtime.evaluate",{
+      expression:`showStage2TypeEditorSection(${JSON.stringify(section)})`,returnByValue:true});
+    if(show.exceptionDetails)throw Error("Type editor "+section+": "+
+      (show.exceptionDetails.exception?.description??show.exceptionDetails.text));
     const image=await command("Page.captureScreenshot",{format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"stage2-type-editor-"+position+".png"),
+    await writeFile(resolve(output,"stage2-type-editor-"+section.toLowerCase().replaceAll(" ","-")+".png"),
       Buffer.from(image.data,"base64"));
   }
   const banner=await command("Runtime.evaluate",{expression:

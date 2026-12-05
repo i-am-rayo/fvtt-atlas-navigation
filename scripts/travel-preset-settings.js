@@ -203,14 +203,14 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         }
         fieldset.appendChild(destination);
       }
-      if(mode==="land"){
+      if(mode==="land"&&legacyRoadTypes(presets).length){
         const next=addMissingRecommendedLandPresets(presets);
         if(next.presets.length>presets.presets.length)
           fieldset.appendChild(button("＋ Add missing Land terrains",
             () => this._addLandTerrains(),
             "Add desert dunes, beach sand, mud, scree, snow, ice and grassland without modifying existing presets."));
       }
-      if(mode==="water" && ["river","lake","sea","ocean","canal","marsh"]
+      if(mode==="water" && legacyRoadTypes(presets).length && ["river","lake","sea","ocean","canal","marsh"]
         .some(body=>["calm","turbulent","rough"].some(condition=>
           !group.some(item=>item.id===`water-${body}-${condition}`)))) {
         fieldset.appendChild(button("＋ Add missing Water conditions",
