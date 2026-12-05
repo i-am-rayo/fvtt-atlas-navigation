@@ -307,9 +307,9 @@ try{
   if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
    throw Error("Normal Road Movement cost needs two equal columns");
   if([...grid.children].length!==4)throw Error("Road cost needs four movement modes");
-  if(edit.hidden!==!chosen)throw Error("Edit type is wrongly visible");
-  if(chosen&&(!edit.title.includes("every Road")||!edit.textContent.includes(chosen.name)))
-   throw Error("Edit button lacks name or global scope");
+  if(costs.section.querySelector(".atlas-road-type-edit")||
+     costs.section.textContent.includes("for all Roads"))
+   throw Error("Road Details still exposes the removed global type Edit button");
   if(state==="custom")body.append(el("small","Look: customized for this Road"));
   if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
    throw Error("Movement cost controls are not read-only");
