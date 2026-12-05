@@ -481,14 +481,14 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   display:grid;gap:var(--atlas-label-gap);align-content:start;min-width:0;
 }
 .atlas-road-type-editor .atlas-road-type-cost-range {
-  display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--atlas-number-input-width));
+  align-items:center;gap:var(--atlas-gap-field);min-width:0;max-width:100%;
 }
 .atlas-road-type-editor .atlas-road-type-cost-range input[type="range"] {
-  flex:1 1 0;min-width:48px;
+  min-width:0;width:100%;max-width:100%;
 }
 .atlas-road-type-editor .atlas-road-type-cost-range input[type="number"] {
-  flex:0 0 var(--atlas-number-input-width);min-width:0;
-  width:var(--atlas-number-input-width);
+  min-width:0;width:100%;max-width:100%;
 }
 .atlas-road-type-editor .atlas-road-type-error {margin:0;}
 .atlas-road-type-editor [hidden],
