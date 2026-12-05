@@ -194,7 +194,7 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     assert.equal(scroll.children.length,3);
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[false,true,true]);
     assert.equal(writes,0,"opening the catalog must not write or migrate");
-    const landLegend=scroll.children[0].children[1].children[0];
+    const landLegend=scroll.children[0].children[1].children[0].children[0];
     assert.equal(landLegend.children[0].text,"Road types");
     assert.equal(landLegend.children[1].getAttribute("aria-label"),"Add Land Road type");
     const calls=[];
@@ -204,7 +204,7 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     nav.children[1].listeners.get("click")();
     assert.equal(app.activeCategory,"water");
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[true,false,true]);
-    const water=scroll.children[1].children[1];
+    const water=scroll.children[1].children[1].children[0];
     const subgroupTitles=water.children.flatMap(child=>
       child.tag==="section"?child.children.filter(x=>x.tag==="h4").map(x=>x.text):[]);
     assert.equal(subgroupTitles.length,0,"New World Water categories are single properties");
