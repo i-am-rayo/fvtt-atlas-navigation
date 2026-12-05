@@ -358,47 +358,56 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   ensureIdle(scene);
   const plan = planSceneGeneratedRegion(scene, settings);
   const summary = document.createElement("div");
-  const nativeOptIn = !regenerate && plan.kind === "corridor" && !!settings.applyNativeCost;
+  const customCosts = settings.movementCosts ?? null;
+  const nativeOptIn = !regenerate && (customCosts !== null
+    ? Object.values(customCosts).some(cost=>cost!==1)
+    : plan.kind==="corridor" && !!settings.applyNativeCost);
   const selectedPreset = !regenerate && settings.presetId ? readPreset(settings.presetId) : null;
-  const perMode = nativeOptIn && selectedPreset?.movementCosts !== null;
+  const perMode = customCosts !== null || selectedPreset?.movementCosts !== null;
   const action = nativeOptIn && !perMode
     ? availableMovementActions().find(a => a.id === settings.movementAction) : null;
-  if (nativeOptIn && !selectedPreset) throw new Error("Choose a world travel preset first.");
-  if (nativeOptIn && !perMode && !action) {
-    throw new Error("Choose a supported movement action to apply this native cost.");
-  }
-  const preflight = nativeOptIn
-    ? previewNativeMovementCost(selectedPreset.id, perMode ? null : settings.movementAction)
-    : null;
-  if (preflight && !preflight.ok) throw new Error(preflight.message);
-  const multiplier = nativeOptIn && !perMode ? selectedPreset.movementCostMultiplier : null;
-  const expectedCosts = nativeOptIn && perMode ? {...selectedPreset.movementCosts} : null;
+  if(!regenerate&&customCosts!==null&&!selectedPreset)
+    throw Error("Choose a Road type before creating Terrain.");
+  if(nativeOptIn&&!selectedPreset)throw Error("Choose a Road type before creating Terrain.");
+  if(nativeOptIn&&!perMode&&!action)
+    throw Error("Choose a supported native movement action.");
+  const preflight=nativeOptIn
+    ?previewNativeMovementCost(selectedPreset.id,perMode?null:settings.movementAction,
+      globalThis.CONFIG,customCosts)
+    :null;
+  if(preflight&&!preflight.ok)throw Error(preflight.message);
+  const multiplier=nativeOptIn&&!perMode?selectedPreset.movementCostMultiplier:null;
+  const expectedCosts=nativeOptIn&&perMode?
+    {...(customCosts??selectedPreset.movementCosts)}:null;
   for (const message of [
     plan.name,
     plan.kind === "checkpoint"
-      ? "A native Region around this Map Marker."
-      : "A native corridor following the connected road geometry.",
+      ? "Terrain around this Map Marker will be created as a native Foundry Region."
+      : "Terrain along this Road will be created as a native Foundry Region.",
     ...(plan.routeSelection?.alternatives ? [
       "This named road has multiple paths between these Map Markers. Atlas selected the shortest stored road path (" +
       plan.routeSelection.segmentIds.length + " section(s)). Review the highlighted preview. Cancel if this is not the path you intended."
     ] : []),
-    "Half-width: " + plan.generatedRegion.widthCells + " grid cells (" +
+    (plan.kind==="checkpoint"?"Radius: ":"Reach each side: ") +
+      plan.generatedRegion.widthCells + " grid cells (" +
       Math.round(plan.radius * 100) / 100 + " px). " +
       plan.shapes.length + " native shape(s).",
     regenerate
       ? "Regenerate only if its native geometry was not manually edited. Existing name, Levels, Behaviors, visibility and travel preset are preserved."
       : nativeOptIn
-        ? "Create one linked native Region WITH one native Modify Movement Cost Behavior, after this confirmation. No other Region is changed."
-        : "Create one linked native Region without native Behaviors. Its travel preset stays descriptive metadata until explicitly applied.",
-    ...(selectedPreset ? ["Travel preset: " + selectedPreset.name + " (" +
+        ? "Create ONE native Foundry Region with ONE Modify Movement Cost Behavior using the edited values below. Existing Regions are unchanged."
+        : "Create ONE native Foundry Region without a Modify Movement Cost Behavior because all actions are ×1.00. Existing Regions are unchanged.",
+    ...(selectedPreset ? ["Road type: " + selectedPreset.name + " (" +
       presetCostSummary(selectedPreset) + "). Native Region color: " + selectedPreset.color + "."] : []),
     ...(nativeOptIn ? [perMode
-      ? "Native movement costs: " + presetCostSummary(selectedPreset) +
-        ". One Behavior will contain all explicitly selected actions."
+      ? "Native movement costs: " +
+        Object.entries(expectedCosts).map(([id,cost])=>id+" ×"+cost.toFixed(2)).join(", ") +
+        ". One Behavior will contain all shown supported actions."
       : "Native movement action: " +
         (game.i18n.localize(action.label) || action.label) + " (" + action.id + "). " +
         "Foundry validates the value for this system before saving."] : []),
-    "The tinted map overlay is a preview only. Region geometry will be saved only after confirmation."
+    "Overlapping native Terrain cost Behaviors combine according to the active system; Atlas routing priority does not override native behavior.",
+    "The tinted map overlay is a preview only. Terrain geometry will be saved only after confirmation."
   ]) {
     const paragraph = document.createElement("p");
     paragraph.textContent = message;
@@ -407,12 +416,12 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   roadCanvas.showRegionPreview(scene, plan);
   try {
     const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window: { title: regenerate ? "Regenerate native road Region" : "Create native road Region" },
+      window: { title: regenerate ? "Regenerate Terrain" : "Create Terrain" },
       // Keep the authoritative transient Scene preview visible beside the review.
       position: { left: Math.max(24,(globalThis.window?.innerWidth??1200)-490),
         top:90,width:450 },
       content: summary,
-      yes: { label: regenerate ? "Regenerate Region" : "Create Region" },
+      yes: { label: regenerate ? "Regenerate Terrain" : "Create Terrain" },
       rejectClose: false, modal: false
     });
     if (!approved) return;
@@ -423,13 +432,13 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
       regenerate, presetId: regenerate ? null : (settings.presetId ?? null),
       applyNativeCost: nativeOptIn,
       movementAction: nativeOptIn && !perMode ? settings.movementAction : null,
-      expectedMultiplier: multiplier, expectedCosts,
+      expectedMultiplier: multiplier, expectedCosts, costSnapshot:customCosts,
       expectedColor: regenerate ? undefined : selectedPreset?.color
     });
     ui.notifications.info(result.created
       ? nativeOptIn
-        ? "Atlas created one native corridor Region with the selected movement-cost Behavior."
-        : "Atlas created one linked native Region without Behaviors; preset metadata was saved."
+        ? "Atlas created Terrain with the reviewed native movement-cost Behavior."
+        : "Atlas created Terrain without a cost Behavior (all costs ×1.00)."
       : "Atlas regenerated the Region geometry; native Behaviors were preserved.");
     return result;
   } finally {
