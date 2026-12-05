@@ -53,7 +53,7 @@ export function findCheckpointIcons(query = "", style = "all", category = "all")
       (category === "rpg" ? RPG_ALL_SLUGS : RPG_ICON_SETS[category])
         .has(icon.id.split(":")[1]))) &&
     words.every(word => (icon.id + " " + icon.label + " " + icon.terms)
-      .toLowerCase().includes(word)),icon=>icon.label);
+      .toLowerCase().includes(word))),icon=>icon.label);
 }
 export const DEFAULT_CHECKPOINT_APPEARANCE = Object.freeze({
   type: "dot", icon: "location-dot", image: "",
