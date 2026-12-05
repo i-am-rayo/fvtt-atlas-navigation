@@ -553,7 +553,7 @@ try{
           editor.querySelector('[name="presetCost"],[name="atlasPresetRank"]'))
          throw Error("Legacy Road type fields remain");
        const grid=editor.querySelector(".atlas-road-type-cost-grid");
-       if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).length!==2)
+       if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
          throw Error("Road type Override grid is not 2x2");
        if(custom){
          if(!save.disabled)throw Error("Add duplicate combination must block Save");
