@@ -26,7 +26,7 @@ export function createLinkedJournalField({current=null,fieldName="atlasJournalUu
     event.preventDefault();
     try {
       const data=JSON.parse(event.dataTransfer?.getData("text/plain")??"");
-      if(!["JournalEntry","JournalEntryPage"].includes(data.type)||typeof data.uuid!=="string")
+      if(!["JournalEntry","JournalEntryPage"].includes(data.type)||typeof data.uuid!=="string"||!validJournalUuid(data.uuid))
         throw Error("Drop a Journal Entry or Journal Entry Page.");
       input.value=data.uuid;
       input.dispatchEvent(new Event("input",{bubbles:true}));

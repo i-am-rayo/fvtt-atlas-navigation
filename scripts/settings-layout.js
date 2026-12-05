@@ -148,12 +148,12 @@ export function createRecordSaveStatus(save){
   element.className="atlas-record-save-status";
   element.setAttribute("role","status");
   let timer;
-  const update=(dirty,{savedUntil=0,error="",disabled=false}={})=>{
+  const update=(dirty,{savedUntil=0,error="",disabled=false,allowClean=false}={})=>{
     clearTimeout(timer);
     const remaining=savedUntil-Date.now();
     const message=error||(dirty?"Unsaved changes":remaining>0?"Saved":"");
     if(element.textContent!==message)element.textContent=message;
-    save.disabled=disabled||!dirty;
+    save.disabled=disabled||(!dirty&&!allowClean);
     if(message==="Saved")timer=setTimeout(()=>update(false),remaining);
   };
   return {element,update};

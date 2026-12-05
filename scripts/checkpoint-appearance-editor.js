@@ -244,8 +244,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       updateVisibility();
       discovery.setAttribute("aria-label", "Map Marker discovery status");
       discoveryMethod=createCheckpointDiscoveryMethod(checkpointDiscoveryMethod(discoveryMethods,this.checkpointId),{segmented:true});
-      field("Discovery method",discoveryMethod.element);
-      fields.appendChild(el("small","Automatic: found by explorer proximity. Manual: the GM reveals it."));
+      const discoveryRow=discoveryMethod.element;
+      discoveryRow.prepend(createSettingsCaption("Discovery method"));
+      discoveryRow.append(el("small","Automatic: found by explorer proximity. Manual: the GM reveals it."));
+      fields.append(discoveryRow);
 
     } else {
       playerVisibility.hidden=true;
@@ -965,7 +967,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     this._saveDraft=()=>saveValue(undefined,{closeAfter:true});
     this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
       transportation:transportEditor.getOffers()}));
-    refreshDraftStatus=()=>draftStatus.update(this._isDirty(),{savedUntil:this._savedUntil,disabled:savePending});
+    refreshDraftStatus=()=>draftStatus.update(this._isDirty(),{savedUntil:this._savedUntil,disabled:savePending,allowClean:Boolean(this.createDraft)});
     root.addEventListener("click",event=>{if(event?.target!==save&&!save.contains?.(event?.target))queueMicrotask(refreshDraftStatus);});
     refreshDraftStatus();
     return root;

@@ -768,8 +768,8 @@ function actions() {
       menu.append(changeRoadPreset,removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Details";
-      presetSelect.hidden=true;
-      identityCard.append(identityLegend,nameRow,presetSelect,visibilityRow);
+      const presetDraft=document.createElement("div");presetDraft.hidden=true;presetDraft.append(presetSelect);
+      identityCard.append(identityLegend,nameRow,presetDraft,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       panels.general.append(identityCard,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
@@ -966,32 +966,6 @@ function actions() {
       scrollBody.append(panels.general,panels.style,panels.checkpoints,panels.regions);
       content.dataset.atlasRoadLive=roadDialogToken;
       content.append(heading,tabs,scrollBody,roadTools);
-      // DialogV2.input may clone its HTMLElement content when rendered. Its
-      // cloned input loses the listener registered by journalLinkFields, unlike
-      // the modeless checkpoint editor. Delegate on the live document instead.
-      const roadJournalTarget = event => {
-        const field = event.target?.closest?.('input[name="atlasJournalUuid"]');
-        return field?.closest?.('[data-atlas-road-live="'+roadDialogToken+'"]') ? field : null;
-      };
-      const onJournalDragOver = event => {
-        if (roadJournalTarget(event)) event.preventDefault();
-      };
-      const onJournalDrop = event => {
-        const field = roadJournalTarget(event);
-        if (!field) return;
-        event.preventDefault();
-        try {
-          const data = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "");
-          if (!["JournalEntry","JournalEntryPage"].includes(data.type) ||
-              typeof data.uuid !== "string" || !validJournalUuid(data.uuid))
-            throw Error("Drop a Foundry Journal Entry or Journal Page.");
-          field.value = data.uuid;
-          field.dispatchEvent(new Event("input", { bubbles: true }));
-          field.dispatchEvent(new Event("change", { bubbles: true }));
-        } catch(error) {
-          ui.notifications.warn(error.message || "Journal drop could not be read.");
-        }
-      };
       let roadDialog=null;
       let roadDirty=()=>false;
       let resetRoadDirty=()=>{};
@@ -1123,8 +1097,6 @@ function actions() {
           event.target.value+" px" : Math.round(Number(event.target.value)*100)+"%";
       };
       document.addEventListener("input",onRangeInput,true);
-      document.addEventListener("dragover", onJournalDragOver, true);
-      document.addEventListener("drop", onJournalDrop, true);
       let movingRegionId=null;
       let regionReorderPending=false;
       const sortableRegion=event=>{
@@ -1257,8 +1229,6 @@ function actions() {
         document.removeEventListener("change",stagedRoadPreset.handle,true);
         document.removeEventListener("input",stagedRoadPreset.handle,true);
         document.removeEventListener("input",onRangeInput,true);
-        document.removeEventListener("dragover", onJournalDragOver, true);
-        document.removeEventListener("drop", onJournalDrop, true);
         document.removeEventListener("dragstart",onRegionDragStart,true);
         document.removeEventListener("dragover",onRegionDragOver,true);
         document.removeEventListener("drop",onRegionDrop,true);

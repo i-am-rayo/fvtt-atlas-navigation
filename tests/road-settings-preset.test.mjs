@@ -131,7 +131,7 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
 test("Road Settings groups name and hidden staged preset in Details; distance is identity metadata only",()=>{
   const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   assert.match(main,
-    /identityCard\.append\(identityLegend,nameRow,presetSelect,visibilityRow\);/,
+    /identityCard\.append\(identityLegend,nameRow,presetDraft,visibilityRow\);/,
     "the native form groups editable name and preset, not duplicate distance");
   assert.match(main,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");

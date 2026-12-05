@@ -39,7 +39,8 @@ try{
   if(title!=="Road")menu.menu.append(createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"}));
   if(title==="Territory")menu.menu.append(
     createRecordMenuItem({label:"Native Region settings",icon:"vector-square"}),
-    createRecordMenuItem({label:"Adopt native boundary",icon:"draw-polygon",disabled:true}));
+    createRecordMenuItem({label:"Adopt native boundary",icon:"draw-polygon",disabled:true}),
+    createRecordMenuItem({label:"Remove Atlas link…",icon:"link-slash",danger:true}));
   menu.menu.append(createRecordMenuItem({label:"Delete "+record+"…",icon:"trash",danger:true}));
   const header=el("header");header.append(el("strong","Sample "+title),el("small",settingsRecordSubtitle(
     title==="Road"?"Stone Road":title==="Territory"?"City":"Settlement",title==="Road"?12:title==="Territory"?116041:430,title==="Road"?"km":title==="Territory"?"km²":"m")),menu.element);
@@ -145,6 +146,7 @@ try{
   if(!menu.matches(":popover-open")||Math.round(menu.getBoundingClientRect().width)!==192)throw Error("Menu geometry");
   const items=[...menu.children];
   const record=["Territory","Marker","Road"][index];
+  if(index===0&&!items.at(-2).querySelector(".fa-link-slash"))throw Error("Territory unlink action missing");
   if(items.at(-1).textContent!=="Delete "+record+"…"||!items.at(-1).querySelector(".fa-trash"))
    throw Error("Delete must be last and use the trash icon");
   for(const item of items){

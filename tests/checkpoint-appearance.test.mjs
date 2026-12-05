@@ -589,17 +589,13 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.equal(stored.checkpoints[0].playerVisible, true);
     // Unlike an existing unchanged marker, an unsaved new marker may have a
     // stale graph anchor. It must still require the original Scene revision.
-    const createErrors=[];
-    const priorNotifyError=globalThis.ui.notifications.error;
-    globalThis.ui.notifications.error=message=>createErrors.push(String(message));
     const staleCreate=all(independentRoot).find(node=>
       node.tag==="button"&&node.title==="Create Marker");
     staleCreate.listeners.get("click")();
     await new Promise(resolve=>setImmediate(resolve));
-    assert.match(createErrors.join("\n"),/Scene Atlas changed/);
+    assert.match(all(independentRoot).find(n=>n.className==="atlas-record-save-status").textContent,/Scene Atlas changed/);
     assert.equal(independentEditor.createResolved,false,
       "stale New Map Marker must never send a creation config");
-    globalThis.ui.notifications.error=priorNotifyError;
     // #412: A deliberate preset change applies its defaults, but changing the
     // marker category afterwards must not silently select another preset or
     // wipe the GM's unrelated edits.
@@ -673,6 +669,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       const input=savedName(root);
       assert.ok(input);
       input.value=nextName;
+      root.listeners.get("input")();
       const button=all(root).find(node=>node.tag==="button"&&node.title==="Save Marker");
       button.listeners.get("click")();
       await new Promise(resolve=>setImmediate(resolve));
@@ -698,10 +695,8 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const staleForm=await stale._renderHTML();
     await saveForm(liveForm,"Updated by Another Editor");
     const conflictRevision=stored.revision;
-    const errors=[];
-    globalThis.ui.notifications.error=message=>errors.push(String(message));
     await saveForm(staleForm,"Attempted stale overwrite");
-    assert.match(errors.join("\n"),/This Map Marker or its settings changed elsewhere/);
+    assert.match(all(staleForm).find(n=>n.className==="atlas-record-save-status").textContent,/This Map Marker or its settings changed elsewhere/);
     assert.equal(stored.revision,conflictRevision,
       "stale same-target Save never reaches the revision writer");
     assert.equal(stored.checkpoints.find(cp=>cp.id===dirwestId).name,

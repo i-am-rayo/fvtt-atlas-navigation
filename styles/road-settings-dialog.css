@@ -30,9 +30,6 @@
   flex: 0 0 auto;
   width: auto;
 }
-.application:has([data-atlas-road-live]) .form-footer > button.atlas-editor-cancel {
-  margin-inline-start: auto;
-}
 /* The Map Marker editor owns one stable footer with independent action groups.
    DOM and keyboard order: Locate, visibility, Move, Preset, Delete … Cancel, Save. */
 .atlas-checkpoint-form-actions .atlas-checkpoint-footer-left,
