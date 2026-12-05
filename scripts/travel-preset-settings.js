@@ -10,7 +10,7 @@ import {enhanceAppearanceSections} from "./atlas-record-window-enhancements.js";
  * No native Region Behavior is created or modified by this editor.
  */
 import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
-import {settingsFormValues} from "./settings-input.js";
+import {settingsFormValues,createSettingsInput} from "./settings-input.js";
 import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfiles} from "./road-appearance-settings.js";
 import {readWorldRoadAppearance} from "./road-appearance.js";
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
@@ -303,24 +303,33 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     customEnvironment.type="text";customEnvironment.maxLength=120;
     customEnvironment.setAttribute("aria-label","Custom Environment");
     customEnvironment.className="atlas-road-type-custom-input";
+    customEnvironment.placeholder="Enter environment name";
     const environmentRow=row("Environment",environment);
-    environmentRow.append(customEnvironment);root.appendChild(environmentRow);
     const variant=createSettingsSelect([],{name:"atlasPresetVariant",alphabetize:false});
     const customVariant=node("input");
     customVariant.type="text";customVariant.maxLength=120;
     customVariant.setAttribute("aria-label","Custom Road type");
     customVariant.className="atlas-road-type-custom-input";
     const after=createSettingsSelect([],{name:"atlasPresetAfter",alphabetize:false});
+    customVariant.placeholder="Enter road type name";
     const afterRow=row("Place after",after);
     const variantRow=row("Road type",variant);
-    variantRow.append(customVariant,afterRow);root.appendChild(variantRow);
+    const choicesRow=node("div");choicesRow.className="atlas-road-type-choice-row";
+    choicesRow.append(environmentRow,variantRow);root.appendChild(choicesRow);
+    const customEnvironmentRow=node("div");
+    customEnvironmentRow.className="atlas-road-type-custom-environment-row";
+    customEnvironmentRow.append(customEnvironment);root.appendChild(customEnvironmentRow);
+    const customVariantRow=node("div");
+    customVariantRow.className="atlas-road-type-custom-variant-row";
+    customVariantRow.append(customVariant,afterRow);root.appendChild(customVariantRow);
     const nameShown=node("output");nameShown.className="atlas-road-type-derived-name";
     nameShown.setAttribute("aria-live","polite");
     root.appendChild(row("Name shown",nameShown));
     const error=node("p");error.className="atlas-inline-validation atlas-road-type-error";
     error.setAttribute("role","alert");error.hidden=true;root.append(error);
-    const color=node("input");color.type="color";color.name="presetColor";
-    color.defaultValue=existing?.color??defaultTravelPresetColor("",initialMode);
+    const color=createSettingsInput("color",
+      existing?.color??defaultTravelPresetColor("",initialMode),
+      {name:"presetColor",ariaLabel:"Terrain colour"});
     const colorRow=row("Terrain colour",color);
     const hint=node("small","Used in the terrain view. Existing Regions are not recoloured.");
     colorRow.appendChild(hint);root.appendChild(colorRow);
@@ -337,14 +346,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       cell.dataset.atlasCostAction=action.id;
       cell.appendChild(createSettingsCaption(
         game.i18n?.localize?.(action.label)??action.label));
-      const checkLabel=node("label");checkLabel.className="atlas-road-type-cost-override";
-      const checkbox=node("input");checkbox.type="checkbox";
-      checkbox.name="atlasAction_"+action.id;
-      checkbox.defaultChecked=Object.hasOwn(originalCosts,action.id);
-      checkLabel.append(checkbox,node("span","Override"));cell.append(checkLabel);
-      const native=node("span","Native");native.className="atlas-road-native-cost";
-      cell.append(native);
-      const pair=node("div");pair.className="atlas-number-range atlas-road-type-cost-range";
+       const pair=node("div");pair.className="atlas-number-range atlas-road-type-cost-range";
       const value=originalCosts[action.id]??1;
       const range=node("input");range.type="range";range.min="0.1";
       range.max="10";range.step="0.05";range.value=String(value);
@@ -358,7 +360,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       pair.append(range,number);cell.append(pair);grid.append(cell);
     }
     costSection.append(grid,node("small",
-      "×1.00 is normal; higher is slower. Unchecked actions use Native."));
+      "×1.00 is normal; higher is slower."));
     const retained=Object.keys(originalCosts).filter(id=>!supported.some(action=>action.id===id));
     if(retained.length)costSection.append(node("small",
       "Unavailable movement action overrides are retained: "+retained.join(", ")));
@@ -385,18 +387,19 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             select("atlasPresetVariant").value;
           const costs={...(existing?.movementCosts??{})};
           for(const action of supported){
-            if(select("atlasAction_"+action.id).checked){
-              const input=select("atlasCost_"+action.id);
-              if(!input.value.trim()||!input.checkValidity())
-                throw Error("Enter a valid movement cost for "+action.id+".");
-              const cost=Number(input.value);
-              if(!Number.isFinite(cost)||cost<0.1||cost>10)
-                throw Error("Movement costs must be between ×0.10 and ×10.00.");
-              costs[action.id]=cost;
-            }else delete costs[action.id];
+            const input=select("atlasCost_"+action.id);
+            if(!input.value.trim()||!input.checkValidity())
+              throw Error("Enter a valid movement cost for "+action.id+".");
+            const cost=Number(input.value);
+            if(!Number.isFinite(cost)||cost<0.1||cost>10)
+              throw Error("Movement costs must be between ×0.10 and ×10.00.");
+            costs[action.id]=cost; // Explicit neutral 1.00 is not an omitted override.
           }
+          const color=select("presetColor").value;
+          if(!/^#[0-9a-f]{6}$/i.test(color))
+            throw Error("Terrain colour needs a six-digit hex code (#RRGGBB).");
           return {mode:selectedMode,environment:rawEnvironment,variant:rawVariant,
-            placeAfter:select("atlasPresetAfter").value,color:select("presetColor").value,
+            placeAfter:select("atlasPresetAfter").value,color:color.toUpperCase(),
             movementCosts:costs};
         }}
       ],
@@ -430,10 +433,8 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
           options=optionsFor(selectedMode);
           const envCustom=env.value===ROAD_TYPE_CUSTOM;
           const tierCustom=tier.value===ROAD_TYPE_CUSTOM;
-          customEnv.hidden=!envCustom;customEnv.disabled=!envCustom;
-          customTier.hidden=!tierCustom;customTier.disabled=!tierCustom;
-          const afterControl=place.closest(".atlas-settings-captioned-control");
-          if(afterControl)afterControl.hidden=!tierCustom;
+          customEnv.parentElement.hidden=!envCustom;customEnv.disabled=!envCustom;
+          customTier.parentElement.hidden=!tierCustom;customTier.disabled=!tierCustom;
           const environment=canonicalRoadTypeValue(options.environments,
             envCustom?customEnv.value:env.value);
           const variant=canonicalRoadTypeValue(options.variants,
@@ -451,12 +452,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             message="A Road type with this name already exists.";
           notice.textContent=message;notice.hidden=!message;
           if(submit)submit.disabled=Boolean(message);
-          for(const cell of editor.querySelectorAll("[data-atlas-cost-action]")){
-            const check=cell.querySelector('input[type="checkbox"]');
-            cell.querySelector(".atlas-road-native-cost").hidden=check.checked;
-            cell.querySelector(".atlas-road-type-cost-range").hidden=!check.checked;
-          }
-        };
+         };
         const fill=mode=>{
           options=optionsFor(mode);
           const envValue=mode===(existing?.mode??initialMode)?
