@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {defaultTravelPresets,addMissingRecommendedWaterPresets,addMissingRecommendedLandPresets,
+import {legacyDefaultTravelPresets as defaultTravelPresets,addMissingRecommendedWaterPresets,addMissingRecommendedLandPresets,
   validateTravelPresets} from "../scripts/travel-preset-model.js";
 
 test("recommended land surfaces are available to new Worlds and opt-in to existing Worlds",()=>{

@@ -1,3 +1,4 @@
+import {starterTravelPresets} from "./travel-preset-starters.js";
 /**
  * World-shared travel presets. Catalog v3 adds native Region highlight colors
  * to the v2 movement-action costs. Region association flags remain v1.
@@ -6,7 +7,7 @@
 export const TRAVEL_PRESET_SETTING = "corridorTravelPresets";
 export const REGION_TRAVEL_PRESET_FLAG = "travelPreset";
 export const TRAVEL_PRESET_SCHEMA_VERSION = 1; // Region association (stable)
-export const TRAVEL_PRESET_CATALOG_VERSION = 3;
+export const TRAVEL_PRESET_CATALOG_VERSION = 4;
 export const TRAVEL_TYPES = Object.freeze(["land", "air", "water"]);
 export const MAX_TRAVEL_PRESETS = 120;
 export const MAX_PRESET_MOVEMENT_ACTIONS = 24;
@@ -95,7 +96,7 @@ export function addMissingRecommendedWaterPresets(current, modifiers = null) {
   const catalog=validateTravelPresets(current);
   const existing=new Set(catalog.presets.map(p=>p.id));
   const names=new Set(catalog.presets.map(p=>p.mode+":"+p.name.toLocaleLowerCase()));
-  const additions=defaultTravelPresets().presets.filter(p=>p.mode==="water" &&
+  const additions=legacyDefaultTravelPresets().presets.filter(p=>p.mode==="water" &&
     !existing.has(p.id) && !names.has(p.mode+":"+p.name.toLocaleLowerCase()))
     .map(p=>{
       const match=/^water-(river|lake|sea|ocean|canal|marsh)-(calm|turbulent|rough)$/.exec(p.id);
@@ -121,15 +122,15 @@ export function addMissingRecommendedLandPresets(current) {
   const catalog=validateTravelPresets(current);
   const ids=new Set(catalog.presets.map(p=>p.id));
   const names=new Set(catalog.presets.map(p=>p.mode+":"+p.name.toLocaleLowerCase()));
-  const additions=defaultTravelPresets().presets.filter(p=>
+  const additions=legacyDefaultTravelPresets().presets.filter(p=>
     Object.hasOwn(RECOMMENDED_LAND_COSTS,p.id) && !ids.has(p.id) &&
     !names.has(p.mode+":"+p.name.toLocaleLowerCase()));
   return validateTravelPresets({schemaVersion:TRAVEL_PRESET_CATALOG_VERSION,
     presets:[...catalog.presets,...additions]});
 }
 
-export function defaultTravelPresets() {
-  return { schemaVersion: TRAVEL_PRESET_CATALOG_VERSION,
+export function legacyDefaultTravelPresets() {
+  return { schemaVersion: 3,
     presets: defaults.map(([id, mode, name]) => ({
       id, mode, name, movementCostMultiplier: 1,
       movementCosts:mode==="water"?{...NEUTRAL_MOVEMENT_COSTS}:
@@ -138,6 +139,34 @@ export function defaultTravelPresets() {
     })) };
 }
 
+/** Only new Worlds use the 36-item starter set. Existing Worlds retain their
+ * persisted raw catalog until the explicit GM migration wizard is applied. */
+export function defaultTravelPresets(){
+  return {schemaVersion:TRAVEL_PRESET_CATALOG_VERSION,presets:starterTravelPresets()};
+}
+export const PRESET_ROAD_LOOK_FIELDS=Object.freeze(
+  ["color","width","opacity","pattern","labelVisibility","textColor"]);
+export function validatePresetRoadLook(value){
+  if(value===null)return null;
+  if(!value||typeof value!=="object"||Array.isArray(value)||
+      Object.keys(value).length!==PRESET_ROAD_LOOK_FIELDS.length||
+      Object.keys(value).some(key=>!PRESET_ROAD_LOOK_FIELDS.includes(key)))
+    throw Error("Road type map look needs exactly six supported fields.");
+  for(const key of ["color","textColor"])
+    if(typeof value[key]!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value[key]))
+      throw Error("Road type map look color needs #RRGGBB.");
+  if(!Number.isFinite(value.width)||value.width<1||value.width>16||
+      !Number.isFinite(value.opacity)||value.opacity<.1||value.opacity>1||
+      !["solid","dashed","dotted"].includes(value.pattern)||
+      !["off","hover","always"].includes(value.labelVisibility))
+    throw Error("Invalid Road type map look width, opacity, pattern or labels.");
+  return {...value,color:value.color.toLowerCase(),textColor:value.textColor.toLowerCase()};
+}
+const validTaxonomyLabel=(value,label)=>{
+  if(typeof value!=="string"||!value.trim()||value.length>120)
+    throw Error("Road type "+label+" must contain 1–120 characters.");
+  return value.trim();
+};
 export function validateTravelPresetId(id) {
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
     throw new Error("Travel preset IDs must use 1–128 letters, digits, hyphens or underscores.");
@@ -170,7 +199,7 @@ export function validateTravelPresets(value) {
   const oldCatalog = value?.schemaVersion === 1 || value?.schemaVersion === 2;
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).some(k => !["schemaVersion", "presets"].includes(k)) ||
-      (!oldCatalog && value.schemaVersion !== TRAVEL_PRESET_CATALOG_VERSION) ||
+      (![1,2,3,TRAVEL_PRESET_CATALOG_VERSION].includes(value.schemaVersion)) ||
       !Array.isArray(value.presets) || value.presets.length > MAX_TRAVEL_PRESETS) {
     throw new Error("Atlas travel presets have unsupported data; no presets were changed.");
   }
@@ -179,7 +208,8 @@ export function validateTravelPresets(value) {
     if (!preset || typeof preset !== "object" || Array.isArray(preset) ||
         Object.keys(preset).some(k => !["id", "mode", "name", "movementCostMultiplier",
           ...(legacy ? [] : ["movementCosts"]),
-          ...(oldCatalog ? [] : ["color"])].includes(k))) {
+          ...(oldCatalog ? [] : ["color"]),
+          ...(value.schemaVersion===4?["group","variant","rank","appearance"]:[])].includes(k))) {
       throw new Error("Invalid travel preset at index " + index + ".");
     }
     const id = validateTravelPresetId(preset.id);
@@ -205,7 +235,13 @@ export function validateTravelPresets(value) {
       color: validateTravelPresetColor(oldCatalog
         ? defaultTravelPresetColor(id, preset.mode)
         : (Object.hasOwn(preset, "color") ? preset.color :
-          defaultTravelPresetColor(id, preset.mode))) };
+          defaultTravelPresetColor(id, preset.mode))),
+      ...(Object.hasOwn(preset,"group") ? {group:validTaxonomyLabel(preset.group,"group")}:{}),
+      ...(Object.hasOwn(preset,"variant") ? {variant:validTaxonomyLabel(preset.variant,"variant")}:{}),
+      ...(Object.hasOwn(preset,"rank") ? {rank:(Number.isInteger(preset.rank)&&preset.rank>=0&&preset.rank<=99
+        ?preset.rank:(()=>{throw Error("Road type rank must be 0–99.");})())}:{}),
+      ...(Object.hasOwn(preset,"appearance") ?
+        {appearance:validatePresetRoadLook(preset.appearance)}:{appearance:null}) };
   });
   return { schemaVersion: TRAVEL_PRESET_CATALOG_VERSION, presets };
 }
