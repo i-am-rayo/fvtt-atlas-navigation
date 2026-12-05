@@ -609,7 +609,7 @@ test("Region generator submits the displayed corridor half-width without a stale
   let generator=null;
   const errors=[];
   const submissions=[];
-  const atlas={schemaVersion:4,coordinateSpace:"image",revision:1,enabled:true,
+  const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,
     calibration:null,
     roads:[{id:"road",name:"Sea Route",travelPresetId:"water-calm"}],
     nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
