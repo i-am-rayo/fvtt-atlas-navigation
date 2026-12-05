@@ -34,7 +34,7 @@ test("shared travel selector preserves IDs and groups Water, Land and Air",async
     const groups=select.children.filter(item=>item.tag==="optgroup");
     assert.ok(groups.some(group=>group.label==="Land"));
     assert.ok(groups.some(group=>group.label==="Air"));
-    assert.ok(groups.some(group=>group.label==="Water — River"));
+    assert.ok(groups.some(group=>group.label==="Water"));
     assert.ok(descendants(select).some(item=>item.value==="land-plains-road"));
     assert.equal(select.children[0].value,"");
     assert.deepEqual(descendants(select).filter(item=>item.attributes.has("selected"))
