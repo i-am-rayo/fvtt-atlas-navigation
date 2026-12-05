@@ -369,7 +369,7 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 
 
 /* Review 15: one cost section, two equal columns and a native-width picker. */
-.atlas-road-type-selection {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-selection {display:grid;grid-template-columns:minmax(0,1fr) var(--atlas-checkbox-size);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
 .atlas-road-type-selection .atlas-road-type-swatch {margin-block-end:calc((var(--atlas-control-height) - var(--atlas-checkbox-size))/2);}
 .atlas-road-cost-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);min-width:0;}
 .atlas-road-cost-grid .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
