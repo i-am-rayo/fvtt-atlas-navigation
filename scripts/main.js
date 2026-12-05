@@ -714,6 +714,9 @@ function actions() {
       let shownCosts;
       const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
       terrainSwatch.setAttribute("aria-hidden","true");
+      const conditionSwatch=terrainSwatch.cloneNode(true);
+      roadTypePicker.tierRow.append(terrainSwatch);
+      roadTypePicker.conditionRow.append(conditionSwatch);
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
           atlasProvider:()=>readAtlas(scene)});
@@ -773,8 +776,8 @@ function actions() {
       const editTypes=document.createElement("button");editTypes.type="button";
       editTypes.className="atlas-road-type-edit";
       const typeChoice=document.createElement("div");
-      typeChoice.className="atlas-road-type-selection";
-      typeChoice.append(roadTypePicker.taxonomyRow,terrainSwatch);
+      typeChoice.className="atlas-road-type-picker";
+      typeChoice.append(roadTypePicker.taxonomyRow);
       const unknownTypeNotice=document.createElement("p");
       unknownTypeNotice.className="atlas-road-unknown-type";
       unknownTypeNotice.textContent="Unknown Road type — Choose a Road type before saving.";
@@ -980,8 +983,10 @@ function actions() {
         editTypes.textContent=selected?"Edit "+selected.name+" for all Roads…":"";
         editTypes.title=selected?"Opens "+selected.name+
           " in Road Types. Costs and terrain colour apply to every Road that uses it.":"";
-        terrainSwatch.hidden=!selected;
+        terrainSwatch.hidden=!selected||roadTypePicker.tierRow.hidden;
+        conditionSwatch.hidden=!selected||roadTypePicker.conditionRow.hidden;
         terrainSwatch.style.backgroundColor=selected?.color??"";
+        conditionSwatch.style.backgroundColor=selected?.color??"";
         let custom=false;
         try{const values=roadAppearanceFromForm(settingsFormValues(appearanceForm.querySelectorAll("[name]")));
           const defaults=defaultLook();
