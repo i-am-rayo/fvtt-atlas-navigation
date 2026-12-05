@@ -14,7 +14,9 @@ export function createLinkedJournalField({current=null,fieldName="atlasJournalUu
   if(source)wrap.append(source);
   const uuidLabel=document.createElement("label");
   uuidLabel.className="atlas-linked-journal-input";
-  uuidLabel.append(createSettingsCaption("Journal Entry or Page"));
+  const captionRow=document.createElement("span");captionRow.className="atlas-linked-journal-caption";
+  captionRow.append(createSettingsCaption("Journal Entry or Page"));
+  uuidLabel.append(captionRow);
   const input=document.createElement("input");
   input.type="text";input.name=fieldName;
   input.placeholder="Journal link";input.disabled=disabled;input.readOnly=readOnly;
@@ -58,19 +60,20 @@ export function createLinkedJournalField({current=null,fieldName="atlasJournalUu
     if(!entry){
       input.setAttribute("aria-invalid","true");
       resolved.className="atlas-linked-journal-resolved atlas-inline-validation";
-      resolved.textContent="Journal not found";
+      resolved.textContent="Linked to: Journal not found";
       return;
     }
     resolved.className="atlas-linked-journal-resolved";
     const icon=document.createElement("i");icon.className="fa-solid fa-book-open";
     icon.setAttribute("aria-hidden","true");
-    const title=document.createElement("span");title.textContent=entry.name??uuid;
-    resolved.title=uuid;resolved.append(icon,title);
+    const title=document.createElement("span");title.textContent="Linked to: "+(entry.name??uuid);
+    resolved.title=(entry.name??uuid)+"\n"+uuid;resolved.append(icon,title);
   };
   input.addEventListener("input",()=>{onInput?.(input.value);void sync();});
   open.addEventListener("click",()=>void openAtlasJournal(normalizeJournalUuid(input.value)).catch(error=>
     ui.notifications.error(error.message||String(error))));
-  wrap.append(help,open,resolved);
+  captionRow.append(resolved);
+  wrap.append(help,open);
   void sync();
   return wrap;
 }

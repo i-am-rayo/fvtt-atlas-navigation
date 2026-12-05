@@ -697,6 +697,7 @@ function actions() {
       const panels={general:document.createElement("div"),
         style:document.createElement("div"),
         checkpoints:document.createElement("div"),regions:document.createElement("div")};
+      panels.general.setAttribute("data-atlas-static-sections","");
       for (const [index,key] of ["general","style","checkpoints","regions"].entries()) {
         tabs.children[index].dataset.atlasRoadTab=key;
         panels[key].dataset.atlasRoadPanel=key;
@@ -767,7 +768,7 @@ function actions() {
       });
       menu.append(changeRoadPreset,removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
-      const identityLegend=document.createElement("legend");identityLegend.textContent="Details";
+      const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
       const presetDraft=document.createElement("div");presetDraft.hidden=true;presetDraft.append(presetSelect);
       identityCard.append(identityLegend,nameRow,presetDraft,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
@@ -941,7 +942,7 @@ function actions() {
       scrollBody.className="atlas-road-settings-scroll";
       const heading=document.createElement("header");
       heading.className="atlas-road-settings-heading";
-      const headingTitle=document.createElement("h3");
+      const headingTitle=document.createElement("h3");headingTitle.className="atlas-record-name";
       headingTitle.textContent=actual.name;
       const explanation=document.createElement("p");
 

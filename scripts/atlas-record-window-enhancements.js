@@ -137,7 +137,7 @@ export function enhanceAppearanceSections(root, kind) {
   const collapsed = readCollapsed();
   let count = 0;
   for (const fieldset of root.querySelectorAll("fieldset")) {
-    if (fieldset.dataset.atlasSection) continue;
+    if (fieldset.dataset.atlasSection || fieldset.closest?.("[data-atlas-static-sections]")) continue;
     const legend = fieldset.querySelector(":scope > legend");
     if (!legend) continue;
     const title = legend.textContent.trim();

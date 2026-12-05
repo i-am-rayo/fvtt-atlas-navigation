@@ -295,3 +295,19 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-record-editor [hidden] {display:none;}
 
 .atlas-settings-icon-gallery {min-width:0;padding:var(--atlas-panel-padding);border:1px solid var(--atlas-marker-edge);}
+
+.atlas-record-detail-fields {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-linked-journal-caption {
+  display:flex;align-items:baseline;gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-linked-journal-caption > .atlas-settings-caption {flex:none;}
+.atlas-linked-journal-resolved {min-width:0;}
+.atlas-linked-journal-resolved > span {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.atlas-linked-journal-resolved.atlas-inline-validation {color:var(--atlas-marker-danger);}
+:is(.atlas-territory-identity .atlas-navigation-identity-text,.atlas-road-identity-text) .atlas-record-name {
+  font-size:var(--atlas-font-size-title);
+}

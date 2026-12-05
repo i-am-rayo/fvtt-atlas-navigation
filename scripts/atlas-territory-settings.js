@@ -179,7 +179,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const tile=el("span",undefined,"atlas-navigation-identity-tile");
     const glyph=el("i");glyph.className="fa-solid fa-map";glyph.setAttribute("aria-hidden","true");tile.appendChild(glyph);
     const copy=el("div",undefined,"atlas-navigation-identity-text");
-    const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory");
+    const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory","atlas-record-name");
     const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
     const title=el("div",undefined,"atlas-record-title-row");title.appendChild(heading);
     if(summary?.linked){
@@ -440,7 +440,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       nameInput.value=this.identityDraft?.name??baseline.name;
       nameInput.disabled=!editable||this.busy;general.appendChild(createSettingsFieldRow("Name",nameInput));
       nameInput.addEventListener("input",()=>stageIdentity(nameInput.value,this.identityDraft?.color??baseline.color));
-      const classification=group("Geographic classification","Classification leaves publication and boundaries as they are.");
+      body.setAttribute("data-atlas-static-sections","");
       if(summary?.linked&&!geo?.invalid&&!summary?.invalidLink){
         const current=geographyDraft();
         const kind=createSettingsSelect([["","Unclassified"],...Object.entries(GEOGRAPHY_KINDS)],{selectedId:current?.kind??"",ariaLabel:settingsLabel("territoryType")});
@@ -449,6 +449,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         if(current?.parentRegionId&&!parents.some(item=>item.id===current.parentRegionId))choices.push([current.parentRegionId,"Unavailable parent — review"]);
         const parent=createSettingsSelect(choices,{selectedId:current?.parentRegionId??"",ariaLabel:"Parent Territory"});
         kind.disabled=!editable||this.busy;parent.disabled=kind.disabled||!current||current.kind==="continent";
+        if(parent.disabled)parent.title=kind.disabled?"Territory editing is unavailable.":!current?"Select a Territory Type first.":"Continents do not have a parent Territory.";
         kind.addEventListener("change",async()=>{
       if(this.busy||!editable)return;
           const prior=geographyDraft();
@@ -458,9 +459,9 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
         parent.addEventListener("change",()=>{const prior=geographyDraft();if(prior)stageGeography({...prior,parentRegionId:parent.value||null});});
         const row=el("div",undefined,"atlas-record-equal-fields");
         row.append(createSettingsFieldRow(settingsLabel("territoryType"),kind),createSettingsFieldRow("Parent Territory",parent));
-        classification.appendChild(row);
-      }else classification.appendChild(el("p","Link this Region to Atlas and resolve invalid metadata before classifying.","hint"));
-      if(!summary?.linked)action(classification,"Link to Atlas",
+        general.appendChild(row);
+      }else general.appendChild(el("p","Link this Region to Atlas and resolve invalid metadata before classifying.","hint"));
+      if(!summary?.linked)action(general,"Link to Atlas",
         "Keep the native Region and its Shapes. Existing Map Marker associations are protected.",
         ()=>this.actions.setNativeRegionLink(this.scene,this.regionId,!summary?.linked,this.externalRefresh),
         {disabled:!!draft||!!summary?.invalidLink,danger:!!summary?.linked});

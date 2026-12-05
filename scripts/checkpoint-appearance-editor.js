@@ -146,7 +146,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
 
     let refreshDraftStatus=()=>{};
     let fields = el("div");
-    fields.className="atlas-marker-details-fields";
+    fields.className="atlas-record-detail-fields";
     const field = (title, control) => {
       appendSettingsField(fields,title,control,{variant:"split"});
       const row=control.closest("label");
@@ -287,12 +287,14 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const iconSection=el("div");iconSection.className="atlas-marker-icon-caption";
     iconSection.append(createSettingsCaption(settingsLabel("chooseIcon")),iconPicker.element);
     const pageGeneral = el("section"), pageMarker = el("section"), pageTerrain = el("section");
-    const pageTransport=el("section");
+    pageTerrain.setAttribute("data-atlas-static-sections","");
+    const pageTransport=el("section");pageTransport.setAttribute("data-atlas-static-sections","");
     const transportEditor=createCheckpointTransportationEditor({offers:this.createDraft?[]:
       checkpointOffers(this.scene,this.checkpointId),
       saveLabel:this.createDraft?"Create Map Marker":"Save Map Marker",onChange:()=>refreshDraftStatus()});
     pageTransport.append(transportEditor.element);
     const details=el("fieldset");details.append(el("legend","Map Marker identity"),fields);
+    pageGeneral.setAttribute("data-atlas-static-sections","");
     pageGeneral.appendChild(details);
 
     const imageSection = el("div");
@@ -444,7 +446,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const identity=el("div");identity.className="atlas-marker-identity";
     const identityIcon=el("span");identityIcon.className="atlas-marker-identity-icon";
     const identityText=el("div");identityText.className="atlas-marker-identity-text";
-    const identityName=el("strong"),identityType=el("small");
+    const identityName=el("strong"),identityType=el("small");identityName.className="atlas-record-name";
     identityText.append(identityName,identityType);identity.append(identityIcon,identityText);
     const updatePreview=()=>{
       borderColor.disabled=!borderEnabled.checked;

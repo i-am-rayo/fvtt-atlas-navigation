@@ -181,6 +181,7 @@ try{
   const kind=["Territory","Marker","Road"][index],save=createSettingsSaveButton("Save "+kind);
   const status=createRecordSaveStatus(save),cancel=el("button","Cancel");
   const name=input("text");name.value="Sample "+kind;
+  body.setAttribute("data-atlas-static-sections","");
   const details=el("fieldset");details.append(el("legend",kind+" identity"),field("Name",name));
   const journal=createLinkedJournalField();
   if(journal.querySelector("small").textContent!=="Paste a Journal link, or drag a Journal Entry or Page here.")
@@ -193,6 +194,8 @@ try{
     const section=el("fieldset");section.append(el("legend",title),el("p","Sample "+title));return section;
    });
    body.replaceChildren(...groups);
+   enhanceAppearanceSections(app,kind);
+   if(body.querySelector('[data-atlas-section="collapsible"], .atlas-settings-section-arrow'))throw Error("Details must remain static");
    near(rect(footer).bottom,rect(editor).bottom,"Footer bottom");
    const style=node=>{const css=getComputedStyle(node);return [css.borderWidth,css.borderColor,css.borderRadius,css.padding].join("|");};
    original[1].hidden=false;
