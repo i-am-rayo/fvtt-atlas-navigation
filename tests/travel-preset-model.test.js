@@ -60,29 +60,16 @@ test("editing retains stable ID; deleting preserves untouched snapshot", () => {
 });
 
 
-test("v1/v2 world catalogs upgrade in memory to v3 without editing costs or Region flags", () => {
-  const old = {schemaVersion:1,presets:[
-    {id:"old",mode:"water",name:"Old Sea",movementCostMultiplier:1.1}
-  ]};
-  const snap = structuredClone(old);
-  const upgraded = validateTravelPresets(old);
-  assert.equal(upgraded.schemaVersion,4);
-  assert.equal(upgraded.presets[0].color, defaultTravelPresetColor("old","water"));
-  assert.deepEqual(upgraded.presets[0].movementCosts,null);
-  assert.equal(upgraded.presets[0].movementCostMultiplier,1.1);
-  assert.deepEqual(old,snap);
-  assert.deepEqual(validateRegionTravelFlag({schemaVersion:1,presetId:"old"}),
-    {schemaVersion:1,presetId:"old"});
-  const v2 = {schemaVersion:2,presets:[{
-    id:"sea",mode:"water",name:"Old Rough Waters",
-    movementCostMultiplier:1,movementCosts:{walk:10,swim:1.5}
-  }]};
-  const copy = structuredClone(v2);
-  const converted = validateTravelPresets(v2);
-  assert.equal(converted.schemaVersion,4);
-  assert.deepEqual(converted.presets[0].movementCosts,{walk:10,swim:1.5});
-  assert.equal(converted.presets[0].color,defaultTravelPresetColor("sea","water"));
-  assert.deepEqual(v2,copy);
+test("Phase B rejects old world preset catalogs without writing or mutating Regions", () => {
+  for(const schemaVersion of [1,2,3]){
+    const old={schemaVersion,presets:[{id:"old",mode:"water",name:"Old Sea",
+      movementCostMultiplier:1.1}]};
+    const before=structuredClone(old);
+    assert.throws(()=>validateTravelPresets(old),/unsupported data/);
+    assert.deepEqual(old,before);
+  }
+  assert.deepEqual(validateRegionTravelFlag({schemaVersion:1,presetId:"custom-historical"}),
+    {schemaVersion:1,presetId:"custom-historical"});
 });
 
 test("per-action costs support several multipliers and No override without blocking movement", () => {
@@ -150,14 +137,14 @@ test("v3 road-only upgrade adds empty checkpoints; invalid v5 values fail", () =
 test("v5 roads continue to support checkpoint edits without losing preset IDs", () => {
  const upgraded=upgradeAtlasTravelPresets(roadAtlas());
  const assigned=validateAtlas({ ...upgraded,roads:[
-   {...upgraded.roads[0],travelPresetId:"land-stone"}
+   {...upgraded.roads[0],travelPresetId:"land-plains-paved-road"}
  ]});
  const withCheckpoint=addRoadCheckpoint(assigned,{
    roadId:"land-road",candidate:{kind:"node",nodeId:"b"},
    name:"Mountain Pass",elevationMeters:80,idFactory:()=>"cp-next"
  });
  assert.equal(withCheckpoint.schemaVersion,5);
- assert.equal(withCheckpoint.roads[0].travelPresetId,"land-stone");
+ assert.equal(withCheckpoint.roads[0].travelPresetId,"land-plains-paved-road");
  assert.equal(listRoadCheckpoints(withCheckpoint).length,2);
  assert.deepEqual(withCheckpoint.segments,assigned.segments);
 });
