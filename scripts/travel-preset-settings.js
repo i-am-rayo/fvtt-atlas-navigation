@@ -147,7 +147,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             const section=node("section");
             section.className="atlas-settings-rows";
             const heading=node("h4",hierarchy.subgroup);
-            
+
             section.appendChild(heading);
             waterGroups.set(hierarchy.subgroup,section);
             fieldset.appendChild(section);
