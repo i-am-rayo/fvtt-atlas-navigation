@@ -42,6 +42,7 @@ class ElementStub {
   set name(value) { this.setAttribute("name", value); }
   set required(value) { if (value) this.setAttribute("required", ""); }
   set maxLength(value) { this.setAttribute("maxlength", value); }
+  set placeholder(value) { this.setAttribute("placeholder", value); }
   set defaultValue(value) { this.setAttribute("value", value); }
   set defaultSelected(value) { if (value) this.setAttribute("selected", ""); }
   set defaultChecked(value) { if (value) this.setAttribute("checked", ""); }
