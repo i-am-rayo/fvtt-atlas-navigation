@@ -240,8 +240,9 @@ export function validateTravelPresets(value) {
       ...(Object.hasOwn(preset,"variant") ? {variant:validTaxonomyLabel(preset.variant,"variant")}:{}),
       ...(Object.hasOwn(preset,"rank") ? {rank:(Number.isInteger(preset.rank)&&preset.rank>=0&&preset.rank<=99
         ?preset.rank:(()=>{throw Error("Road type rank must be 0–99.");})())}:{}),
-      ...(Object.hasOwn(preset,"appearance") ?
-        {appearance:validatePresetRoadLook(preset.appearance)}:{appearance:null}) };
+      // Historical v4 'appearance' (including null) is ignored in memory.
+      // Road line styling is independent of its terrain type.
+      };
   });
   return { schemaVersion: TRAVEL_PRESET_CATALOG_VERSION, presets };
 }
