@@ -85,7 +85,8 @@ import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegio
   applyGeneratedRegionPresetColor, updateGeneratedRegionMovementCost,
   listSceneOrderedGeneratedRegions,
   moveSceneGeneratedRegion } from "./generated-region.js";
-import { availableMovementActions, readPreset, previewNativeMovementCost }
+import { availableMovementActions, readPreset, previewNativeMovementCost,
+  sameMovementCosts }
   from "./native-movement-cost.js";
 import { presetCostSummary } from "./travel-preset-model.js";
 import { registerWorldTravelPresets, readWorldTravelPresets,AtlasTravelPresetSettings }
@@ -700,7 +701,7 @@ function actions() {
       const roadTabs=createSettingsCategoryTabs({
         id:"atlas-road-settings-"+roadDialogToken,
         modes:[["general","Details"],["style","Appearance"],
-          ["checkpoints","Map Markers"],["regions","Terrain Regions"]],
+          ["checkpoints","Map Markers"],["regions","Terrain"]],
         active:"general"
       });
       const tabs=roadTabs.nav;
@@ -887,12 +888,12 @@ function actions() {
               entry.name?.startsWith?.(road.name+" —"))
             if (!regions.has(entry.id)) regions.set(entry.id,entry.name);
         }
-        regionTitle.textContent="Associated Regions ("+regions.size+")";
+        regionTitle.textContent="Terrain ("+regions.size+")";
         regionTarget.replaceChildren();
-        if(managedOrder.length){const managedHeading=document.createElement("h4");managedHeading.textContent="Generated Terrain Regions";regionTarget.appendChild(managedHeading);}
+        if(managedOrder.length){const managedHeading=document.createElement("h4");managedHeading.textContent="Generated Terrain";regionTarget.appendChild(managedHeading);}
         if(!regions.size){
           const empty=document.createElement("p");
-          empty.textContent="No Regions associated with this Road.";
+          empty.textContent="No Terrain yet. Use + to add one.";
           regionTarget.appendChild(empty);
         }
         let otherHeadingAdded=false;
@@ -1381,8 +1382,8 @@ function actions() {
     },
     async applyGeneratedRegionCost(scene, entry, refresh) {
       ensureIdle(scene);
-      if (entry.metadata?.kind !== "corridor" || !entry.presetId) {
-        throw new Error("Choose an Atlas-generated corridor with a saved travel preset.");
+      if (!["corridor","checkpoint"].includes(entry.metadata?.kind) || !entry.presetId) {
+        throw new Error("Choose generated Terrain with a saved Road type.");
       }
       const preset = readPreset(entry.presetId);
       const perMode = preset.movementCosts !== null;
@@ -1421,13 +1422,13 @@ function actions() {
         expectedMultiplier: multiplier, expectedCosts
       });
       refresh();
-      ui.notifications.info("Native Modify Movement Cost Behavior added. Review it in Foundry's Region editor.");
+      ui.notifications.info("Native Terrain movement-cost Behavior added. Review it in Foundry's Region editor.");
     },
     async updateGeneratedRegionCost(scene, entry, refresh) {
       ensureIdle(scene);
-      if (entry.metadata?.kind !== "corridor" || !entry.presetId ||
+      if (!["corridor","checkpoint"].includes(entry.metadata?.kind) || !entry.presetId ||
           !entry.nativeCost?.managed || !entry.nativeCost.behaviorId) {
-        throw new Error("Choose a corridor with one Atlas-authored native cost Behavior.");
+        throw new Error("Choose Terrain with one Atlas-authored native cost Behavior.");
       }
       const preset = readPreset(entry.presetId);
       const perMode = preset.movementCosts !== null;
@@ -1450,16 +1451,19 @@ function actions() {
         : { ...authored.movementCosts };
       const expectedCosts = perMode ? { ...preset.movementCosts } : null;
       const expectedMultiplier = perMode ? null : preset.movementCostMultiplier;
+      const customPreviously=perMode&&!sameMovementCosts(oldCosts,preset.movementCosts);
       const content = document.createElement("div");
       const notice = document.createElement("p");
-      notice.textContent = "Refresh ONE existing Atlas-authored Modify Movement Cost Behavior in place on " +
+      notice.textContent = (customPreviously?
+        "WARNING: This Terrain has custom costs different from its Road type. Refresh replaces those custom values. ":"") +
+        "Refresh ONE existing Atlas-authored Modify Movement Cost Behavior in place on " +
         entry.name + " using " + preset.name + " (" + presetCostSummary(preset) + "). " +
         "Modes no longer selected by the preset become neutral ×1. " +
         "The Region, shapes, Levels, other Behaviors, color and travel preset assignment remain unchanged. " +
         "Atlas refuses manually edited, disabled, or duplicated native costs.";
       content.appendChild(notice);
       const approved = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: "Refresh Atlas native corridor costs" },
+        window: { title: "Refresh Terrain cost from Road type" },
         content, yes: { label: "Refresh Native Costs" },
         rejectClose: false, modal: true
       });
