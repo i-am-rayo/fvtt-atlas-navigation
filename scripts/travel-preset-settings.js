@@ -486,8 +486,16 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
           fill(m.value);
         });
         editor.addEventListener("change",event=>{
-          if(event.target===m)fill(m.value);
-          else update();
+          if(event.target===m){fill(m.value);return;}
+          if(event.target===customEnv&&env.value===ROAD_TYPE_CUSTOM){
+            const canonical=canonicalRoadTypeValue(options.environments,customEnv.value);
+            if(options.environments.includes(canonical)){env.value=canonical;customEnv.value="";}
+          }
+          if(event.target===customTier&&tier.value===ROAD_TYPE_CUSTOM){
+            const canonical=canonicalRoadTypeValue(options.variants,customTier.value);
+            if(options.variants.includes(canonical)){tier.value=canonical;customTier.value="";}
+          }
+          update();
         });
         editor.addEventListener("input",event=>{
           if(event.target.matches(".atlas-road-type-cost-range input[type=range]"))
@@ -496,6 +504,19 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             event.target.previousElementSibling.value=event.target.value;
           update();
         });
+        // Native DialogV2 owns submission; stop a duplicate before it reaches
+        // its callback, including keyboard Enter and click on a default button.
+        const blockInvalid=event=>{
+          if(!notice.hidden){
+            event.preventDefault();event.stopImmediatePropagation();
+            notice.focus?.();
+          }
+        };
+        dialog.element.addEventListener("submit",blockInvalid,true);
+        dialog.element.addEventListener("click",event=>{
+          if(event.target.closest?.('button[data-action="save"]'))
+            blockInvalid(event);
+        },true);
         const selected=existing?.mode??initialMode;
         m.value=selected;
         fill(selected);
