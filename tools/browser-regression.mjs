@@ -188,6 +188,60 @@ try{
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-types-"+mode+"-list.png"),Buffer.from(list.data,"base64"));
   }
+  // Stage 2 Phase A: actual shared picker and World editor render fixtures.
+  for(const id of ["land-desert-open-terrain","land-forest-trail",
+    "land-plains-paved-road","water-rough","air-turbulent"]){
+    const view=await command("Runtime.evaluate",{
+      expression:`showStage2Road(${JSON.stringify(id)})`,returnByValue:true});
+    if(view.exceptionDetails)throw Error("Stage 2 Road picker: "+
+      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+    const screen=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"stage2-road-"+id+".png"),Buffer.from(screen.data,"base64"));
+  }
+  for(const mode of ["land","water","air"]){
+    const view=await command("Runtime.evaluate",{
+      expression:`showStage2WorldTypes(${JSON.stringify(mode)})`,
+      returnByValue:true,awaitPromise:true});
+    if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
+      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"stage2-road-types-"+mode+".png"),
+      Buffer.from(image.data,"base64"));
+  }
+  const typeEditor=await command("Runtime.evaluate",{
+    expression:"showStage2TypeEditor()",awaitPromise:true});
+  if(typeEditor.exceptionDetails)throw Error("Stage 2 type editor: "+
+    (typeEditor.exceptionDetails.exception?.description??typeEditor.exceptionDetails.text));
+  for(const position of ["top","middle","bottom"]){
+    await command("Runtime.evaluate",{expression:
+      `(function(){const body=document.querySelectorAll("article")[2].querySelector(".window-content");`+
+      `body.scrollTop=body.scrollHeight*${position==="top"?0:position==="middle"?.5:1};})()`});
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"stage2-type-editor-"+position+".png"),
+      Buffer.from(image.data,"base64"));
+  }
+  const banner=await command("Runtime.evaluate",{expression:
+    'showStage2WorldTypes("land",true)',awaitPromise:true});
+  if(banner.exceptionDetails)throw Error("Migration banner: "+
+    (banner.exceptionDetails.exception?.description??banner.exceptionDetails.text));
+  const bannerImage=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"stage2-migration-banner.png"),
+    Buffer.from(bannerImage.data,"base64"));
+  for(const stage of ["preview","result"]){
+    const view=await command("Runtime.evaluate",{
+      expression:`showStage2Migration(${JSON.stringify(stage)})`,
+      returnByValue:true,awaitPromise:true});
+    if(view.exceptionDetails)throw Error("Migration "+stage+": "+
+      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"stage2-migration-"+stage+"-fixture.png"),
+      Buffer.from(image.data,"base64"));
+  }
   console.log(appearanceResult);
 
 }catch(error){
