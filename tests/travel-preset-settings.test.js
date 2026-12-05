@@ -145,7 +145,11 @@ test("Surface Preset editors merge unrelated IDs and reject stale same-preset sa
     let nextName="Updated";
     globalThis.document={createElement:tag=>new ElementStub(tag)};
     globalThis.game={user:{isGM:true},i18n:{localize:value=>value},settings:{
-      get:()=>stored,
+      get:(_module,key)=>key==="roadAppearanceDefaults"?
+        {schemaVersion:2,profiles:Object.fromEntries(["land","water","air"].map(mode=>[mode,{
+          color:"#35c9ef",borderColor:"#1c1c1c",borderEnabled:false,width:4,
+          opacity:.9,pattern:"solid",labelVisibility:"off",textColor:"#ffffff"
+        }]))}:stored,
       async set(_module,_key,value){stored=value;writes++;}
     }};
     globalThis.foundry={applications:{api:{ApplicationV2:class{},
