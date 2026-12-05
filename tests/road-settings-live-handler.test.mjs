@@ -86,12 +86,9 @@ test("real Edit handler dispatches Land, Water and Air to GM-only World editor",
     "Road Settings must not capture a variable outside its lexical scope");
 });
 
-test("real canSave runs through ApplicationV2 submitDraft and commits a Road",async()=>{
+test("real canSave runs through ApplicationV2 submitDraft and commits Land, Water and Air Roads",async()=>{
   const old={game:globalThis.game,foundry:globalThis.foundry,
     document:globalThis.document,ui:globalThis.ui};
-  let windowApp,writeFailure;
-  const {scene,getWrites}=roadScene();
-  const preset=defaultTravelPresets().presets.find(p=>p.mode==="land");
   const makeEligibility=runInNewContext(
     "(function(roadDirty,roadSaveBlocked){return "+canSaveExpression+";})");
   try{
@@ -102,30 +99,35 @@ test("real canSave runs through ApplicationV2 submitDraft and commits a Road",as
         constructor(){this.object={atlasRoadName:"Road Updated",atlasRoadVisible:false};}
       }}}};
     globalThis.ui={notifications:{error:()=>{}}};
-    const canSave=makeEligibility(()=>true,false);
-    assert.equal(canSave(),true,"actual main.js Save eligibility accepts a dirty safe Road");
-    const pending=openRoadSettingsWindow({id:"real-save",title:"Road Settings",
-      position:{width:560},content:new Element("div"),canSave,
-      onRender:(_event,app)=>{windowApp=app;},
-      onSave:async result=>{
-        assert.equal(result.atlasRoadName,"Road Updated");
-        try{
-          await saveRoadSettings(scene,{roadId:"r",name:result.atlasRoadName,
-            playerVisible:false,appearance:null,presetId:preset.id,expectedRevision:6});
-          return true;
-        }catch(error){writeFailure=error;throw error;}
-      }});
-    await new Promise(resolve=>setImmediate(resolve));
-    assert.ok(windowApp?.form,"native Road Settings form was rendered");
-    const submitted=await windowApp.submitDraft({close:false});
-    assert.equal(submitted,true,writeFailure?.stack??"Road form was blocked before persistence");
-    assert.equal(getWrites(),1,"Save commits the Road once");
-    assert.equal(readAtlas(scene).roads[0].name,"Road Updated");
-    assert.equal(readAtlas(scene).roads[0].travelPresetId,preset.id);
-    assert.equal(windowApp.closed,undefined,"modeless Save keeps editor open");
-    await windowApp.close();
-    await pending;
-    const blocked=makeEligibility(()=>true,true);
-    assert.equal(blocked(),false,"unsafe post-write blocked state disables Save");
+    for(const mode of ["land","water","air"]){
+      let windowApp,writeFailure;
+      const {scene,getWrites}=roadScene();
+      const preset=defaultTravelPresets().presets.find(p=>p.mode===mode);
+      const canSave=makeEligibility(()=>true,false);
+      assert.equal(canSave(),true,"actual Save eligibility accepts a safe "+mode+" Road");
+      const pending=openRoadSettingsWindow({id:"real-save-"+mode,title:"Road Settings",
+        position:{width:560},content:new Element("div"),canSave,
+        onRender:(_event,app)=>{windowApp=app;},
+        onSave:async result=>{
+          assert.equal(result.atlasRoadName,"Road Updated");
+          try{
+            await saveRoadSettings(scene,{roadId:"r",name:result.atlasRoadName,
+              playerVisible:false,appearance:null,presetId:preset.id,expectedRevision:6});
+            return true;
+          }catch(error){writeFailure=error;throw error;}
+        }});
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.ok(windowApp?.form,"native "+mode+" Road Settings form rendered");
+      const submitted=await windowApp.submitDraft({close:false});
+      assert.equal(submitted,true,writeFailure?.stack??mode+" Road form blocked before persistence");
+      assert.equal(getWrites(),1,mode+" Road saved once");
+      assert.equal(readAtlas(scene).roads[0].name,"Road Updated");
+      assert.equal(readAtlas(scene).roads[0].travelPresetId,preset.id);
+      assert.equal(windowApp.closed,undefined,"modeless Save keeps editor open");
+      await windowApp.close();
+      await pending;
+    }
+    assert.equal(makeEligibility(()=>true,true)(),false,
+      "unsafe post-write blocked state disables Save");
   }finally{Object.assign(globalThis,old);}
 });
