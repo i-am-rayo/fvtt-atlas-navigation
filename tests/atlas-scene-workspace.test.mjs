@@ -163,8 +163,8 @@ test("Workspace Surfaces exposes existing native generator without creating Regi
     const panel=walk(ws.result,item=>
       item.attributes?.has("data-atlas-surfaces-panel"))[0];
     assert.ok(panel,"Surfaces reuses legacy generator and Region-cost control family");
-    assert.match(text(panel),/Create a native Region/);
-    assert.match(text(panel),/Generated Regions/);
+    assert.match(text(panel),/Create Terrain/);
+    assert.match(text(panel),/Generated Terrain/);
     assert.match(text(panel),/FVTTATLAS.Generated.NoCheckpoints/);
     assert.deepEqual(ctx.calls,[],"displaying Surfaces does not authorize native Region writes");
     const link=buttons(panel).find(item=>item.title==="FVTTATLAS.Regions.Link");

@@ -265,7 +265,8 @@ export function addRoad(atlas, {
   const road={id:roadId,name:cleanedName(name??suggestRoadName(current)),
     ...(current.schemaVersion>=5?{travelPresetId:null}:{}),
     ...(current.schemaVersion>=6?{appearance:null}:{}),
-    ...(current.schemaVersion>=9?{playerVisible:false}:{})};
+    ...(current.schemaVersion>=9?{playerVisible:false}:{}),
+    ...(current.schemaVersion>=11?{movementCostOverrides:{}}:{})};
 
   // Preserve all existing segment IDs. The NEW Road alone is divided into
   // sections at each explicitly selected existing Checkpoint Node.

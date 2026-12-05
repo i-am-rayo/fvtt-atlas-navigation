@@ -84,11 +84,14 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
   const roadPreset=roadId=>presets.find(p=>p.id===roads.get(roadId)?.travelPresetId);
   const defaultMultiplier=leg=>{
     if(leg?.kind!=="road")return 1;
+    const road=roads.get(leg.roadId);
+    const custom=road?.movementCostOverrides?.[action];
+    if(Number.isFinite(custom)&&custom>=0.1&&custom<=10)return custom;
     const preset=roadPreset(leg.roadId);
     return preset?.movementCosts?.[action]??preset?.movementCostMultiplier??1;
   };
   const roadCostsExist=(atlas.roads??[]).some(road=>
-    road.travelPresetId && defaultMultiplier({kind:"road",roadId:road.id})!==1);
+    defaultMultiplier({kind:"road",roadId:road.id})!==1);
   const useTerrain = options.terrainAware !== false && !unsupported &&
     (regions.length > 0 || roadCostsExist);
   const ordered = orderedRoutingRegions(regions, scene.getFlag?.(MODULE_ID, REGION_ROUTING_ORDER_FLAG) ?? null);
@@ -124,7 +127,7 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
       cost:legs.reduce((sum,leg)=>sum+leg.cost,0)};
   }else{
     const allowedRoadIds=options.travelSurface?new Set((atlas.roads??[])
-      .filter(road=>(road.travelPresetId?roadPreset(road.id)?.mode:"land")===options.travelSurface)
+      .filter(road=>(road.travelPresetId?roadPreset(road.id)?.mode??"land":"land")===options.travelSurface)
       .map(road=>road.id)):null;
     route=calculateRoadRoute(atlas,start,end,
       {...options,allowedRoadIds,attachmentTolerancePixels,measurePath,measureCost});
@@ -137,7 +140,8 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
         if(slice.regionId!==null || leg.kind!=="road")return slice;
         const presetId=roads.get(leg.roadId)?.travelPresetId;
         const defaultSurface=presets.find(p=>p.id===presetId)?.name;
-        return defaultSurface?{...slice,terrain:defaultSurface}:slice;
+        return defaultSurface?{...slice,terrain:defaultSurface}:
+          presetId?{...slice,terrain:"Unknown Road type"}:slice;
       }) };
     });
   }

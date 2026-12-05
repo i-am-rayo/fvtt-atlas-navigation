@@ -7,7 +7,7 @@ import { readWorldTravelPresets, travelPresetDisplayGroup } from "./travel-prese
 import { presetCostSummary } from "./travel-preset-model.js";
 import { CHECKPOINT_TYPE_GROUPS } from "./checkpoint-types.js";
 import { createSettingsGroupedSelect,sortAtlasByLabel } from "./settings-select.js";
-import { createAtlasIconButton } from "./ui-action-button.js";
+import { createAtlasIconButton,createAtlasAddButton } from "./ui-action-button.js";
 
 const node=(tag,text)=>{
   const element=document.createElement(tag);
@@ -58,3 +58,6 @@ export function createSettingsActionButton({icon,label,onClick,danger=false}){
   if(typeof onClick!=="function")throw Error("Invalid Atlas settings action.");
   return createSettingsIconButton({icon,label,onClick,danger});
 }
+
+/** Re-export the common Add control for other settings callers. */
+export const createSettingsAddButton=createAtlasAddButton;

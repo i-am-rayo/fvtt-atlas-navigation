@@ -76,8 +76,8 @@ export function assessNavigationMethodRoute(method,route,atlas,presets=[],
     const road=roads.get(leg.roadId);
     const presetId=road?.travelPresetId;
     const surface=presetId?catalog.get(presetId)?.mode:null;
-    if(!road || (presetId&&!surface))return {compatible:false,guided:false,
-      reason:"A route road has an unknown travel surface preset. Ask the GM to verify it."};
+    if(!road)return {compatible:false,guided:false,
+      reason:"This route contains a missing authored Road."};
     if((surface??"land")!==selected.surface)return {compatible:false,guided:false,
       reason:selected.name+" needs "+selected.surface+" routes throughout; this route crosses another surface."};
   }

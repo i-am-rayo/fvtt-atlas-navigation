@@ -97,7 +97,7 @@ test("GM road Show to players announces only first saved false -> true",async()=
     globalThis.game={user:{id:"gm",isGM:true},settings:{get:()=>defaultTravelPresets()}};
     const before=readAtlas(scene);
     const saved=await saveRoadSettings(scene,{roadId:"r",name:"Trade Road",
-      appearance:null,playerVisible:true,presetId:"land-stone",expectedRevision:6});
+      appearance:null,playerVisible:true,presetId:"land-plains-paved-road",expectedRevision:6});
     assert.equal(confirmedRoadVisibilityReveal(before,saved,"r"),true);
     assert.equal(runtime.publishDiscovery({scene,kind:"road",recordId:"r",
       previous:before,committed:saved}),true);
@@ -106,7 +106,7 @@ test("GM road Show to players announces only first saved false -> true",async()=
     assert.equal(JSON.stringify(publicPulses).includes("Trade Road"),false);
     const unchanged=readAtlas(scene);
     const renamed=await saveRoadSettings(scene,{roadId:"r",name:"New Name",
-      appearance:null,playerVisible:true,presetId:"land-stone",
+      appearance:null,playerVisible:true,presetId:"land-plains-paved-road",
       expectedRevision:unchanged.revision});
     assert.equal(confirmedRoadVisibilityReveal(unchanged,renamed,"r"),false);
     assert.equal(runtime.publishDiscovery({scene,kind:"road",recordId:"r",

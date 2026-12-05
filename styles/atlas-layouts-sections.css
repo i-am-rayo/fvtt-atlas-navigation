@@ -332,6 +332,15 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   display:flex;flex-direction:column;height:100%;min-height:0;gap:var(--atlas-gap-field);
 }
 .atlas-road-types > .atlas-world-category-scroll {flex:1;min-height:0;overflow:auto;}
+.atlas-road-types-view-toggle {display:flex;justify-content:center;min-width:0;}
+.atlas-road-types-view-toggle > .atlas-settings-segmented-choice {width:100%;}
+.atlas-road-types-appearance,.atlas-road-types-terrain {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;align-content:start;
+}
+.atlas-road-types-appearance[hidden],.atlas-road-types-terrain[hidden] {display:none;}
+.atlas-road-types-appearance > .atlas-road-customization {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;
+}
 .atlas-road-look-source {
   display:flex;align-items:center;gap:var(--atlas-gap-field);flex-wrap:wrap;
 }
@@ -369,7 +378,7 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 
 
 /* Review 15: one cost section, two equal columns and a native-width picker. */
-.atlas-road-type-selection {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-selection {display:grid;grid-template-columns:minmax(0,1fr) var(--atlas-checkbox-size);align-items:end;gap:var(--atlas-gap-field);min-width:0;}
 .atlas-road-type-selection .atlas-road-type-swatch {margin-block-end:calc((var(--atlas-control-height) - var(--atlas-checkbox-size))/2);}
 .atlas-road-cost-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--atlas-gap-field);min-width:0;}
 .atlas-road-cost-grid .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;align-content:start;}
@@ -378,24 +387,170 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-input-width);width:var(--atlas-number-input-width);}
 .atlas-road-cost-grid .atlas-number-range-unit {flex:0 0 auto;}
 @container (max-width:480px) {.atlas-road-cost-grid {grid-template-columns:minmax(0,1fr);}}
-/* Road movement cost values remain descriptive. The secondary World editor
- * button is part of the same section and never changes this Road on click. */
+/* Road movement cost values remain descriptive; editing lives in the Road menu. */
 .atlas-road-movement-cost .atlas-road-native-cost {
   display:flex;align-items:center;min-height:var(--atlas-control-height);
   color:var(--atlas-marker-muted);
-}
-.atlas-road-movement-cost .atlas-road-type-edit {
-  justify-self:start;align-self:start;width:auto;height:var(--atlas-control-height);
-  min-height:var(--atlas-control-height);padding:var(--atlas-control-padding);
-  color:var(--atlas-marker-text);background:var(--atlas-marker-field);
-  border:1px solid var(--atlas-marker-edge);border-radius:var(--atlas-panel-radius);
-  cursor:pointer;
-}
-.atlas-road-movement-cost .atlas-road-type-edit:focus-visible {
-  outline:2px solid var(--atlas-marker-gold);outline-offset:2px;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content .atlas-road-movement-cost input[type="number"]:disabled {
   opacity:1;color:var(--atlas-marker-text);
   background:var(--atlas-marker-field);
+}
+
+/* Road v4 taxonomy: no additional Scene fields; existing preset select owns the ID. */
+.atlas-road-taxonomy {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-taxonomy .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;}
+.atlas-road-taxonomy select {width:100%;min-height:var(--atlas-control-height);font:inherit;}
+.atlas-road-taxonomy .atlas-settings-banner-choice {min-width:0;}
+.atlas-road-type-picker {min-width:0;}
+.atlas-road-taxonomy .atlas-road-type-tier-row,
+.atlas-road-taxonomy .atlas-road-type-condition-row {
+  display:grid;grid-template-columns:minmax(0,1fr) var(--atlas-checkbox-size);
+  align-items:center;column-gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > .atlas-settings-caption,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-settings-caption {
+  grid-column:1 / -1;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > select,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-settings-segmented-choice {
+  grid-column:1;min-width:0;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > .atlas-road-type-swatch,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-road-type-swatch {
+  grid-column:2;justify-self:center;
+}
+
+/* Stage 2: World Road Types and plain, non-collapsible Environment headings. */
+.atlas-road-type-group {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-group-heading {font:600 var(--atlas-font-title-size,16px) var(--font-primary,inherit);margin:var(--atlas-gap-field) 0 0;}
+.atlas-road-type-editor {display:grid;gap:var(--atlas-gap-field);font:400 var(--atlas-font-body-size,13px) var(--font-primary,inherit);}
+.atlas-road-type-editor-section {display:grid;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-editor-section legend {font-size:var(--atlas-font-title-size,16px);}
+.atlas-road-type-editor-section input,.atlas-road-type-editor-section select {min-height:var(--atlas-control-height);font:inherit;}
+.atlas-road-type-editor-section .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);}
+
+/* Historical references remain readable without a migration UI. */
+.atlas-road-unknown-type {color:var(--atlas-marker-muted);font:inherit;margin:0;}
+
+/* The source layout must respect the native hidden state without !important. */
+.atlas-road-taxonomy > .atlas-road-type-tier-row[hidden],
+.atlas-road-taxonomy > .atlas-road-type-condition-row[hidden],
+.atlas-road-taxonomy > [hidden],
+.atlas-road-type-editor > [hidden],
+.atlas-road-type-editor .atlas-road-type-editor-section[hidden] {display:none;}
+
+/* Review 18 — native Road type editor: the existing shared tokens own sizing.
+ * Dynamic Select/Custom visibility is CSS-first; no inline layout or !important. */
+.application.atlas-cartography:has(.atlas-road-type-editor) .window-content {
+  overflow-y:auto;overscroll-behavior:contain;
+  max-height:calc(100vh - var(--atlas-window-viewport-inset,96px));
+}
+.atlas-road-type-editor {
+  min-width:0;max-width:100%;font:inherit;
+}
+.atlas-road-type-editor > .atlas-settings-captioned-control,
+.atlas-road-type-editor .atlas-settings-captioned-control > .atlas-settings-captioned-control {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-road-type-editor .atlas-settings-captioned-control > select,
+.atlas-road-type-editor .atlas-settings-captioned-control > input[type="text"] {
+  width:100%;min-width:0;min-height:var(--atlas-control-height);
+}
+.atlas-road-type-editor .atlas-settings-captioned-control > .atlas-settings-segmented-choice {
+  width:100%;
+}
+.atlas-road-type-editor .atlas-settings-captioned-control > .atlas-settings-segmented-choice > button {
+  min-height:var(--atlas-control-height);
+}
+.atlas-road-type-editor .atlas-road-type-derived-name {
+  display:block;min-height:var(--atlas-control-height);
+  padding:var(--atlas-control-padding);box-sizing:border-box;
+  background:var(--atlas-marker-field);border:1px solid var(--atlas-marker-edge);
+  border-radius:var(--atlas-control-radius);
+}
+.atlas-road-type-editor .atlas-road-type-cost-section {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) .atlas-road-type-cost-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--atlas-gap-field);min-width:0;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) .atlas-road-type-cost-cell {
+  display:grid;gap:var(--atlas-label-gap);align-content:start;min-width:0;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) .atlas-road-type-cost-range {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--atlas-number-input-width));
+  align-items:center;gap:var(--atlas-gap-field);min-width:0;max-width:100%;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) .atlas-road-type-cost-range input[type="range"] {
+  min-width:0;width:100%;max-width:100%;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) .atlas-road-type-cost-range input[type="number"] {
+  min-width:0;width:100%;max-width:100%;
+}
+.atlas-road-type-editor .atlas-road-type-error {margin:0;}
+.atlas-road-type-editor [hidden],
+.atlas-road-type-editor .atlas-settings-captioned-control[hidden],
+.atlas-road-type-editor .atlas-road-type-custom-environment-row[hidden],
+.atlas-road-type-editor .atlas-road-type-custom-variant-row[hidden] {display:none;}
+
+/* Review 19 — responsive taxonomy row and one full-width custom area.
+ * All dimensions use the Atlas shared tokens; colour-picker is the native
+ * Foundry element already styled by the shared Atlas colour-field selectors. */
+.atlas-road-type-editor .atlas-road-type-choice-row {
+  display:grid;grid-template-columns:minmax(0,1fr);
+  gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-road-type-editor > .atlas-settings-captioned-control {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-road-type-editor .atlas-road-type-custom-environment-row,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row {min-width:0;}
+.atlas-road-type-editor .atlas-road-type-custom-variant-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--atlas-select-width,11rem));
+  gap:var(--atlas-gap-field);align-items:end;
+}
+.atlas-road-type-editor .atlas-road-type-custom-variant-row > .atlas-settings-captioned-control {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-road-type-editor .atlas-road-type-custom-environment-row input,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row input,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row select {
+  width:100%;min-width:0;min-height:var(--atlas-control-height);
+}
+.atlas-road-type-editor .atlas-settings-captioned-control > color-picker {
+  display:block;width:100%;min-width:0;
+}
+@container (max-width:480px) {
+  .atlas-road-type-editor .atlas-road-type-choice-row {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .atlas-road-type-editor .atlas-road-type-custom-variant-row {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+/* Shared record-header icon treatment — native buttons included. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon {
+  appearance:none;border:0;background:transparent;box-shadow:none;
+  padding:0;margin:0;min-width:24px;min-height:24px;
+  cursor:pointer;color:inherit;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon:hover {
+  background:var(--atlas-action-hover-bg,rgba(255,255,255,.1));
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content button.atlas-record-header-icon:focus-visible {
+  outline:2px solid var(--color-focus, var(--atlas-marker-gold));
+  outline-offset:2px;
+}
+
+/* Review 20: shared cost controls in both Road Type and Terrain forms. */
+.atlas-terrain-generator-costs {
+  display:grid;gap:var(--atlas-gap-field);min-width:0;
+  font:400 var(--atlas-font-body-size,13px) var(--font-primary,inherit);
+}
+.atlas-terrain-generator-costs input[type="number"] {
+  min-height:var(--atlas-control-height);
 }

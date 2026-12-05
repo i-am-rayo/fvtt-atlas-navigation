@@ -260,3 +260,22 @@ test("Road label size and outline are independent optional appearance overrides"
     assert.throws(()=>validateRoadAppearance({...custom,labelFontSize}));
   assert.throws(()=>validateRoadAppearance({...custom,labelBorderEnabled:"false"}));
 });
+
+test("Road appearance ignores per-type look, respecting only Road and category defaults",async()=>{
+ const {resolveRoadAppearance,DEFAULT_WORLD_ROAD_APPEARANCE}=await import("../scripts/road-appearance.js");
+ const typeLook={color:"#aa3311",width:6,opacity:.65,pattern:"dotted",
+   labelVisibility:"always",textColor:"#ecffaa"};
+ const presets=[{id:"land-forest-trail",mode:"land",appearance:typeLook}];
+ const world=structuredClone(DEFAULT_WORLD_ROAD_APPEARANCE);
+ const before=JSON.stringify([presets,world]);
+ const road={travelPresetId:"land-forest-trail",appearance:null};
+ const inherited=resolveRoadAppearance(road,world,"land",presets);
+ assert.equal(inherited.color,world.profiles.land.color);
+ assert.equal(inherited.width,world.profiles.land.width);
+ assert.equal(inherited.pattern,world.profiles.land.pattern);
+ assert.equal(inherited.borderColor,world.profiles.land.borderColor);
+ const explicit={...inherited,color:"#551177"};
+ assert.equal(resolveRoadAppearance({...road,appearance:explicit},world,"land",presets).color,"#551177");
+ assert.equal(resolveRoadAppearance({travelPresetId:"land-forest-trail",appearance:null},world,"land").color,world.profiles.land.color);
+ assert.equal(JSON.stringify([presets,world]),before);
+});

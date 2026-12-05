@@ -35,11 +35,14 @@ class ElementStub {
   querySelector(){return null;}
   querySelectorAll(selector){
     const children=this.children.flatMap(child=>[child,...child.querySelectorAll(selector)]);
-    return selector==="[name]"?children.filter(child=>child.name):[];
+    if(selector==="[name]")return children.filter(child=>child.name);
+    if(selector==="button")return children.filter(child=>child.tag==="button");
+    return [];
   }
   set name(value) { this.setAttribute("name", value); }
   set required(value) { if (value) this.setAttribute("required", ""); }
   set maxLength(value) { this.setAttribute("maxlength", value); }
+  set placeholder(value) { this.setAttribute("placeholder", value); }
   set defaultValue(value) { this.setAttribute("value", value); }
   set defaultSelected(value) { if (value) this.setAttribute("selected", ""); }
   set defaultChecked(value) { if (value) this.setAttribute("checked", ""); }
@@ -68,107 +71,117 @@ function namedField(parent, name) {
   throw new Error("Missing dialog field " + name);
 }
 
-test("Add and Edit use plain v14 DialogV2 content and persist serialized form defaults", async () => {
-  const seen = [];
-  globalThis.document = { createElement: tag => new ElementStub(tag) };
-  globalThis.game = { user: { isGM: true }, i18n: {localize: s=>s} };
-  class CostModel {
-    static schema = { fields: { difficulties: {} } };
-    constructor(data) { this.data = data; }
-    validate() {return true;}
-    toObject() {return this.data;}
-  }
-  globalThis.CONFIG = {
-    RegionBehavior: {dataModels: {modifyMovementCost: CostModel}},
-    Token: {movement: {actions: {
-      walk:{label:"Walk"}, fly:{label:"Fly"}, burrow:{label:"Burrow"}
-    }}}
-  };
-  globalThis.foundry = {
-    applications: { api: {
-      ApplicationV2: class {},
-      DialogV2: { input: async ({ content }) => {
-        assert.equal(content.tag, "div");
-        assert.equal(content.attributes.length, 0,
-          "Foundry v14 rejects attributes on the outermost dialog content div");
-        seen.push(content);
-        return null; // Cancel: no changes to world settings.
-      } }
-    } }
-  };
-
-  const { AtlasTravelPresetSettings } = await import("../scripts/travel-preset-settings.js");
-  const settings = new AtlasTravelPresetSettings();
-
-  await settings._editPreset({ id: "existing", mode: "air",
-    name: "Rock & Ridge <North>", movementCostMultiplier: 1.75 });
-  assert.equal(namedField(seen[0], "presetName").getAttribute("value"),
-    "Rock & Ridge <North>");
-  assert.equal(namedField(seen[0], "presetCost").getAttribute("value"), "1.75");
-  assert.equal(namedField(seen[0], "presetColor").getAttribute("value"), "#869AC8");
-  const editMode = namedField(seen[0], "presetMode");
-  assert.equal(editMode.children.find(option => option.getAttribute("selected") !== null)
-    .getAttribute("value"), "air");
-
-  await settings._editPreset({ id: "mode", mode: "land", name: "Stone",
-    movementCostMultiplier: 1, movementCosts:{walk:0.75,burrow:2.25},
-    color:"#2288AA" });
-  assert.equal(namedField(seen[1], "atlasPerMode").getAttribute("checked"), "");
-  assert.equal(namedField(seen[1], "presetColor").getAttribute("value"), "#2288AA");
-  assert.equal(namedField(seen[1], "atlasAction_walk").getAttribute("checked"), "");
-  assert.equal(namedField(seen[1], "atlasAction_burrow").getAttribute("checked"), "");
-  assert.equal(namedField(seen[1], "atlasAction_fly").getAttribute("checked"), null);
-  assert.equal(namedField(seen[1], "atlasCost_walk").getAttribute("value"), "0.75");
-  assert.equal(namedField(seen[1], "atlasCost_burrow").getAttribute("value"), "2.25");
-
-  await settings._editPreset({ id: "fractional", mode: "water", name: "Custom",
-    movementCostMultiplier: 1, movementCosts:{walk:1.1} });
-  assert.equal(namedField(seen[2], "atlasCost_walk").tag, "input");
-  assert.equal(namedField(seen[2], "atlasCost_walk").getAttribute("value"), "1.1");
-  await settings._editPreset(null, "water");
-  assert.equal(namedField(seen[3], "presetName").getAttribute("value"), "");
-  assert.equal(namedField(seen[3], "presetCost").getAttribute("value"), "1");
-  assert.equal(namedField(seen[3], "presetColor").getAttribute("value"), "#4B9FBF");
-  const addMode = namedField(seen[3], "presetMode");
-  assert.equal(addMode.children.find(option => option.getAttribute("selected") !== null)
-    .getAttribute("value"), "water");
+test("Add/Edit Road type uses six ordered fields and a standard bounded dialog",async()=>{
+  const old={document:globalThis.document,game:globalThis.game,
+    foundry:globalThis.foundry};
+  const seen=[];
+  try{
+    globalThis.document={createElement:tag=>new ElementStub(tag)};
+    globalThis.game={user:{isGM:true},i18n:{localize:s=>s},
+      scenes:[],settings:{get:()=>undefined}};
+    globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+      static schema={fields:{difficulties:{}}};
+      constructor(data){this.data=data;}
+      validate(){return true;}
+      toObject(){return this.data;}
+    }}},Token:{movement:{actions:{
+      walk:{label:"Walk"},fly:{label:"Fly"},swim:{label:"Swim"},
+      burrow:{label:"Burrow"}
+    }}}};
+    globalThis.foundry={applications:{api:{ApplicationV2:class{},
+      DialogV2:{wait:async opts=>{seen.push(opts);return null;}}}}};
+    const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
+    const app=new AtlasTravelPresetSettings();
+    const existing={id:"existing",mode:"air",name:"Calm Air",group:"Air",
+      variant:"Calm",rank:0,color:"#869AC8",movementCosts:{walk:1.13},
+      movementCostMultiplier:1.75};
+    await app._editPreset(existing);
+    await app._editPreset(null,"water");
+    assert.deepEqual(seen.map(config=>config.window.title),
+      ["Edit Road type","Add Road type"]);
+    for(const [index,config] of seen.entries()){
+      assert.equal(config.content.tag,"div");
+      assert.equal(config.content.attributes.length,0,
+        "Foundry v14 dialog must receive a plain wrapper");
+      assert.equal(config.position.height,700);
+      assert.deepEqual(config.buttons.map(button=>button.label),
+        ["Cancel","Save Road type"]);
+      const editor=config.content.children[0];
+      const labels=editor.children.map(child=>
+        child.children.find?.(node=>node.className==="atlas-settings-caption")?.text)
+        .filter(Boolean);
+      assert.deepEqual(labels,["Category","Environment","Road type","Name shown","Terrain colour"]);
+      assert.equal(editor.children.some(child=>child.className==="atlas-road-type-choice-row"),false,
+        "Environment and Road type each need their own full-width row");
+      const customEnv=editor.children.find(child=>
+        child.className==="atlas-road-type-custom-environment-row");
+      const customVariant=editor.children.find(child=>
+        child.className==="atlas-road-type-custom-variant-row");
+      assert.equal(customEnv.children[0].getAttribute("placeholder"),
+        "Enter environment name");
+      assert.equal(customVariant.children[0].getAttribute("placeholder"),
+        "Enter road type name");
+      assert.equal(customVariant.children[1].children[0].text,"Place after");
+      assert.equal(editor.querySelectorAll("[name]").some?.(node=>node.name==="presetCost"),
+        false,"legacy all-actions multiplier is not available");
+    }
+    const first=seen[0].content;
+    assert.equal(namedField(first,"presetColor").getAttribute("value"),"#869AC8");
+    assert.equal(first.querySelectorAll("[name]").filter(node=>
+      node.name?.startsWith("atlasAction_")).length,0,
+      "Override checkboxes are removed");
+    assert.equal(namedField(first,"atlasCost_walk").getAttribute("value"),"1.13");
+    assert.equal(namedField(first,"atlasCost_fly").getAttribute("value"),"1.00",
+      "missing historical action must render neutral without writing");
+    assert.equal(namedField(seen[1].content,"presetColor").getAttribute("value"),"#4B9FBF");
+    assert.equal(namedField(first,"presetColor").tag,"input",
+      "unit stub falls back to the shared color input when Foundry element is absent");
+    assert.ok(seen[0].content.children[0].children.some(child=>
+      child.className==="atlas-road-type-cost-section"),
+      "2x2 action cost grid is present");
+    const source=(await import("node:fs")).readFileSync(
+      new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
+    assert.doesNotMatch(source,/Suggested movement-cost multiplier|Travel type|Preset name|atlasPerMode|name:"atlasPresetRank"|atlasAction_|Unchecked actions use Native/);
+  }finally{Object.assign(globalThis,old);}
 });
 
-test("Surface Preset editors merge unrelated IDs and reject stale same-preset saves",async()=>{
+test("Road type editor merges independent IDs, rewrites only saved derived names, and rejects stale edits",async()=>{
   const old={document:globalThis.document,game:globalThis.game,
-    foundry:globalThis.foundry,ui:globalThis.ui};
+    foundry:globalThis.foundry,ui:globalThis.ui,CONFIG:globalThis.CONFIG};
   try{
-    const {defaultTravelPresets,validateTravelPresets}=await import("../scripts/travel-preset-model.js");
+    const {defaultTravelPresets}=await import("../scripts/travel-preset-model.js");
     const {AtlasTravelPresetSettings,readWorldTravelPresets}=
       await import("../scripts/travel-preset-settings.js");
-    let stored=validateTravelPresets(defaultTravelPresets()),writes=0;
-    let nextName="Updated";
+    let stored=defaultTravelPresets(),writes=0;
     globalThis.document={createElement:tag=>new ElementStub(tag)};
-    globalThis.game={user:{isGM:true},i18n:{localize:value=>value},settings:{
-      get:()=>stored,
-      async set(_module,_key,value){stored=value;writes++;}
-    }};
+    globalThis.game={user:{isGM:true},scenes:[],i18n:{localize:value=>value},
+      settings:{get:()=>stored,async set(_mod,_key,value){stored=value;writes++;}}};
+    globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+      static schema={fields:{difficulties:{}}};
+      constructor(data){this.data=data;}
+      validate(){return true;}
+      toObject(){return this.data;}
+    }}},Token:{movement:{actions:{walk:{label:"Walk"},fly:{label:"Fly"}}}}};
+    let draft=null;
     globalThis.foundry={applications:{api:{ApplicationV2:class{},
-      DialogV2:{input:async()=>({
-        presetCost:"1.5",presetMode:active.mode,presetName:nextName,
-        presetColor:active.color,atlasPerMode:false
-      })}}},utils:{randomID:()=> "new-unit-id"}};
+      DialogV2:{wait:async()=>draft,confirm:async()=>true}},
+      utils:{randomID:()=> "new-unit-id"}}};
     globalThis.ui={notifications:{info(){},error(message){throw Error(message);}}};
     const app=new AtlasTravelPresetSettings();app.render=async()=>{};
     const first=readWorldTravelPresets().presets[0];
     const second=readWorldTravelPresets().presets[1];
-    let active=first;nextName="First New";await app._editPreset(first);
-    active=second;nextName="Second New";await app._editPreset(second);
-    assert.equal(writes,2);
-    assert.equal(stored.presets.find(p=>p.id===first.id).name,"First New");
-    assert.equal(stored.presets.find(p=>p.id===second.id).name,"Second New");
-    const stale=readWorldTravelPresets().presets.find(p=>p.id===first.id);
-    stored={...stored,presets:stored.presets.map(p=>p.id===first.id?
-      {...p,name:"External Save"}:p)};
-    active=first;nextName="Stale Overwrite";
-    await assert.rejects(()=>app._editPreset(stale),/changed elsewhere/);
-    assert.equal(writes,2);
-    assert.equal(stored.presets.find(p=>p.id===first.id).name,"External Save");
+    draft={mode:first.mode,environment:first.group,variant:first.variant,
+      placeAfter:"",color:first.color,movementCosts:first.movementCosts};
+    await app._editPreset(first);
+    assert.equal(stored.presets.find(p=>p.id===first.id).name,
+      first.variant+" - "+first.group);
+    assert.equal(stored.presets.find(p=>p.id===second.id).name,second.name,
+      "unsaved historical names are not changed");
+    const changed=readWorldTravelPresets().presets.find(p=>p.id===first.id);
+    stored={...stored,presets:stored.presets.map(type=>type.id===first.id?
+      {...type,color:"#224466"}:type)};
+    await assert.rejects(()=>app._editPreset(changed),/changed elsewhere/);
+    assert.equal(writes,1);
   }finally{Object.assign(globalThis,old);}
 });
 
@@ -183,13 +196,14 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
     const app=new AtlasTravelPresetSettings();
     const root=await app._renderHTML();
-    const nav=root.children[0],scroll=root.children[1];
+    const nav=root.children[0],view=root.children[1],scroll=root.children[2];
+    assert.equal(view.children[1].getAttribute("aria-label"),"Road Types view");
     assert.equal(nav.getAttribute("role"),"tablist");
     assert.deepEqual(nav.children.map(tab=>tab.text),["Land","Water","Air"]);
     assert.equal(scroll.children.length,3);
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[false,true,true]);
     assert.equal(writes,0,"opening the catalog must not write or migrate");
-    const landLegend=scroll.children[0].children[1].children[0];
+    const landLegend=scroll.children[0].children[1].children[0].children[0];
     assert.equal(landLegend.children[0].text,"Road types");
     assert.equal(landLegend.children[1].getAttribute("aria-label"),"Add Land Road type");
     const calls=[];
@@ -199,11 +213,10 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
     nav.children[1].listeners.get("click")();
     assert.equal(app.activeCategory,"water");
     assert.deepEqual(scroll.children.map(panel=>panel.hidden),[true,false,true]);
-    const water=scroll.children[1].children[1];
+    const water=scroll.children[1].children[1].children[0];
     const subgroupTitles=water.children.flatMap(child=>
       child.tag==="section"?child.children.filter(x=>x.tag==="h4").map(x=>x.text):[]);
-    assert.ok(subgroupTitles.includes("River"),"Water retains River subgroup");
-    assert.ok(subgroupTitles.includes("Sea"),"Water retains Sea subgroup");
+    assert.equal(subgroupTitles.length,0,"New World Water categories are single properties");
     await water.children[0].children[1].listeners.get("click")();
     assert.deepEqual(calls.at(-1),[null,"water"]);
     const reopened=await app._renderHTML();
@@ -211,4 +224,47 @@ test("Road Types tabs preserve mode, Water subgroups and legend Add without writ
       "add/edit/delete rerenders retain the active Water category");
     assert.equal(writes,0,"tabs and Add invocation do not auto-save World settings");
   }finally{Object.assign(globalThis,previous);}
+});
+
+test("Road Types editor keeps a Terrain list and an independent Appearance view",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
+ for(const term of ["Category","Environment","Road type","Name shown",
+   "Terrain colour","Movement cost","atlas-road-types-appearance",
+   "atlas-road-types-terrain","ROAD_TYPE_CUSTOM","prepareRoadTypeSave"])
+   assert.ok(source.includes(term),term);
+ assert.doesNotMatch(source,/atlasPresetRank|atlasPerMode|mapLook=node/);
+ assert.match(source,/roadTypeUsage\(existing\.id\)/);
+});
+
+test("assigned Road type locks Category with a tooltip and never writes on read",async()=>{
+  const old={document:globalThis.document,game:globalThis.game,
+    foundry:globalThis.foundry,CONFIG:globalThis.CONFIG};
+  try{
+    const {defaultTravelPresets}=await import("../scripts/travel-preset-model.js");
+    const catalog=defaultTravelPresets();
+    const assigned=catalog.presets.find(type=>type.mode==="land");
+    const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,
+      calibration:null,roads:[{id:"road-a",name:"Assigned",travelPresetId:assigned.id}],
+      nodes:[{id:"a",x:0,y:0},{id:"b",x:10,y:10}],
+      segments:[{id:"s",roadId:"road-a",from:"a",to:"b",via:[],bidirectional:true}],
+      checkpoints:[]};
+    globalThis.document={createElement:tag=>new ElementStub(tag)};
+    globalThis.game={user:{isGM:true},scenes:[{name:"Test World",getFlag:()=>atlas}],
+      i18n:{localize:value=>value},settings:{get:()=>catalog,set(){throw Error("write on read");}}};
+    globalThis.CONFIG={RegionBehavior:{dataModels:{}},Token:{movement:{actions:{}}}};
+    let captured;
+    globalThis.foundry={applications:{api:{ApplicationV2:class{},
+      DialogV2:{wait:async options=>{captured=options;return null;}}}}};
+    const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
+    await new AtlasTravelPresetSettings()._editPreset(assigned);
+    const editor=captured.content.children[0];
+    assert.match(editor.children[0].text,/Used by 1 Roads in this World/);
+    const category=editor.children[1];
+    const buttons=category.children[1].querySelectorAll("button");
+    assert.equal(buttons.length,3);
+    assert.ok(buttons.every(button=>button.disabled));
+    assert.ok(buttons.every(button=>button.title==="This type is used by Roads"));
+    assert.equal(namedField(editor,"presetMode").disabled,true);
+  }finally{Object.assign(globalThis,old);}
 });

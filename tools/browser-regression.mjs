@@ -136,21 +136,46 @@ try{
       clip:{x:index*646,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
   }
+  for(const visible of [true,false]){
+    const state=await command("Runtime.evaluate",{
+      expression:`showReview20RoadHeaderEye(${visible})`,returnByValue:true});
+    if(state.exceptionDetails||state.result?.value!==true)
+      throw Error("Road header eye did not render "+visible);
+    const eyeShot=await command("Page.captureScreenshot",{
+      format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-settings-header-eye-"+(visible?"shown":"hidden")+".png"),
+      Buffer.from(eyeShot.data,"base64"));
+  }
   for(const state of ["land","water","air","none","custom"]){
     const result=await command("Runtime.evaluate",{expression:`showReview14("${state}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
+    if(state==="custom"){
+      await writeFile(resolve(output,"road-details-custom-costs.png"),
+        Buffer.from(capture.data,"base64"));
+      const reset=await command("Runtime.evaluate",{expression:
+        '(function(){const section=document.querySelector(".atlas-road-movement-cost");'+
+        'const button=section.querySelector("button.atlas-road-reset-cost");'+
+        'button.click();return section.querySelector(".atlas-road-custom-cost-badge").textContent;})()',
+        returnByValue:true});
+      if(reset.exceptionDetails||reset.result?.value!=="Inherited from Road type")
+        throw Error("Road Reset to type did not restore inherited draft");
+      const resetShot=await command("Page.captureScreenshot",{
+        format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,"road-details-cost-reset.png"),
+        Buffer.from(resetShot.data,"base64"));
+    }
   }
-  const scrollToEdit=await command("Runtime.evaluate",{expression:
+  const detailsCheck=await command("Runtime.evaluate",{expression:
     '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
-    'body.scrollTop=body.scrollHeight;return body.querySelector(".atlas-road-type-edit")?.textContent;})()',returnByValue:true});
-  if(scrollToEdit.result?.value!=="Edit Stone Road for all Roads…")
-    throw Error("Missing selected Road type global edit action");
-  const costLink=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"road-identity-movement-cost-edit.png"),Buffer.from(costLink.data,"base64"));
-  await command("Runtime.evaluate",{expression:
-    'document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body").scrollTop=0'});
+    'return body.querySelector(".atlas-road-type-edit")===null;})()',returnByValue:true});
+  if(detailsCheck.result?.value!==true)
+    throw Error("Removed Road Details type Edit button is still rendered");
+  const detailsScreen=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-details-without-type-edit.png"),
+    Buffer.from(detailsScreen.data,"base64"));
   const narrow=await command("Runtime.evaluate",{expression:
     '(function(){const article=document.querySelectorAll("article")[2];article.style.width="420px";'+
     'const grid=article.querySelector(".atlas-road-cost-grid");'+
@@ -169,7 +194,7 @@ try{
   if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
   const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),Buffer.from(markerCapture.data,"base64"));
-  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"],["custom","prompt"]]){
+  for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"]]){
     const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
@@ -188,6 +213,88 @@ try{
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-types-"+mode+"-list.png"),Buffer.from(list.data,"base64"));
   }
+  // Stage 2 Phase A: actual shared picker and World editor render fixtures.
+  for(const id of ["land-desert-open-terrain","land-forest-trail",
+    "land-plains-paved-road","water-rough","air-turbulent"]){
+    const view=await command("Runtime.evaluate",{
+      expression:`showStage2Road(${JSON.stringify(id)})`,returnByValue:true});
+    if(view.exceptionDetails)throw Error("Stage 2 Road picker: "+
+      (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+    const screen=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"stage2-road-"+id+".png"),Buffer.from(screen.data,"base64"));
+  }
+  const menuState=await command("Runtime.evaluate",{
+    expression:"showStage2RoadMenu()",returnByValue:true});
+  if(menuState.exceptionDetails||menuState.result?.value!==true)
+    throw Error("Road type Edit menu did not open with shared controls");
+  const menuScreen=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-menu-type-edit.png"),
+    Buffer.from(menuScreen.data,"base64"));
+  for(const mode of ["land","water","air"]){
+    for(const selectedView of ["terrain","appearance"]){
+      const view=await command("Runtime.evaluate",{
+        expression:`showStage2WorldTypes(${JSON.stringify(mode)},${JSON.stringify(selectedView)})`,
+        returnByValue:true,awaitPromise:true});
+      if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
+        (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
+      const image=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:1292,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,"stage2-road-types-"+mode+"-"+selectedView+".png"),
+        Buffer.from(image.data,"base64"));
+    }
+  }
+  for(const mode of ["land","water","air"]){
+    const editor=await command("Runtime.evaluate",{
+      expression:`showStage2TypeEditor(${JSON.stringify(mode)})`,
+      returnByValue:true,awaitPromise:true});
+    if(editor.exceptionDetails)throw Error("Road type "+mode+" editor: "+
+      (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-editor-"+mode+".png"),
+      Buffer.from(image.data,"base64"));
+  }
+  for(const custom of ["environment","variant","both"]){
+    const editor=await command("Runtime.evaluate",{
+      expression:`showStage2TypeEditor("water",${JSON.stringify(custom)})`,
+      returnByValue:true,awaitPromise:true});
+    if(editor.exceptionDetails)throw Error("Road type Custom... "+custom+": "+
+      (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-add-custom-"+custom+".png"),
+      Buffer.from(image.data,"base64"));
+  }
+  // Capture the actual editor at a narrow container width, then restore the
+  // wide Chromium baseline. Layout is governed by CSS, never inline styles.
+  const narrowEditor=await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].style.width="430px";showStage2TypeEditor("land")',
+    returnByValue:true,awaitPromise:true});
+  if(narrowEditor.exceptionDetails)throw Error("Narrow Road type editor: "+
+    (narrowEditor.exceptionDetails.exception?.description??narrowEditor.exceptionDetails.text));
+  const narrowFields=await command("Runtime.evaluate",{expression:
+    '(function(){const editor=document.querySelector(".atlas-road-type-editor");'+
+    'const env=editor.querySelector("[name=atlasPresetGroup]").getBoundingClientRect();'+
+    'const type=editor.querySelector("[name=atlasPresetVariant]").getBoundingClientRect();'+
+    'return env.bottom<=type.top&&Math.abs(env.left-type.left)<2;})()',returnByValue:true});
+  if(narrowFields.result?.value!==true)
+    throw Error("Narrow editor Environment and Road type fields must stack vertically");
+  const narrowOverflow=await command("Runtime.evaluate",{expression:
+    '(function(){const content=document.querySelectorAll("article")[2].querySelector(".window-content");'+
+    'const grid=content.querySelector(".atlas-road-type-cost-grid");'+
+    'return {content:content.scrollWidth-content.clientWidth,'+
+    'grid:grid.scrollWidth-grid.clientWidth};})()',returnByValue:true});
+  const overflow=narrowOverflow.result?.value;
+  if(!overflow||overflow.content>1||overflow.grid>1)
+    throw Error("Narrow Road type editor has horizontal overflow: "+JSON.stringify(overflow));
+  const narrowImage=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:460,height:720,scale:1}});
+  await writeFile(resolve(output,"road-type-editor-narrow.png"),
+    Buffer.from(narrowImage.data,"base64"));
+  await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].style.removeProperty("width")'});
   console.log(appearanceResult);
 
 }catch(error){

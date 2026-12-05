@@ -1152,11 +1152,20 @@ export class RoadCanvasController {
         "Organize existing roads before drawing. See the Atlas tab.");
     }
 
+    // Only choose the v4 default when a registered World catalogue exists.
+    // Missing settings in legacy/offline environments preserve the old null
+    // value and never cause a write merely by starting a preview.
+    const rawCatalog=globalThis.game?.settings?.get?.(
+      "fvtt-atlas-navigation",TRAVEL_PRESET_SETTING);
+    const available=rawCatalog==null?[]:validateTravelPresets(rawCatalog).presets;
+    const starterId=available.some(type=>type.id==="land-plains-open-terrain"&&
+      type.group==="Plains"&&type.variant==="Open terrain")
+      ?"land-plains-open-terrain":null;
     const draft = {
       scene, sceneId: scene.id, expectedRevision: atlas.revision,
       mode: "new", confirming: false,
       points: [], snap: [], redoPoints: [], element, onChange, onCreated,
-      options: { name: suggestRoadName(atlas), presetId: null, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
+      options: { name: suggestRoadName(atlas), presetId: starterId, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
       onPointer: null, onKeydown: null
     };
     draft.onPointer = event => {
@@ -1808,7 +1817,7 @@ export class RoadCanvasController {
       const road = roads.get(segment.roadId);
       if (!road) continue;
       const style = resolveRoadAppearance(road, worldDefaults,
-        roadAppearanceMode(road, presets));
+        roadAppearanceMode(road, presets),presets);
       const neighbors = adjacent.get(segment.id);
       const path = smoothRoadPath([from, ...segment.via, to]
         .map(point => toCanvasPoint(canvas, atlas, point)), curvature, {
@@ -2155,7 +2164,7 @@ export class RoadCanvasController {
       const highlighted = this.selectedRoadId === (atlas.schemaVersion >= 3 ? segment.roadId : segment.id);
       const road = roads.get(segment.roadId) ?? segment;
       const style = resolveRoadAppearance(road, worldDefaults,
-        roadAppearanceMode(road, travelPresets));
+        roadAppearanceMode(road, travelPresets),travelPresets);
       const color = highlighted ? 0xffd166 : Number.parseInt(style.color.slice(1), 16);
       if (style.borderEnabled) drawLine(g, path,
         Number.parseInt(style.borderColor.slice(1),16),
@@ -2355,8 +2364,9 @@ export class RoadCanvasController {
       const previewMode = travelPresets.find(preset =>
         preset.id === draft.options?.presetId)?.mode ?? "land";
       const previewStyle = draft.mode === "new"
-        ? resolveRoadAppearance({ appearance: draft.options.appearance },
-            worldDefaults, previewMode)
+        ? resolveRoadAppearance({ appearance: draft.options.appearance,
+              travelPresetId:draft.options?.presetId },
+            worldDefaults, previewMode,travelPresets)
         : null;
       drawLine(g, smoothRoadPath(canvasPoints, curvature),
         previewStyle ? Number.parseInt(previewStyle.color.slice(1), 16) : 0xffd166,
