@@ -67,7 +67,7 @@ test("Terrain Region generator reuses grouped options and invalidates native cos
     assert.deepEqual(descendants(control).filter(item=>item.attributes.has("selected"))
       .map(item=>item.value),["land-plains-road"]);
     assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Land"));
-    assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Water — River"));
+    assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Water"));
     assert.ok(control.children.some(item=>item.tag==="optgroup"&&item.label==="Air"));
     control.value="water-calm";
     control.listeners.get("change")();
