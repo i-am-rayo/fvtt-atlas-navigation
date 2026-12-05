@@ -467,6 +467,13 @@ try{
    costs.section.insertBefore(typeRow,costs.section.children[1]);
    costs.section.append(el("button","Edit "+chosen.name+" for all Roads…"));
    body.replaceChildren(section,costs.section);
+   const condition=body.querySelector(".atlas-road-type-condition-row");
+   if(chosen.mode==="land"&&condition)
+     throw Error("Land must not render a Water/Air Condition row");
+   if(chosen.mode!=="land"&&(!condition||!condition.getClientRects().length))
+     throw Error("Water/Air Condition toggle must be visible");
+   if(body.querySelectorAll("[name=atlasRoadPresetId]").length!==1)
+     throw Error("Exactly one persisted Road type ID must remain in the rendered form");
    return id;
  };
  globalThis.showStage2WorldTypes=async(mode,view="terrain")=>{
