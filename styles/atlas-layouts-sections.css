@@ -480,10 +480,6 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor .atlas-road-type-cost-cell {
   display:grid;gap:var(--atlas-label-gap);align-content:start;min-width:0;
 }
-.atlas-road-type-editor .atlas-road-type-cost-override {
-  display:flex;align-items:center;gap:var(--atlas-gap-field);
-  min-height:var(--atlas-control-height);
-}
 .atlas-road-type-editor .atlas-road-type-cost-range {
   display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;
 }
@@ -494,17 +490,49 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   flex:0 0 var(--atlas-number-input-width);min-width:0;
   width:var(--atlas-number-input-width);
 }
-.atlas-road-type-editor .atlas-road-native-cost {
-  min-height:var(--atlas-control-height);display:flex;align-items:center;
-  color:var(--atlas-marker-muted);
-}
 .atlas-road-type-editor .atlas-road-type-error {margin:0;}
 .atlas-road-type-editor [hidden],
 .atlas-road-type-editor .atlas-settings-captioned-control[hidden],
-.atlas-road-type-editor .atlas-road-type-cost-range[hidden],
-.atlas-road-type-editor .atlas-road-native-cost[hidden] {display:none;}
+.atlas-road-type-editor .atlas-road-type-custom-environment-row[hidden],
+.atlas-road-type-editor .atlas-road-type-custom-variant-row[hidden] {display:none;}
 @container (max-width:480px) {
   .atlas-road-type-editor .atlas-road-type-cost-grid {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+/* Review 19 — responsive taxonomy row and one full-width custom area.
+ * All dimensions use the Atlas shared tokens; colour-picker is the native
+ * Foundry element already styled by the shared Atlas colour-field selectors. */
+.atlas-road-type-editor .atlas-road-type-choice-row {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-road-type-editor .atlas-road-type-choice-row > .atlas-settings-captioned-control {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-road-type-editor .atlas-road-type-custom-environment-row,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row {min-width:0;}
+.atlas-road-type-editor .atlas-road-type-custom-variant-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--atlas-select-width,11rem));
+  gap:var(--atlas-gap-field);align-items:end;
+}
+.atlas-road-type-editor .atlas-road-type-custom-variant-row > .atlas-settings-captioned-control {
+  display:grid;gap:var(--atlas-label-gap);min-width:0;
+}
+.atlas-road-type-editor .atlas-road-type-custom-environment-row input,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row input,
+.atlas-road-type-editor .atlas-road-type-custom-variant-row select {
+  width:100%;min-width:0;min-height:var(--atlas-control-height);
+}
+.atlas-road-type-editor .atlas-settings-captioned-control > color-picker {
+  display:block;width:100%;min-width:0;
+}
+@container (max-width:480px) {
+  .atlas-road-type-editor .atlas-road-type-choice-row {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .atlas-road-type-editor .atlas-road-type-custom-variant-row {
     grid-template-columns:minmax(0,1fr);
   }
 }
