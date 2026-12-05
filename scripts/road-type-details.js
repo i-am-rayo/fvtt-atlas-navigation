@@ -68,9 +68,9 @@ export function createRoadTypePicker(types,initialId){
       sortedRoadTypes(types,mode);
     const list=filtered.map(type=>[type.id,land?roadTypeVariant(type):type.name]);
     if(land)list.unshift(["","No type (uses Land)"]);
-    if(id&&!list.some(([key])=>key===id))list.push([id,"Unavailable Road type"]);
+    // Historical IDs never become selectable options on the v4-only list.
     select.replaceChildren(...createSettingsSelect(list,{selectedId:id,alphabetize:false}).children);
-    select.value=id??"";
+    select.value=list.some(([key])=>key===id)?id:(land?"":list[0]?.[0]??"");
     if(!land&&known){condition.value=roadTypeVariant(conditionType);conditionGroup.sync();}
   }
   const toggle=createSettingsSegmentedChoice(category,choices,{label:"Road category",onChange:mode=>{
