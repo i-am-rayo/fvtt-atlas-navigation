@@ -35,7 +35,9 @@ class ElementStub {
   querySelector(){return null;}
   querySelectorAll(selector){
     const children=this.children.flatMap(child=>[child,...child.querySelectorAll(selector)]);
-    return selector==="[name]"?children.filter(child=>child.name):[];
+    if(selector==="[name]")return children.filter(child=>child.name);
+    if(selector==="button")return children.filter(child=>child.tag==="button");
+    return [];
   }
   set name(value) { this.setAttribute("name", value); }
   set required(value) { if (value) this.setAttribute("required", ""); }
@@ -217,4 +219,36 @@ test("Road Types editor keeps a Terrain list and an independent Appearance view"
    assert.ok(source.includes(term),term);
  assert.doesNotMatch(source,/atlasPresetRank|atlasPerMode|mapLook=node/);
  assert.match(source,/roadTypeUsage\(existing\.id\)/);
+});
+
+test("assigned Road type locks Category with a tooltip and never writes on read",async()=>{
+  const old={document:globalThis.document,game:globalThis.game,
+    foundry:globalThis.foundry,CONFIG:globalThis.CONFIG};
+  try{
+    const {defaultTravelPresets}=await import("../scripts/travel-preset-model.js");
+    const catalog=defaultTravelPresets();
+    const assigned=catalog.presets.find(type=>type.mode==="land");
+    const atlas={schemaVersion:4,coordinateSpace:"image",revision:1,enabled:true,
+      calibration:null,roads:[{id:"road-a",name:"Assigned",travelPresetId:assigned.id}],
+      nodes:[{id:"a",x:0,y:0},{id:"b",x:10,y:10}],
+      segments:[{id:"s",roadId:"road-a",from:"a",to:"b",via:[],bidirectional:true}],
+      checkpoints:[]};
+    globalThis.document={createElement:tag=>new ElementStub(tag)};
+    globalThis.game={user:{isGM:true},scenes:[{name:"Test World",getFlag:()=>atlas}],
+      i18n:{localize:value=>value},settings:{get:()=>catalog,set(){throw Error("write on read");}}};
+    globalThis.CONFIG={RegionBehavior:{dataModels:{}},Token:{movement:{actions:{}}}};
+    let captured;
+    globalThis.foundry={applications:{api:{ApplicationV2:class{},
+      DialogV2:{wait:async options=>{captured=options;return null;}}}}};
+    const {AtlasTravelPresetSettings}=await import("../scripts/travel-preset-settings.js");
+    await new AtlasTravelPresetSettings()._editPreset(assigned);
+    const editor=captured.content.children[0];
+    assert.match(editor.children[0].text,/Used by 1 Roads in this World/);
+    const category=editor.children[1];
+    const buttons=category.children[1].querySelectorAll("button");
+    assert.equal(buttons.length,3);
+    assert.ok(buttons.every(button=>button.disabled));
+    assert.ok(buttons.every(button=>button.title==="This type is used by Roads"));
+    assert.equal(namedField(editor,"presetMode").disabled,true);
+  }finally{Object.assign(globalThis,old);}
 });
