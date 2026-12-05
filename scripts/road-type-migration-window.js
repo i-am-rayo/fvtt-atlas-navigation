@@ -142,11 +142,13 @@ export class AtlasRoadTypeMigrationWindow extends foundry.applications.api.Appli
         const report=await applyRoadTypeMigration(plan,{
           backupAcknowledged:this.backupDownloaded||this.backupOptOut});
         this.lastResult=report;
+        this.isApplying=false;
         ui.notifications.info("Atlas Road type migration applied to accessible data. Verify real World data before Phase B.");
         this.render();
       }catch(error){
         this.lastResult=error.report??{failed:error.message,partial:false,
           sceneRoads:0,regionAssociations:0,oldTypesRemoved:0};
+        this.isApplying=false;
         ui.notifications.error(error.message??String(error));
         this.render();
       }finally{this.isApplying=false;enableApply();}

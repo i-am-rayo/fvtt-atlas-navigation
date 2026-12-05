@@ -1152,11 +1152,16 @@ export class RoadCanvasController {
         "Organize existing roads before drawing. See the Atlas tab.");
     }
 
+    const available=validateTravelPresets(globalThis.game?.settings?.get?.(
+      "fvtt-atlas-navigation",TRAVEL_PRESET_SETTING)??defaultTravelPresets()).presets;
+    const starterId=available.some(type=>type.id==="land-plains-open-terrain"&&
+      type.group==="Plains"&&type.variant==="Open terrain")
+      ?"land-plains-open-terrain":null;
     const draft = {
       scene, sceneId: scene.id, expectedRevision: atlas.revision,
       mode: "new", confirming: false,
       points: [], snap: [], redoPoints: [], element, onChange, onCreated,
-      options: { name: suggestRoadName(atlas), presetId: null, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
+      options: { name: suggestRoadName(atlas), presetId: starterId, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
       onPointer: null, onKeydown: null
     };
     draft.onPointer = event => {

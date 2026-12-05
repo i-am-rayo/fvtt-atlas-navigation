@@ -69,3 +69,14 @@ test("stale Scene Atlas rejects preview before first World change",async()=>{
  await assert.rejects(()=>applyRoadTypeMigration(plan,{backupAcknowledged:true}),/changed since preview/);
  assert.deepEqual(env.writes,[]);
 });
+
+test("rerunning a completed migration with only immutable historical references writes nothing",async()=>{
+ const env=makeWorld(),first=planRoadTypeMigration(captureRoadTypeMigration());
+ await applyRoadTypeMigration(first,{backupAcknowledged:true});
+ const before=env.writes.length;
+ const again=planRoadTypeMigration(captureRoadTypeMigration());
+ const report=await applyRoadTypeMigration(again,{backupAcknowledged:true});
+ assert.equal(report.sceneRoads,0);
+ assert.equal(report.regionAssociations,0);
+ assert.equal(env.writes.length,before);
+});

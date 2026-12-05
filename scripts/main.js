@@ -1005,8 +1005,12 @@ function actions() {
         }catch{custom=true;}
         lookLabel.textContent=custom?"Look: customized for this Road":"Look: "+categoryLabel+" default";
         resetLook.disabled=!custom;
+        const typeIdentity=selected?(selected.group&&selected.variant?
+          (category==="land"?selected.group+" · "+selected.variant+" · Land":
+            selected.variant+" · "+categoryLabel):
+          selected.name+" · "+categoryLabel):"No Road type assigned (uses Land)";
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
-          label:selected?"Road type: "+selected.name+" · "+categoryLabel+(costs?"\n"+costs:""):"No Road type assigned (uses Land)",
+          label:"Road type: "+typeIdentity+(costs?"\n"+costs:""),
           action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;

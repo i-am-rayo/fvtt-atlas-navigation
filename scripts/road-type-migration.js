@@ -77,6 +77,10 @@ export async function applyRoadTypeMigration(plan,{backupAcknowledged=false}={})
     }
     const original=validateTravelPresets(plan.sourceCatalog);
     const newCatalog=validateTravelPresets(plan.catalogNext);
+    if(same(plan.sourceCatalog,newCatalog)&&!plan.updates.length){
+      result.remainingLegacyIds=legacyRoadTypes(original).map(p=>p.id);
+      return result; // idempotent: zero writes when already fully applied.
+    }
     if(legacyRoadTypes(original).length===0&&
         Object.keys(plan.mapping).length===0)return result;
     await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,newCatalog);
