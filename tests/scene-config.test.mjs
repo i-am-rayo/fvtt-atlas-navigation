@@ -611,7 +611,7 @@ test("Region generator submits the displayed corridor half-width without a stale
   const submissions=[];
   const atlas={schemaVersion:4,coordinateSpace:"image",revision:1,enabled:true,
     calibration:null,
-    roads:[{id:"road",name:"Sea Route"}],
+    roads:[{id:"road",name:"Sea Route",travelPresetId:"water-calm"}],
     nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
     segments:[{id:"segment",roadId:"road",from:"a",to:"b",via:[],bidirectional:true}],
     checkpoints:[
@@ -632,7 +632,14 @@ test("Region generator submits the displayed corridor half-width without a stale
     globalThis.window={innerWidth:1280,innerHeight:900};
     globalThis.game={user:{isGM:true},users:[],
       settings:{get:()=>null},i18n:{localize:key=>key,lang:"en"}};
-    globalThis.CONFIG={};
+    globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+      static schema={fields:{difficulties:{}}};
+      constructor(data){this.data=data;}
+      validate(){return true;}
+      toObject(){return this.data;}
+    }}},Token:{movement:{actions:{
+      walk:{label:"Walk"},fly:{label:"Fly"},swim:{label:"Swim"},burrow:{label:"Burrow"}
+    }}}};
     globalThis.ui={notifications:{error:message=>errors.push(message)}};
     openAtlasRegionGenerator(scene,"road",{draft:()=>null,generateRegion:(_scene,settings)=>{
       submissions.push(settings);
@@ -646,7 +653,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     shape.listeners.get("change")();
     body=await generator._renderHTML();
     const slider=visit(body,e=>e.tag==="input"&&e.type==="range"&&
-      e.attributes?.get("aria-label")?.includes("Distance on either side"));
+      e.attributes?.get("aria-label")?.includes("Reach each side"));
     assert.ok(slider,"corridor half-width slider is rendered");
     slider.value="0.75";
     slider.listeners.get("input")();
@@ -667,7 +674,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     areaShape.listeners.get("change")();
     body=await generator._renderHTML();
     const radius=visit(body,e=>e.tag==="input"&&e.type==="range"&&
-      e.attributes?.get("aria-label")?.includes("Radius around Map Marker"));
+      e.attributes?.get("aria-label")?.includes("Radius (grid cells)"));
     assert.ok(radius);
     radius.value="0.5";
     radius.listeners.get("input")();
