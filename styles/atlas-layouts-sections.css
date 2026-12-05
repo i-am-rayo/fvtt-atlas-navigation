@@ -414,6 +414,24 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-taxonomy .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);min-width:0;}
 .atlas-road-taxonomy select {width:100%;min-height:var(--atlas-control-height);font:inherit;}
 .atlas-road-taxonomy .atlas-settings-banner-choice {min-width:0;}
+.atlas-road-type-picker {min-width:0;}
+.atlas-road-taxonomy .atlas-road-type-tier-row,
+.atlas-road-taxonomy .atlas-road-type-condition-row {
+  display:grid;grid-template-columns:minmax(0,1fr) var(--atlas-checkbox-size);
+  align-items:center;column-gap:var(--atlas-gap-field);min-width:0;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > .atlas-settings-caption,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-settings-caption {
+  grid-column:1 / -1;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > select,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-settings-segmented-choice {
+  grid-column:1;min-width:0;
+}
+.atlas-road-taxonomy .atlas-road-type-tier-row > .atlas-road-type-swatch,
+.atlas-road-taxonomy .atlas-road-type-condition-row > .atlas-road-type-swatch {
+  grid-column:2;justify-self:center;
+}
 
 /* Stage 2: World Road Types and plain, non-collapsible Environment headings. */
 .atlas-road-type-group {display:grid;gap:var(--atlas-gap-field);min-width:0;}
@@ -424,7 +442,7 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor-section input,.atlas-road-type-editor-section select {min-height:var(--atlas-control-height);font:inherit;}
 .atlas-road-type-editor-section .atlas-settings-captioned-control {display:grid;gap:var(--atlas-label-gap);}
 
-/* Explicit GM-only Stage 2 migration dialog; no inline layout declarations. */
+/* Historical references remain readable without a migration UI. */
 .atlas-road-unknown-type {color:var(--atlas-marker-muted);font:inherit;margin:0;}
 
 /* The source layout must respect the native hidden state without !important. */
