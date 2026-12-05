@@ -539,7 +539,9 @@ try{
  globalThis.showStage2TypeEditorSection=section=>{
    const content=globalThis.stage2EditorContent;
    if(!content)throw Error("No rendered type editor");
-   const field=[...content.children].find(item=>
+   const editor=content.querySelector(":scope > .atlas-road-type-editor");
+   if(!editor)throw Error("Type editor container missing");
+   const field=[...editor.children].find(item=>
      item.tagName==="FIELDSET"&&item.querySelector("legend")?.textContent===section);
    if(!field)throw Error("Type editor missing section "+section);
    const shell=document.querySelectorAll("article")[2].querySelector(".window-content");
