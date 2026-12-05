@@ -1,3 +1,4 @@
+import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
 import {settingsFormValues} from "./settings-input.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {openAtlasTerritorySettings} from "./atlas-territory-settings.js";
@@ -705,9 +706,10 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
-      const presetSelect=createTravelPresetSelect({selectedId:actual.travelPresetId,
-        name:"atlasRoadPresetId",noneLabel:"None (Land fallback)"});
-      presetSelect.setAttribute("aria-label","Road type");
+      const roadTypePicker=createRoadTypePicker(readWorldTravelPresets().presets,actual.travelPresetId);
+      const presetSelect=roadTypePicker.select;
+      const movementCosts=createRoadMovementCosts();
+      let shownCosts;
       const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
       terrainSwatch.setAttribute("aria-hidden","true");
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
@@ -769,13 +771,13 @@ function actions() {
       const roadTypeRow=createSettingsFieldRow("Road type",presetSelect);
       roadTypeRow.className+=" atlas-road-name-field";
       const typeSummary=document.createElement("small");
-      const editTypes=document.createElement("button");editTypes.type="button";editTypes.textContent="Edit Road types…";
+      const editTypes=document.createElement("button");editTypes.type="button";editTypes.textContent="Edit Road type…";
       editTypes.hidden=!game.user?.isGM;
       const summaryRow=document.createElement("div");summaryRow.className="atlas-road-look-source";
-      summaryRow.append(terrainSwatch,typeSummary,editTypes);
-      identityCard.append(identityLegend,nameRow,roadTypeRow,summaryRow,visibilityRow);
+      summaryRow.append(terrainSwatch,typeSummary);
+      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,roadTypeRow,summaryRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
-      panels.general.append(identityCard,journalControls);
+      panels.general.append(identityCard,movementCosts.section,editTypes,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
       const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
@@ -958,6 +960,10 @@ function actions() {
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=roadType();
+        if(shownCosts!==selected?.id||!("initialized" in movementCosts.section.dataset)){
+          shownCosts=selected?.id;movementCosts.section.dataset.initialized="";
+          movementCosts.update(selected);
+        }
         explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable Road type":"Road"),refreshRoadDistance());
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
@@ -998,7 +1004,7 @@ function actions() {
             buttons:[{action:"keep",label:"Keep my custom look"},
               {action:"reset",label:"Reset to the new type’s look"},{action:"cancel",label:"Cancel",default:true}]}):"reset";
           if(choice!=="keep"&&choice!=="reset"){
-            presetSelect.value=priorType;
+            roadTypePicker.restore(priorType);
             presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
           }else{
             priorType=candidate;
@@ -1006,7 +1012,7 @@ function actions() {
           }
           syncIdentity();
         }catch(error){
-          presetSelect.value=priorType;presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
+          roadTypePicker.restore(priorType);presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
           ui.notifications.error(error.message??String(error));
         }finally{roadTypePending=false;}
       });

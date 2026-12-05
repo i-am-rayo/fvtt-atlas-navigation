@@ -1,4 +1,4 @@
-import {createRecordHeaderIcons,headerTooltipLines} from "./record-header-icons.js";
+import {createRecordHeaderIcons,headerTooltipLines,LAND_TRANSPORT_ICON} from "./record-header-icons.js";
 import {listTransportationPresets} from "./navigation-transport-catalog.js";
 import {validateSettingsFields} from "./settings-input.js";
 import {settingsLabel} from "./settings-labels.js";
@@ -168,6 +168,9 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       CHECKPOINT_TYPE_GROUPS.map(([heading,types])=>({label:heading,options:types})),
       {selectedId:this.createDraft?"generic":checkpointCategory(this.scene,this.checkpointId)}));
     category.title="Map Marker type is independent of its assigned preset. Use Change preset to apply different defaults.";
+    const identityFields=el("div");identityFields.className="atlas-marker-identity-fields";
+    identityFields.append(name.closest("label"),category.closest("label"));
+    fields.prepend(identityFields);
     const presetPicker=el("select");
     const saveAsPreset=createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"});
     saveAsPreset.type="button";
@@ -733,10 +736,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     updateTransportIcons=()=>{
       const offered=new Set(transportEditor.getOffers().map(offer=>offer.methodId));
       const icons=[];
-      for(const [surface,icon] of [["land","cart-shopping"],["water","ship"],["air","plane"]]){
+      for(const [surface,icon] of [["land",LAND_TRANSPORT_ICON],["water","ship"],["air","plane"]]){
         const names=methods.filter(method=>offered.has(method.id)&&(method.surface===surface||
           surface==="water"&&method.surface==="sea")).map(method=>method.name);
-        if(names.length)icons.push({icon,label:headerTooltipLines(names),action:()=>{
+        if(names.length)icons.push({icon,label:surface[0].toUpperCase()+surface.slice(1)+" transport\n"+headerTooltipLines(names),action:()=>{
           const tab=[...root.querySelectorAll('[role="tab"]')].find(node=>node.textContent==="Transport");
           tab?.click();
         }});

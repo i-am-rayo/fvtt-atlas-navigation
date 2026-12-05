@@ -312,10 +312,11 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   font-size:var(--atlas-font-size-title);
 }
 
-.atlas-record-title-row,.atlas-record-header-icons,.atlas-record-header-icons > span {
+.atlas-record-title-row,.atlas-record-header-icons {
   display:flex;align-items:center;flex-wrap:wrap;min-width:0;
 }
-.atlas-record-header-icons:empty,.atlas-record-header-icons > span:empty {display:none;}
+.atlas-record-header-icons {gap:var(--atlas-gap-field);}
+.atlas-record-header-icons:empty {display:none;}
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .window-content .atlas-record-header-icon {
   display:inline-grid;place-items:center;position:relative;
   box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;
@@ -337,4 +338,11 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-swatch {
   display:inline-block;width:var(--atlas-checkbox-size);height:var(--atlas-checkbox-size);
   border-radius:50%;border:1px solid var(--atlas-marker-edge);
+}
+
+.atlas-marker-identity-fields {
+  display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--atlas-gap-field);
+}
+@container (max-width:480px) {
+  .atlas-marker-identity-fields {grid-template-columns:minmax(0,1fr);}
 }

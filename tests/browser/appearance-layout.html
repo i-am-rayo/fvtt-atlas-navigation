@@ -21,7 +21,9 @@
 </style>
 <div id="result" hidden></div>
 <script type="module">
-import {createRecordHeaderIcons} from "/scripts/record-header-icons.js";
+import {createRoadMovementCosts,createRoadTypePicker} from "/scripts/road-type-details.js";
+import {createCheckpointIconGlyph} from "/scripts/checkpoint-icon-control.js";
+import {createRecordHeaderIcons,LAND_TRANSPORT_ICON_CANDIDATES} from "/scripts/record-header-icons.js";
 import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
 import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
 import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
@@ -230,11 +232,11 @@ try{
     name:"Public Journal",testUserPermission:(_user,level)=>level==="OBSERVER"
   }:uuid.endsWith("2")?{name:"Private Journal",testUserPermission:()=>false}:null;
   for(const [index,record] of records.entries()){
-   const header=record.original[0],icons=createRecordHeaderIcons();
+   const header=record.original[0],icons=createRecordHeaderIcons({linked:index===0});
    const uuid="JournalEntry."+String(index+1).padStart(16,"0");
    header.insertBefore(icons.element,header.lastElementChild);
    await icons.setJournal(uuid);
-   const icon=icons.element.querySelector(".atlas-record-header-icon");
+   const icon=icons.element.querySelector(".fa-book-open,.fa-book")?.parentElement;
    if(!icon?.title)throw Error("Header icon lacks a title");
    if(index===0&&!icon.title.includes("Sample Player: Observer"))throw Error("Journal reader tooltip missing");
    icons.setVisibility(index===0,index===0?"Shown to players":"Hidden from players");
@@ -244,7 +246,51 @@ try{
     icons.setTransport([{icon:"ship",label:"Ferry"}]);
    }
    if(index===2)icons.setConnections([{icon:"route",label:"Road type: Stone Road · Land"}]);
+   const boxes=[...icons.element.children];
+   if(boxes.some(box=>!box.classList.contains("atlas-record-header-icon")))throw Error("Nested header icon wrapper");
+   const gap=parseFloat(getComputedStyle(icons.element).columnGap);
+   for(let i=1;i<boxes.length;i++)near(rect(boxes[i]).left-rect(boxes[i-1]).right,gap,"Header icon spacing");
   }
+ };
+ globalThis.showReview14=(state)=>{
+  const types=[{id:"stone",name:"Stone Road",mode:"land",movementCosts:{walk:1.25}},
+    {id:"river",name:"River Passage",mode:"water",movementCosts:{swim:2}},
+    {id:"airway",name:"Airway",mode:"air",movementCosts:{fly:0.75}}];
+  const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
+  const picker=createRoadTypePicker(types,state==="none"?"":"stone");
+  const costs=createRoadMovementCosts({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id}))});
+  picker.select.addEventListener("change",()=>costs.update(types.find(type=>type.id===picker.select.value)));
+  if(state==="water"||state==="air"){
+   const choice=[...picker.categoryRow.querySelectorAll("button")].find(node=>node.textContent.toLowerCase()===state);
+   choice.click();
+   if(picker.select.options.length!==1||types.find(type=>type.mode===state).id!==picker.select.value)
+    throw Error("Category filter did not stage its first type");
+  }
+  if(picker.categoryRow.querySelector("select").name||picker.select.name!=="atlasRoadPresetId")
+   throw Error("Road category and preset serialization changed");
+  costs.update(types.find(type=>type.id===picker.select.value));
+  const name=input("text");name.value="Sample Road";
+  const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
+    picker.categoryRow,field("Road type",picker.select));
+  body.replaceChildren(section,costs.section,el("button","Edit Road type…"));
+  if(state==="custom")body.append(el("small","Look: customized for this Road"));
+  if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
+   throw Error("Movement cost controls are not read-only");
+ };
+ globalThis.showReview14Marker=()=>{
+  const body=records[1].editor.querySelector(".atlas-record-test-body");
+  const fields=el("div");fields.className="atlas-marker-identity-fields";
+  fields.append(field("Name",input("text")),field("Type",el("select")));
+  const section=el("fieldset");section.append(el("legend","Map Marker identity"),fields,
+    field("Elevation (m)",createSettingsNumberRange(100,{min:0,max:500,unit:"m"}).element));
+  body.replaceChildren(section);
+  near(rect(fields.firstElementChild).top,rect(fields.lastElementChild).top,"Marker identity alignment");
+  const candidates=el("div");candidates.className="atlas-record-title-row";
+  for(const icon of LAND_TRANSPORT_ICON_CANDIDATES){
+   const glyph=createCheckpointIconGlyph(icon);glyph.style.fontSize="16px";
+   candidates.append(glyph,el("span",icon));
+  }
+  body.append(candidates);
  };
  globalThis.showRoadLookFixture=(state,tab)=>{
   const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");

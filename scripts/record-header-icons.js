@@ -1,5 +1,8 @@
 import {normalizeJournalUuid,openAtlasJournal} from "./atlas-journal-links.js";
 
+export const LAND_TRANSPORT_ICON="horse";
+export const LAND_TRANSPORT_ICON_CANDIDATES=[LAND_TRANSPORT_ICON,"carriage","route"];
+
 export function headerTooltipLines(lines){
   return [...lines.slice(0,8),...(lines.length>8?["and "+(lines.length-8)+" more"]:[])].join("\n");
 }
@@ -31,35 +34,39 @@ export function recordHeaderIcon({icon,label,action,tone="",badge}){
   return node;
 }
 
-export function createRecordHeaderIcons(){
+export function createRecordHeaderIcons({linked=false}={}){
   const element=document.createElement("span");
   element.className="atlas-record-header-icons";
-  const journal=document.createElement("span");
-  const visibility=document.createElement("span");
-  const connections=document.createElement("span");
-  const transport=document.createElement("span");
-  element.append(journal,visibility,connections,transport);
+  const groups={
+    link:linked?[recordHeaderIcon({icon:"link",label:"Linked to Atlas Territory"})]:[],
+    journal:[],visibility:[],connections:[],transport:[]
+  };
+  const update=(key,items)=>{
+    groups[key]=items;
+    element.replaceChildren(...Object.values(groups).flat());
+  };
+  update("journal",[]);
   let revision=0;
   const setJournal=async value=>{
     const sequence=++revision,uuid=normalizeJournalUuid(value);
     if(!uuid){
-      journal.replaceChildren(recordHeaderIcon({icon:"book",label:"No Journal linked",tone:"muted"}));
+      update("journal",[recordHeaderIcon({icon:"book",label:"No Journal linked",tone:"muted"})]);
       return;
     }
     let entry;
     try{entry=await (globalThis.foundry?.utils?.fromUuid??globalThis.fromUuid)?.(uuid);}catch{}
     if(sequence!==revision)return;
     if(!entry){
-      journal.replaceChildren(recordHeaderIcon({icon:"book",badge:"exclamation",label:"Journal not found",tone:"danger"}));
+      update("journal",[recordHeaderIcon({icon:"book",badge:"exclamation",label:"Journal not found",tone:"danger"})]);
       return;
     }
     const readers=journalReaders(entry,globalThis.game?.users);
     const label="Journal: "+(entry.name??uuid)+(readers.length?"\n"+headerTooltipLines(readers):". GM only.");
-    journal.replaceChildren(recordHeaderIcon({icon:"book-open",badge:readers.length?null:"lock",
-      label,tone:readers.length?"readable":"private",action:()=>openAtlasJournal(uuid)}));
+    update("journal",[recordHeaderIcon({icon:"book-open",badge:readers.length?null:"lock",
+      label,tone:readers.length?"readable":"private",action:()=>openAtlasJournal(uuid)})]);
   };
   return {element,setJournal,
-    setVisibility:(shown,label)=>visibility.replaceChildren(recordHeaderIcon({icon:shown?"eye":"eye-slash",label})),
-    setConnections:items=>connections.replaceChildren(...items.map(recordHeaderIcon)),
-    setTransport:items=>transport.replaceChildren(...items.map(recordHeaderIcon))};
+    setVisibility:(shown,label)=>update("visibility",[recordHeaderIcon({icon:shown?"eye":"eye-slash",label})]),
+    setConnections:items=>update("connections",items.map(recordHeaderIcon)),
+    setTransport:items=>update("transport",items.map(recordHeaderIcon))};
 }

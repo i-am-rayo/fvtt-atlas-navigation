@@ -136,6 +136,16 @@ try{
       clip:{x:index*646,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
   }
+  for(const state of ["land","water","air","none","custom"]){
+    const result=await command("Runtime.evaluate",{expression:`showReview14("${state}")`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
+  }
+  const marker=await command("Runtime.evaluate",{expression:"showReview14Marker()"});
+  if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
+  const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),Buffer.from(markerCapture.data,"base64"));
   for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"],["custom","prompt"]]){
     const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);

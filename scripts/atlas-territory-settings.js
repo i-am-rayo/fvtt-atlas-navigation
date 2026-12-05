@@ -1,4 +1,4 @@
-import {createRecordHeaderIcons,recordHeaderIcon} from "./record-header-icons.js";
+import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {createLinkedJournalField} from "./atlas-journal-fields.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {territoryBanner,territoryBannerScreenSizes} from "./territory-banner.js";
@@ -183,8 +183,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const heading=el("strong",this.identityDraft?.name??native.name??"Unnamed Territory","atlas-record-name");
     const kindLabel=GEOGRAPHY_KINDS[draftGeo?.kind]??"Unclassified";
     const title=el("div",undefined,"atlas-record-title-row");title.appendChild(heading);
-    if(summary?.linked)title.appendChild(recordHeaderIcon({icon:"link",label:"Linked to Atlas Territory"}));
-    const headerIcons=createRecordHeaderIcons();
+    const headerIcons=createRecordHeaderIcons({linked:Boolean(summary?.linked)});
     title.appendChild(headerIcons.element);
     const linkedMarker=atlas.checkpoints?.find(cp=>cp.id===(this.identityDraft??baseline).checkpointLink?.checkpointId);
     const journalSource=this.journalDraft===undefined?savedJournal:this.journalDraft;
