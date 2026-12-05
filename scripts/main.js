@@ -91,7 +91,7 @@ import { presetCostSummary } from "./travel-preset-model.js";
 import { registerWorldTravelPresets, readWorldTravelPresets,AtlasTravelPresetSettings }
   from "./travel-preset-settings.js";
 import { createTravelPresetSelect,createSettingsIconButton } from "./settings-controls.js";
-import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
+import { createSettingsSelect,createSettingsGroupedSelect,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createSettingsInput } from "./settings-input.js";
 import {confirmAtlasVisibilityChange} from "./atlas-visibility-confirmation.js";
@@ -485,7 +485,7 @@ function actions() {
           region?.canUserModify?.(game.user,"update")&&shapes.length===1&&
           shapes[0]?.type==="grid"&&
           region.getFlag?.(MODULE_ID,"generatedRegion")==null;
-      }).sort((a,b)=>a.name.localeCompare(b.name));
+      }).sort((a,b)=>compareAtlasLabels(a.name,b.name));
       if(eligible.length<2)
         throw Error("This Scene needs at least two editable native Hex/Grid Territories.");
       const content=document.createElement("div");

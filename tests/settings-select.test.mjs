@@ -132,3 +132,16 @@ test("Architecture: named UI list renderers rely on the shared A–Z helper",asy
     path+" should share Atlas's collator");
  }
 });
+
+test("Review 15 named-list renderers do not bypass the shared label collator",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const paths=["scripts/main.js","scripts/road-type-details.js","scripts/settings-controls.js",
+   "scripts/atlas-map-directory.js","scripts/atlas-territory-settings.js",
+   "scripts/travel-preset-settings.js","scripts/record-header-icons.js",
+   "scripts/checkpoint-appearance.js"];
+ for(const path of paths){
+  const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  assert.doesNotMatch(source,/\.localeCompare\\s*\\(/,
+    path+" must use the common A–Z comparator for named UI lists");
+ }
+});
