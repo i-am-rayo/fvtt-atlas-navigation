@@ -730,7 +730,9 @@ function actions() {
       visibleIcon.dataset.atlasRoadVisibility="";
       const headerIcons=createRecordHeaderIcons();
       const syncVisible=()=>{
-        headerIcons.setVisibility(visibility.checked,visibility.checked?"Road shown to players":"Road hidden from players");
+        headerIcons.setVisibility(visibility.checked,visibility.checked?
+          "Visible to players":"Hidden from players",
+          game.user?.isGM?()=>visibleIcon.click():null);
         const shown=visibility.checked;
         visibleIcon.title=(shown?"Hide ":"Show ")+actual.name+" from players";
         visibleIcon.setAttribute("aria-label",visibleIcon.title);
