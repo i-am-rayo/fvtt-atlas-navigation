@@ -31,6 +31,7 @@ export function createRoadTypePicker(types,initialId){
   environment.dataset.atlasIgnoreDirty="";
   const environmentRow=field("Environment",environment);
   const tierRow=field("Road type",select);
+  tierRow.classList.add("atlas-road-type-tier-row");
   const condition=createSettingsSelect(ROAD_TYPE_CONDITIONS.map(label=>[label,label]),{
     selectedId:"Calm",alphabetize:false});
   condition.hidden=true;condition.dataset.atlasIgnoreDirty="";
@@ -43,7 +44,7 @@ export function createRoadTypePicker(types,initialId){
       selectedByCategory.set(displayedCategory,type.id);
       select.dispatchEvent(new Event("change",{bubbles:true}));
     }});
-  const conditionRow=element("div");conditionRow.className="atlas-settings-banner-choice";
+  const conditionRow=element("div");conditionRow.className="atlas-settings-banner-choice atlas-road-type-condition-row";
   conditionRow.append(createSettingsCaption("Condition"),condition,conditionGroup.element);
   selectionRow.append(environmentRow,tierRow,conditionRow);
   const selectedByCategory=new Map([[modeFor(initialId),initialId??""]]);
@@ -97,7 +98,8 @@ export function createRoadTypePicker(types,initialId){
     toggle.sync();populate(displayedCategory,id);
   };
   restore(initialId);
-  return {categoryRow,environmentRow,selectionRow,taxonomyRow:selectionRow,select,restore};
+  return {categoryRow,environmentRow,tierRow,conditionRow,
+    selectionRow,taxonomyRow:selectionRow,select,restore};
 }
 
 export function createRoadMovementCosts({actions=availableMovementActions(),
