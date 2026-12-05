@@ -773,11 +773,13 @@ function actions() {
       const typeSummary=document.createElement("small");
       const editTypes=document.createElement("button");editTypes.type="button";editTypes.textContent="Edit Road type…";
       editTypes.hidden=!game.user?.isGM;
+      editTypes.className="atlas-road-type-edit";
       const summaryRow=document.createElement("div");summaryRow.className="atlas-road-look-source";
       summaryRow.append(terrainSwatch,typeSummary);
       identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,roadTypeRow,summaryRow,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
-      panels.general.append(identityCard,movementCosts.section,editTypes,journalControls);
+      movementCosts.section.appendChild(editTypes);
+      panels.general.append(identityCard,movementCosts.section,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
       const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";

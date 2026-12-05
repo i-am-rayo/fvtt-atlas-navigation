@@ -346,3 +346,24 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 @container (max-width:480px) {
   .atlas-marker-identity-fields {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Road identity: its movement costs are always descriptive, never writable.
+ * The World editor action is a link in the same section, not a second save bar. */
+.atlas-road-movement-cost .atlas-road-native-cost {
+  display:flex;align-items:center;min-height:var(--atlas-control-height);
+  color:var(--atlas-marker-muted);
+}
+.atlas-road-movement-cost .atlas-road-type-edit {
+  justify-self:start;width:auto;min-height:var(--atlas-control-height);
+  padding:var(--atlas-control-padding);background:transparent;
+  border:0;color:var(--atlas-marker-gold);text-decoration:underline;
+  cursor:pointer;
+}
+.atlas-road-movement-cost .atlas-road-type-edit:focus-visible {
+  outline:2px solid var(--atlas-marker-gold);outline-offset:2px;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor)
+  .window-content .atlas-road-movement-cost input[type="number"]:disabled {
+  opacity:1;color:var(--atlas-marker-text);
+  background:var(--atlas-marker-field);
+}

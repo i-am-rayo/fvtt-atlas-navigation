@@ -1,7 +1,7 @@
 import {normalizeJournalUuid,openAtlasJournal} from "./atlas-journal-links.js";
 
 export const LAND_TRANSPORT_ICON="horse";
-export const LAND_TRANSPORT_ICON_CANDIDATES=[LAND_TRANSPORT_ICON,"carriage","route"];
+export const LAND_TRANSPORT_ICON_CANDIDATES=[LAND_TRANSPORT_ICON,"caravan","route"];
 
 export function headerTooltipLines(lines){
   return [...lines.slice(0,8),...(lines.length>8?["and "+(lines.length-8)+" more"]:[])].join("\n");

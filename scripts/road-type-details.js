@@ -51,14 +51,19 @@ export function createRoadMovementCosts({actions=availableMovementActions(),
   const update=type=>{
     controls.replaceChildren();
     for(const {id,label} of actions){
+      const localized=String(localize(label)??label);
+      const caption=localized[0]?.toUpperCase()+localized.slice(1);
       const value=type?.movementCosts?.[id];
       let control;
-      if(value==null)control=element("span","Native");
+      if(value==null){
+        control=element("span","Native");
+        control.className="atlas-road-native-cost";
+      }
       else{
         const standard=value>=0.25&&Math.abs(value*4-Math.round(value*4))<1e-8;
         const range=createSettingsNumberRange(value,{
-          min:standard?0.25:0.1,max:10,step:standard?0.25:0.05,
-          numberStep:standard?0.25:"any",label:localize(label),unit:"×"
+          min:standard?0.25:0.1,max:10,step:standard?0.25:"any",
+          numberStep:standard?0.25:"any",label:localized,unit:"×"
         });
         for(const input of [range.slider,range.number]){
           input.disabled=true;input.dataset.atlasIgnoreDirty="";
@@ -66,7 +71,7 @@ export function createRoadMovementCosts({actions=availableMovementActions(),
         control=range.element;
       }
       const row=element("div");row.className="atlas-settings-captioned-control";
-      row.append(createSettingsCaption(localize(label)),control);controls.appendChild(row);
+      row.append(createSettingsCaption(caption),control);controls.appendChild(row);
     }
     help.textContent=type?"Values from "+type.name+". ×1.00 is normal; higher is slower.":
       "No type assigned. ×1.00 is normal; higher is slower.";

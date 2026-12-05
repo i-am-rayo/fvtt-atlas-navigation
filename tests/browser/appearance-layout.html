@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <title>Atlas shared appearance layout</title>
 <link rel="stylesheet" href="/styles/atlas-tokens.css">
+<link rel="stylesheet" href="/styles/checkpoint-icons.css">
 <link rel="stylesheet" href="/styles/atlas-ui.css">
 <link rel="stylesheet" href="/styles/atlas-marker-editor.css">
 <link rel="stylesheet" href="/styles/road-settings-dialog.css">
@@ -15,6 +16,8 @@
  fieldset{margin-bottom:8px}
  header{display:flex;align-items:center;gap:8px}
  header .atlas-record-menu{margin-inline-start:auto}
+ .atlas-fixture-fa {font-family:"Atlas FA 7 Solid";font-weight:900;font-size:16px;line-height:1;}
+ article{container-type:inline-size;}
  .atlas-record-test-shell:not([hidden]){height:688px;display:flex;flex-direction:column;gap:8px}
  .atlas-record-test-body{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:8px}
  .atlas-record-test-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px}
@@ -22,7 +25,7 @@
 <div id="result" hidden></div>
 <script type="module">
 import {createRoadMovementCosts,createRoadTypePicker} from "/scripts/road-type-details.js";
-import {createCheckpointIconGlyph} from "/scripts/checkpoint-icon-control.js";
+import {checkpointFontIcon} from "/scripts/checkpoint-appearance.js";
 import {createRecordHeaderIcons,LAND_TRANSPORT_ICON_CANDIDATES} from "/scripts/record-header-icons.js";
 import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
 import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
@@ -233,8 +236,10 @@ try{
   }:uuid.endsWith("2")?{name:"Private Journal",testUserPermission:()=>false}:null;
   for(const [index,record] of records.entries()){
    const header=record.original[0],icons=createRecordHeaderIcons({linked:index===0});
+   const titleRow=el("div");titleRow.className="atlas-record-title-row";
+   titleRow.append(header.firstElementChild,icons.element);
+   header.prepend(titleRow);
    const uuid="JournalEntry."+String(index+1).padStart(16,"0");
-   header.insertBefore(icons.element,header.lastElementChild);
    await icons.setJournal(uuid);
    const icon=icons.element.querySelector(".fa-book-open,.fa-book")?.parentElement;
    if(!icon?.title)throw Error("Header icon lacks a title");
@@ -249,7 +254,16 @@ try{
    const boxes=[...icons.element.children];
    if(boxes.some(box=>!box.classList.contains("atlas-record-header-icon")))throw Error("Nested header icon wrapper");
    const gap=parseFloat(getComputedStyle(icons.element).columnGap);
+   near(gap,parseFloat(getComputedStyle(titleRow).columnGap),"Header name-to-icon gap uses same token");
+   near(rect(boxes[0]).left-rect(titleRow.firstElementChild).right,gap,"Header first icon gap");
    for(let i=1;i<boxes.length;i++)near(rect(boxes[i]).left-rect(boxes[i-1]).right,gap,"Header icon spacing");
+   for(const glyph of icons.element.querySelectorAll("i.fa-solid")){
+     const id=[...glyph.classList].find(key=>key.startsWith("fa-")&&key!=="fa-solid")?.slice(3);
+     const font=checkpointFontIcon("solid:"+id);
+     if(!font)throw Error("Header glyph not bundled: "+id);
+     glyph.textContent=font.glyph;glyph.classList.add("atlas-fixture-fa");
+   }
+   await document.fonts.load('900 16px "Atlas FA 7 Solid"');
   }
  };
  globalThis.showReview14=(state)=>{
@@ -272,7 +286,18 @@ try{
   const name=input("text");name.value="Sample Road";
   const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
     picker.categoryRow,field("Road type",picker.select));
-  body.replaceChildren(section,costs.section,el("button","Edit Road type…"));
+  const edit=el("button","Edit Road type…");edit.className="atlas-road-type-edit";
+  costs.section.appendChild(edit);
+  const chosen=types.find(type=>type.id===picker.select.value);
+  const summary=el("small",(chosen?.mode??"land")+" · "+(chosen?.movementCosts?.walk??"Native"));
+  section.append(summary);
+  body.replaceChildren(section,costs.section);
+  if(edit.parentElement!==costs.section)throw Error("Edit link outside Movement cost");
+  if([...picker.select.options].some(option=>option.querySelector("span")))throw Error("Road type has old option dot spans");
+  if(state==="none"&&picker.select.options[0].textContent!=="No type (uses Land)")
+   throw Error("Unassigned Road has lost Land fallback");
+  if(picker.categoryRow.querySelector("select").name)
+   throw Error("Category should never be serialized");
   if(state==="custom")body.append(el("small","Look: customized for this Road"));
   if(!costs.section.textContent.includes("Native")||[...costs.section.querySelectorAll("input")].some(node=>!node.disabled))
    throw Error("Movement cost controls are not read-only");
@@ -287,10 +312,17 @@ try{
   near(rect(fields.firstElementChild).top,rect(fields.lastElementChild).top,"Marker identity alignment");
   const candidates=el("div");candidates.className="atlas-record-title-row";
   for(const icon of LAND_TRANSPORT_ICON_CANDIDATES){
-   const glyph=createCheckpointIconGlyph(icon);glyph.style.fontSize="16px";
+   const font=checkpointFontIcon("solid:"+icon);
+   if(!font)throw Error("Transport glyph is not in bundled Font Awesome Free: "+icon);
+   const glyph=el("span",font.glyph);glyph.className="atlas-fixture-fa";
    candidates.append(glyph,el("span",icon));
   }
   body.append(candidates);
+  const host=fields.closest("article");
+  host.style.width="420px";
+  if(getComputedStyle(fields).gridTemplateColumns.trim().split(/\s+/).length!==1)
+   throw Error("Marker Name/Type do not stack below 480px");
+  host.style.width="";
  };
  globalThis.showRoadLookFixture=(state,tab)=>{
   const editor=records[2].editor,body=editor.querySelector(".atlas-record-test-body");
