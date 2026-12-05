@@ -189,6 +189,7 @@ export function nativeCostSummary(region) {
     : null;
   return { existing: true, managed: !!(legacy || multiple),
     detail: legacy || multiple ? flag : null, behaviorId: behavior.id ?? null,
+    recordedName: typeof behavior.name==="string"?behavior.name:null,
     count: existing.length, actualCosts, disabled: behavior.disabled === true };
 }
 
@@ -198,7 +199,18 @@ export function nativeCostSummary(region) {
  * No change here ever writes, re-applies, or stacks a Behavior.
  */
 export function nativeCostPresetStatus(nativeCost, preset) {
-  if (!preset) return { state: "unassigned", label: "No current travel preset" };
+  if (!preset) {
+    if(nativeCost?.managed&&nativeCost.detail?.presetId){
+      const authored=nativeCost.detail;
+      const values=nativeCost.actualCosts??(authored.schemaVersion===1?
+        {[authored.action]:authored.multiplier}:authored.movementCosts??{});
+      const text=Object.entries(values).map(([id,value])=>id+" ×"+value).join(", ");
+      return {state:"historical",label:"Recorded native Behavior: "+
+        (nativeCost.recordedName??authored.presetId)+(text?" · "+text:"")+
+        ". World preset no longer resolves; native costs were not changed."};
+    }
+    return { state: "unassigned", label: "No current travel preset" };
+  }
   if (!nativeCost?.existing) return { state: "not-applied", label: "Preset cost not applied" };
   if (!nativeCost.managed || nativeCost.count !== 1) {
     return { state: "manual", label: "Manual/multiple native costs — review in Foundry" };

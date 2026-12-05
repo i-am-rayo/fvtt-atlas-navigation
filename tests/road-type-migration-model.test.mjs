@@ -68,3 +68,18 @@ test("same-category custom map selection can map or preserve an unknown ID",()=>
  assert.equal(JSON.stringify(raw),before);
  assert.ok(validateTravelPresets(mapped.catalogNext));
 });
+
+test("an old road reference survives a World with no persisted v3 preset catalog",async()=>{
+ const catalog=defaultTravelPresets();
+ const scene={id:"old",name:"Old",atlas:{revision:2,
+  roads:[{id:"a",travelPresetId:"land-stone"},{id:"b",travelPresetId:"water-sea"}]},
+  regions:[]};
+ const {discoverLegacyTypeReferences}=await import("../scripts/road-type-migration-model.js");
+ const found=discoverLegacyTypeReferences(catalog,[scene]);
+ assert.deepEqual(found.map(p=>p.id).sort(),["land-stone","water-sea"]);
+ const plan=planRoadTypeMigration({catalog,scenes:[scene]});
+ assert.equal(plan.mapping["land-stone"],"land-plains-paved-road");
+ assert.equal(plan.mapping["water-sea"],"water-calm");
+ assert.deepEqual(plan.updates[0].roadIds,["a","b"]);
+ assert.equal(plan.catalogNext.presets.length,36);
+});

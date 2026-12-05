@@ -79,7 +79,7 @@ export class AtlasRoadTypeMigrationWindow extends foundry.applications.api.Appli
       ["All readable Scenes included. No unreadable Scene counts were assumed."];
     for(const item of warnings)skipped.appendChild(node("p",item));
     if(plan.skipped.length)skipped.prepend(node("p",
-      "Skipped Scenes block legacy preset deletion; their unknown references are preserved."));
+      "Skipped Scenes block Apply until all Scenes can be inspected. Overlapping old/new IDs must not be changed while references are unknown."));
     root.appendChild(group("Scene coverage",skipped));
     const backupRow=node("div");backupRow.className="atlas-migration-backup";
     const download=node("button","Download backup JSON");download.type="button";
@@ -121,7 +121,8 @@ export class AtlasRoadTypeMigrationWindow extends foundry.applications.api.Appli
     const apply=node("button","Apply migration");apply.type="button";
     const close=node("button","Close");close.type="button";
     const enableApply=()=>{
-      apply.disabled=this.isApplying||(!this.backupDownloaded&&!this.backupOptOut)||
+      apply.disabled=this.isApplying||plan.skipped.length>0||
+        (!this.backupDownloaded&&!this.backupOptOut)||
         (plan.rows.length===0&&Object.keys(this.overrides).length===0);
     };
     enableApply();

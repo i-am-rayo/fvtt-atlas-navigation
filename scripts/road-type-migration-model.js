@@ -41,8 +41,29 @@ export function isLegacyRoadType(preset){
 export function legacyRoadTypes(catalog){
   return validateTravelPresets(catalog).presets.filter(isLegacyRoadType);
 }
-export function migrationTypeMappings(catalog,overrides={}){
-  const normalized=validateTravelPresets(catalog),old=legacyRoadTypes(normalized);
+/** Existing Worlds which only used registered defaults may have historical
+ * Scene IDs but no persisted v3 World setting. Preview canonical historical
+ * definitions without writing/auto-seeding them. Never misclassify a v4
+ * starter with the same identifier as its historical predecessor. */
+export function discoverLegacyTypeReferences(catalog,scenes=[]){
+  const normalized=validateTravelPresets(catalog);
+  const catalogIds=new Set(normalized.presets.map(p=>p.id));
+  const discovered=new Map(legacyRoadTypes(normalized).map(item=>[item.id,item]));
+  for(const scene of scenes){
+    const references=[
+      ...(scene.atlas?.roads??[]).map(road=>road.travelPresetId),
+      ...(scene.regions??[]).map(region=>region.flag?.presetId)
+    ];
+    for(const id of references){
+      if(!catalogIds.has(id)&&canonical.has(id))
+        discovered.set(id,canonical.get(id));
+    }
+  }
+  return [...discovered.values()];
+}
+export function migrationTypeMappings(catalog,overrides={},scenes=[]){
+  const normalized=validateTravelPresets(catalog),
+    old=discoverLegacyTypeReferences(normalized,scenes);
   const byId=new Map(normalized.presets.map(p=>[p.id,p]));
   const result={};
   for(const item of old)result[item.id]=LEGACY_ROAD_TYPE_MAPPING[item.id];
@@ -71,8 +92,8 @@ export function roadTypeCostChanges(before,after){
 export function planRoadTypeMigration({catalog,scenes=[],skipped=[],overrides={}}){
   const original=copy(catalog);
   const normalized=validateTravelPresets(catalog);
-  const mapping=migrationTypeMappings(normalized,overrides);
-  const candidates=normalized.presets.filter(isLegacyRoadType);
+  const mapping=migrationTypeMappings(normalized,overrides,scenes);
+  const candidates=discoverLegacyTypeReferences(normalized,scenes);
   const nextById=new Map(starters);
   const unmapped=[];
   for(const item of normalized.presets){

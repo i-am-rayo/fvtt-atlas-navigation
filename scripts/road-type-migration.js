@@ -61,6 +61,8 @@ export async function applyRoadTypeMigration(plan,{backupAcknowledged=false}={})
        !same(latest.scenes,plan.sourceScenes)||
        !same(latest.skipped,plan.skipped))
       throw Error("World/Scene/Region data changed since preview. Reopen and download a fresh backup.");
+    if(latest.skipped.length)
+      throw Error("One or more Scenes cannot be read. Resolve access and reopen the preview before applying; overlapping historical IDs cannot safely migrate while references are unknown.");
     const idToScene=new Map([...(game.scenes??[])].map(scene=>[scene.id,scene]));
     // Fail closed on a missing or unauthorized writable document, without
     // committing a catalogue that no Scene can yet reference.

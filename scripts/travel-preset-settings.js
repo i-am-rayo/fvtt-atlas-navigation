@@ -1,3 +1,5 @@
+import {captureRoadTypeMigration} from "./road-type-migration.js";
+import {planRoadTypeMigration} from "./road-type-migration-model.js";
 import {legacyRoadTypes} from "./road-type-migration-model.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
@@ -11,7 +13,7 @@ import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfile
 import {readWorldRoadAppearance,resolveRoadAppearance} from "./road-appearance.js";
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
 import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
-  defaultTravelPresets, validateTravelPresets, upsertTravelPreset,
+  defaultTravelPresets, legacyDefaultTravelPresets, validateTravelPresets, upsertTravelPreset,
   removeTravelPreset, presetCostSummary, defaultTravelPresetColor,
   addMissingRecommendedWaterPresets, addMissingRecommendedLandPresets } from "./travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
@@ -122,9 +124,16 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     const tabs=createSettingsCategoryTabs({id:"atlas-surface-catalog",
       modes:[["land","Land"],["water","Water"],["air","Air"]],
       active:this.activeCategory??"land",onChange:id=>{this.activeCategory=id;}});
-    if(game.user?.isGM&&legacyRoadTypes(presets).length){
+    let historicalCount=legacyRoadTypes(presets).length;
+    if(game.user?.isGM){
+      try{historicalCount=planRoadTypeMigration(captureRoadTypeMigration()).rows
+        .filter(item=>item.id in Object.fromEntries(
+          legacyDefaultTravelPresets().presets.map(p=>[p.id,true]))).length;}
+      catch{ /* Unsupported World/Scene data stays read-only and must be diagnosed. */ }
+    }
+    if(game.user?.isGM&&historicalCount){
       const banner=node("section");banner.className="atlas-migration-banner";
-      const note=node("p",legacyRoadTypes(presets).length+
+      const note=node("p",historicalCount+
         " historical Road types detected. Conversion requires a GM preview and backup.");
       const migrate=button("Migrate old road types…",async()=>{
         const {AtlasRoadTypeMigrationWindow}=await import("./road-type-migration-window.js");

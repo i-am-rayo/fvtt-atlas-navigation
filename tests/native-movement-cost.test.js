@@ -513,3 +513,16 @@ test("v0.2.19 native-cost refresh fails closed on edits, disabled costs, duplica
   await assert.rejects(refresh(),/Only a GM/);
   assert.equal(writes,0);
 });
+
+test("missing World preset keeps immutable historical native Behavior name and actual costs",()=>{
+ const status=nativeCostPresetStatus({
+  existing:true,managed:true,count:1,disabled:false,
+  detail:{schemaVersion:2,presetId:"land-stone",movementCosts:{walk:1.5}},
+  recordedName:"Atlas · Stone Road",
+  actualCosts:{walk:1.5,fly:1}
+ },null);
+ assert.equal(status.state,"historical");
+ assert.match(status.label,/Stone Road/);
+ assert.match(status.label,/walk ×1.5/);
+ assert.match(status.label,/fly ×1/);
+});
