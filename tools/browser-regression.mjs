@@ -142,15 +142,15 @@ try{
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
   }
-  const scrollToEdit=await command("Runtime.evaluate",{expression:
+  const detailsCheck=await command("Runtime.evaluate",{expression:
     '(function(){const body=document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body");'+
-    'body.scrollTop=body.scrollHeight;return body.querySelector(".atlas-road-type-edit")?.textContent;})()',returnByValue:true});
-  if(scrollToEdit.result?.value!=="Edit Stone Road for all Roads…")
-    throw Error("Missing selected Road type global edit action");
-  const costLink=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"road-identity-movement-cost-edit.png"),Buffer.from(costLink.data,"base64"));
-  await command("Runtime.evaluate",{expression:
-    'document.querySelectorAll("article")[2].querySelector(".atlas-record-test-body").scrollTop=0'});
+    'return body.querySelector(".atlas-road-type-edit")===null;})()',returnByValue:true});
+  if(detailsCheck.result?.value!==true)
+    throw Error("Removed Road Details type Edit button is still rendered");
+  const detailsScreen=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-details-without-type-edit.png"),
+    Buffer.from(detailsScreen.data,"base64"));
   const narrow=await command("Runtime.evaluate",{expression:
     '(function(){const article=document.querySelectorAll("article")[2];article.style.width="420px";'+
     'const grid=article.querySelector(".atlas-road-cost-grid");'+
@@ -212,18 +212,26 @@ try{
         Buffer.from(image.data,"base64"));
     }
   }
-  const typeEditor=await command("Runtime.evaluate",{
-    expression:"showStage2TypeEditor()",awaitPromise:true});
-  if(typeEditor.exceptionDetails)throw Error("Stage 2 type editor: "+
-    (typeEditor.exceptionDetails.exception?.description??typeEditor.exceptionDetails.text));
-  for(const section of ["Travel","Classification"]){
-    const show=await command("Runtime.evaluate",{
-      expression:`showStage2TypeEditorSection(${JSON.stringify(section)})`,returnByValue:true});
-    if(show.exceptionDetails)throw Error("Type editor "+section+": "+
-      (show.exceptionDetails.exception?.description??show.exceptionDetails.text));
+  for(const mode of ["land","water","air"]){
+    const editor=await command("Runtime.evaluate",{
+      expression:`showStage2TypeEditor(${JSON.stringify(mode)})`,
+      returnByValue:true,awaitPromise:true});
+    if(editor.exceptionDetails)throw Error("Road type "+mode+" editor: "+
+      (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
     const image=await command("Page.captureScreenshot",{format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"stage2-type-editor-"+section.toLowerCase().replaceAll(" ","-")+".png"),
+    await writeFile(resolve(output,"road-type-editor-"+mode+".png"),
+      Buffer.from(image.data,"base64"));
+  }
+  for(const custom of ["environment","variant"]){
+    const editor=await command("Runtime.evaluate",{
+      expression:`showStage2TypeEditor("water",${JSON.stringify(custom)})`,
+      returnByValue:true,awaitPromise:true});
+    if(editor.exceptionDetails)throw Error("Road type Custom... "+custom+": "+
+      (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-add-custom-"+custom+".png"),
       Buffer.from(image.data,"base64"));
   }
   console.log(appearanceResult);
