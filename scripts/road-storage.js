@@ -3,7 +3,9 @@ import { addRoadCheckpoint, addIndependentCheckpoint, connectIndependentCheckpoi
   editCheckpointAppearance } from "./checkpoint-model.js";
 import { addRoad, removeRoad, renameRoad, reshapeRoad, mergeRoadGroups, applyRoadGeometryEdit } from "./road-model.js";
 import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
-  upgradeAtlasRoadTextAppearance, validateAtlas } from "./atlas-model.js";
+  upgradeAtlasRoadTextAppearance,upgradeAtlasRoadCostOverrides,
+  validateRoadMovementCostOverrides,ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION,
+  validateAtlas } from "./atlas-model.js";
 import { validateRoadAppearance } from "./road-appearance.js";
 import { TRAVEL_PRESET_SETTING, validateTravelPresets, validateTravelPresetId } from "./travel-preset-model.js";
 import { ATLAS_FLAG, MODULE_ID, readAtlas } from "./atlas-storage.js";
@@ -312,15 +314,22 @@ export function saveRoadPresentation(scene, {
  * intermediate Scene update overwriting or obscuring a staged selection.
  */
 export function saveRoadSettings(scene, {
-  roadId, name, appearance, playerVisible, presetId = null, expectedRevision
+  roadId, name, appearance, playerVisible, presetId = null,
+  movementCostOverrides=undefined,expectedRevision
 }) {
   const style=appearance===null?null:validateRoadAppearance(appearance);
+  const presets=validateTravelPresets(game.settings.get(MODULE_ID,TRAVEL_PRESET_SETTING));
+  const type=presetId===null?null:presets.presets.find(preset=>preset.id===presetId);
   if(presetId!==null){
     validateTravelPresetId(presetId);
-    const presets=validateTravelPresets(game.settings.get(MODULE_ID,TRAVEL_PRESET_SETTING));
-    if(!presets.presets.some(preset=>preset.id===presetId))
-      throw Error("Choose an existing World travel preset.");
+    if(!type)throw Error("Choose an existing World travel preset.");
   }
+  const supplied=movementCostOverrides===undefined?undefined:
+    validateRoadMovementCostOverrides(movementCostOverrides);
+  const normalized=supplied===undefined?undefined:
+    validateRoadMovementCostOverrides(Object.fromEntries(
+      Object.entries(supplied).filter(([id,cost])=>
+        cost!==(type?.movementCosts?.[id]??type?.movementCostMultiplier??1))));
   return saveChange(scene,expectedRevision,previous=>{
     if(!previous.roads?.some(road=>road.id===roadId))
       throw Error("This road no longer exists.");
@@ -330,8 +339,15 @@ export function saveRoadSettings(scene, {
       road.id===roadId?{...road,appearance:style}:road) },
       {roadId,visible:playerVisible});
     const current=upgradeAtlasTravelPresets(visible);
-    return { ...current,roads:current.roads.map(road=>road.id===roadId
-      ? {...road,travelPresetId:presetId}:road) };
+    // Only a deliberate Road override Save may upgrade a legacy Scene.
+    // A plain Road Save does not add v11 fields to earlier schemas.
+    const persistOverrides=normalized!==undefined&&(
+      current.schemaVersion===ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION||
+      Object.keys(normalized).length>0);
+    const writable=persistOverrides?upgradeAtlasRoadCostOverrides(current):current;
+    return { ...writable,roads:writable.roads.map(road=>road.id===roadId
+      ? {...road,travelPresetId:presetId,
+        ...(persistOverrides?{movementCostOverrides:normalized}:{})}:road) };
   });
 }
 
