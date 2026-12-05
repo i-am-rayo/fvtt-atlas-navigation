@@ -84,11 +84,14 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
   const roadPreset=roadId=>presets.find(p=>p.id===roads.get(roadId)?.travelPresetId);
   const defaultMultiplier=leg=>{
     if(leg?.kind!=="road")return 1;
+    const road=roads.get(leg.roadId);
+    const custom=road?.movementCostOverrides?.[action];
+    if(Number.isFinite(custom)&&custom>=0.1&&custom<=10)return custom;
     const preset=roadPreset(leg.roadId);
     return preset?.movementCosts?.[action]??preset?.movementCostMultiplier??1;
   };
   const roadCostsExist=(atlas.roads??[]).some(road=>
-    road.travelPresetId && defaultMultiplier({kind:"road",roadId:road.id})!==1);
+    defaultMultiplier({kind:"road",roadId:road.id})!==1);
   const useTerrain = options.terrainAware !== false && !unsupported &&
     (regions.length > 0 || roadCostsExist);
   const ordered = orderedRoutingRegions(regions, scene.getFlag?.(MODULE_ID, REGION_ROUTING_ORDER_FLAG) ?? null);
