@@ -110,12 +110,9 @@ test("Add/Edit Road type uses six ordered fields and a standard bounded dialog",
       const labels=editor.children.map(child=>
         child.children.find?.(node=>node.className==="atlas-settings-caption")?.text)
         .filter(Boolean);
-      assert.deepEqual(labels,["Category","Name shown","Terrain colour"]);
-      const choices=editor.children.find(child=>
-        child.className==="atlas-road-type-choice-row");
-      assert.ok(choices,"Environment and Road type must share one row");
-      assert.deepEqual(choices.children.map(child=>child.children[0].text),
-        ["Environment","Road type"]);
+      assert.deepEqual(labels,["Category","Environment","Road type","Name shown","Terrain colour"]);
+      assert.equal(editor.children.some(child=>child.className==="atlas-road-type-choice-row"),false,
+        "Environment and Road type each need their own full-width row");
       const customEnv=editor.children.find(child=>
         child.className==="atlas-road-type-custom-environment-row");
       const customVariant=editor.children.find(child=>
