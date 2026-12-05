@@ -767,14 +767,16 @@ function actions() {
         btn.dataset.atlasRoadTool=kind;
         roadTools.appendChild(btn);
       }
+      const editRoadType=createRecordMenuItem({icon:"sliders",
+        label:"Edit Road type…",title:"Choose a Road type first",disabled:true});
+      editRoadType.hidden=!game.user?.isGM;
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
+      if(game.user?.isGM)menu.append(editRoadType);
       menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
-      const editTypes=document.createElement("button");editTypes.type="button";
-      editTypes.className="atlas-road-type-edit";
       const typeChoice=document.createElement("div");
       typeChoice.className="atlas-road-type-picker";
       typeChoice.append(roadTypePicker.taxonomyRow);
@@ -786,7 +788,6 @@ function actions() {
         roadTypePicker.environmentRow,unknownTypeNotice,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
-      movementCosts.section.appendChild(editTypes);
       panels.general.append(identityCard,movementCosts.section,journalControls);
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode,readWorldTravelPresets().presets);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
@@ -979,10 +980,10 @@ function actions() {
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
         const costs=selected?presetCostSummary(selected):"";
-        editTypes.hidden=!game.user?.isGM||!selected;
-        editTypes.textContent=selected?"Edit "+selected.name+" for all Roads…":"";
-        editTypes.title=selected?"Opens "+selected.name+
-          " in Road Types. Costs and terrain colour apply to every Road that uses it.":"";
+        editRoadType.disabled=!game.user?.isGM||!selected;
+        editRoadType.title=selected?
+          "Opens "+selected.name+" in Road Types. Costs and terrain colour apply to every Road that uses it.":
+          "Choose a Road type first";
         terrainSwatch.hidden=!selected||roadTypePicker.tierRow.hidden;
         conditionSwatch.hidden=!selected||roadTypePicker.conditionRow.hidden;
         terrainSwatch.style.backgroundColor=selected?.color??"";
@@ -1011,9 +1012,10 @@ function actions() {
         next.dispatchEvent(new Event("change",{bubbles:true}));
       };
       resetLook.addEventListener("click",setDefaultLook);
-      editTypes.addEventListener("click",()=>{
+      editRoadType.addEventListener("click",()=>{
+        if(!game.user?.isGM||editRoadType.disabled)return;
         const type=roadType();
-        if(!game.user?.isGM||!type)return;
+        if(!type)return;
         void this.openWorldPresetEditor("surfaces",type.mode,type.id)
           .catch(error=>ui.notifications.error(error.message??String(error)));
       });
