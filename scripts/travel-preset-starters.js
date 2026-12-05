@@ -43,7 +43,7 @@ export function starterTravelPresets(){
       movementCostMultiplier:1,
       movementCosts:{walk:quarter(1+environment.penalty*(1-tier.improvement)),
         fly:1,swim:3,burrow:environment.burrow},
-      color:scaleColor(environment.color,tier.factor),appearance:null
+      color:scaleColor(environment.color,tier.factor)
     })));
   const conditions=["water","air"].flatMap(mode=>
     ROAD_CONDITIONS.map((condition,rank)=>({
@@ -53,7 +53,7 @@ export function starterTravelPresets(){
       movementCostMultiplier:1,
       movementCosts:{walk:1,fly:1,swim:1+condition.swimDelta,burrow:1},
       color:scaleColor(mode==="water"?"#4B9FBF":"#869AC8",condition.factor),
-      appearance:null
+      // Road line look belongs to the Road or World category.
     })));
   return [...land,...conditions];
 }
