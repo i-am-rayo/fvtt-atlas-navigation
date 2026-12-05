@@ -562,10 +562,17 @@ try{
  const installEdit=new Function("editTypes","roadType","game","ui",
    'editTypes.addEventListener("click",'+editSource+');');
  const buildCanSave=new Function("roadDirty","roadSaveBlocked","return "+canSaveSource);
+ const hiddenSource=mainSource.match(/editTypes\.hidden=([^;]+);/)?.[1];
+ if(!hiddenSource)throw Error("Real Road Settings GM visibility expression absent");
+ const isEditHidden=new Function("game","selected","return "+hiddenSource);
  if(!buildCanSave(()=>true,false)()||buildCanSave(()=>true,true)())
    throw Error("Real Road Settings canSave rejected safe or allowed blocked draft");
  for(const mode of ["land","water","air"]){
    const type=defaultTravelPresets().presets.find(p=>p.mode===mode);
+   if(isEditHidden({user:{isGM:true}},type)||
+      !isEditHidden({user:{isGM:false}},type)||
+      !isEditHidden({user:{isGM:true}},null))
+     throw Error("Road type Edit visibility is not GM-only for "+mode);
    const button=document.createElement("button"),calls=[];
    installEdit.call({openWorldPresetEditor:async(...args)=>calls.push(args)},
      button,()=>type,{user:{isGM:true}},
