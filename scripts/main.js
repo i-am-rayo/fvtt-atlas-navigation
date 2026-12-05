@@ -90,7 +90,7 @@ import { availableMovementActions, readPreset, previewNativeMovementCost }
 import { presetCostSummary } from "./travel-preset-model.js";
 import { registerWorldTravelPresets, readWorldTravelPresets,AtlasTravelPresetSettings }
   from "./travel-preset-settings.js";
-import { createTravelPresetSelect,createSettingsIconButton } from "./settings-controls.js";
+import { createTravelPresetSelect,createSettingsIconButton,createSettingsAddButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createSettingsInput } from "./settings-input.js";
@@ -799,10 +799,9 @@ function actions() {
       const resetLook=document.createElement("button");resetLook.type="button";resetLook.textContent="Reset to default look";
       lookSource.append(lookLabel,resetLook);
       panels.style.append(lookSource,appearanceForm);
-      const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
+      const addCheckpoint=createSettingsAddButton("Add Map Marker");
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
-      namedAction(addCheckpoint,"Add Map Marker");
-      const checkpointSection=document.createElement("fieldset");
+       const checkpointSection=document.createElement("fieldset");
       checkpointSection.className="atlas-road-linked-section";
       const checkpointLegend=document.createElement("legend");
       checkpointLegend.className="atlas-road-linked-heading";
@@ -813,10 +812,9 @@ function actions() {
       checkpointList.setAttribute("aria-live","polite");
       checkpointSection.append(checkpointLegend,checkpointList);
       panels.checkpoints.appendChild(checkpointSection);
-      const addRegion=createSettingsIconButton({icon:"plus",label:"Generate Region"});
+      const addRegion=createSettingsAddButton("Add terrain");
       addRegion.dataset.atlasRoadTool="generateRegion";
-      namedAction(addRegion,"Generate Region");
-      const priorityHelp=document.createElement("p");
+       const priorityHelp=document.createElement("p");
       priorityHelp.textContent="Drag or use the arrows to set relative Atlas routing priority (top wins on overlap). Native Region Behaviors are unchanged. Regenerate previews geometry and preserves Behaviors.";
       priorityHelp.style.cssText="font-size:.82em;opacity:.75;line-height:1.4;margin:.5rem 0;";
       const regionSection=document.createElement("fieldset");
@@ -845,7 +843,7 @@ function actions() {
         checkpointTarget.replaceChildren();
         if(!checkpoints.length){
           const empty=document.createElement("p");
-          empty.textContent="No Map Markers connected to this Road.";
+          empty.textContent="No Map Markers yet. Use + to add one.";
           checkpointTarget.appendChild(empty);
         }
         for (const checkpoint of checkpoints) {
