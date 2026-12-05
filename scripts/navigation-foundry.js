@@ -124,7 +124,7 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
       cost:legs.reduce((sum,leg)=>sum+leg.cost,0)};
   }else{
     const allowedRoadIds=options.travelSurface?new Set((atlas.roads??[])
-      .filter(road=>(road.travelPresetId?roadPreset(road.id)?.mode:"land")===options.travelSurface)
+      .filter(road=>(road.travelPresetId?roadPreset(road.id)?.mode??"land":"land")===options.travelSurface)
       .map(road=>road.id)):null;
     route=calculateRoadRoute(atlas,start,end,
       {...options,allowedRoadIds,attachmentTolerancePixels,measurePath,measureCost});
@@ -137,7 +137,8 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
         if(slice.regionId!==null || leg.kind!=="road")return slice;
         const presetId=roads.get(leg.roadId)?.travelPresetId;
         const defaultSurface=presets.find(p=>p.id===presetId)?.name;
-        return defaultSurface?{...slice,terrain:defaultSurface}:slice;
+        return defaultSurface?{...slice,terrain:defaultSurface}:
+          presetId?{...slice,terrain:"Unknown Road type"}:slice;
       }) };
     });
   }
