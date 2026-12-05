@@ -141,6 +141,7 @@ test("new corridors take preset color without native cost; regeneration preserve
 });
 
 test("recoloring existing corridor requires current GM confirmation and protects native data",async()=>{
+ const presetColor=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road").color;
  const {scene,existing}=setup();
  const plan=planSceneGeneratedRegion(scene,settings);
  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road"});
@@ -149,24 +150,24 @@ test("recoloring existing corridor requires current GM confirmation and protects
  const originalBehaviors=structuredClone(region.behaviors);
  const signature=region.getFlag(MODULE_ID,"generatedRegion").shapeSignature;
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-plains-paved-road",expectedColor:"#9CA3AF",
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
    expectedCurrentColor:"#FFFFFF"
  }),/manually changed/);
  assert.equal(await applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-plains-paved-road",expectedColor:"#9CA3AF",
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
    expectedCurrentColor:"#102030"
  }),true);
- assert.equal(region.color,"#9CA3AF");
+ assert.equal(region.color,presetColor);
  assert.deepEqual(region.behaviors,originalBehaviors);
  assert.equal(region.getFlag(MODULE_ID,"generatedRegion").shapeSignature,signature);
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
    expectedPresetId:"land-plains-paved-road",expectedColor:"#AA0000",
-   expectedCurrentColor:"#9CA3AF"
+   expectedCurrentColor:presetColor
  }),/preset color changed/);
  globalThis.game.user.isGM=false;
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-plains-paved-road",expectedColor:"#9CA3AF",
-   expectedCurrentColor:"#9CA3AF"
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
+   expectedCurrentColor:presetColor
  }),/Only a GM/);
 });
 
