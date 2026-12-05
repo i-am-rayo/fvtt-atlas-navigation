@@ -1,3 +1,5 @@
+> **Phase B acceptance update (2026-12-05):** PO confirmed completing the real-World migration on all Worlds, and authorized retiring the Phase A migration machinery. The table below is the pre-implementation historical reference inventory, not an instruction to execute migration. Stage 2 Phase B removes old catalog schemas and built-ins while keeping stored Road/Region/Behavior references readable without mutation; historical IDs must never be auto-rewritten. Route planning treats unknown Road type IDs as Land and the GM editor requests an explicit supported selection.
+
 # Stage 2 Phase A — travel preset ID reference inventory (pre-implementation)
 
 Audit base: `ui/shared-tokens` at `dce37347053c1adf102c60c4356ef1d90a43e7a4`, from repository code-search and source inspection. **This inventory is posted before any Phase A implementation.** No data migration is run by reading, opening or installing the module. Distinguish a **stored reference** from a **derived read**: only the former is eligible for explicit replacement.
