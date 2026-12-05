@@ -706,6 +706,8 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
+      const initialTypeKnown=!actual.travelPresetId||
+        readWorldTravelPresets().presets.some(p=>p.id===actual.travelPresetId);
       const roadTypePicker=createRoadTypePicker(readWorldTravelPresets().presets,actual.travelPresetId);
       const presetSelect=roadTypePicker.select;
       const movementCosts=createRoadMovementCosts();
@@ -773,8 +775,12 @@ function actions() {
       const typeChoice=document.createElement("div");
       typeChoice.className="atlas-road-type-selection";
       typeChoice.append(roadTypePicker.taxonomyRow,terrainSwatch);
+      const unknownTypeNotice=document.createElement("p");
+      unknownTypeNotice.className="atlas-road-unknown-type";
+      unknownTypeNotice.textContent="Unknown Road type — Choose a Road type before saving.";
+      unknownTypeNotice.hidden=initialTypeKnown;
       identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,
-        roadTypePicker.environmentRow,visibilityRow);
+        roadTypePicker.environmentRow,unknownTypeNotice,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
       movementCosts.section.appendChild(editTypes);
@@ -966,7 +972,7 @@ function actions() {
           shownCosts=selected?.id;movementCosts.section.dataset.initialized="";
           movementCosts.update(selected);
         }
-        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable Road type":"Road"),refreshRoadDistance());
+        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unknown Road type":"Road"),refreshRoadDistance());
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
         const costs=selected?presetCostSummary(selected):"";
@@ -986,7 +992,8 @@ function actions() {
         const typeIdentity=selected?(selected.group&&selected.variant?
           (category==="land"?selected.group+" · "+selected.variant+" · Land":
             selected.variant+" · "+categoryLabel):
-          selected.name+" · "+categoryLabel):"No Road type assigned (uses Land)";
+          selected.name+" · "+categoryLabel):
+          (stagedRoadPreset.value?"Unknown Road type":"No Road type assigned (uses Land)");
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
           label:"Road type: "+typeIdentity+(costs?"\n"+costs:""),
           action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
@@ -1001,7 +1008,11 @@ function actions() {
       resetLook.addEventListener("click",setDefaultLook);
       editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
       // The selected ID alone stages travel/terrain. Never change the look draft.
-      presetSelect.addEventListener("change",syncIdentity);
+      presetSelect.addEventListener("change",()=>{
+        unknownTypeNotice.hidden=!stagedRoadPreset.value||
+          readWorldTravelPresets().presets.some(p=>p.id===stagedRoadPreset.value);
+        syncIdentity();
+      });
       panels.style.addEventListener("input",()=>{appearanceEdited=true;syncIdentity();});
       panels.style.addEventListener("change",()=>{appearanceEdited=true;syncIdentity();});
       distanceOutput.setAttribute("aria-label","Saved Road distance");
