@@ -97,7 +97,7 @@ export function createRoadTypePicker(types,initialId){
     toggle.sync();populate(displayedCategory,id);
   };
   restore(initialId);
-  return {categoryRow,selectionRow,taxonomyRow:selectionRow,select,restore};
+  return {categoryRow,environmentRow,selectionRow,taxonomyRow:selectionRow,select,restore};
 }
 
 export function createRoadMovementCosts({actions=availableMovementActions(),
