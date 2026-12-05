@@ -46,7 +46,7 @@ class MockApplicationV2 {
 
 function roadScene(){
   let state={schemaVersion:4,coordinateSpace:"image",revision:6,enabled:true,
-    calibration:null,roads:[{id:"r",name:"Original Road",playerVisible:false}],
+    calibration:null,roads:[{id:"r",name:"Original Road"}],
     nodes:[{id:"a",x:10,y:10},{id:"b",x:90,y:90}],
     segments:[{id:"s",roadId:"r",from:"a",to:"b",via:[],bidirectional:true}],
     checkpoints:[]};
