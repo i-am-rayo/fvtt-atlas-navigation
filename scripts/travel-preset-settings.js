@@ -1,5 +1,6 @@
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
+import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
 import {ROAD_TYPE_CUSTOM,ROAD_TYPE_BEGINNING,roadTypeEnvironmentOptions,
   roadTypeVariantOptions,canonicalRoadTypeValue,roadTypeDisplayName,
   roadTypeDuplicate,prepareRoadTypeSave} from "./road-type-editor-model.js";
@@ -335,30 +336,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     colorRow.appendChild(hint);root.appendChild(colorRow);
     const costSection=node("fieldset");costSection.className="atlas-road-type-cost-section";
     costSection.appendChild(node("legend","Movement cost"));
-    const grid=node("div");grid.className="atlas-road-type-cost-grid";
     const supported=availableMovementActions();
     const originalCosts=existing?.movementCosts??{};
-    const ordered=[...supported].sort((a,b)=>
-      ["walk","fly","swim","burrow"].indexOf(a.id)-
-      ["walk","fly","swim","burrow"].indexOf(b.id));
-    for(const action of ordered){
-      const cell=node("div");cell.className="atlas-road-type-cost-cell";
-      cell.dataset.atlasCostAction=action.id;
-      cell.appendChild(createSettingsCaption(
-        game.i18n?.localize?.(action.label)??action.label));
-       const pair=node("div");pair.className="atlas-number-range atlas-road-type-cost-range";
-      const value=originalCosts[action.id]??1;
-      const range=node("input");range.type="range";range.min="0.1";
-      range.max="10";range.step="0.05";range.value=String(value);
-      range.defaultValue=range.value; // DialogV2 may serialize and clone the input.
-      range.setAttribute("aria-label",action.id+" cost slider");
-      const number=node("input");number.type="number";number.min="0.1";
-      number.max="10";number.step="any";number.value=Number(value).toFixed(2);
-      number.defaultValue=number.value;
-      number.name="atlasCost_"+action.id;
-      number.setAttribute("aria-label",action.id+" cost number");
-      pair.append(range,number);cell.append(pair);grid.append(cell);
-    }
+    const {grid}=createAtlasMovementCostGrid({
+      actions:supported,costs:originalCosts,wire:false
+    });
     costSection.append(grid,node("small",
       "×1.00 is normal; higher is slower."));
     const retained=Object.keys(originalCosts).filter(id=>!supported.some(action=>action.id===id));
