@@ -528,6 +528,16 @@ try{
  };
  globalThis.showStage2TypeEditor=async(mode="land",custom=null)=>{
    const catalog=defaultTravelPresets();
+   // The fixture must exercise real four-action costs, not an empty panel.
+   globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+     static schema={fields:{difficulties:{}}};
+     constructor(data){this.data=data;}
+     validate(){return true;}
+     toObject(){return this.data;}
+   }}},Token:{movement:{actions:{
+     walk:{label:"Walk"},fly:{label:"Fly"},
+     swim:{label:"Swim"},burrow:{label:"Burrow"}
+   }}}};
    const body=document.querySelectorAll("article")[2].querySelector(".window-content");
    globalThis.foundry={applications:{api:{
      ApplicationV2:class{render(){}},
@@ -553,6 +563,9 @@ try{
           editor.querySelector('[name="presetCost"],[name="atlasPresetRank"]'))
          throw Error("Legacy Road type fields remain");
        const grid=editor.querySelector(".atlas-road-type-cost-grid");
+       if(grid.children.length!==4 ||
+          [...grid.children].map(cell=>cell.dataset.atlasCostAction).join("|")!=="walk|fly|swim|burrow")
+         throw Error("Road type editor must show all four native movement actions");
        if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
          throw Error("Road type Override grid is not 2x2");
        if(custom){
