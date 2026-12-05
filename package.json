@@ -7,7 +7,7 @@
     "architecture:check": "node tools/architecture-graph.mjs --check && node --test tests/architecture-graph.test.mjs",
     "architecture:graph": "node tools/architecture-graph.mjs --mermaid",
     "test:focused": "node --test",
-    "check": "node tools/check-syntax.mjs && node --test",
+    "check": "node tools/check-syntax.mjs && npx --yes eslint@9.39.3 scripts && node --test",
     "test": "node --test"
   },
   "engines": {
