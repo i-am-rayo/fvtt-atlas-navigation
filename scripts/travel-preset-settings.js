@@ -109,12 +109,16 @@ export function countRoadTypeAffected(id){
 }
 
 function roadTypeUsage(id){
-  let count=0,incomplete=false;
+  let count=0,custom=0,incomplete=0;
   for(const scene of game.scenes??[]){
-    try{count+=(readAtlas(scene).roads??[]).filter(road=>road.travelPresetId===id).length;}
-    catch{incomplete=true;}
+    try{
+      const matches=(readAtlas(scene).roads??[]).filter(road=>road.travelPresetId===id);
+      count+=matches.length;
+      custom+=matches.filter(road=>
+        Object.keys(road.movementCostOverrides??{}).length>0).length;
+    }catch{incomplete++;}
   }
-  return {count,incomplete};
+  return {count,custom,incomplete};
 }
 
 export class AtlasTravelPresetSettings extends foundry.applications.api.ApplicationV2 {
@@ -528,19 +532,30 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       throw Error("The Category of an assigned Road type cannot change.");
     const id=existing?.id??"custom-"+foundry.utils.randomID(16);
     const prepared=prepareRoadTypeSave(latest,{id,...draft});
-    if(existing&&countRoadTypeAffected(id)>0){
-      const currentUses=countRoadTypeAffected(id);
-      const accepted=await foundry.applications.api.DialogV2.confirm({
-        classes:["atlas-cartography"],modal:true,rejectClose:false,
-        window:{title:"Update shared Road type"},
-        content:"<p>This updates terrain colour and movement costs for "+
-          currentUses+" assigned Roads. Existing native Regions and Road line looks are unchanged.</p>",
-        yes:{label:"Update "+currentUses+" Roads",default:false},
-        no:{label:"Cancel",default:true}
-      });
-      if(!accepted)return;
-      if(JSON.stringify(readWorldTravelPresets())!==JSON.stringify(latest))
-        throw Error("The Road type catalog changed during confirmation. Reopen the editor.");
+    // A name/colour-only edit never presents a misleading cost-change prompt.
+    const changedCosts=existing&&(
+      JSON.stringify(existing.movementCosts)!==JSON.stringify(prepared.preset.movementCosts)||
+      existing.movementCostMultiplier!==prepared.preset.movementCostMultiplier);
+    if(changedCosts){
+      const usage=roadTypeUsage(id);
+      if(usage.count>0||usage.incomplete>0){
+        const minimum=usage.incomplete>0?"at least ":"";
+        const accepted=await foundry.applications.api.DialogV2.confirm({
+          classes:["atlas-cartography"],modal:true,rejectClose:false,
+          window:{title:"Confirm Road type cost changes"},
+          content:"<p>Changed World Road type movement costs affect "+minimum+
+            usage.count+" assigned Roads. Of the readable assigned Roads, "+
+            usage.custom+" have their own custom Road costs which remain unchanged. "+
+            (usage.incomplete?usage.incomplete+" Scene(s) could not be read, so totals are a lower bound. ":"")+
+            "Only inherited Atlas estimates will change. Existing native Regions, "+
+            "Behaviors, Levels, Road line appearance and committed Journeys will not be modified.</p>",
+          yes:{label:"Update Road type Costs",default:false},
+          no:{label:"Cancel",default:true}
+        });
+        if(!accepted)return;
+        if(JSON.stringify(readWorldTravelPresets())!==JSON.stringify(latest))
+          throw Error("The Road type catalog changed during confirmation. Reopen the editor.");
+      }
     }
     await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,prepared.catalog);
     ui.notifications.info("Road type saved.");
