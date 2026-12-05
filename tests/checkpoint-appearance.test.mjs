@@ -500,14 +500,13 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       node.value === "Ridge Lookout");
     const elevation = all(root).find(node => node.tag === "input" && node.type === "number" && node.value === "470");
     const footer = all(root).find(node=>node.className==="atlas-checkpoint-form-actions");
-    assert.equal(root.className,"atlas-checkpoint-settings-root");
+    assert.match(root.className,/atlas-checkpoint-settings-root/);
     assert.equal(root.children.at(-1),footer,
       "footer remains a direct sibling outside every scrollable tab body");
-    assert.ok(root.style.cssText.includes("overflow:hidden"));
+    assert.ok(root.className.includes("atlas-record-editor"));
     assert.equal(all(root).filter(node=>node.className?.includes?.(
       "atlas-checkpoint-settings-page")).length,4);
-    assert.ok(all(root).filter(node=>node.className?.includes?.(
-      "atlas-checkpoint-settings-page")).every(node=>node.style.overflowY==="auto"));
+
     const leftActions=footer.children[0],rightActions=footer.children[1];
     assert.equal(footer.children.length,2,
       "one anchored footer holds separate left/right DOM action groups");
@@ -521,13 +520,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
       "Checkpoint Settings retains the original hidden visibility value in the compact footer");
     assert.ok(!all(root).some(node=>node.textContent==="Player visibility"),
       "General no longer duplicates the footer Show/Hide control");
-    const presetRow=all(root).find(node=>node.children?.some(child=>
-      child.textContent==="Preset"));
-    assert.ok(presetRow?.children.some(node=>node.className==="atlas-marker-preset-control"),
-      "World preset controls use the dedicated Details layout");
-    const markerCss=readFileSync(new URL("../styles/atlas-marker-editor.css",import.meta.url),"utf8");
-    assert.match(markerCss,/\.atlas-marker-preset-control \{[^}]*justify-content:space-between/,
-      "Preset value and Change action align within the full-width field");
+    assert.ok(!all(root).some(node=>node.textContent==="Preset"));
     assert.ok(all(root).some(node=>node.textContent==="Elevation (m)"),
       "metric unit preference yields a meter label when native Scene units are unspecified");
     const moveFooter=leftActions.children.find(node=>
@@ -579,11 +572,11 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     assert.ok(save?.className.includes("atlas-settings-save")&&save.children[0].className.includes("fa-floppy-disk"),
       "Save uses the shared icon action without changing its handler");
     assert.equal(save.type,"button","Save cannot accidentally submit the form");
-    assert.equal(rightActions.children[0].textContent,"Cancel");
-    assert.equal(rightActions.children[1],save,"Save follows Cancel and is the final primary action");
+    assert.equal(rightActions.children[1].textContent,"Cancel");
+    assert.equal(rightActions.children[2],save,"Save follows Cancel and is the final primary action");
     assert.equal(save.children.at(-1).textContent,"Save Marker");
     assert.ok(all(root).find(node=>node.className==="atlas-record-menu-popover").children.some(node=>node.title==="Delete Map Marker"));
-    assert.equal(rightActions.children.length,2);
+    assert.equal(rightActions.children.length,3);
     assert.equal(footer.children.indexOf(leftActions),0,
       "editing controls always precede Save and Delete");
     assert.equal(name.autofocus,true);
@@ -613,7 +606,7 @@ test("v0.2.21.1 checkpoint editor caps icon buttons and updates live slider valu
     const typeRow=all(root).find(node=>node.children?.some(child=>
       child.textContent==="Type"));
     const typeSelect=all(typeRow).find(node=>node.tag==="select");
-    const presetSelect=all(presetRow).find(node=>node.tag==="select");
+    const presetSelect=all(root).find(node=>node.tag==="select"&&node.attributes.get("aria-label")==="Assigned Map Marker preset");
     assert.ok(typeSelect&&presetSelect);
     assert.ok(presetSelect.listeners.has("change"),
       "Change preset remains the explicit defaults-application action");

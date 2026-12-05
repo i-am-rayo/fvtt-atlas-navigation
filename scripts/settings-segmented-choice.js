@@ -6,7 +6,7 @@ export function createSettingsSegmentedChoice(select,choices,{label="Banner disp
   const buttons=new Map();
   const sync=()=>{
     for(const [value,button] of buttons){
-      button.setAttribute("aria-pressed",String(select.value===value));
+      button.setAttribute("aria-pressed",String(select.selectedIndex!==-1&&select.value===value));
       button.disabled=select.disabled||Boolean(choices.find(choice=>choice[0]===value)?.[2]?.disabled);
     }
   };

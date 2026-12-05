@@ -167,7 +167,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     const presetPicker=el("select");
     const saveAsPreset=createRecordMenuItem({label:"Save as preset…",icon:"floppy-disk"});
     saveAsPreset.type="button";
-    presetPicker.hidden=true;
+    presetPicker.hidden=true;presetPicker.setAttribute("aria-label","Assigned Map Marker preset");
     const changePreset=createRecordMenuItem({label:"Change preset…",icon:"sliders"});
     const updatePresetControl=()=>{
       const chosen=catalog.presets.find(p=>p.id===presetPicker.value);
@@ -563,8 +563,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           textColor.value].join(" · "));
       refreshDraftStatus();
     };
-    root.addEventListener("input",updatePreview);
-    root.addEventListener("change",updatePreview);
+    root.addEventListener("input",()=>{updatePreview();refreshDraftStatus();});
+    root.addEventListener("change",()=>{updatePreview();refreshDraftStatus();});
     updatePreview();
     const catalog=readWorldCheckpointPresets();
     const populatePresets=()=>{
@@ -966,9 +966,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
       transportation:transportEditor.getOffers()}));
     refreshDraftStatus=()=>draftStatus.update(this._isDirty(),{savedUntil:this._savedUntil,disabled:savePending});
-    root.addEventListener("input",refreshDraftStatus);
-    root.addEventListener("change",refreshDraftStatus);
-    root.addEventListener("click",event=>{if(event.target!==save&&!save.contains?.(event.target))queueMicrotask(refreshDraftStatus);});
+    root.addEventListener("click",event=>{if(event?.target!==save&&!save.contains?.(event?.target))queueMicrotask(refreshDraftStatus);});
     refreshDraftStatus();
     return root;
   }

@@ -322,7 +322,7 @@ test("inline identity draft survives tabs, cancel is read-only and save rejects 
     await click(action(app,"Cancel"));assert.equal(f.calls.length,0);
     edit("New Hearth");f.region.name="External rename";
     await click(action(app,"Save Territory"));assert.equal(f.calls.length,0);
-    assert.match(f.errors.at(-1),/changed/);assert.equal(app.identityDraft.name,"New Hearth");
+    assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/changed/);assert.equal(app.identityDraft.name,"New Hearth");
     await click(action(app,"Cancel"));edit("New Hearth");await click(action(app,"Save Territory"));
     assert.deepEqual(f.calls,[["update",{name:"New Hearth"}]]);
     assert.equal(app.identityDraft,null);
@@ -386,7 +386,7 @@ test("stale detail publication rejects unrelated identity save without dropping 
   f.flags.territoryPublicDetails={schemaVersion:1,parent:false,area:true};
   await click(action(app,"Save Territory"));
   assert.equal(f.calls.length,0);
-  assert.match(f.errors.at(-1),/publication changed/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/publication changed/);
   assert.equal(app.identityDraft.name,"Renamed");
  }finally{f.restore();}
 });
@@ -444,7 +444,7 @@ test("Territory Journal source stages without writes and commits through the Sce
   await app.render();
   const source=select(app,"Territory Journal source");
   source.value="direct";await source.listeners.get("change")();
-  const input=all(app.result,n=>n.tag==="input"&&n.attributes.get("aria-label")==="Territory Journal UUID")[0];
+  const input=all(app.result,n=>n.tag==="input"&&n.name==="atlasJournalUuid")[0];
   assert.ok(input,"direct source shows native UUID input");
   input.value=uuid;input.listeners.get("input")();
   assert.deepEqual(f.calls,[],"journal edits remain transient until Save Territory");
@@ -473,15 +473,15 @@ test("invalid or stale Territory Journal draft cannot commit or override Scene l
   await app.render();
   const source=select(app,"Territory Journal source");source.value="direct";
   await source.listeners.get("change")();
-  const input=all(app.result,n=>n.attributes?.get("aria-label")==="Territory Journal UUID")[0];
+  const input=all(app.result,n=>n.name==="atlasJournalUuid")[0];
   input.value="not-a-journal";input.listeners.get("input")();
   await click(action(app,"Save Territory"));
-  assert.match(f.errors.at(-1),/valid Journal/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/valid Journal/);
   assert.deepEqual(f.calls,[]);
   links={schemaVersion:1,roads:{},checkpoints:{},territories:{
     other:{source:"direct",uuid:"JournalEntry.1111111111111111"}}};
   await click(action(app,"Save Territory"));
-  assert.match(f.errors.at(-1),/associations changed/);
+  assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/associations changed/);
   assert.deepEqual(f.calls,[]);
   assert.equal(app.journalDraft.uuid,"not-a-journal","failure preserves unsaved draft");
  }finally{f.restore();}

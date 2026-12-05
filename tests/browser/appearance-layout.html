@@ -15,10 +15,14 @@
  fieldset{margin-bottom:8px}
  header{display:flex;align-items:center;gap:8px}
  header .atlas-record-menu{margin-inline-start:auto}
+ .atlas-record-test-shell:not([hidden]){height:688px;display:flex;flex-direction:column;gap:8px}
+ .atlas-record-test-body{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:8px}
+ .atlas-record-test-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 </style>
 <div id="result" hidden></div>
 <script type="module">
-import {createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
+import {createLinkedJournalField} from "/scripts/atlas-journal-fields.js";
+import {createRecordSaveStatus,createSettingsRows,createSettingsControlPair,createSettingsCaption,createSettingsSaveButton,createIncludeInBanner,createRecordMenuItem,createSettingsRecordMenu,settingsRecordSubtitle,setAppearanceSectionSummary} from "/scripts/settings-layout.js";
 import {enhanceAppearanceSections} from "/scripts/atlas-record-window-enhancements.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
@@ -159,6 +163,60 @@ try{
    if(!section.querySelector(".atlas-settings-section-summary")?.getClientRects().length)throw Error("Collapsed summary missing");
    if(section.getBoundingClientRect().height<48)throw Error("Collapsed bar below minimum height");
   }
+ };
+ // Exercise the shared Details section and save status in each record shell.
+ const records=[...document.querySelectorAll("article")].map((app,index)=>{
+  const content=app.querySelector(".window-content");
+  const original=[...content.children];
+  const editor=el("div");editor.className="atlas-record-editor atlas-record-test-shell";
+  content.append(editor);
+  const body=el("div");body.className="atlas-record-test-body";
+  const footer=el("footer");footer.className="atlas-record-test-footer";
+  const kind=["Territory","Marker","Road"][index],save=createSettingsSaveButton("Save "+kind);
+  const status=createRecordSaveStatus(save),cancel=el("button","Cancel");
+  const name=input("text");name.value="Sample "+kind;
+  const details=el("fieldset");details.append(el("legend",kind+" identity"),field("Name",name));
+  const journal=createLinkedJournalField();
+  if(journal.querySelector("small").textContent!=="Paste a Journal link, or drag a Journal Entry or Page here.")
+   throw Error("Journal help differs");
+  const sections=index===1?["Road connection","Geographic Territory & travel terrain","Generated travel terrain"]:
+    index===0?["Linked Map Marker"]:["Terrain Regions"];
+  editor.append(body,footer);footer.append(status.element,cancel,save);
+  const setTab=tab=>{
+   const groups=tab==="details"?[details,journal]:sections.map(title=>{
+    const section=el("fieldset");section.append(el("legend",title),el("p","Sample "+title));return section;
+   });
+   body.replaceChildren(...groups);
+   near(rect(footer).bottom,rect(editor).bottom,"Footer bottom");
+   const style=node=>{const css=getComputedStyle(node);return [css.borderWidth,css.borderColor,css.borderRadius,css.padding].join("|");};
+   original[1].hidden=false;
+   const expected=style(original[1]);original[1].hidden=true;
+   if(groups.some(group=>style(group)!==expected))throw Error("Section appearance differs in "+kind);
+  };
+  const setStatus=state=>{
+   if(state==="edited"){name.value="Edited "+kind;name.dispatchEvent(new Event("input"));}
+   else if(state==="saved")save.click();
+   else status.update(false);
+  };
+  name.addEventListener("input",()=>status.update(true));
+  save.addEventListener("click",()=>status.update(false,{savedUntil:Date.now()+3000}));
+  editor.hidden=true;
+  return {editor,original,setTab,setStatus,status,save};
+ });
+ globalThis.showRecordFixture=(tab,state)=>{
+  for(const record of records){
+   for(const item of record.original)if(item.tagName!=="HEADER")item.hidden=true;
+   record.editor.hidden=false;
+   record.editor.prepend(record.original[0]);
+   record.setTab(tab);record.setStatus(state);
+   const expected={clean:"",edited:"Unsaved changes",saved:"Saved"}[state];
+   if(record.status.element.textContent!==expected||record.save.disabled===(state==="edited"))
+    throw Error("Record status mismatch in "+state);
+  }
+ };
+ globalThis.assertSavedCleared=()=>{
+  if(records.some(record=>record.status.element.textContent||!record.save.disabled))
+   throw Error("Saved should clear automatically");
  };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}

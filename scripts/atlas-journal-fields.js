@@ -5,7 +5,7 @@ export function journalLinkFields(links,kind,id,{fieldName="atlasJournalUuid"}={
   return createLinkedJournalField({current:journalUuidFor(links,kind,id),fieldName});
 }
 
-export function createLinkedJournalField({current=null,fieldName="atlasJournalUuid",source,disabled=false,readOnly=false}={}){
+export function createLinkedJournalField({current=null,fieldName="atlasJournalUuid",source,disabled=false,readOnly=false,onInput}={}){
   const wrap=document.createElement("fieldset");
   wrap.className="atlas-linked-journal";
   const legend=document.createElement("legend");
@@ -47,7 +47,7 @@ export function createLinkedJournalField({current=null,fieldName="atlasJournalUu
   const sync=async()=>{
     const version=++revision,uuid=normalizeJournalUuid(input.value);
     open.disabled=!uuid;
-    resolved.replaceChildren();resolved.removeAttribute?.("title");
+    resolved.textContent="";resolved.removeAttribute?.("title");
     input.removeAttribute?.("aria-invalid");
     if(!uuid)return;
     const lookup=globalThis.foundry?.utils?.fromUuid??globalThis.fromUuid;
@@ -67,7 +67,7 @@ export function createLinkedJournalField({current=null,fieldName="atlasJournalUu
     const title=document.createElement("span");title.textContent=entry.name??uuid;
     resolved.title=uuid;resolved.append(icon,title);
   };
-  input.addEventListener("input",()=>void sync());
+  input.addEventListener("input",()=>{onInput?.(input.value);void sync();});
   open.addEventListener("click",()=>void openAtlasJournal(normalizeJournalUuid(input.value)).catch(error=>
     ui.notifications.error(error.message||String(error))));
   wrap.append(help,open,resolved);

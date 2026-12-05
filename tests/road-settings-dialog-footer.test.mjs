@@ -36,7 +36,7 @@ test("Road Settings keeps the original ApplicationV2 form submit in the footer",
   assert.equal(arrangeRoadDialogFooter(dialog),save);
   assert.deepEqual(footer.nodes,[visible,cancel,save],
     "Only visibility and safe commit actions occupy the persistent footer");
-  assert.equal(bar.style.display,"none");
+  assert.equal(bar.hidden,true);
   assert.equal(cancel.type,"button");
   assert.equal(cancel.textContent,"Cancel");
   assert.equal(save.dataset.action,"ok","native DialogV2 submit ownership is intact");

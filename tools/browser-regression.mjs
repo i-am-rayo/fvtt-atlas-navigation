@@ -117,6 +117,18 @@ try{
       }
     }
   }
+  for(const [tab,state] of [["details","clean"],["location","clean"],["details","edited"],["details","saved"]]){
+    const result=await command("Runtime.evaluate",{expression:`showRecordFixture(${JSON.stringify(tab)},${JSON.stringify(state)})`});
+    if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
+    for(const [index,name] of ["territory","map-marker","road"].entries()){
+      const capture=await command("Page.captureScreenshot",{format:"png",
+        clip:{x:index*646,y:0,width:630,height:720,scale:1}});
+      await writeFile(resolve(output,name+"-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+    }
+  }
+  await delay(3100);
+  const cleared=await command("Runtime.evaluate",{expression:"assertSavedCleared()"});
+  if(cleared.exceptionDetails)throw Error(cleared.exceptionDetails.exception?.description??cleared.exceptionDetails.text);
   console.log(appearanceResult);
 
 }catch(error){

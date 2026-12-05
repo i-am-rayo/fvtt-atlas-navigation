@@ -501,12 +501,11 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       const direct=effectiveJournal?.source==="direct";
       const journal=createLinkedJournalField({source:sourceRow,disabled:direct&&(!editable||this.busy),
         readOnly:!direct,current:direct?effectiveJournal.uuid:effectiveJournal?.source==="checkpoint"&&selectedMarker?
-          journalUuidFor(journalLinks,"checkpoint",effectiveJournal.checkpointId):null});
-      const input=journal.querySelector?.('input[name="atlasJournalUuid"]');
-      if(direct)input?.addEventListener("input",()=>{
-        this.journalDraft={source:"direct",uuid:normalizeJournalUuid(input.value)};
-        this._saveError="";syncDraft();
-      });
+          journalUuidFor(journalLinks,"checkpoint",effectiveJournal.checkpointId):null,
+        onInput:direct?value=>{
+          this.journalDraft={source:"direct",uuid:normalizeJournalUuid(value)};
+          this._saveError="";syncDraft();
+        }:undefined});
       body.appendChild(journal);
     }
     if(this.activePage==="Appearance"){
