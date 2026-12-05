@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
-import {legacyDefaultTravelPresets as defaultTravelPresets} from "../scripts/travel-preset-model.js";
+import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions,
   buildNativeMovementCostBehavior, previewNativeMovementCost, nativeCostSummary,
   nativeCostPresetStatus, editableManagedNativeCost } from "../scripts/native-movement-cost.js";
@@ -19,7 +19,7 @@ function setup() {
   const regionRecords = [], behaviorRecords = [];
   const regions = new Map();
   let world = defaultTravelPresets();
-  world.presets.find(p => p.id === "land-stone").movementCostMultiplier = 1.5;
+  world.presets.find(p => p.id === "land-plains-paved-road").movementCostMultiplier = 1.5;
   const scene = {
     id: "s", grid: {size:100}, regions, canUserModify:()=>true,
     state: {
@@ -80,17 +80,17 @@ test("v14 movement actions filter derived actions and validate native model",()=
   setup();
   assert.deepEqual(availableMovementActions().map(a=>a.id),["walk","fly"]);
   assert.deepEqual(unavailableMovementActions().map(a=>a.id),["swim","crawl","jump"]);
-  assert.throws(()=>buildNativeMovementCostBehavior("land-stone","swim"),
+  assert.throws(()=>buildNativeMovementCostBehavior("land-plains-paved-road","swim"),
     /cannot store an independent native Region cost/);
-  const result=buildNativeMovementCostBehavior("land-stone","walk");
+  const result=buildNativeMovementCostBehavior("land-plains-paved-road","walk");
   assert.equal(result.type,"modifyMovementCost");
   assert.equal(result.system.difficulties.walk,1.5);
   assert.equal(result.flags[MODULE_ID].nativeMovementCost.multiplier,1.5);
-  assert.throws(()=>buildNativeMovementCostBehavior("land-stone","crawl"),
+  assert.throws(()=>buildNativeMovementCostBehavior("land-plains-paved-road","crawl"),
     /cannot store an independent native Region cost/);
   globalThis.CONFIG.RegionBehavior.dataModels.modifyMovementCost=
     class Unknown extends NativeModel { static schema={fields:{}}; };
-  assert.throws(()=>buildNativeMovementCostBehavior("land-stone","walk"),/schema is unavailable/);
+  assert.throws(()=>buildNativeMovementCostBehavior("land-plains-paved-road","walk"),/schema is unavailable/);
 });
 
 test("native schema roundtrip excludes token actions whose cost field is discarded",()=>{
@@ -103,16 +103,16 @@ test("native schema roundtrip excludes token actions whose cost field is discard
   globalThis.CONFIG.RegionBehavior.dataModels.modifyMovementCost=WalkOnlyModel;
   assert.deepEqual(availableMovementActions().map(a=>a.id),["walk"]);
   assert.ok(unavailableMovementActions().some(a=>a.id==="fly"));
-  assert.throws(()=>buildNativeMovementCostBehavior("land-stone","fly"),
+  assert.throws(()=>buildNativeMovementCostBehavior("land-plains-paved-road","fly"),
     /cannot store an independent native Region cost/);
-  assert.equal(buildNativeMovementCostBehavior("land-stone","walk")
+  assert.equal(buildNativeMovementCostBehavior("land-plains-paved-road","walk")
     .system.difficulties.walk,1.5);
 });
 
 test("creation applies exactly one native Behavior ONLY when checked, and remains atomic",async()=>{
   const {scene,regions,regionRecords,settings}=setup();
   const plan=planSceneGeneratedRegion(scene,settings);
-  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-stone",
+  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road",
     movementAction:"walk",expectedMultiplier:1.5,applyNativeCost:true});
   assert.equal(regionRecords[0].behaviors.length,1);
   assert.equal(regionRecords[0].behaviors[0].system.difficulties.walk,1.5);
@@ -122,17 +122,17 @@ test("creation applies exactly one native Behavior ONLY when checked, and remain
 test("without opt-in corridor creation preserves metadata and no native Behavior",async()=>{
   const {scene,regionRecords,settings}=setup();
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),
-    {presetId:"land-stone"});
+    {presetId:"land-plains-paved-road"});
   assert.deepEqual(regionRecords[0].behaviors,[]);
-  assert.equal(regionRecords[0].flags[MODULE_ID].travelPreset.presetId,"land-stone");
+  assert.equal(regionRecords[0].flags[MODULE_ID].travelPreset.presetId,"land-plains-paved-road");
 });
 
 test("checkpoint Region accepts its own surface preset, color and no automatic Behavior",async()=>{
   const {scene,regionRecords,settings}=setup();
   const plan=planSceneGeneratedRegion(scene,{...settings,kind:"checkpoint",endCheckpointId:null});
-  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-stone",
+  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road",
     expectedColor:"#9CA3AF"});
-  assert.equal(regionRecords[0].flags[MODULE_ID].travelPreset.presetId,"land-stone");
+  assert.equal(regionRecords[0].flags[MODULE_ID].travelPreset.presetId,"land-plains-paved-road");
   assert.equal(regionRecords[0].color,"#9CA3AF");
   assert.deepEqual(regionRecords[0].behaviors,[]);
 });
@@ -141,10 +141,10 @@ test("reject invalid action or stale cost before creating any native Region",asy
   const {scene,regionRecords,settings}=setup();
   const plan=planSceneGeneratedRegion(scene,settings);
   await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{
-    presetId:"land-stone",movementAction:"crawl",expectedMultiplier:1.5,applyNativeCost:true
+    presetId:"land-plains-paved-road",movementAction:"crawl",expectedMultiplier:1.5,applyNativeCost:true
   }),/cannot store an independent native Region cost/);
   await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{
-    presetId:"land-stone",movementAction:"walk",expectedMultiplier:2,applyNativeCost:true
+    presetId:"land-plains-paved-road",movementAction:"walk",expectedMultiplier:2,applyNativeCost:true
   }),/changed since confirmation/);
   assert.equal(regionRecords.length,0);
 });
@@ -152,44 +152,44 @@ test("reject invalid action or stale cost before creating any native Region",asy
 test("existing corridor applies only once; refuses to overwrite native costs",async()=>{
   const {scene,regions,behaviorRecords,settings}=setup();
   const plan=planSceneGeneratedRegion(scene,settings);
-  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-stone"});
+  await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road"});
   const region=regions.get("native1");
   region.behaviors.push({type:"pauseGame",disabled:false});
   await applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedMultiplier:1.5,movementAction:"fly"
+    expectedPresetId:"land-plains-paved-road",expectedMultiplier:1.5,movementAction:"fly"
   });
   assert.equal(behaviorRecords.length,1);
   assert.equal(region.behaviors[0].type,"pauseGame");
   assert.equal(region.behaviors[1].system.difficulties.fly,1.5);
   await assert.rejects(()=>applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedMultiplier:1.5,movementAction:"fly"
+    expectedPresetId:"land-plains-paved-road",expectedMultiplier:1.5,movementAction:"fly"
   }),/already has a native Modify Movement Cost/);
 });
 
 test("manual cost and GM-only boundaries remain protected",async()=>{
   const {scene,regions,settings}=setup();
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),
-    {presetId:"land-stone"});
+    {presetId:"land-plains-paved-road"});
   const region=regions.get("native1");
   region.behaviors=[{type:"modifyMovementCost",disabled:true,system:{difficulties:{walk:2}}}];
   await assert.rejects(()=>applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedMultiplier:1.5,movementAction:"walk"
+    expectedPresetId:"land-plains-paved-road",expectedMultiplier:1.5,movementAction:"walk"
   }),/already has a native Modify Movement Cost/);
   region.behaviors=[];
   globalThis.game.user.isGM=false;
   await assert.rejects(()=>applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedMultiplier:1.5,movementAction:"walk"
+    expectedPresetId:"land-plains-paved-road",expectedMultiplier:1.5,movementAction:"walk"
   }),/Only a GM/);
 });
 
 test("preset edits do not retroactively update already authored costs",async()=>{
   const {scene,regions,settings,changeWorld}=setup();
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),{
-    presetId:"land-stone",movementAction:"walk",expectedMultiplier:1.5,applyNativeCost:true
+    presetId:"land-plains-paved-road",movementAction:"walk",expectedMultiplier:1.5,applyNativeCost:true
   });
   const saved=regions.get("native1").behaviors[0].system.difficulties.walk;
   const revised=defaultTravelPresets();
-  revised.presets.find(p=>p.id==="land-stone").movementCostMultiplier=3;
+  revised.presets.find(p=>p.id==="land-plains-paved-road").movementCostMultiplier=3;
   changeWorld(revised);
   assert.equal(regions.get("native1").behaviors[0].system.difficulties.walk,saved);
 });
@@ -206,32 +206,32 @@ test("v14 quarter-step rounding is shown before creation and never silently appl
   globalThis.CONFIG.RegionBehavior.dataModels.modifyMovementCost=RoundedCostModel;
   globalThis.CONFIG.Token.movement.actions.swim={label:"Swim"};
   const world=defaultTravelPresets();
-  const stone=world.presets.find(p=>p.id==="land-stone");
+  const stone=world.presets.find(p=>p.id==="land-plains-paved-road");
   stone.movementCostMultiplier=1.1;
   changeWorld(world);
   assert.deepEqual(availableMovementActions().map(a=>a.id),
     ["walk","fly","swim"]);
-  const preview=previewNativeMovementCost("land-stone","swim");
+  const preview=previewNativeMovementCost("land-plains-paved-road","swim");
   assert.equal(preview.ok,false);
   assert.equal(preview.requested,1.1);
   assert.equal(preview.effective,1);
   assert.match(preview.message,/×1.10.*×1.00/);
-  assert.throws(()=>buildNativeMovementCostBehavior("land-stone","swim"),
+  assert.throws(()=>buildNativeMovementCostBehavior("land-plains-paved-road","swim"),
     /×1.10.*×1.00/);
   await assert.rejects(()=>saveGeneratedNativeRegion(scene,
     planSceneGeneratedRegion(scene,settings),{
-      presetId:"land-stone",movementAction:"swim",expectedMultiplier:1.1,applyNativeCost:true
+      presetId:"land-plains-paved-road",movementAction:"swim",expectedMultiplier:1.1,applyNativeCost:true
     }),/×1.10.*×1.00/);
   assert.equal(regionRecords.length,0);
   stone.movementCostMultiplier=1.2;
   changeWorld(world);
-  const roundedUp=previewNativeMovementCost("land-stone","fly");
+  const roundedUp=previewNativeMovementCost("land-plains-paved-road","fly");
   assert.equal(roundedUp.ok,false);
   assert.equal(roundedUp.effective,1.25);
   stone.movementCostMultiplier=1.25;
   changeWorld(world);
-  assert.equal(previewNativeMovementCost("land-stone","swim").ok,true);
-  assert.equal(buildNativeMovementCostBehavior("land-stone","swim")
+  assert.equal(previewNativeMovementCost("land-plains-paved-road","swim").ok,true);
+  assert.equal(buildNativeMovementCostBehavior("land-plains-paved-road","swim")
     .system.difficulties.swim,1.25);
 });
 
@@ -239,16 +239,16 @@ test("v14 quarter-step rounding is shown before creation and never silently appl
 test("multi-action preset creates ONE native Behavior with exact per-mode values",async()=>{
   const {scene,regionRecords,regions,settings,changeWorld}=setup();
   const world=defaultTravelPresets();
-  const preset=world.presets.find(p=>p.id==="land-stone");
+  const preset=world.presets.find(p=>p.id==="land-plains-paved-road");
   preset.movementCosts={walk:0.75,fly:2.5};
   changeWorld(world);
-  const preview=previewNativeMovementCost("land-stone");
+  const preview=previewNativeMovementCost("land-plains-paved-road");
   assert.equal(preview.ok,true);
   assert.deepEqual(preview.nativeData.difficulties,{walk:0.75,fly:2.5});
-  const behavior=buildNativeMovementCostBehavior("land-stone");
+  const behavior=buildNativeMovementCostBehavior("land-plains-paved-road");
   assert.equal(behavior.flags[MODULE_ID].nativeMovementCost.schemaVersion,2);
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),{
-    presetId:"land-stone",applyNativeCost:true,expectedCosts:{fly:2.5,walk:0.75}
+    presetId:"land-plains-paved-road",applyNativeCost:true,expectedCosts:{fly:2.5,walk:0.75}
   });
   assert.equal(regionRecords.length,1);
   assert.equal(regionRecords[0].behaviors.length,1);
@@ -262,24 +262,24 @@ test("multi-action preset creates ONE native Behavior with exact per-mode values
 test("unselected modes mean No override; 0 blocks nothing and cannot be authored",()=>{
   const {changeWorld}=setup();
   const world=defaultTravelPresets();
-  const preset=world.presets.find(p=>p.id==="land-stone");
+  const preset=world.presets.find(p=>p.id==="land-plains-paved-road");
   preset.movementCosts={walk:2};
   changeWorld(world);
-  assert.deepEqual(buildNativeMovementCostBehavior("land-stone").system.difficulties,
+  assert.deepEqual(buildNativeMovementCostBehavior("land-plains-paved-road").system.difficulties,
     {walk:2});
   preset.movementCosts={};
-  assert.match(previewNativeMovementCost("land-stone").message,/no movement-cost overrides/);
+  assert.match(previewNativeMovementCost("land-plains-paved-road").message,/no movement-cost overrides/);
 });
 
 test("multi-action native preview refuses unsupported or coerced costs atomically",async()=>{
   const {scene,regionRecords,settings,changeWorld}=setup();
   const world=defaultTravelPresets();
-  world.presets.find(p=>p.id==="land-stone").movementCosts={walk:0.75,swim:1.25};
+  world.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:0.75,swim:1.25};
   changeWorld(world);
-  assert.match(previewNativeMovementCost("land-stone").message,/cannot independently author/);
+  assert.match(previewNativeMovementCost("land-plains-paved-road").message,/cannot independently author/);
   await assert.rejects(()=>saveGeneratedNativeRegion(scene,
     planSceneGeneratedRegion(scene,settings),{
-      presetId:"land-stone",applyNativeCost:true,
+      presetId:"land-plains-paved-road",applyNativeCost:true,
       expectedCosts:{walk:0.75,swim:1.25}
     }),/cannot independently author/);
   assert.equal(regionRecords.length,0);
@@ -290,32 +290,32 @@ test("multi-action native preview refuses unsupported or coerced costs atomicall
     }
   }
   globalThis.CONFIG.RegionBehavior.dataModels.modifyMovementCost=RoundedCostModel;
-  world.presets.find(p=>p.id==="land-stone").movementCosts={walk:0.75,fly:1.1};
+  world.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:0.75,fly:1.1};
   changeWorld(world);
-  assert.match(previewNativeMovementCost("land-stone").message,/×1.10.*×1.00/);
+  assert.match(previewNativeMovementCost("land-plains-paved-road").message,/×1.10.*×1.00/);
   assert.equal(regionRecords.length,0);
 });
 
 test("existing corridor applies multi-cost once and rejects stale world edit",async()=>{
   const {scene,regions,behaviorRecords,settings,changeWorld}=setup();
   const world=defaultTravelPresets();
-  world.presets.find(p=>p.id==="land-stone").movementCosts={walk:0.75,fly:2};
+  world.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:0.75,fly:2};
   changeWorld(world);
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),
-    {presetId:"land-stone"});
+    {presetId:"land-plains-paved-road"});
   const region=regions.get("native1");
   await assert.rejects(()=>applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedCosts:{walk:1,fly:2}
+    expectedPresetId:"land-plains-paved-road",expectedCosts:{walk:1,fly:2}
   }),/changed since confirmation/);
   assert.equal(behaviorRecords.length,0);
   await applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedCosts:{fly:2,walk:0.75}
+    expectedPresetId:"land-plains-paved-road",expectedCosts:{fly:2,walk:0.75}
   });
   assert.equal(behaviorRecords.length,1);
   assert.equal(region.behaviors.length,1);
   assert.equal(region.behaviors[0].system.difficulties.fly,2);
   await assert.rejects(()=>applyGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedCosts:{fly:2,walk:0.75}
+    expectedPresetId:"land-plains-paved-road",expectedCosts:{fly:2,walk:0.75}
   }),/already has a native Modify Movement Cost/);
 });
 
@@ -388,7 +388,7 @@ test("mutating native normalization still fails exact comparison before any writ
 
 test("v0.2.18 advisory distinguishes un-applied, matching, stale and GM-edited costs",()=>{
  const world=defaultTravelPresets();
- const preset=world.presets.find(p=>p.id==="land-stone");
+ const preset=world.presets.find(p=>p.id==="land-plains-paved-road");
  preset.movementCosts={walk:0.75,fly:1.5};
  assert.equal(nativeCostPresetStatus({existing:false},preset).state,"not-applied");
  const managed={
@@ -418,10 +418,10 @@ test("v0.2.18 advisory distinguishes un-applied, matching, stale and GM-edited c
 test("v0.2.19 existing corridor refreshes only its untouched Atlas native costs in place", async()=>{
   const {scene,regions,settings,changeWorld}=setup();
   const world=defaultTravelPresets();
-  world.presets.find(p=>p.id==="land-stone").movementCosts={walk:0.75,fly:2};
+  world.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:0.75,fly:2};
   changeWorld(world);
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),{
-    presetId:"land-stone",applyNativeCost:true,expectedCosts:{walk:0.75,fly:2}
+    presetId:"land-plains-paved-road",applyNativeCost:true,expectedCosts:{walk:0.75,fly:2}
   });
   const region=regions.get("native1");
   const behavior=region.behaviors[0];
@@ -446,12 +446,12 @@ test("v0.2.19 existing corridor refreshes only its untouched Atlas native costs 
     return [behavior];
   };
   const next=defaultTravelPresets();
-  next.presets.find(p=>p.id==="land-stone").movementCosts={walk:1.25,swim:3};
+  next.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:1.25,swim:3};
   changeWorld(next);
   globalThis.CONFIG.Token.movement.actions.swim={label:"Swim"};
   assert.equal(editableManagedNativeCost(nativeCostSummary(region)),true);
   await updateGeneratedRegionMovementCost(scene,"native1",{
-    expectedPresetId:"land-stone",expectedBehaviorId:"atlasCost1",
+    expectedPresetId:"land-plains-paved-road",expectedBehaviorId:"atlasCost1",
     expectedPreviousCosts:{fly:2,walk:0.75},
     expectedCosts:{walk:1.25,swim:3}
   });
@@ -467,16 +467,16 @@ test("v0.2.19 existing corridor refreshes only its untouched Atlas native costs 
   assert.equal(region.color,beforeColor);
   assert.deepEqual(region.flags[MODULE_ID].travelPreset,beforeAssociation);
   assert.equal(nativeCostPresetStatus(nativeCostSummary(region),
-    next.presets.find(p=>p.id==="land-stone")).state,"current");
+    next.presets.find(p=>p.id==="land-plains-paved-road")).state,"current");
 });
 
 test("v0.2.19 native-cost refresh fails closed on edits, disabled costs, duplicates and stale selections", async()=>{
   const {scene,regions,settings,changeWorld}=setup();
   const world=defaultTravelPresets();
-  world.presets.find(p=>p.id==="land-stone").movementCosts={walk:1.5};
+  world.presets.find(p=>p.id==="land-plains-paved-road").movementCosts={walk:1.5};
   changeWorld(world);
   await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,settings),{
-    presetId:"land-stone",applyNativeCost:true,expectedCosts:{walk:1.5}
+    presetId:"land-plains-paved-road",applyNativeCost:true,expectedCosts:{walk:1.5}
   });
   const region=regions.get("native1");
   const behavior=region.behaviors[0];
@@ -484,7 +484,7 @@ test("v0.2.19 native-cost refresh fails closed on edits, disabled costs, duplica
   behavior.canUserModify=()=>true;
   let writes=0;
   region.updateEmbeddedDocuments=async()=>{writes++;return [behavior];};
-  const requested={expectedPresetId:"land-stone",expectedBehaviorId:"cost1",
+  const requested={expectedPresetId:"land-plains-paved-road",expectedBehaviorId:"cost1",
     expectedPreviousCosts:{walk:1.5},expectedCosts:{walk:1.5}};
   const refresh=()=>updateGeneratedRegionMovementCost(scene,"native1",requested);
   behavior.system.difficulties.walk=2;
@@ -508,7 +508,7 @@ test("v0.2.19 native-cost refresh fails closed on edits, disabled costs, duplica
   }),/world preset costs changed/);
   region.flags[MODULE_ID].travelPreset.presetId="water-rough";
   await assert.rejects(refresh(),/travel preset changed/);
-  region.flags[MODULE_ID].travelPreset.presetId="land-stone";
+  region.flags[MODULE_ID].travelPreset.presetId="land-plains-paved-road";
   globalThis.game.user.isGM=false;
   await assert.rejects(refresh(),/Only a GM/);
   assert.equal(writes,0);
@@ -517,7 +517,7 @@ test("v0.2.19 native-cost refresh fails closed on edits, disabled costs, duplica
 test("missing World preset keeps immutable historical native Behavior name and actual costs",()=>{
  const status=nativeCostPresetStatus({
   existing:true,managed:true,count:1,disabled:false,
-  detail:{schemaVersion:2,presetId:"land-stone",movementCosts:{walk:1.5}},
+  detail:{schemaVersion:2,presetId:"land-plains-paved-road",movementCosts:{walk:1.5}},
   recordedName:"Atlas · Stone Road",
   actualCosts:{walk:1.5,fly:1}
  },null);
