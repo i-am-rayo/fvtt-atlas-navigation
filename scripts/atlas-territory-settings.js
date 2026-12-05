@@ -798,7 +798,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const updateSharingAction=()=>{
       const value=this.identityDraft??baseline;
       const shown=value.playerShared;
-      headerIcons.setVisibility(shown,shown?"Territory boundary shared with players":"Territory boundary hidden from players");
+      headerIcons.setVisibility(shown,shown?"Visible to players":"Hidden from players",
+        game.user?.isGM&&editable?()=>sharingAction.click():null);
       sharingAction.title=shown?"Hide Territory boundary from players":"Share explored Territory boundary with players";
       sharingAction.setAttribute("aria-label",sharingAction.title);
       sharingAction.setAttribute("aria-pressed",String(shown));
