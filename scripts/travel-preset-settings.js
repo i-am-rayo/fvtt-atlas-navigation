@@ -20,7 +20,7 @@ import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
 import { createSettingsSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
-import { createSettingsAddButton } from "./settings-controls.js";
+import { createAtlasAddButton } from "./ui-action-button.js";
 
 const TYPE_LABELS = { land: "Land", air: "Air", water: "Water" };
 
@@ -173,7 +173,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       const legend = node("legend");
       legend.className="atlas-world-category-legend";
       legend.appendChild(node("span","Road types"));
-      const add=createSettingsAddButton("Add "+TYPE_LABELS[mode]+" Road type");
+      const add=createAtlasAddButton("Add "+TYPE_LABELS[mode]+" Road type");
       add.addEventListener("click",async()=>{
         if(add.disabled)return;
         add.disabled=true;
