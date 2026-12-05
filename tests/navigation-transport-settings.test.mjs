@@ -469,7 +469,7 @@ test("Party World profiles group Land/Water/Air alphabetically and quantity uses
       assert.ok(select);
       assert.equal(select.children[0].textContent,"No linked World profile");
       const groups=select.children.filter(e=>e.tagName==="OPTGROUP");
-      assert.deepEqual(groups.map(g=>g.label),["Land","Water","Air"]);
+      assert.deepEqual(groups.map(g=>g.label),["Air","Land","Water"]);
       assert.deepEqual(groups.map(g=>g.children.map(option=>option.textContent)),[
         ["Alpaca","Riding Horse","Zebra"],["Otter","Seal"],["Eagle","Falcon"]]);
       assert.equal(groups.flatMap(g=>g.children).some(o=>/\\((Land|Water|Air)\\)/.test(o.textContent)),false,

@@ -72,7 +72,7 @@ test("disabled locations stay visible but cannot be selected through the seriali
     ],{name:"regionId",selectedId:"used"});
     assert.equal(select.value,"","disabled entries cannot be preselected");
     const options=flatten(select).filter(item=>item.tag==="option");
-    assert.equal(options.at(-1).attributes.has("disabled"),true,
+    assert.equal(options.find(option=>option.value==="used").attributes.has("disabled"),true,
       "DialogV2 cloning must retain disabled alternatives");
     assert.deepEqual(serializedSelected(select).map(option=>option.value),[""]);
     const available=createSettingsGroupedSelect([
