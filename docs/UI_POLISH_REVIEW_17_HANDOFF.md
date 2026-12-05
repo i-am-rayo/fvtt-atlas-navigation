@@ -32,7 +32,7 @@ PO: changing the category, the Road type or the Environment must not change the 
 ## 4. Road Types window (annotations 7, 8, 9)
 
 - **View toggle:** a standard two-button toggle **Appearance | Terrain view** under the category toggle (Land | Water | Air).
-- **Map preview at the top.** The Map preview moves to the top of the window content. In the Appearance view it shows the line preview of the category default look. In the Terrain view it shows a terrain preview instead: a strip in the selected type's terrain colour with the type's name (PO to confirm; keep this in one place so it is easy to change).
+- **Map preview only in Appearance.** The line Map preview is at the top of the Appearance view, above Default look and Road name styling. The Terrain view has **no Map preview and no terrain colour strip**; the terrain colour dots belong only in the Road types list.
 - **Appearance view:** the category's Default look and Road name styling, each as a **collapsible section** in the shared style (arrow after the title, one-line summary when collapsed, state remembered per window like the Appearance tab sections).
 - **Terrain view:** the list of Road types for the category under plain, non-collapsible group headings (Environment for Land), with the terrain colour dots, cost summary, Edit and Delete, and Add.
 - One footer Save for the category default looks, as accepted; type add, edit and delete keep their own dialog saves. The footer status refers only to the unsaved category looks.
@@ -50,7 +50,7 @@ Do this as a separate commit group after items 1 to 4.
 
 ## Process
 
-- Attach screenshots: Road Settings Details for Land (with Environment under Category), Water and Air; the dot position; the Road Types window in both views with the preview at the top and collapsed and expanded sections; the type editor (Travel and Classification); the unknown-type notice. Look at them before reporting and say which you could not inspect.
+- Attach screenshots: Road Settings Details for Land (with Environment under Category), Water and Air; the dot position; the Road Types Appearance view (line preview at its top, collapsed and expanded sections) and Terrain view (**list only, no preview or terrain strip**); the type editor (Travel and Classification); the unknown-type notice. Look at them before reporting and say which you could not inspect.
 - Keep stored field names; no writes on read; never change native Region shapes, colours, Levels or Behaviors; bump the version for each build.
 - Do not mark item 2 or Phase B done on tests alone; the PO verifies live.
 
@@ -60,5 +60,5 @@ Do this as a separate commit group after items 1 to 4.
 - Changing category, Environment or Road type never opens a dialog and never changes the Road's stored appearance.
 - The type editor has Travel and Classification only; a v4 catalog with `appearance: null` loads and saves cleanly.
 - The Edit button opens the type editor in the right category (Land, Water, Air), GM only.
-- Road Types window: the view toggle, the preview at the top (line preview and terrain preview), collapsible sections remember their state.
+- Road Types window: the view toggle, the line Map preview at the top of **Appearance only**, **no preview or terrain colour strip** in Terrain, and collapsible Appearance sections remember their state.
 - Phase B: no old ids, no v1 to v3 normalisation, no migration code or UI remains; an unknown preset id is read tolerantly in a Road, a Region flag and Behavior provenance.
