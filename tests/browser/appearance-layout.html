@@ -556,8 +556,8 @@ try{
  // Chromium executes the production callbacks from main.js, not a hand-built
  // button fixture: catch undefined closure variables before the GM sees them.
  const mainSource=await (await fetch("/scripts/main.js")).text();
- const editSource=mainSource.match(/editTypes\\.addEventListener\\("click",(\\(\\)=>\\{[\\s\\S]*?\\n      \\})\\);/)?.[1];
- const canSaveSource=mainSource.match(/canSave:(\\(\\)=>[^\\n]+)\\n/)?.[1];
+ const editSource=mainSource.match(/editTypes\.addEventListener\("click",(\(\)=>\{[\s\S]*?\n      \})\);/)?.[1];
+ const canSaveSource=mainSource.match(/canSave:(\(\)=>[^\n]+)\n/)?.[1];
  if(!editSource||!canSaveSource)throw Error("Actual Road Settings handlers were not found");
  const installEdit=new Function("editTypes","roadType","game","ui",
    'editTypes.addEventListener("click",'+editSource+');');
