@@ -575,16 +575,10 @@ try{
        const labels=[...editor.children].filter(node=>
          node.classList.contains("atlas-settings-captioned-control"))
          .map(row=>row.querySelector(".atlas-settings-caption")?.textContent);
-       const choices=editor.querySelector(".atlas-road-type-choice-row");
-       const choiceLabels=[...choices.children]
-         .map(row=>row.querySelector(".atlas-settings-caption")?.textContent);
-       if(labels.join("|")!=="Category|Name shown|Terrain colour"||
-          choiceLabels.join("|")!=="Environment|Road type")
-         throw Error("Editor taxonomy field order incorrect: "+labels.join("|")+" / "+choiceLabels.join("|"));
-       const count=getComputedStyle(choices).gridTemplateColumns.trim().split(/\s+/).length;
-       const expected=choices.getBoundingClientRect().width<=480?1:2;
-       if(count!==expected)
-         throw Error("Taxonomy columns: expected "+expected+", saw "+count);
+       if(labels.join("|")!=="Category|Environment|Road type|Name shown|Terrain colour")
+         throw Error("Editor stacked field order incorrect: "+labels.join("|"));
+       if(editor.querySelector(".atlas-road-type-choice-row"))
+         throw Error("Old side-by-side taxonomy wrapper remains");
        const hex=editor.querySelector('[name="presetColor"]');
        if(hex.tagName!=="COLOR-PICKER"||
           hex.querySelectorAll('input').length!==2 ||
