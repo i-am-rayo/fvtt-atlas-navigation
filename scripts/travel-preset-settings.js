@@ -314,11 +314,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     customVariant.placeholder="Enter road type name";
     const afterRow=row("Place after",after);
     const variantRow=row("Road type",variant);
-    const choicesRow=node("div");choicesRow.className="atlas-road-type-choice-row";
-    choicesRow.append(environmentRow,variantRow);root.appendChild(choicesRow);
+    root.appendChild(environmentRow);
     const customEnvironmentRow=node("div");
     customEnvironmentRow.className="atlas-road-type-custom-environment-row";
     customEnvironmentRow.append(customEnvironment);root.appendChild(customEnvironmentRow);
+    root.appendChild(variantRow);
     const customVariantRow=node("div");
     customVariantRow.className="atlas-road-type-custom-variant-row";
     customVariantRow.append(customVariant,afterRow);root.appendChild(customVariantRow);
@@ -354,7 +354,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       range.defaultValue=range.value; // DialogV2 may serialize and clone the input.
       range.setAttribute("aria-label",action.id+" cost slider");
       const number=node("input");number.type="number";number.min="0.1";
-      number.max="10";number.step="any";number.value=String(value);
+      number.max="10";number.step="any";number.value=Number(value).toFixed(2);
       number.defaultValue=number.value;
       number.name="atlasCost_"+action.id;
       number.setAttribute("aria-label",action.id+" cost number");
@@ -440,7 +440,8 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
             envCustom?customEnv.value:env.value);
           const variant=canonicalRoadTypeValue(options.variants,
             tierCustom?customTier.value:tier.value);
-          shown.textContent=roadTypeDisplayName(variant,environment);
+          shown.textContent=environment&&variant?
+            roadTypeDisplayName(variant,environment):"";
           let message="";
           if(!environment||!variant)message="Choose an Environment and Road type.";
           else if(shown.textContent.length>120)message="The derived name is longer than 120 characters.";
@@ -509,9 +510,12 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         });
         editor.addEventListener("input",event=>{
           if(event.target.matches(".atlas-road-type-cost-range input[type=range]"))
-            event.target.nextElementSibling.value=event.target.value;
+            event.target.nextElementSibling.value=Number(event.target.value).toFixed(2);
           if(event.target.matches(".atlas-road-type-cost-range input[type=number]"))
             event.target.previousElementSibling.value=event.target.value;
+          if(event.target.matches(".atlas-road-type-cost-range input[type=number]")&&
+             event.type==="change"&&Number.isFinite(Number(event.target.value)))
+            event.target.value=Number(event.target.value).toFixed(2);
           update();
         });
         // Native DialogV2 owns submission; stop a duplicate before it reaches
