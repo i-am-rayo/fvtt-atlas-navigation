@@ -51,14 +51,15 @@ export function createRoadTypePicker(types,initialId){
   let displayedCategory=modeFor(initialId);
   function populate(mode,id){
     const group=roadTypeGroup(lookup.get(id));
-    const groups=roadTypeGroups(types,"land");
+    const groups=roadTypeGroups(types,mode);
     const options=groups.map(name=>[name,name]);
     environment.replaceChildren(...createSettingsSelect(options,{
       selectedId:groups.includes(group)?group:groups[0],alphabetize:false}).children);
     environment.value=groups.includes(group)?group:(groups[0]??"Other");
     const land=mode==="land";
-    environmentRow.hidden=!land;
-    const standard=!land&&Boolean(roadTypeForCondition(types,mode,"Calm"))&&
+    environmentRow.hidden=!land&&groups.length<=1;
+    const standard=!land&&environment.value===mode[0].toUpperCase()+mode.slice(1)&&
+      Boolean(roadTypeForCondition(types,mode,"Calm"))&&
       (id==null||roadTypeVariant(lookup.get(id))!=="");
     const conditionType=lookup.get(id);
     const known=conditionType&&ROAD_TYPE_CONDITIONS.includes(roadTypeVariant(conditionType))&&
@@ -68,13 +69,12 @@ export function createRoadTypePicker(types,initialId){
     // Keep the single persisted preset select in the form, even when a
     // condition toggle is shown; omit the irrelevant condition row on Land.
     selectionRow.replaceChildren(tierRow,...(!conditionRow.hidden?[conditionRow]:[]));
-    const filtered=land?sortedRoadTypes(types,mode,environment.value):
-      sortedRoadTypes(types,mode);
-    const list=filtered.map(type=>[type.id,land?roadTypeVariant(type):type.name]);
+    const filtered=sortedRoadTypes(types,mode,environment.value);
+    const list=filtered.map(type=>[type.id,roadTypeVariant(type)]);
     if(land)list.unshift(["","No type (uses Land)"]);
     // Historical IDs never become selectable options on the v4-only list.
     select.replaceChildren(...createSettingsSelect(list,{selectedId:id,alphabetize:false}).children);
-    select.value=list.some(([key])=>key===id)?id:(land?"":list[0]?.[0]??"");
+    select.value=list.some(([key])=>key===id)?id:(id?"":list[0]?.[0]??"");
     if(!land&&known){condition.value=roadTypeVariant(conditionType);conditionGroup.sync();}
   }
   const toggle=createSettingsSegmentedChoice(category,choices,{label:"Road category",onChange:mode=>{
@@ -87,10 +87,9 @@ export function createRoadTypePicker(types,initialId){
   }});
   categoryRow.append(createSettingsCaption("Category"),category,toggle.element);
   environment.addEventListener("change",()=>{
-    if(displayedCategory!=="land")return;
-    const initial=sortedRoadTypes(types,"land",environment.value)[0]?.id??"";
-    populate("land",initial);
-    selectedByCategory.set("land",initial);
+    const initial=sortedRoadTypes(types,displayedCategory,environment.value)[0]?.id??"";
+    populate(displayedCategory,initial);
+    selectedByCategory.set(displayedCategory,initial);
     select.dispatchEvent(new Event("change",{bubbles:true}));
   });
   select.addEventListener("change",()=>selectedByCategory.set(displayedCategory,select.value));
