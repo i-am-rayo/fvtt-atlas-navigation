@@ -348,6 +348,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       const value=originalCosts[action.id]??1;
       const range=node("input");range.type="range";range.min="0.1";
       range.max="10";range.step="0.05";range.value=String(value);
+      range.defaultValue=range.value; // DialogV2 may serialize and clone the input.
       range.setAttribute("aria-label",action.id+" cost slider");
       const number=node("input");number.type="number";number.min="0.1";
       number.max="10";number.step="any";number.value=String(value);
