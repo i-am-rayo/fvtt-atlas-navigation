@@ -141,7 +141,7 @@ test("Review 15 named-list renderers do not bypass the shared label collator",as
    "scripts/checkpoint-appearance.js"];
  for(const path of paths){
   const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
-  assert.doesNotMatch(source,/\.localeCompare\\s*\\(/,
+  assert.equal(source.includes(".localeCompare("),false,
     path+" must use the common A–Z comparator for named UI lists");
  }
 });
