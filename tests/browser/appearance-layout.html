@@ -408,6 +408,8 @@ try{
    throw Error("Road Types category mismatch");
   if(!shell.textContent.includes("Default look")||!shell.textContent.includes("Road types"))
    throw Error("Road Types sections missing");
+  if(shell.querySelectorAll(".atlas-road-type-row").length<1)
+   throw Error("Road Types list not rendered");
  };
  globalThis.assertSavedCleared=()=>{
   if(records.some(record=>record.status.element.textContent||!record.save.disabled))

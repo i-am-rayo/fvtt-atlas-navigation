@@ -260,6 +260,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const isDirty=()=>Boolean(this.identityDraft)||
       this.journalDraft!==undefined&&
       JSON.stringify(this.journalDraft)!==JSON.stringify(territoryJournalSourceFor(this.identityBaseline.journalLinks,this.regionId));
+    // Footer, Save eligibility and close guard share this same staged comparison.
+    this._isDirty=isDirty;
     const cancel=el("button","Cancel");cancel.type="button";
     const save=createSettingsSaveButton("Save Territory");save.classList.add("atlas-territory-save");
     const status=createRecordSaveStatus(save);
@@ -839,7 +841,7 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
     const originalClose=app.close.bind(app);
     app.close=async options=>{
       if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
-      if(app.identityDraft||app.journalDraft!==undefined){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
+      if(app._isDirty?.()){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
       app._unwatchMembership();
       const result=await originalClose(options);
       if(windows.get(key)===app)windows.delete(key);
