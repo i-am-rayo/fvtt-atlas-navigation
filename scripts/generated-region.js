@@ -95,7 +95,7 @@ function confirmedCostSnapshot(behavior, multiplier, costs) {
 export async function saveGeneratedNativeRegion(scene, plan,
   { regenerate = false, presetId = null, movementAction = null,
     expectedMultiplier = null, applyNativeCost = false, expectedCosts = null,
-    expectedColor = undefined } = {}) {
+    costSnapshot = null, expectedColor = undefined } = {}) {
   checkScene(scene);
   // Rebuild against current image origin, grid and graph to reject stale dialogs.
   const checkpointId = plan.startCheckpointId;
@@ -108,12 +108,22 @@ export async function saveGeneratedNativeRegion(scene, plan,
       fresh.generatedRegion.shapeSignature !== plan.generatedRegion.shapeSignature) {
     throw new Error("Road, grid or Scene padding changed since preview. Reopen the generator.");
   }
-  if (applyNativeCost && (regenerate || plan.kind !== "corridor" || !presetId)) {
-    throw new Error("Native movement cost can be applied only when creating a corridor with a selected preset.");
+  if(applyNativeCost&&(regenerate||!presetId))
+    throw Error("A new Terrain needs a Road type before applying a native cost.");
+  if(costSnapshot!==null){
+    if(!presetId||!costSnapshot||typeof costSnapshot!=="object"||
+       Array.isArray(costSnapshot)||!Object.keys(costSnapshot).length||
+       !Object.entries(costSnapshot).every(([id,value])=>
+         /^[A-Za-z0-9_.-]{1,128}$/.test(id)&&
+         Number.isFinite(value)&&value>=0.1&&value<=10))
+      throw Error("Terrain contains invalid or unsupported movement costs.");
+    const needsBehavior=Object.values(costSnapshot).some(value=>value!==1);
+    if(applyNativeCost!==needsBehavior)
+      throw Error("Terrain cost changed since confirmation; reopen the preview.");
   }
   if (!applyNativeCost && (movementAction !== null || expectedCosts !== null ||
       expectedMultiplier !== null)) {
-    throw new Error("Native movement-cost data requires an explicit opt-in.");
+    throw new Error("Native movement-cost data requires explicit GM confirmation.");
   }
   const matches = matchingRegion(scene, plan.generatedRegion);
   if (matches.length > 1) {
@@ -146,7 +156,7 @@ export async function saveGeneratedNativeRegion(scene, plan,
   }
   // Validate the full native schema before writing any Region or Behavior.
   const behavior = !applyNativeCost ? null :
-    buildNativeMovementCostBehavior(presetId, movementAction);
+    buildNativeMovementCostBehavior(presetId, movementAction,globalThis.CONFIG,costSnapshot);
   if (behavior && !confirmedCostSnapshot(behavior, expectedMultiplier, expectedCosts)) {
     throw new Error("The world preset costs changed since confirmation. Preview again; nothing was created.");
   }
@@ -211,8 +221,8 @@ export async function applyGeneratedRegionMovementCost(scene, regionId,
   }
   const generated = validateGeneratedRegionFlag(
     region.getFlag(MODULE_ID, GENERATED_REGION_FLAG));
-  if (!generated || generated.kind !== "corridor") {
-    throw new Error("Native movement cost applies only to Atlas-generated corridors.");
+  if (!generated) {
+    throw new Error("Native movement cost applies only to Atlas-generated Terrain.");
   }
   const savedPreset = validateRegionTravelFlag(
     region.getFlag(MODULE_ID, REGION_TRAVEL_PRESET_FLAG));
@@ -288,8 +298,8 @@ export async function updateGeneratedRegionMovementCost(scene, regionId, {
   }
   const generated = validateGeneratedRegionFlag(
     region.getFlag(MODULE_ID, GENERATED_REGION_FLAG));
-  if (generated?.kind !== "corridor") {
-    throw new Error("Only Atlas-generated corridors can refresh their native movement cost.");
+  if (!generated) {
+    throw new Error("Only Atlas-generated Terrain can refresh native movement cost.");
   }
   const savedPreset = validateRegionTravelFlag(
     region.getFlag(MODULE_ID, REGION_TRAVEL_PRESET_FLAG));
