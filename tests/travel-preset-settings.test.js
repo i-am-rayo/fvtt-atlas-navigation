@@ -109,23 +109,41 @@ test("Add/Edit Road type uses six ordered fields and a standard bounded dialog",
       const labels=editor.children.map(child=>
         child.children.find?.(node=>node.className==="atlas-settings-caption")?.text)
         .filter(Boolean);
-      assert.deepEqual(labels,["Category","Environment","Road type",
-        "Name shown","Terrain colour"]);
+      assert.deepEqual(labels,["Category","Name shown","Terrain colour"]);
+      const choices=editor.children.find(child=>
+        child.className==="atlas-road-type-choice-row");
+      assert.ok(choices,"Environment and Road type must share one row");
+      assert.deepEqual(choices.children.map(child=>child.children[0].text),
+        ["Environment","Road type"]);
+      const customEnv=editor.children.find(child=>
+        child.className==="atlas-road-type-custom-environment-row");
+      const customVariant=editor.children.find(child=>
+        child.className==="atlas-road-type-custom-variant-row");
+      assert.equal(customEnv.children[0].getAttribute("placeholder"),
+        "Enter environment name");
+      assert.equal(customVariant.children[0].getAttribute("placeholder"),
+        "Enter road type name");
+      assert.equal(customVariant.children[1].children[0].text,"Place after");
       assert.equal(editor.querySelectorAll("[name]").some?.(node=>node.name==="presetCost"),
         false,"legacy all-actions multiplier is not available");
     }
     const first=seen[0].content;
     assert.equal(namedField(first,"presetColor").getAttribute("value"),"#869AC8");
-    assert.equal(namedField(first,"atlasAction_walk").getAttribute("checked"),"");
-    assert.equal(namedField(first,"atlasAction_fly").getAttribute("checked"),null);
+    assert.equal(first.querySelectorAll("[name]").filter(node=>
+      node.name?.startsWith("atlasAction_")).length,0,
+      "Override checkboxes are removed");
     assert.equal(namedField(first,"atlasCost_walk").getAttribute("value"),"1.13");
+    assert.equal(namedField(first,"atlasCost_fly").getAttribute("value"),"1",
+      "missing historical action must render neutral without writing");
     assert.equal(namedField(seen[1].content,"presetColor").getAttribute("value"),"#4B9FBF");
+    assert.equal(namedField(first,"presetColor").tag,"input",
+      "unit stub falls back to the shared color input when Foundry element is absent");
     assert.ok(seen[0].content.children[0].children.some(child=>
       child.className==="atlas-road-type-cost-section"),
       "2x2 action cost grid is present");
     const source=(await import("node:fs")).readFileSync(
       new URL("../scripts/travel-preset-settings.js",import.meta.url),"utf8");
-    assert.doesNotMatch(source,/Suggested movement-cost multiplier|Travel type|Preset name|atlasPerMode|name:"atlasPresetRank"/);
+    assert.doesNotMatch(source,/Suggested movement-cost multiplier|Travel type|Preset name|atlasPerMode|name:"atlasPresetRank"|atlasAction_|Unchecked actions use Native/);
   }finally{Object.assign(globalThis,old);}
 });
 
