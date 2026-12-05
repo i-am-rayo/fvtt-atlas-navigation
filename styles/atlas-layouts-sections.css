@@ -358,8 +358,8 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-cost-grid .atlas-number-range input[type="number"] {flex:0 0 var(--atlas-number-input-width);width:var(--atlas-number-input-width);}
 .atlas-road-cost-grid .atlas-number-range-unit {flex:0 0 auto;}
 @container (max-width:480px) {.atlas-road-cost-grid {grid-template-columns:minmax(0,1fr);}}
-/* Road identity: its movement costs are always descriptive, never writable.
- * The World editor action is a link in the same section, not a second save bar. */
+/* Road movement cost values remain descriptive. The secondary World editor
+ * button is part of the same section and never changes this Road on click. */
 .atlas-road-movement-cost .atlas-road-native-cost {
   display:flex;align-items:center;min-height:var(--atlas-control-height);
   color:var(--atlas-marker-muted);

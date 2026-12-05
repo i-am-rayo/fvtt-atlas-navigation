@@ -411,6 +411,20 @@ try{
   if(shell.querySelectorAll(".atlas-road-type-row").length<1)
    throw Error("Road Types list not rendered");
  };
+ globalThis.showReview15RoadTypesList=()=>{
+   const article=document.querySelectorAll("article")[2];
+   const panel=article.querySelector(".atlas-world-category-scroll [role=tabpanel]:not([hidden])");
+   if(!panel)throw Error("Road Types active list panel not found");
+   // Isolate the actual rendered Road Types list for visual review. This fixture
+   // does not alter runtime layout or any underlying World record.
+   panel.firstElementChild.hidden=true;
+   const rows=[...panel.querySelectorAll(".atlas-road-type-row")];
+   if(!rows.length)throw Error("Road Types list contains no rows");
+   rows[0].scrollIntoView({block:"start"});
+   const labels=rows.map(row=>row.querySelector("span:not(.atlas-road-type-swatch)")?.textContent??"");
+   if(!labels.some(Boolean))throw Error("Road Types labels missing");
+   return rows.length;
+ };
  globalThis.assertSavedCleared=()=>{
   if(records.some(record=>record.status.element.textContent||!record.save.disabled))
    throw Error("Saved should clear automatically");

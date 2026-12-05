@@ -180,10 +180,10 @@ try{
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-types-"+mode+".png"),Buffer.from(capture.data,"base64"));
-    const scroll=await command("Runtime.evaluate",{expression:
-      '(function(){const p=document.querySelectorAll("article")[2].querySelector(".atlas-world-category-scroll");'+
-      'if(!p)return "missing";p.scrollTop=p.scrollHeight;return p.querySelectorAll(".atlas-road-type-row").length;})()',returnByValue:true});
-    if(!scroll.result?.value)throw Error("Road Types list missing after scroll");
+    const listPrep=await command("Runtime.evaluate",{
+      expression:"showReview15RoadTypesList()",returnByValue:true});
+    if(listPrep.exceptionDetails||!listPrep.result?.value)
+      throw Error("Road Types list screenshot fixture failed");
     const list=await command("Page.captureScreenshot",{format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-types-"+mode+"-list.png"),Buffer.from(list.data,"base64"));
