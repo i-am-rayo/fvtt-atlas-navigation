@@ -78,7 +78,8 @@ export function validateTravelPresets(value){
     // Historical v4 appearance (including null) is ignored in memory only.
     return {id,mode:preset.mode,name,movementCostMultiplier:preset.movementCostMultiplier,
       movementCosts:validateMovementCosts(preset.movementCosts??null),
-      color:validateTravelPresetColor(preset.color??defaultTravelPresetColor(id,preset.mode)),
+      color:validateTravelPresetColor(Object.hasOwn(preset,"color")?
+        preset.color:defaultTravelPresetColor(id,preset.mode)),
       ...(Object.hasOwn(preset,"group")?{group:validTaxonomyLabel(preset.group,"group")}:{}),
       ...(Object.hasOwn(preset,"variant")?{variant:validTaxonomyLabel(preset.variant,"variant")}:{}),
       ...(Object.hasOwn(preset,"rank")?{rank:(Number.isInteger(preset.rank)&&preset.rank>=0&&preset.rank<=99
