@@ -1,6 +1,3 @@
-import {captureRoadTypeMigration} from "./road-type-migration.js";
-import {planRoadTypeMigration} from "./road-type-migration-model.js";
-import {legacyRoadTypes} from "./road-type-migration-model.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
 import {createSettingsSegmentedChoice} from "./settings-segmented-choice.js";
@@ -15,24 +12,15 @@ import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfile
 import {readWorldRoadAppearance,resolveRoadAppearance} from "./road-appearance.js";
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
 import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
-  defaultTravelPresets, legacyDefaultTravelPresets, validateTravelPresets, upsertTravelPreset,
-  removeTravelPreset, presetCostSummary, defaultTravelPresetColor,
-  addMissingRecommendedWaterPresets, addMissingRecommendedLandPresets } from "./travel-preset-model.js";
+  defaultTravelPresets,validateTravelPresets,upsertTravelPreset,
+  removeTravelPreset,presetCostSummary,defaultTravelPresetColor } from "./travel-preset-model.js";
 import { availableMovementActions, unavailableMovementActions } from "./native-movement-cost.js";
 import { createSettingsSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createAtlasIconButton } from "./ui-action-button.js";
 
 const TYPE_LABELS = { land: "Land", air: "Air", water: "Water" };
-const WATER_BODIES={river:"River",lake:"Lake",sea:"Sea",ocean:"Ocean",canal:"Canal",marsh:"Marsh / Swamp"};
 
-/** Presentation-only hierarchy: stable preset IDs and names remain untouched. */
-export function travelPresetDisplayGroup(preset) {
-  const match=/^water-(river|lake|sea|ocean|canal|marsh)(?:-(calm|turbulent|rough))?$/.exec(preset.id);
-  return match ? {group:"Water",subgroup:WATER_BODIES[match[1]],
-    name:match[2]?preset.name:"Default"} :
-    {group:TYPE_LABELS[preset.mode]??preset.mode,subgroup:null,name:preset.name};
-}
 
 export function readWorldTravelPresets() {
   return validateTravelPresets(globalThis.game?.settings?.get?.(MODULE_ID, TRAVEL_PRESET_SETTING)
@@ -135,24 +123,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     const tabs=createSettingsCategoryTabs({id:"atlas-surface-catalog",
       modes:[["land","Land"],["water","Water"],["air","Air"]],
       active:this.activeCategory??"land",onChange:id=>{this.activeCategory=id;syncView();}});
-    let historicalCount=legacyRoadTypes(presets).length;
-    if(game.user?.isGM){
-      try{historicalCount=planRoadTypeMigration(captureRoadTypeMigration()).rows
-        .filter(item=>item.id in Object.fromEntries(
-          legacyDefaultTravelPresets().presets.map(p=>[p.id,true]))).length;}
-      catch{ /* Unsupported World/Scene data stays read-only and must be diagnosed. */ }
-    }
-    if(game.user?.isGM&&historicalCount){
-      const banner=node("section");banner.className="atlas-migration-banner";
-      const note=node("p",historicalCount+
-        " historical Road types detected. Conversion requires a GM preview and backup.");
-      const migrate=button("Migrate old road types…",async()=>{
-        const {AtlasRoadTypeMigrationWindow}=await import("./road-type-migration-window.js");
-        const window=new AtlasRoadTypeMigrationWindow();
-        await window.render({force:true});
-      },"Preview mapping and counts, then download backup before applying.");
-      banner.append(note,migrate);root.appendChild(banner);
-    }
+
     root.appendChild(tabs.nav);
     this.activeView??="terrain";
     const viewSelect=createSettingsSelect([["appearance","Appearance"],["terrain","Terrain view"]],{
@@ -235,20 +206,6 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         }
         fieldset.appendChild(destination);
       }
-      if(mode==="land"&&legacyRoadTypes(presets).length){
-        const next=addMissingRecommendedLandPresets(presets);
-        if(next.presets.length>presets.presets.length)
-          fieldset.appendChild(button("＋ Add missing Land terrains",
-            () => this._addLandTerrains(),
-            "Add desert dunes, beach sand, mud, scree, snow, ice and grassland without modifying existing presets."));
-      }
-      if(mode==="water" && legacyRoadTypes(presets).length && ["river","lake","sea","ocean","canal","marsh"]
-        .some(body=>["calm","turbulent","rough"].some(condition=>
-          !group.some(item=>item.id===`water-${body}-${condition}`)))) {
-        fieldset.appendChild(button("＋ Add missing Water conditions",
-          () => this._addWaterConditions(),
-          "Create Calm/Turbulent/Rough variants for each Water type without replacing existing presets."));
-      }
       terrainPanel.appendChild(fieldset);
       section.append(appearancePanel,terrainPanel);
       scroll.appendChild(tabs.addPanel(mode,section));
@@ -303,66 +260,6 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         .catch(error=>ui.notifications.error(error.message??String(error))));
     }
   }
-
-  async _addLandTerrains() {
-    if(!game.user?.isGM)throw new Error("Only a GM can add Land terrains.");
-    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Add recommended Land terrains"},modal:true,
-      content:"<p>Add Desert Dunes, Beach Sand, Muddy Trail, Rocky Scree, Snowfield, Ice and Grassland with editable suggested movement costs and colors?</p><p>Existing presets, roads, Regions, and native Behaviors will not be changed.</p>",
-      rejectClose:false
-    });
-    if(!confirmed)return;
-    const current=readWorldTravelPresets();
-    const next=addMissingRecommendedLandPresets(current);
-    if(next.presets.length===current.presets.length)return;
-    await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,next);
-    ui.notifications.info("Missing Land terrains added. Their movement costs and colors are editable.");
-    await this.render();
-  }
-
-  async _addWaterConditions() {
-    if(!game.user?.isGM)throw new Error("Only a GM can add Water conditions.");
-    const container=node("div");
-    const intro=node("p","Add missing Calm, Turbulent and Rough variants under River, Lake, Sea, Ocean, Canal and Marsh/Swamp. Set extra cost per movement action; these are one-time editable presets, not automatic changes to existing Regions or Behaviors.");
-    container.appendChild(intro);
-    const actions=["walk","fly","swim","burrow"];
-    for(const condition of ["turbulent","rough"]){
-      const title=node("strong",condition==="turbulent"?"Turbulent (extra cost)":"Rough (extra cost)");
-      container.appendChild(title);
-      for(const action of actions){
-        const row=node("label",action[0].toUpperCase()+action.slice(1)+" +");
-        row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.25rem 0;";
-        const input=node("input");
-        input.type="number";input.step="0.25";input.min="0";input.max="5";
-        input.name="delta_"+condition+"_"+action;
-        input.defaultValue=String(action==="swim"?(condition==="rough"?0.5:0.25):0);
-        input.style.width="6rem";
-        row.appendChild(input);container.appendChild(row);
-      }
-    }
-    const shell=node("div");shell.appendChild(container);
-    const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-      window:{title:"Add Water condition variants"},
-      content:shell,ok:{label:"Create Missing Variants"},
-      rejectClose:false,modal:true
-    });
-    if(!response)return;
-    const modifiers={turbulent:{},rough:{}};
-    for(const condition of ["turbulent","rough"])for(const action of actions){
-      const value=Number(response["delta_"+condition+"_"+action]);
-      if(!Number.isFinite(value)||value<0||value>5||
-          Math.abs(value*4-Math.round(value*4))>1e-8)
-        throw new Error("Condition modifiers must use quarter steps from +0.00 to +5.00.");
-      modifiers[condition][action]=value;
-    }
-    const current=readWorldTravelPresets();
-    const next=addMissingRecommendedWaterPresets(current,modifiers);
-    if(next.presets.length===current.presets.length)return;
-    await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,next);
-    ui.notifications.info("Missing Water condition variants added. Edit any variant to customize its costs.");
-    await this.render();
-  }
-
 
   async _editPreset(existing, initialMode = "land") {
     if (!game.user?.isGM) throw new Error("Only a GM can configure Atlas presets.");
