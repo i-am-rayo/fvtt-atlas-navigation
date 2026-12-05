@@ -9,7 +9,7 @@ import {enhanceAppearanceSections} from "./atlas-record-window-enhancements.js";
 import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
 import {settingsFormValues} from "./settings-input.js";
 import {roadAppearanceForm,roadAppearanceFromForm,saveWorldRoadAppearanceProfiles} from "./road-appearance-settings.js";
-import {readWorldRoadAppearance,resolveRoadAppearance} from "./road-appearance.js";
+import {readWorldRoadAppearance} from "./road-appearance.js";
 import { MODULE_ID, readAtlas } from "./atlas-storage.js";
 import { TRAVEL_PRESET_SETTING, REGION_TRAVEL_PRESET_FLAG, TRAVEL_TYPES,
   defaultTravelPresets,validateTravelPresets,upsertTravelPreset,
