@@ -184,7 +184,7 @@ try{
   body.setAttribute("data-atlas-static-sections","");
   const details=el("fieldset");details.append(el("legend",kind+" identity"),field("Name",name));
   const journal=createLinkedJournalField();
-  if(journal.querySelector("small").textContent!=="Paste a Journal link, or drag a Journal Entry or Page here.")
+  if(journal.querySelector(":scope > small").textContent!=="Paste a Journal link, or drag a Journal Entry or Page here.")
    throw Error("Journal help differs");
   const sections=index===1?["Road connection","Geographic Territory & travel terrain","Generated travel terrain"]:
     index===0?["Linked Map Marker"]:["Terrain Regions"];
