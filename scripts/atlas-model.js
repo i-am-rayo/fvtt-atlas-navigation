@@ -417,7 +417,7 @@ export function upgradeAtlasRoadTextAppearance(atlas) {
       current.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({ ...current, schemaVersion: TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION,
     roads: current.roads.map(road => ({ ...road,
       appearance: road.appearance
@@ -431,7 +431,7 @@ export function upgradeAtlasCheckpointAppearance(atlas) {
   if (current.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({
     ...current, schemaVersion: CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION,
     checkpoints: current.checkpoints.map(checkpoint => ({ ...checkpoint, appearance: null }))
@@ -443,7 +443,7 @@ export function upgradeAtlasPlayerVisibility(atlas) {
   const current = upgradeAtlasCheckpointAppearance(atlas);
   if (current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({
     ...current, schemaVersion: PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION,
     roads: current.roads.map(road => ({ ...road, playerVisible: false })),
