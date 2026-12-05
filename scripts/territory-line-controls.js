@@ -41,7 +41,7 @@ export function territoryLineControls({appearance,defaultOpacity,regionColor,reg
     const wrapper=el("label"),input=createSettingsInput(type,value,{ariaLabel:label});
     input.disabled=disabled;
     input.addEventListener("change",()=>change(key,type==="checkbox"?input.checked:input.value));
-    wrapper.appendChild(input);
+    wrapper.append(createSettingsCaption(label),input);
     return wrapper;
   };
   root.append(opacity,regionColorField,createSettingsControlPair(
