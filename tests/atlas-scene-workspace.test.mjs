@@ -910,7 +910,7 @@ test("Workspace Presets opens five GM-only World editors without Scene writes",a
     assert.equal(ctx.calls.length,5);
     assert.equal(ctx.scene.id,"scene-1");
     const source=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
-    assert.ok(source.includes("roadActions.openWorldPresetEditor=async kind=>"));
+    assert.ok(source.includes("roadActions.openWorldPresetEditor=async (kind,category,presetId)=>"));
     assert.ok(source.includes('if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.")'));
     assert.ok(source.includes('roadActions.openWorldTravelSettings=()=>'),
       "legacy Transportation shortcut routes through same editor opener");
