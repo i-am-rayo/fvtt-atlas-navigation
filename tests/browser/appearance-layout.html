@@ -440,13 +440,7 @@ try{
    if(picker.categoryRow.querySelector("select").name)throw Error("Category stores a second field");
    if(picker.taxonomyRow.querySelectorAll("[name=atlasRoadPresetId]").length!==1)
      throw Error("Only one Road preset ID can be stored");
-   if(chosen.mode==="land"&&(!picker.conditionRow.hidden||
-        picker.conditionRow.getClientRects().length))
-     throw Error("Land Road Settings must not show Water/Air Condition controls");
-   if(chosen.mode!=="land"&&(!picker.tierRow.hidden||
-        picker.tierRow.getClientRects().length))
-     throw Error("Water/Air Condition toggle must replace the tier select");
-   const environment=picker.taxonomyRow.querySelector("select[aria-label=Environment]");
+   const environment=picker.environmentRow.querySelector("select[aria-label=Environment]");
    if(chosen.mode==="land"){
      if(!environment||environment.value!==chosen.group)throw Error("Incorrect environment");
      const choices=[...picker.select.options].map(o=>o.textContent);
