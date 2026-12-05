@@ -545,9 +545,12 @@ try{
        if(!options.content||options.content.tagName!=="DIV")
          throw Error("Editor requires native DialogV2 div content");
        body.replaceChildren(options.content);
+       const footer=el("div");footer.className="form-footer atlas-road-type-preview-footer";
+       const cancel=el("button","Cancel");
        const save=el("button","Save Road type");
+       save.className="atlas-settings-save";
        save.setAttribute("data-action","save");
-       body.append(save);
+       footer.append(cancel,save);body.append(footer);
        globalThis.stage2EditorContent=options.content;
        globalThis.stage2EditorDialog=options;
        const dialog={element:body};
