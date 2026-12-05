@@ -332,8 +332,28 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
   display:flex;flex-direction:column;height:100%;min-height:0;gap:var(--atlas-gap-field);
 }
 .atlas-road-types > .atlas-world-category-scroll {flex:1;min-height:0;overflow:auto;}
-.atlas-road-type-row,.atlas-road-look-source {
+.atlas-road-look-source {
   display:flex;align-items:center;gap:var(--atlas-gap-field);flex-wrap:wrap;
+}
+/* One Road Type record: swatch, elastic metadata, fixed actions.
+ * No implicit line wrapping that scatters Edit/Delete across the list. */
+.atlas-road-type-row {
+  display:grid;grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr) auto;
+  gap:var(--atlas-gap-field);align-items:start;min-width:0;
+}
+.atlas-road-type-row .atlas-road-type-swatch {margin-block-start:6px;}
+.atlas-road-type-details {display:grid;gap:var(--atlas-label-gap);min-width:0;overflow-wrap:anywhere;}
+.atlas-road-type-details > span {font-weight:var(--atlas-label-weight);}
+.atlas-road-type-meta {display:flex;flex-wrap:wrap;gap:var(--atlas-gap-field);min-width:0;}
+.atlas-road-type-actions {display:flex;gap:var(--atlas-gap-field);align-items:center;}
+.atlas-road-type-actions > button {
+  min-height:var(--atlas-control-height);height:var(--atlas-control-height);
+  width:auto;font:inherit;
+}
+.atlas-road-types > .atlas-world-category-scroll {container-type:inline-size;}
+@container (max-width:480px) {
+  .atlas-road-type-row {grid-template-columns:var(--atlas-checkbox-size) minmax(0,1fr);}
+  .atlas-road-type-actions {grid-column:2;}
 }
 .atlas-road-type-swatch {
   display:inline-block;width:var(--atlas-checkbox-size);height:var(--atlas-checkbox-size);

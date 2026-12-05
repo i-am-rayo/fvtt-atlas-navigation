@@ -163,16 +163,18 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         swatch.className="atlas-road-type-swatch";swatch.style.backgroundColor=preset.color;
         swatch.title = "Native Region color " + preset.color;
         row.appendChild(swatch);
+        const info=node("div");
+        info.className="atlas-road-type-details";
         const details = node("span", (hierarchy.subgroup?
-          hierarchy.name:preset.name)+" (" + preset.color + ")");
-
-        row.appendChild(details);
-        const cost = node("span", presetCostSummary(preset));
+          hierarchy.name:preset.name)+" ("+preset.color+")");
+        const metadata=node("div");metadata.className="atlas-road-type-meta";
+        const cost=node("span",presetCostSummary(preset));
         const look=node("small","Look: "+TYPE_LABELS[mode]+" default");
-        row.appendChild(look);
-        row.appendChild(cost);
-        row.appendChild(button("Edit", () => this._editPreset(preset)));
-        row.appendChild(button("Delete", () => this._deletePreset(preset)));
+        metadata.append(look,cost);info.append(details,metadata);
+        const actions=node("div");actions.className="atlas-road-type-actions";
+        actions.append(button("Edit", () => this._editPreset(preset)),
+          button("Delete", () => this._deletePreset(preset)));
+        row.append(info,actions);
         destination.appendChild(row);
       }
       if(mode==="land"){

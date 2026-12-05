@@ -408,8 +408,13 @@ try{
    throw Error("Road Types category mismatch");
   if(!shell.textContent.includes("Default look")||!shell.textContent.includes("Road types"))
    throw Error("Road Types sections missing");
-  if(shell.querySelectorAll(".atlas-road-type-row").length<1)
-   throw Error("Road Types list not rendered");
+  const rows=[...shell.querySelectorAll(".atlas-road-type-row")];
+  if(!rows.length)throw Error("Road Types list not rendered");
+  for(const row of rows){
+   if(!row.querySelector(".atlas-road-type-details")||
+      row.querySelector(".atlas-road-type-actions")?.children.length!==2)
+     throw Error("Road type metadata/actions row structure is incomplete");
+  }
  };
  globalThis.showReview15RoadTypesList=()=>{
    const article=document.querySelectorAll("article")[2];
@@ -421,8 +426,11 @@ try{
    const rows=[...panel.querySelectorAll(".atlas-road-type-row")];
    if(!rows.length)throw Error("Road Types list contains no rows");
    rows[0].scrollIntoView({block:"start"});
-   const labels=rows.map(row=>row.querySelector("span:not(.atlas-road-type-swatch)")?.textContent??"");
+   const labels=rows.map(row=>row.querySelector(".atlas-road-type-details > span")?.textContent??"");
    if(!labels.some(Boolean))throw Error("Road Types labels missing");
+   const row=rows[0],buttons=row.querySelector(".atlas-road-type-actions");
+   if(row.getBoundingClientRect().right<buttons.getBoundingClientRect().right-1)
+    throw Error("Road Type edit actions overflow their row");
    return rows.length;
  };
  globalThis.assertSavedCleared=()=>{
