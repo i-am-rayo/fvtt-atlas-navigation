@@ -495,11 +495,6 @@ fieldset[data-atlas-collapsed="true"] > .atlas-settings-section-summary {
 .atlas-road-type-editor .atlas-settings-captioned-control[hidden],
 .atlas-road-type-editor .atlas-road-type-custom-environment-row[hidden],
 .atlas-road-type-editor .atlas-road-type-custom-variant-row[hidden] {display:none;}
-@container (max-width:480px) {
-  .atlas-road-type-editor .atlas-road-type-cost-grid {
-    grid-template-columns:minmax(0,1fr);
-  }
-}
 
 /* Review 19 — responsive taxonomy row and one full-width custom area.
  * All dimensions use the Atlas shared tokens; colour-picker is the native
