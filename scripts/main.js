@@ -1001,7 +1001,7 @@ function actions() {
           (stagedRoadPreset.value?"Unknown Road type":"No Road type assigned (uses Land)");
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
           label:"Road type: "+typeIdentity+(costs?"\n"+costs:""),
-          action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
+          action:game.user?.isGM&&selected?()=>this.openWorldPresetEditor("surfaces",category,selected.id):null}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
@@ -1011,7 +1011,12 @@ function actions() {
         next.dispatchEvent(new Event("change",{bubbles:true}));
       };
       resetLook.addEventListener("click",setDefaultLook);
-      editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
+      editTypes.addEventListener("click",()=>{
+        const type=roadType();
+        if(!game.user?.isGM||!type)return;
+        void this.openWorldPresetEditor("surfaces",type.mode,type.id)
+          .catch(error=>ui.notifications.error(error.message??String(error)));
+      });
       // The selected ID alone stages travel/terrain. Never change the look draft.
       presetSelect.addEventListener("change",()=>{
         unknownTypeNotice.hidden=!stagedRoadPreset.value||
@@ -1292,7 +1297,7 @@ function actions() {
           position:{left:24,width:Math.min(560,Math.max(360,window.innerWidth-60)),
             height:Math.min(740,Math.max(440,window.innerHeight-70))},
           content,onRender:renderRoadDialog,onSave:persistRoadSettings,
-          canSave:()=>roadDirty()&&!roadSaveBlocked&&!roadTypePending
+          canSave:()=>roadDirty()&&!roadSaveBlocked
         });
       } finally {
         regionLocator.clear();
