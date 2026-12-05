@@ -290,17 +290,12 @@ try{
   const name=input("text");name.value="Sample Road";
   const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
     picker.categoryRow,picker.environmentRow);
-  const edit=el("button");edit.className="atlas-road-type-edit";
   const chosen=types.find(type=>type.id===picker.select.value);
-  edit.hidden=!chosen;
-  edit.textContent=chosen?"Edit "+chosen.name+" for all Roads…":"";
-  edit.title=chosen?"Opens "+chosen.name+" in Road Types. Costs and terrain colour apply to every Road that uses it.":"";
   const swatch=el("span");swatch.className="atlas-road-type-swatch";
   swatch.hidden=!chosen;swatch.style.backgroundColor=chosen?.color??"";
   const typeRow=el("div");typeRow.className="atlas-road-type-selection";
   typeRow.append(field("Road type",picker.select),swatch);
   costs.section.insertBefore(typeRow,costs.section.children[1]);
-  costs.section.appendChild(edit);
   body.replaceChildren(section,costs.section);
   if(Boolean(swatch.hidden)===Boolean(chosen))throw Error("Road type swatch visibility");
   if([...picker.select.options].some(option=>option.querySelector("span")))throw Error("Road type has old option dot spans");
@@ -465,7 +460,15 @@ try{
    typeRow.append(picker.taxonomyRow);
    section.append(picker.environmentRow);
    costs.section.insertBefore(typeRow,costs.section.children[1]);
-   costs.section.append(el("button","Edit "+chosen.name+" for all Roads…"));
+   if(costs.section.querySelector(".atlas-road-type-edit"))
+     throw Error("Road Details still has the removed type Edit button");
+   const menu=el("div");menu.className="atlas-record-menu-popover";
+   const edit=el("button","Edit Road type…");edit.className="atlas-record-menu-item";
+   edit.title="Opens the selected Road type in Road Types";
+   menu.append(edit,el("button","Delete Road…"));
+   section.append(menu);
+   if(menu.firstElementChild.textContent!=="Edit Road type…")
+     throw Error("Road type Edit is not first in the Road menu");
    body.replaceChildren(section,costs.section);
    const condition=body.querySelector(".atlas-road-type-condition-row");
    if(chosen.mode==="land"&&condition)
@@ -515,65 +518,82 @@ try{
    if(view==="terrain")panel.querySelector(".atlas-road-type-row")?.scrollIntoView({block:"start"});
    return rows.length;
  };
- globalThis.showStage2TypeEditor=async()=>{
+ globalThis.showStage2TypeEditor=async(mode="land",custom=null)=>{
+   const catalog=defaultTravelPresets();
+   const body=document.querySelectorAll("article")[2].querySelector(".window-content");
    globalThis.foundry={applications:{api:{
      ApplicationV2:class{render(){}},
-     DialogV2:{input:async options=>{
+     DialogV2:{wait:async options=>{
        if(!options.content||options.content.tagName!=="DIV")
-         throw Error("Type editor must supply native DialogV2 content");
-       const body=document.querySelectorAll("article")[2].querySelector(".window-content");
-       globalThis.stage2EditorContent=options.content;
+         throw Error("Editor requires native DialogV2 div content");
        body.replaceChildren(options.content);
-       if(!body.textContent.includes("Travel")||
-          !body.textContent.includes("Classification")||
-          body.textContent.includes("Map look"))
-         throw Error("World Road type must contain only Travel and Classification");
-       return null; // Cancel: no World mutation or Region writes.
+       const save=el("button","Save Road type");
+       save.setAttribute("data-action","save");
+       body.append(save);
+       globalThis.stage2EditorContent=options.content;
+       globalThis.stage2EditorDialog=options;
+       const dialog={element:body};
+       options.render?.(null,dialog);
+       const editor=body.querySelector(".atlas-road-type-editor");
+       if(!editor)throw Error("Road type editor not rendered");
+       const labels=[...editor.children].filter(node=>
+         node.classList.contains("atlas-settings-captioned-control"))
+         .map(row=>row.querySelector(".atlas-settings-caption")?.textContent);
+       if(labels.join("|")!=="Category|Environment|Road type|Name shown|Terrain colour")
+         throw Error("Editor taxonomy field order incorrect: "+labels.join("|"));
+       if(editor.textContent.includes("Travel type")||editor.textContent.includes("Preset name")||
+          editor.querySelector('[name="presetCost"],[name="atlasPresetRank"]'))
+         throw Error("Legacy Road type fields remain");
+       const grid=editor.querySelector(".atlas-road-type-cost-grid");
+       if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).length!==2)
+         throw Error("Road type Override grid is not 2x2");
+       if(custom){
+         const name=custom==="environment"?"atlasPresetGroup":"atlasPresetVariant";
+         const select=editor.querySelector('[name="'+name+'"]');
+         select.value="__custom__";
+         select.dispatchEvent(new Event("change",{bubbles:true}));
+         const field=editor.querySelector('[aria-label="Custom '+
+           (custom==="environment"?"Environment":"Road type")+'"]');
+         if(field.hidden||field.disabled)throw Error("Custom... did not reveal text input");
+         field.value=custom==="environment"?"Ocean":"Harbor passage";
+         field.dispatchEvent(new Event("input",{bubbles:true}));
+         if(custom==="variant"&&editor.querySelector('[name="atlasPresetAfter"]').closest(".atlas-settings-captioned-control").hidden)
+           throw Error("Custom Road type missing Place after");
+       }
+       return null;
      }}
    }}};
-   globalThis.game={user:{isGM:true},settings:{
-     get:(_mod,key)=>key==="corridorTravelPresets"?defaultTravelPresets():undefined,
-     set(){throw Error("Type editor wrote despite Cancel");}
-   },scenes:[]};
+   globalThis.game={user:{isGM:true},i18n:{localize:value=>value},
+     settings:{get:(_mod,key)=>key==="corridorTravelPresets"?catalog:undefined,
+       set(){throw Error("Road type editor wrote on cancel");}},scenes:[]};
    const {AtlasTravelPresetSettings}=await import("/scripts/travel-preset-settings.js");
    const app=new AtlasTravelPresetSettings();
-   await app._editPreset(defaultTravelPresets().presets.find(p=>
-     p.id==="land-forest-trail"),"land");
- };
- globalThis.showStage2TypeEditorSection=section=>{
-   const content=globalThis.stage2EditorContent;
-   if(!content)throw Error("No rendered type editor");
-   const editor=content.querySelector(":scope > .atlas-road-type-editor");
-   if(!editor)throw Error("Type editor container missing");
-   const field=[...editor.children].find(item=>
-     item.tagName==="FIELDSET"&&item.querySelector("legend")?.textContent===section);
-   if(!field)throw Error("Type editor missing section "+section);
-   const shell=document.querySelectorAll("article")[2].querySelector(".window-content");
-   const card=document.createElement("div");card.className="atlas-road-type-editor";
-   card.appendChild(field.cloneNode(true));shell.replaceChildren(card);
-   return section;
+   const existing=custom?null:catalog.presets.find(p=>p.mode===mode);
+   await app._editPreset(existing,mode);
+   return body.querySelector(".atlas-road-type-derived-name")?.textContent;
  };
  // Chromium executes the production callbacks from main.js, not a hand-built
  // button fixture: catch undefined closure variables before the GM sees them.
  const mainSource=await (await fetch("/scripts/main.js")).text();
- const editSource=mainSource.match(/editTypes\.addEventListener\("click",(\(\)=>\{[\s\S]*?\n      \})\);/)?.[1];
+ const editSource=mainSource.match(/editRoadType\.addEventListener\("click",(\(\)=>\{[\s\S]*?\n      \})\);/)?.[1];
  const canSaveSource=mainSource.match(/canSave:(\(\)=>[^\n]+)\n/)?.[1];
  if(!editSource||!canSaveSource)throw Error("Actual Road Settings handlers were not found");
- const installEdit=new Function("editTypes","roadType","game","ui",
-   'editTypes.addEventListener("click",'+editSource+');');
+ const installEdit=new Function("editRoadType","roadType","game","ui",
+   'editRoadType.addEventListener("click",'+editSource+');');
  const buildCanSave=new Function("roadDirty","roadSaveBlocked","return "+canSaveSource);
- const hiddenSource=mainSource.match(/editTypes\.hidden=([^;]+);/)?.[1];
+ const hiddenSource=mainSource.match(/editRoadType\.disabled=([^;]+);/)?.[1];
  if(!hiddenSource)throw Error("Real Road Settings GM visibility expression absent");
- const isEditHidden=new Function("game","selected","return "+hiddenSource);
+ const isEditDisabled=new Function("game","selected","return "+hiddenSource);
  if(!buildCanSave(()=>true,false)()||buildCanSave(()=>true,true)())
    throw Error("Real Road Settings canSave rejected safe or allowed blocked draft");
  for(const mode of ["land","water","air"]){
    const type=defaultTravelPresets().presets.find(p=>p.mode===mode);
-   if(isEditHidden({user:{isGM:true}},type)||
-      !isEditHidden({user:{isGM:false}},type)||
-      !isEditHidden({user:{isGM:true}},null))
+   if(isEditDisabled({user:{isGM:true}},type)||
+      !isEditDisabled({user:{isGM:false}},type)||
+      !isEditDisabled({user:{isGM:true}},null))
      throw Error("Road type Edit visibility is not GM-only for "+mode);
    const button=document.createElement("button"),calls=[];
+   button.disabled=false;
    installEdit.call({openWorldPresetEditor:async(...args)=>calls.push(args)},
      button,()=>type,{user:{isGM:true}},
      {notifications:{error:message=>{throw Error(message);}}});
@@ -581,6 +601,7 @@ try{
    if(calls.length!==1||calls[0].join("|")!==["surfaces",mode,type.id].join("|"))
      throw Error("Actual GM Edit handler failed for "+mode);
    const playerButton=document.createElement("button");
+   playerButton.disabled=false;
    installEdit.call({openWorldPresetEditor:()=>{throw Error("Non-GM Edit invoked");}},
      playerButton,()=>type,{user:{isGM:false}}, {notifications:{error:()=>{}}});
    playerButton.click();
