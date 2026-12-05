@@ -231,7 +231,7 @@ try{
     await writeFile(resolve(output,"road-type-editor-"+mode+".png"),
       Buffer.from(image.data,"base64"));
   }
-  for(const custom of ["environment","variant"]){
+  for(const custom of ["environment","variant","both"]){
     const editor=await command("Runtime.evaluate",{
       expression:`showStage2TypeEditor("water",${JSON.stringify(custom)})`,
       returnByValue:true,awaitPromise:true});
@@ -242,6 +242,23 @@ try{
     await writeFile(resolve(output,"road-type-add-custom-"+custom+".png"),
       Buffer.from(image.data,"base64"));
   }
+  // Capture the actual editor at a narrow container width, then restore the
+  // wide Chromium baseline. Layout is governed by CSS, never inline styles.
+  const narrowEditor=await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].style.width="430px";showStage2TypeEditor("land")',
+    returnByValue:true,awaitPromise:true});
+  if(narrowEditor.exceptionDetails)throw Error("Narrow Road type editor: "+
+    (narrowEditor.exceptionDetails.exception?.description??narrowEditor.exceptionDetails.text));
+  const narrowColumns=await command("Runtime.evaluate",{expression:
+    'getComputedStyle(document.querySelector(".atlas-road-type-editor .atlas-road-type-choice-row")).gridTemplateColumns.trim().split(/\\s+/).length',
+    returnByValue:true});
+  if(narrowColumns.result?.value!==1)throw Error("Narrow editor taxonomy fields did not stack");
+  const narrowImage=await command("Page.captureScreenshot",{format:"png",
+    clip:{x:1292,y:0,width:460,height:720,scale:1}});
+  await writeFile(resolve(output,"road-type-editor-narrow.png"),
+    Buffer.from(narrowImage.data,"base64"));
+  await command("Runtime.evaluate",{expression:
+    'document.querySelectorAll("article")[2].style.removeProperty("width")'});
   console.log(appearanceResult);
 
 }catch(error){
