@@ -233,6 +233,7 @@ try{
     throw Error("Record status mismatch in "+state);
   }
  };
+ globalThis.review20Headers=[];
  globalThis.showHeaderIconsFixture=async()=>{
   globalThis.game={users:[{id:"observer",name:"Sample Player",isGM:false}]};
   globalThis.fromUuid=async uuid=>uuid.endsWith("1")?{
@@ -240,6 +241,7 @@ try{
   }:uuid.endsWith("2")?{name:"Private Journal",testUserPermission:()=>false}:null;
   for(const [index,record] of records.entries()){
    const header=record.original[0],icons=createRecordHeaderIcons({linked:index===0});
+   globalThis.review20Headers[index]=icons;
    const titleRow=el("div");titleRow.className="atlas-record-title-row";
    titleRow.append(header.firstElementChild,icons.element);
    header.prepend(titleRow);
@@ -269,6 +271,18 @@ try{
    }
    await document.fonts.load('900 16px "Atlas FA 7 Solid"');
   }
+ };
+ globalThis.showReview20RoadHeaderEye=visible=>{
+   const icons=globalThis.review20Headers[2];
+   icons.setVisibility(visible,visible?"Visible to players":"Hidden from players",()=>{});
+   const button=icons.element.querySelector('button[aria-pressed]');
+   if(!button||button.getAttribute("aria-pressed")!==String(visible)||
+      !button.title.includes(visible?"Visible":"Hidden"))
+     throw Error("Road header eye is not a keyboard-accessible staged visibility button");
+   const style=getComputedStyle(button);
+   if(style.borderTopWidth!=="0px"||style.backgroundColor!=="rgba(0, 0, 0, 0)")
+     throw Error("Road header eye must remain borderless and transparent");
+   return true;
  };
  globalThis.showReview14=(state)=>{
   const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},
