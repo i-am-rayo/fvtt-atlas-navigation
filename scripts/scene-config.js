@@ -938,7 +938,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     row.style.cssText = "display:flex;align-items:center;gap:.65rem;min-height:2.6rem;padding:.3rem .6rem;cursor:pointer;list-style:none;";
     row.title = "Expand road settings";
     const appearance = atlas.schemaVersion >= 3 ?
-      resolveRoadAppearance(road,worldRoadAppearance,roadAppearanceMode(road,travelPresets)) : null;
+      resolveRoadAppearance(road,worldRoadAppearance,roadAppearanceMode(road,travelPresets),travelPresets) : null;
     const dot = node("span","●");
     dot.style.color = appearance?.color || "#aaa";
     dot.setAttribute("aria-hidden","true");

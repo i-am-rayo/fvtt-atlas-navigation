@@ -682,7 +682,7 @@ function actions() {
       visibility.defaultChecked = visibility.checked;
       const visibilityRow=createSettingsFieldRow("Show to players",visibility);
       visibilityRow.firstElementChild.title="Only this road. Map Marker discovery is separate.";
-      const baseline = resolveRoadAppearance(actual, readWorldRoadAppearance(), mode);
+      const baseline = resolveRoadAppearance(actual, readWorldRoadAppearance(), mode,readWorldTravelPresets().presets);
       let journalLinks = readAtlasJournalLinks(scene);
       const journalControls = journalLinkFields(journalLinks,"road",road.id);
       const roadDialogToken=foundry.utils.randomID();
@@ -778,7 +778,7 @@ function actions() {
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
       movementCosts.section.appendChild(editTypes);
       panels.general.append(identityCard,movementCosts.section,journalControls);
-      const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
+      const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode,readWorldTravelPresets().presets);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
       const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
       const lookLabel=document.createElement("small");
@@ -956,7 +956,7 @@ function actions() {
       const explanation=document.createElement("p");
 
       const roadType=()=>readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
-      const defaultLook=()=>resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),roadType()?.mode??"land");
+      const defaultLook=()=>resolveRoadAppearance({...actual,appearance:null,travelPresetId:stagedRoadPreset.value},readWorldRoadAppearance(),roadType()?.mode??"land",readWorldTravelPresets().presets);
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=roadType();
@@ -1226,7 +1226,7 @@ function actions() {
       if(!nextName||nextName.length>120)throw Error("Enter a valid Road name (1–120 characters).");
       const selected = roadAppearanceFromForm(result);
       const selectedMode=roadAppearanceMode({...actual,travelPresetId:selectedPresetId},readWorldTravelPresets().presets);
-      const selectedDefault=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),selectedMode);
+      const selectedDefault=resolveRoadAppearance({...actual,appearance:null,travelPresetId:selectedPresetId},readWorldRoadAppearance(),selectedMode,readWorldTravelPresets().presets);
       const inherits=Object.keys({...selectedDefault,...selected}).every(key=>selected[key]===selectedDefault[key]);
       const currentAtlas=readAtlas(scene);
       const currentRoad=currentAtlas.roads?.find(item=>item.id===road.id);
