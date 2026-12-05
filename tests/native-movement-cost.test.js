@@ -529,3 +529,34 @@ test("missing World preset keeps immutable historical native Behavior name and a
  assert.match(status.label,/walk ×1.5/);
  assert.match(status.label,/fly ×1/);
 });
+
+
+test("Review 20 edited Around Map Marker Terrain creates one exact-cost native Behavior",async()=>{
+  const {scene,regionRecords,settings}=setup();
+  const marker={...settings,kind:"checkpoint",endCheckpointId:null};
+  const plan=planSceneGeneratedRegion(scene,marker);
+  const costs={walk:1.75,fly:1};
+  await saveGeneratedNativeRegion(scene,plan,{
+    presetId:"land-plains-trail",movementAction:null,expectedMultiplier:null,
+    expectedCosts:costs,costSnapshot:costs,applyNativeCost:true
+  });
+  assert.equal(regionRecords.length,1);
+  assert.equal(regionRecords[0].behaviors.length,1);
+  assert.deepEqual(regionRecords[0].behaviors[0].system.difficulties,costs);
+  assert.deepEqual(regionRecords[0].behaviors[0].flags[MODULE_ID].nativeMovementCost.movementCosts,costs);
+});
+
+test("Review 20 all-neutral Terrain creates no native cost Behavior; stale snapshot refuses",async()=>{
+  const {scene,regionRecords,settings}=setup();
+  const costs={walk:1,fly:1};
+  const marker=planSceneGeneratedRegion(scene,{...settings,kind:"checkpoint",endCheckpointId:null});
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,marker,{
+    presetId:"land-plains-trail",costSnapshot:{walk:1.75,fly:1},applyNativeCost:false
+  }),/changed since confirmation/);
+  assert.equal(regionRecords.length,0);
+  await saveGeneratedNativeRegion(scene,marker,{
+    presetId:"land-plains-trail",costSnapshot:costs,applyNativeCost:false
+  });
+  assert.equal(regionRecords.length,1);
+  assert.deepEqual(regionRecords[0].behaviors,[]);
+});
