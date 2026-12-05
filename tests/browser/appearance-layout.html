@@ -291,16 +291,16 @@ try{
   costs.update(types.find(type=>type.id===picker.select.value));
   const name=input("text");name.value="Sample Road";
   const section=el("fieldset");section.append(el("legend","Road identity"),field("Name",name),
-    picker.categoryRow);
+    picker.categoryRow,picker.environmentRow);
   const edit=el("button");edit.className="atlas-road-type-edit";
   const chosen=types.find(type=>type.id===picker.select.value);
   edit.hidden=!chosen;
   edit.textContent=chosen?"Edit "+chosen.name+" for all Roads…":"";
-  edit.title=chosen?"Opens "+chosen.name+" in Road Types. Changes apply to every Road that uses it.":"";
+  edit.title=chosen?"Opens "+chosen.name+" in Road Types. Costs and terrain colour apply to every Road that uses it.":"";
   const swatch=el("span");swatch.className="atlas-road-type-swatch";
   swatch.hidden=!chosen;swatch.style.backgroundColor=chosen?.color??"";
   const typeRow=el("div");typeRow.className="atlas-road-type-selection";
-  typeRow.append(swatch,field("Road type",picker.select));
+  typeRow.append(field("Road type",picker.select),swatch);
   costs.section.insertBefore(typeRow,costs.section.children[1]);
   costs.section.appendChild(edit);
   body.replaceChildren(section,costs.section);
@@ -392,12 +392,6 @@ try{
   }else section.append(el("small",state==="custom"?"Look: customized for this Road":"Look: Land default"),
     el("button","Reset to default look"));
   body.replaceChildren(section);
-  if(tab==="prompt"){
-   const dialog=el("div");dialog.className="atlas-record-test-footer";
-   dialog.append(el("strong","Change Road type"),el("button","Keep my custom look"),
-     el("button","Reset to the new type’s look"),el("button","Cancel"));
-   body.append(dialog);
-  }
  };
  globalThis.showRoadTypesFixture=async mode=>{
   const apps=[...document.querySelectorAll("article")];
@@ -468,14 +462,14 @@ try{
    const typeRow=el("div");typeRow.className="atlas-road-type-selection";
    const dot=el("span");dot.className="atlas-road-type-swatch";
    dot.style.backgroundColor=chosen.color;
-   typeRow.append(dot,picker.taxonomyRow);
+   typeRow.append(picker.taxonomyRow,dot);
+   section.append(picker.environmentRow);
    costs.section.insertBefore(typeRow,costs.section.children[1]);
-   costs.section.append(el("small","Look: "+(chosen.appearance?"custom":"World category default")),
-     el("button","Edit "+chosen.name+" for all Roads…"));
+   costs.section.append(el("button","Edit "+chosen.name+" for all Roads…"));
    body.replaceChildren(section,costs.section);
    return id;
  };
- globalThis.showStage2WorldTypes=async(mode,legacy=false)=>{
+ globalThis.showStage2WorldTypes=async(mode,legacy=false,view="terrain")=>{
    const catalog=legacy?legacyDefaultTravelPresets():defaultTravelPresets();
    globalThis.foundry={applications:{api:{ApplicationV2:class{
       render(){} close(){}
@@ -487,6 +481,7 @@ try{
    const {AtlasTravelPresetSettings}=await import("/scripts/travel-preset-settings.js");
    const app=new AtlasTravelPresetSettings();
    app.activeCategory=mode;
+   app.activeView=view;
    const body=document.querySelectorAll("article")[2].querySelector(".window-content");
    body.replaceChildren(await app._renderHTML());
    if(legacy&&!body.querySelector(".atlas-migration-banner"))
@@ -495,6 +490,14 @@ try{
      throw Error("New World should not show migration banner");
    const panel=body.querySelector(".atlas-world-category-scroll [role=tabpanel]:not([hidden])");
    if(!panel)throw Error("Missing World Road Types tab");
+   const terrain=panel.querySelector(".atlas-road-types-terrain");
+   const appearance=panel.querySelector(".atlas-road-types-appearance");
+   if(!terrain||!appearance||terrain.hidden===(view==="terrain")||
+      appearance.hidden===(view==="appearance"))
+     throw Error("Incorrect Road Types active view");
+   if(terrain.querySelector(".atlas-road-map-preview")||
+      (view==="appearance"&&!appearance.querySelector(".atlas-road-map-preview")))
+     throw Error("Map preview must exist only in Appearance");
    const rows=[...panel.querySelectorAll(".atlas-road-type-row")];
    if(rows.length!==(mode==="land"?30:3)&&!legacy)
      throw Error("Wrong new-World type count for "+mode);
@@ -504,10 +507,9 @@ try{
      if(headings.join("|")!=="Desert|Forest|Ice|Mountain|Plains|Swamp")
        throw Error("Land Environment headings not A-Z");
    }
-   if(!legacy){
-     panel.firstElementChild.hidden=true;
+   if(!legacy&&view==="terrain"){
      panel.querySelector(".atlas-road-type-row")?.scrollIntoView({block:"start"});
-   }else body.querySelector(".atlas-migration-banner")?.scrollIntoView({block:"start"});
+   }else if(legacy)body.querySelector(".atlas-migration-banner")?.scrollIntoView({block:"start"});
    return rows.length;
  };
  globalThis.showStage2TypeEditor=async()=>{
@@ -520,9 +522,9 @@ try{
        globalThis.stage2EditorContent=options.content;
        body.replaceChildren(options.content);
        if(!body.textContent.includes("Travel")||
-          !body.textContent.includes("Map look")||
-          !body.textContent.includes("Classification"))
-         throw Error("World Road type missing one of its three sections");
+          !body.textContent.includes("Classification")||
+          body.textContent.includes("Map look"))
+         throw Error("World Road type must contain only Travel and Classification");
        return null; // Cancel: no World mutation or Region writes.
      }}
    }}};
