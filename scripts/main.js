@@ -1001,8 +1001,7 @@ function actions() {
           selected.name+" · "+categoryLabel):
           (stagedRoadPreset.value?"Unknown Road type":"No Road type assigned (uses Land)");
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
-          label:"Road type: "+typeIdentity+(costs?"\n"+costs:""),
-          action:game.user?.isGM&&selected?()=>this.openWorldPresetEditor("surfaces",category,selected.id):null}]);
+          label:"Road type: "+typeIdentity+(costs?"\n"+costs:"")}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
