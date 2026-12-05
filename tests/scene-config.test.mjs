@@ -546,7 +546,7 @@ test("native Region creation is offered from a road without legacy inline cost c
    id:"land-stone",mode:"land",name:"Stone Road",color:"#9CA3AF",
    movementCostMultiplier:1,movementCosts:{walk:1.5}
  };
- const world={schemaVersion:3,presets:[preset]};
+ const world={schemaVersion:4,presets:[preset]};
  const atlas={
    schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,calibration:null,
    roads:[{id:"bridge",name:"Stone Bridge",travelPresetId:"land-stone"}],
@@ -752,7 +752,7 @@ test("native Region generation stays separate from Atlas line styling",async()=>
     globalThis.document={createElement:tag=>new Element(tag)};
     globalThis.game={user:{isGM:true},
       settings:{get:(_scope,key)=>key==="corridorTravelPresets"
-        ? {schemaVersion:3,presets:[preset]} : undefined},
+        ? {schemaVersion:4,presets:[preset]} : undefined},
       i18n:{localize:key=>key,lang:"en"}};
     globalThis.CONFIG={
       RegionBehavior:{dataModels:{modifyMovementCost:NativeModel}},
