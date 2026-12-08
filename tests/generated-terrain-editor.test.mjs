@@ -194,3 +194,20 @@ test("a later native Behavior failure reports already committed Region fields",a
  assert.equal(region.name,"Saved name");
  assert.equal(region.behaviors.length,0);
 });
+
+test("native Behavior delete permission blocks before any Region update",async()=>{
+ const {scene,selected,changes}=setup();
+ await terrain(scene,selected.id);
+ const original=captureGeneratedTerrainEdit(scene,"terrain1");
+ await saveEditedGeneratedTerrain(scene,"terrain1",
+  input(original,{movementCosts:{walk:2,fly:1}}),original);
+ scene.regions.get("terrain1").behaviors[0].canUserModify=
+  (_user,permission)=>permission!=="delete";
+ const before=captureGeneratedTerrainEdit(scene,"terrain1");
+ changes.length=0;
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
+  input(before,{terrainName:"Should not save",movementCosts:{walk:1,fly:1}}),before),
+  /cannot be deleted/);
+ assert.equal(changes.length,0);
+ assert.equal(scene.regions.get("terrain1").name,before.name);
+});

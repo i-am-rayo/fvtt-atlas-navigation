@@ -118,6 +118,19 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
     !needsCost||!sameMovementCosts(managedCosts(currentCost),costs)||
       currentCost.detail.presetId!==preset.id:
     needsCost;
+  // Embedded-document permissions and APIs must be validated before the
+  // first native Region update, even for name and color-only changes.
+  if(hasCostChange){
+   if(currentCost.existing){
+    const behavior=nativeCostBehaviors(region)[0];
+    const permission=needsCost?"update":"delete";
+    if(!behavior?.canUserModify?.(globalThis.game.user,permission))
+     throw Error("Native Terrain cost Behavior cannot be "+(needsCost?"updated":"deleted")+".");
+    if(typeof region[needsCost?"updateEmbeddedDocuments":"deleteEmbeddedDocuments"]!=="function")
+     throw Error("Foundry cannot "+(needsCost?"update":"delete")+" the native cost Behavior.");
+   }else if(needsCost&&typeof region.createEmbeddedDocuments!=="function")
+    throw Error("Foundry cannot create the native cost Behavior.");
+  }
   const patch={};
   if(name!==region.name)patch.name=name;
   if(widthChanged){
@@ -143,8 +156,8 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
    if(after.existing&&!editableManagedNativeCost(after))throw Error(blockedBehavior);
    if(after.existing){
     const prior=nativeCostBehaviors(region)[0];
-    if(!prior?.canUserModify?.(globalThis.game.user,"update"))
-     throw Error("Native Terrain cost Behavior is not editable.");
+    if(!prior?.canUserModify?.(globalThis.game.user,needsCost?"update":"delete"))
+     throw Error("Native Terrain cost Behavior permissions changed during Save.");
     if(!needsCost){
      if(typeof region.deleteEmbeddedDocuments!=="function")
       throw Error("Foundry cannot delete this native cost Behavior.");
