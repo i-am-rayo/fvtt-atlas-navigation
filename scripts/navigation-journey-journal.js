@@ -1,4 +1,4 @@
-import {validPublicCostBreakdown,publicCostBreakdown} from "./navigation-cost-breakdown.js";
+import {validPublicCostBreakdown,publicCostBreakdown,formatBasePlusExtras} from "./navigation-cost-breakdown.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import {validateWalkingCargoConvoy} from "./navigation-mixed-convoy.js";
 import {validateMixedLandConvoy} from "./navigation-mixed-land.js";
@@ -93,6 +93,9 @@ export function journeyLegFromItinerary(itinerary){
       instruction:String(step.instruction),distance:step.distance,
       cost:step.cost,kind:step.kind,
       terrain:String(step.terrain??""),roadId:step.roadId??null,
+      ...(step.costBaseMinutes!==undefined?{
+        costBaseMinutes:step.costBaseMinutes,costTotalMinutes:step.costTotalMinutes
+      }:{}),
       ...(step.costBreakdown!==undefined?{
         costBreakdown:(()=>{
           if(!validPublicCostBreakdown(step.costBreakdown))
@@ -177,8 +180,14 @@ export function validateJourneyRecord(value){
             event[key]!==undefined&&(typeof event[key]!=="string"||
               event[key].length>100)))||
         !Array.isArray(leg.directions)||leg.directions.length>4096||
-        leg.directions.some(step=>step.costBreakdown!==undefined&&
-          !validPublicCostBreakdown(step.costBreakdown))||
+        leg.directions.some(step=>
+          (step.costBreakdown!==undefined&&!validPublicCostBreakdown(step.costBreakdown))||
+          (step.costBaseMinutes!==undefined&&
+           (!Array.isArray(step.costBreakdown)||!Number.isSafeInteger(step.costBaseMinutes)||
+            step.costBaseMinutes<0||!Number.isSafeInteger(step.costTotalMinutes)||
+            step.costTotalMinutes<0||
+            step.costBaseMinutes+step.costBreakdown.reduce((sum,p)=>sum+p.deltaMinutes,0)!==
+              step.costTotalMinutes)))||
         (leg.participation!==undefined&&
           !(()=>{try{validateJourneyParticipation(leg.participation);return true;}catch{return false;}})())||
         (leg.livestock!==undefined&&
@@ -654,15 +663,22 @@ export function formatJourneyJournalHTML(raw,{settings=globalThis.game?.settings
         `<li class="atlas-journey-direction">${escapeHTML(step.instruction)} — ${escapeHTML(displayDistance(Number(step.distance)))}</li>`).join("");
       // Estimate from the approved, player-safe snapshot only. Never re-read
       // current World types, native Regions or previously committed time.
-      const effects=leg.directions.flatMap(direction=>
-        (direction.costBreakdown??[]).map(part=>({instruction:direction.instruction,...part})));
+      const effects=leg.directions.flatMap(direction=>{
+        const parts=direction.costBreakdown??[];
+        if(!parts.length)return [];
+        const line=direction.costBaseMinutes!==undefined?
+          formatBasePlusExtras({baseMinutes:direction.costBaseMinutes,parts},
+            hours=>formatNavigationDuration(hours,24)):
+          // Legacy H23 snapshots have deltas but no base. Never remeasure them.
+          parts.map(part=>(part.deltaMinutes<0?"−":"+")+
+            formatNavigationDuration(Math.abs(part.deltaMinutes)/60,24)+
+            " from "+part.label+" (×"+part.multiplier.toFixed(2)+")").join(" · ");
+        return [{instruction:direction.instruction,line}];
+      });
       const costText=effects.length?'<div class="atlas-journey-leg-group">'+
-        '<h4>Estimated travel cost effects at approval</h4><ul>'+effects.map(part=>
-          '<li>'+escapeHTML(part.instruction)+': '+
-          escapeHTML((part.deltaMinutes<0?"−":"+")+
-            formatNavigationDuration(Math.abs(part.deltaMinutes)/60,24))+
-          ' from '+escapeHTML(part.label)+
-          ' (×'+part.multiplier.toFixed(2)+')</li>').join("")+'</ul></div>':"";
+        '<h4>Estimated travel cost effects at approval</h4><ul>'+
+        effects.map(part=>'<li>'+escapeHTML(part.instruction)+': '+
+          escapeHTML(part.line)+'</li>').join("")+'</ul></div>':"";
       // Use the same tolerance as the confirmed-arrival predicate.
       const percent=leg.completedPercent>=99.999?100:Math.floor(leg.completedPercent);
       return `<section class="atlas-journey-leg" aria-label="${sectionLabel}">`+

@@ -1,4 +1,4 @@
-import {stepCostBreakdown,publicCostBreakdown} from "./navigation-cost-breakdown.js";
+import {stepBasePlusExtras,publicCostBreakdown} from "./navigation-cost-breakdown.js";
 import { buildNavigationSteps } from "./navigation-instructions.js";
 import { navigationHours } from "./navigation-time.js";
 
@@ -58,8 +58,9 @@ export function createNavigationItinerary({
     terrain:String(step.terrain),regionId:nullableText(step.regionId),
     regionName:nullableText(step.regionName),
     ...(speed&&route.terrainAware&&step.costComponents?.length?
-      (()=>{const effect=stepCostBreakdown(step,speed);
-        return effect.parts.length?{costBreakdown:publicCostBreakdown(effect.parts)}:{};
+      (()=>{const effect=stepBasePlusExtras(step,speed);
+        return effect?.parts.length?{costBreakdown:publicCostBreakdown(effect.parts),
+          costBaseMinutes:effect.baseMinutes,costTotalMinutes:effect.totalMinutes}:{};
       })():{})
   }));
   const weightedDistance=route.terrainAware?route.cost:route.distance;
