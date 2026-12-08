@@ -137,6 +137,19 @@ export function calculateSceneRoadRoute(view, scene, atlas, start, end, options 
       const slices=(measureCost ? getCostMeasure(leg) : measureSurface)?.describe(leg.points).slices ??
         [{regionId:null,terrain:"Unspecified terrain",distance:leg.distance,multiplier:1}];
       return { ...leg,terrainSlices:slices.map(slice=>{
+        const native=ranked.find(item=>item.id===slice.regionId);
+        const road=roads.get(leg.roadId);
+        const custom=road?.movementCostOverrides?.[action];
+        const hasCustom=Number.isFinite(custom)&&custom>=0.1&&custom<=10;
+        const assigned=roadPreset(leg.roadId);
+        const source=native?{
+          costSource:"terrain",costLabel:native.name,movementAction:action
+        }:leg.kind==="road"?{
+          costSource:hasCustom?"road-custom":"road-type",
+          costLabel:hasCustom?"custom cost on this Road":assigned?.name??"road conditions",
+          movementAction:action
+        }:{costSource:"road-type",costLabel:"road conditions",movementAction:action};
+        slice={...slice,...source};
         if(slice.regionId!==null || leg.kind!=="road")return slice;
         const presetId=roads.get(leg.roadId)?.travelPresetId;
         const defaultSurface=presets.find(p=>p.id===presetId)?.name;
