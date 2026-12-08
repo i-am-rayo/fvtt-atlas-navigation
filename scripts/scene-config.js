@@ -1362,11 +1362,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       generatedSection.appendChild(node("p",
         "Atlas will not overwrite this manually edited, disabled or duplicated cost Behavior; review it in Foundry.","hint"));
     }
-    if(editEntry?.colorPreserved){
-      generatedSection.appendChild(node("p",
-        "Region colour was changed manually and is kept.","hint"));
-    }
-    create.dataset.atlasTerrainPreview="";
+     create.dataset.atlasTerrainPreview="";
     create.classList.add("atlas-editor-primary");
     create.setAttribute("aria-label","Save Terrain");
     generatedSection.appendChild(create);

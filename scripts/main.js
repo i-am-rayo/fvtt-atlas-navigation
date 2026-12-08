@@ -639,16 +639,12 @@ function actions() {
       roadCanvas.clearRegionPreview();roadCanvas.refresh();
       refresh?.();
       ui.notifications.info("Terrain saved: "+result.name);
-      if(result.colorPreserved)ui.notifications.warn(
-        "Region colour was changed manually and is kept.");
-      return result;
+       return result;
     },
     editGeneratedTerrain(scene,entry,refresh){
       ensureIdle(scene);
       const snapshot=captureGeneratedTerrainEdit(scene,entry.id);
-      snapshot.colorPreserved=Boolean(snapshot.presetId&&
-        nativeRegionColorHex(readPreset(snapshot.presetId).color)!==snapshot.color);
-      return openAtlasRegionGenerator(scene,snapshot.metadata.roadId,
+       return openAtlasRegionGenerator(scene,snapshot.metadata.roadId,
         actions(),refresh,null,snapshot);
     },
     async generateRegion(scene, settings, refresh) {

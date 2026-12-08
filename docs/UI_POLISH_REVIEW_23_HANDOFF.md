@@ -73,7 +73,7 @@ Today the gear on a Terrain row opens the native Region settings, and there is n
   - when the radius or reach changed, regenerates the shapes and the generated metadata, blocked with an inline message if the GM edited the shapes by hand (the existing `modified` rule);
   - updates the cost Behavior with the existing guarded update. If it was edited by hand, disabled or duplicated, show an inline blocker ("Atlas will not overwrite it; review it in Foundry") and do not write anything. If the Terrain has no Behavior (it was saved with all costs x1.00) and the costs are now not neutral, create it;
   - updates the Road type association;
-  - updates the Region colour to the new Road type's colour only when the Region colour still equals the old Road type's colour; otherwise leave it and say so inline ("Region colour was changed manually and is kept").
+  - on every explicit Save Terrain, applies the selected Road type's terrain colour to the native Region, including after a manual Foundry recolour. Merely changing the World Road type colour does not change existing Terrain Regions.
 - Writes are not atomic across documents: validate first, write in a fixed order, and if a later write fails report exactly what was already saved. Routing priority and order are unchanged.
 - No confirmation dialog on save (same as creation).
 - The previous behavior of changing costs through the separate apply and refresh actions is replaced by this window; keep their safety checks and remove any now-dead UI.
@@ -93,4 +93,4 @@ No new `!important`, no inline layout styles; stored field names unchanged excep
 - Regenerate still shows its review.
 - Confirmation content: sections present, singular and plural, zero custom costs, unreadable Scenes, before and after values.
 - Breakdown: neutral baseline, plus and minus values, custom Road cost label, Terrain slice lines that sum to the step difference, header total, player-safe labels, no recalculation of approved Journeys, Journal entry text for new Journeys, older entries unchanged.
-- Edit Terrain: opens with current values; read-only coverage; name, radius or reach, Road type and costs saved; hand-edited shapes and hand-edited Behaviors block with the right message; neutral to non-neutral creates the Behavior; Region colour updated only when unchanged; list rows show the Road type; nothing written on cancel.
+- Edit Terrain: opens with current values; read-only coverage; name, radius or reach, Road type and costs saved; hand-edited shapes and hand-edited Behaviors block with the right message; neutral to non-neutral creates the Behavior; Region colour always synchronized to the selected Road type on explicit Save Terrain; list rows show the Road type; nothing written on cancel.

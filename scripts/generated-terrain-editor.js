@@ -108,15 +108,11 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
   const currentCost=nativeCostSummary(region);
   if(currentCost.existing&&!editableManagedNativeCost(currentCost))
    throw Error(blockedBehavior);
-  let oldPreset=null;
-  if(entry.presetId){try{oldPreset=readPreset(entry.presetId);}catch{/* Historical preset: preserve native colour. */}}
-  // A manually recoloured Region is authoritative. If the historical type no
-  // longer exists, leave the native colour untouched rather than guessing.
+  // Explicit Save Terrain owns the native Region colour. Changing a World
+  // Road type alone never reaches this transaction or recolours Regions.
   const actualColor=nativeRegionColorHex(region.color);
-  const oldColor=nativeRegionColorHex(oldPreset?.color);
   const newColor=nativeRegionColorHex(preset.color);
-  const autoColor=!!oldColor&&actualColor===oldColor;
-  const colorPreserved=!autoColor&&!!oldColor&&newColor!==actualColor;
+  if(!newColor)throw Error("The selected Road type has an invalid Terrain colour.");
   const hasCostChange=currentCost.existing?
     !needsCost||!sameMovementCosts(managedCosts(currentCost),costs)||
       currentCost.detail.presetId!==preset.id:
@@ -144,7 +140,7 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
    patch["flags."+MODULE_ID+"."+REGION_TRAVEL_PRESET_FLAG]={
     schemaVersion:TRAVEL_PRESET_SCHEMA_VERSION,presetId:preset.id
    };
-  if(autoColor&&actualColor!==newColor)patch.color=preset.color;
+  if(actualColor!==newColor)patch.color=newColor;
   // No writes before this point: all three authorities were preflighted.
   if(Object.keys(patch).length){
    stage="native Region update";
@@ -193,7 +189,7 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
       !needsCost&&verified.existing)
     throw Error("Foundry did not retain the requested native cost state.");
   }
-  return {id:region.id,name,created:false,updated:true,colorPreserved};
+  return {id:region.id,name,created:false,updated:true};
  }catch(error){
   if(stage!=="preflight")
    throw Error("Terrain Save stopped during "+stage+". "+

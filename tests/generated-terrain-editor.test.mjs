@@ -1,3 +1,4 @@
+import {nativeRegionColorHex} from "../scripts/native-region-color.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MODULE_ID} from "../scripts/atlas-storage.js";
@@ -142,7 +143,7 @@ test("non-GM editing fails closed without native changes",async()=>{
  assert.equal(changes.length,0);
 });
 
-test("manual color is preserved when the Road type changes; automatic color follows old type",async()=>{
+test("every Edit Terrain Save applies selected Road type color, even after a manual native recolor",async()=>{
  const {scene,world,selected,changes}=setup();
  await terrain(scene,selected.id);
  scene.regions.get("terrain1").color=new FoundryColor(parseInt(selected.color.slice(1),16));
@@ -157,10 +158,18 @@ test("manual color is preserved when the Road type changes; automatic color foll
  const manual=captureGeneratedTerrainEdit(scene,"terrain1");
  const result=await saveEditedGeneratedTerrain(scene,"terrain1",
   input(manual,{presetId:selected.id}),manual);
- assert.equal(result.colorPreserved,true);
- assert.equal(Number(region.color),0xbada55);
+ assert.equal(Object.hasOwn(result,"colorPreserved"),false);
+ assert.equal(nativeRegionColorHex(region.color),selected.color.toUpperCase());
  assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,selected.id);
  assert.equal(changes.length,2);
+ const sameType=captureGeneratedTerrainEdit(scene,"terrain1");
+ region.color=new FoundryColor(0xabcd12);
+ // Capture the authorized external edit before the next Save.
+ const changedColor=captureGeneratedTerrainEdit(scene,"terrain1");
+ await saveEditedGeneratedTerrain(scene,"terrain1",
+  input(changedColor,{presetId:selected.id}),changedColor);
+ assert.equal(nativeRegionColorHex(region.color),selected.color.toUpperCase());
+ assert.equal(changes.length,3);
 });
 test("manual or duplicated native cost Behaviors block all edits before any write",async()=>{
  const {scene,selected,changes}=setup();
