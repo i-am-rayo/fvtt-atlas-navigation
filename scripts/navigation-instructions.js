@@ -40,7 +40,9 @@ export function buildNavigationSteps(legs, roadName = id => id, options = {}) {
       const cost=slice.distance*slice.multiplier;
       const component=slice.multiplier!==1?{
         distance:slice.distance,multiplier:slice.multiplier,
-        costSource:slice.costSource??"road-type",costLabel:slice.costLabel??"road conditions",
+        costSource:slice.costSource??(slice.regionId?"terrain":"road-type"),
+        costLabel:slice.costLabel??(slice.regionId?
+          slice.regionName??slice.terrain??"terrain":"road conditions"),
         movementAction:slice.movementAction??""
       }:null;
       if(prev && prev.kind===kind && prev.roadId===roadId && prev.terrain===terrain &&
