@@ -272,7 +272,8 @@
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-cell {width:100%;min-width:0;box-sizing:border-box;}
 @container (max-width:480px) {
-  .atlas-movement-cost-grid {grid-template-columns:minmax(0,1fr);}
+  :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+    .atlas-movement-cost-grid {grid-template-columns:minmax(0,1fr);}
 }
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-range {
