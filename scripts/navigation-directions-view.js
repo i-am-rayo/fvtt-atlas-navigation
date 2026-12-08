@@ -4,6 +4,7 @@
  */
 import {NAVIGATION_ARROWS} from "./navigation-instructions.js";
 import {compactNavigationDirectionRows} from "./navigation-direction-summary.js";
+import {formatBasePlusExtras} from "./navigation-cost-breakdown.js";
 
 const el=(tag,text)=>{
   const node=document.createElement(tag);
@@ -104,7 +105,11 @@ export function renderNavigationDirections({
       fine.style.cssText="font-size:.8em;opacity:.73;margin-top:.2rem;";
       content.appendChild(fine);
     }
-    if(row.kind==="direction"&&row.costLines?.length){
+    if(row.kind==="direction"&&row.costParts?.length&&formatHours){
+      const line=formatBasePlusExtras({baseMinutes:row.costBaseMinutes,parts:row.costParts},formatHours);
+      if(line){const detail=el("div",line);
+        detail.className="atlas-navigation-cost-breakdown";content.appendChild(detail);}
+    }else if(row.kind==="direction"&&row.costLines?.length){
       const list=el("ul");list.className="atlas-navigation-cost-effects";
       for(const line of row.costLines)list.appendChild(el("li",line));
       content.appendChild(list);

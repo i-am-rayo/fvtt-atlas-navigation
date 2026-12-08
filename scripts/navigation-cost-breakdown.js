@@ -40,3 +40,24 @@ export function validPublicCostBreakdown(parts){
   Number.isFinite(item.multiplier)&&item.multiplier>0&&item.multiplier<=1000000&&
   Number.isSafeInteger(item.deltaMinutes)&&Math.abs(item.deltaMinutes)<10000000);
 }
+
+/** Display arithmetic only: rounded base plus signed extras equals rounded total. */
+export function stepBasePlusExtras(step,speed,{terrainAware=true}={}){
+ const effect=stepCostBreakdown(step,speed,{terrainAware});
+ if(!effect.parts.length)return null;
+ const baseMinutes=Math.round(step.distance*60/speed);
+ const totalMinutes=Math.round(step.cost*60/speed);
+ const parts=effect.parts.map(item=>({...item}));
+ parts[parts.length-1].deltaMinutes+=totalMinutes-baseMinutes-effect.deltaMinutes;
+ return {baseMinutes,totalMinutes,deltaMinutes:totalMinutes-baseMinutes,
+   parts:parts.filter(item=>item.deltaMinutes!==0)};
+}
+/** Share formatting with newly approved immutable Journal snapshots. */
+export function formatBasePlusExtras(snapshot,formatDuration){
+ if(!snapshot||!Number.isSafeInteger(snapshot.baseMinutes)||
+    !snapshot.parts?.length)return null;
+ return formatDuration(snapshot.baseMinutes/60)+snapshot.parts.map(part=>
+  " "+(part.deltaMinutes<0?"−":"+")+" "+
+  formatDuration(Math.abs(part.deltaMinutes)/60)+" "+
+  part.label+" (×"+part.multiplier.toFixed(2)+")").join("");
+}

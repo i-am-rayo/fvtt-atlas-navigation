@@ -182,6 +182,11 @@
 }
 
 /* Directions: additive time effects from Road type and sampled Terrain. */
+.application.atlas-cartography .atlas-navigation-cost-breakdown {
+  margin-top:var(--atlas-label-gap);color:var(--atlas-marker-muted);
+  font-size:var(--atlas-font-size-body);line-height:var(--atlas-line-height);
+  overflow-wrap:anywhere;
+}
 .application.atlas-cartography .atlas-navigation-cost-effects {
   display:grid;gap:var(--atlas-label-gap);
   padding-inline-start:var(--atlas-gap-page);margin:var(--atlas-label-gap) 0 0;
