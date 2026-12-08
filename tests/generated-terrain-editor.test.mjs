@@ -75,6 +75,7 @@ function setup(){
   Token:{movement:{actions:{walk:{label:"Walk"},fly:{label:"Fly"}}}}};
  return {scene,world,selected,changes};
 }
+class FoundryColor extends Number {toHTML(){return "#"+Number(this).toString(16).padStart(6,"0");}}
 const input=(snapshot,changes={})=>({
  kind:snapshot.metadata.kind,roadId:snapshot.metadata.roadId,
  checkpointId:snapshot.metadata.checkpointIds[0],
@@ -144,6 +145,7 @@ test("non-GM editing fails closed without native changes",async()=>{
 test("manual color is preserved when the Road type changes; automatic color follows old type",async()=>{
  const {scene,world,selected,changes}=setup();
  await terrain(scene,selected.id);
+ scene.regions.get("terrain1").color=new FoundryColor(parseInt(selected.color.slice(1),16));
  const next=world.presets.find(p=>p.mode==="land"&&p.id!==selected.id);
  const region=scene.regions.get("terrain1");
  const initial=captureGeneratedTerrainEdit(scene,"terrain1");
@@ -151,12 +153,12 @@ test("manual color is preserved when the Road type changes; automatic color foll
   input(initial,{presetId:next.id}),initial);
  assert.equal(region.color,next.color);
  assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,next.id);
- region.color="#BADA55";
+ region.color=new FoundryColor(0xbada55);
  const manual=captureGeneratedTerrainEdit(scene,"terrain1");
  const result=await saveEditedGeneratedTerrain(scene,"terrain1",
   input(manual,{presetId:selected.id}),manual);
  assert.equal(result.colorPreserved,true);
- assert.equal(region.color,"#BADA55");
+ assert.equal(Number(region.color),0xbada55);
  assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,selected.id);
  assert.equal(changes.length,2);
 });
@@ -210,4 +212,16 @@ test("native Behavior delete permission blocks before any Region update",async()
   /cannot be deleted/);
  assert.equal(changes.length,0);
  assert.equal(scene.regions.get("terrain1").name,before.name);
+});
+
+test("Color-like native Region input is a stable read-only edit snapshot",async()=>{
+ const {scene,selected,changes}=setup();
+ await terrain(scene,selected.id);
+ scene.regions.get("terrain1").color=new FoundryColor(parseInt(selected.color.slice(1),16));
+ const before=captureGeneratedTerrainEdit(scene,"terrain1");
+ assert.equal(before.color,selected.color.toLowerCase());
+ const result=await saveEditedGeneratedTerrain(scene,"terrain1",input(before,{terrainName:"Color-safe"}),before);
+ assert.equal(result.updated,true);
+ assert.equal(scene.regions.get("terrain1").name,"Color-safe");
+ assert.equal(changes.length,1);
 });
