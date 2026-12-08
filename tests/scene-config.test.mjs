@@ -1330,3 +1330,55 @@ test("Edit Terrain generator prefills native values and shows the fixed coverage
   for(const [key,value] of Object.entries(saved))globalThis[key]=value;
  }
 });
+
+test("H25 preview owner: a second Terrain window clears the first, close paths release only their owner",async()=>{
+ const previousGame=globalThis.game;
+ const proto=globalThis.foundry.applications.api.ApplicationV2.prototype;
+ const originalRender=proto.render,originalClose=proto.close;
+ const releases=[],shows=[];
+ const scene={id:"h25-owner"};
+ const actions={
+  showTerrainPreview:(_scene,plan,color,owner)=>shows.push({plan,color,owner}),
+  clearTerrainPreview:owner=>releases.push(owner)
+ };
+ try{
+  globalThis.game={user:{isGM:true}};
+  proto.render=function(){return this;};
+  proto.close=async function(){return this;};
+  const first=openAtlasRegionGenerator(scene,"road",actions,()=>{});
+  assert.ok(first._previewOwner);
+  first._shownPlan={points:[{x:1,y:1}]};
+  const second=openAtlasRegionGenerator(scene,"road",actions,()=>{});
+  assert.notEqual(second,first);
+  assert.equal(first._closed,true);
+  assert.ok(releases.includes(first._previewOwner));
+  assert.equal(second._closed,false);
+  await first.close();
+  assert.ok(!releases.includes(second._previewOwner),
+    "late cleanup from the previous window cannot clear its successor");
+  await second.close();
+  assert.ok(releases.includes(second._previewOwner));
+  assert.equal(shows.length,0,"no preview is written before a valid plan");
+ }finally{
+  proto.render=originalRender;proto.close=originalClose;globalThis.game=previousGame;
+ }
+});
+
+test("H25 preview cleanup runs if Foundry's close throws",async()=>{
+ const original=globalThis.game,proto=globalThis.foundry.applications.api.ApplicationV2.prototype;
+ const render=proto.render,close=proto.close;
+ const calls=[];
+ try{
+  globalThis.game={user:{isGM:true}};
+  proto.render=function(){return this;};
+  proto.close=async function(){throw Error("Native close failed");};
+  const app=openAtlasRegionGenerator({id:"h25-error"},"road",{
+   clearTerrainPreview:owner=>calls.push(owner)
+  },()=>{});
+  await assert.rejects(()=>app.close(),/Native close failed/);
+  assert.ok(calls.includes(app._previewOwner));
+  assert.equal(app._closed,true);
+ }finally{
+  proto.render=render;proto.close=close;globalThis.game=original;
+ }
+});
