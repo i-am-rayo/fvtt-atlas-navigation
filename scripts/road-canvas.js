@@ -1,3 +1,4 @@
+import {terrainPreviewPaint,terrainPreviewLineWidths} from "./terrain-preview-style.js";
 import { readAtlas } from "./atlas-storage.js";
 import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
@@ -2129,13 +2130,31 @@ export class RoadCanvasController {
         polygon(preview.source,0xffa35e,.9);
         polygon(preview.result,0x7bdb9c,1);
         if(preview.kind==="territory-trim")polygon(preview.protected,0x75bfff,.95);
-      } else if (preview.points.length > 1) {
-        drawLine(g, preview.points, preview.tint??0x7bdb9c, preview.radius * 2, 0.38);
-      }
-      if(!["territory","territory-trim"].includes(preview.kind)&&
-          typeof g.circle === "function" && typeof g.fill === "function") {
-        for (const point of preview.points) g.circle(point.x, point.y, preview.radius)
-          .fill({ color: preview.tint??0x7bdb9c, alpha: 0.22 });
+      } else {
+        const paint=terrainPreviewPaint(preview.tint);
+        const radius=preview.radius;
+        if(Number.isFinite(radius)&&radius>0){
+          const widths=terrainPreviewLineWidths(radius,zoom);
+          if(preview.points.length>1){
+            drawLine(g,preview.points,paint.darkOutlineColor,widths.dark,1);
+            drawLine(g,preview.points,paint.borderColor,widths.border,1);
+            drawLine(g,preview.points,paint.tint,widths.fill,paint.fillAlpha);
+          }
+          if(typeof g.circle==="function"&&typeof g.stroke==="function"&&
+             typeof g.fill==="function"){
+            for(const point of preview.points){
+              g.circle(point.x,point.y,radius+3.5/zoom).stroke({
+                color:paint.darkOutlineColor,width:widths.circleOutline,alpha:1
+              });
+              g.circle(point.x,point.y,radius+1.5/zoom).stroke({
+                color:paint.borderColor,width:widths.circleBorder,alpha:1
+              });
+              g.circle(point.x,point.y,radius).fill({
+                color:paint.tint,alpha:paint.fillAlpha
+              });
+            }
+          }
+        }
       }
     }
     const nodes = new Map(atlas.nodes.map(n => [n.id, n]));
