@@ -235,12 +235,13 @@
   .atlas-movement-cost-cell {width:100%;min-width:0;}
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-range {
-  display:grid;width:100%;
-  grid-template-columns:minmax(0,1fr) var(--atlas-number-input-width);
+  display:flex;width:100%;flex-wrap:nowrap;min-width:0;
   gap:var(--atlas-gap-field);align-items:center;
 }
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
-  .atlas-movement-cost-range > input[type="range"] {width:100%;min-width:0;}
+  .atlas-movement-cost-range > input[type="range"] {
+  flex:1 1 0;min-width:0;width:auto;max-width:none;
+}
 
 /* The standalone Terrain generator uses the same record-window dimensions,
  * the shared form footer and one scrolling content region. */
