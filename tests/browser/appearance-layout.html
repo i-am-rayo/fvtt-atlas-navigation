@@ -301,7 +301,11 @@ try{
  const terrainFixture=el("fieldset");terrainFixture.className="atlas-terrain-generator-costs";
  terrainFixture.append(el("legend","Terrain movement costs"),createAtlasMovementCostGrid({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id})),wire:false}).grid);
  records[2].editor.querySelector(".atlas-record-test-body").append(terrainFixture);
+ // A hidden editor has no rendered columns or bounding rects. Mount it
+ // visibly for geometry assertions, then restore the initial fixture state.
+ records[2].editor.hidden=false;
  verifyCostGrid(terrainFixture.querySelector(".atlas-movement-cost-grid"),"Terrain window");
+ records[2].editor.hidden=true;
  globalThis.showReview14=(state)=>{
   const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},
     {id:"river",name:"River Passage",mode:"water",color:"#3e9cba",movementCosts:{swim:2}},
