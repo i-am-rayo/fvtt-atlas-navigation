@@ -1,3 +1,4 @@
+import {nativeRegionColorHex} from "./native-region-color.js";
 /**
  * Foundry v14 native Region read adapter for Atlas generated-Region listings
  * and visual surface projections. No document writes or changes to native
@@ -24,7 +25,7 @@ export function listGeneratedRegions(scene) {
         region.getFlag(MODULE_ID, REGION_TRAVEL_PRESET_FLAG))?.presetId ?? null;
     } catch { invalidPreset = true; }
     return {
-      id: region.id, name: region.name, color: region.color ?? null,
+      id: region.id, name: region.name, color: nativeRegionColorHex(region.color),
       metadata, invalid, presetId, invalidPreset,
       priority: routingPriority(region.getFlag(MODULE_ID, REGION_ROUTING_PRIORITY_FLAG)),
       nativeCost: nativeCostSummary(region),
