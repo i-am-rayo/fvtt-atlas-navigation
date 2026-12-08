@@ -61,7 +61,8 @@ const assertPrimaryStyle=()=>{
   root.className="application atlas-cartography";
   const content=el("div");content.className="window-content";root.append(content);document.body.append(root);
  }
- road.querySelector(".window-content").append(el("div")).firstElementChild.dataset.atlasRoadLive="";
+ const roadOwner=el("div");roadOwner.dataset.atlasRoadLive="";
+ road.querySelector(".window-content").append(roadOwner);
  const roadFooter=el("footer"),terrainFooter=el("footer");
  roadFooter.className="form-footer";terrainFooter.className="form-footer atlas-terrain-generator-footer";
  const saveRoad=createSettingsSaveButton("Save Road"),saveTerrain=createSettingsSaveButton("Preview & Confirm");
