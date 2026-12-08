@@ -744,8 +744,8 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   calibration:null,roads:[{id:"terrain-road",name:"Sample road",travelPresetId:"land-plains-paved-road"}],
   nodes:[{id:"a",x:0,y:0},{id:"b",x:50,y:0}],
   segments:[{id:"s",roadId:"terrain-road",from:"a",to:"b",via:[],bidirectional:true}],
-  checkpoints:[{id:"start",roadId:"terrain-road",nodeId:"a",name:"Start"},
-   {id:"end",roadId:"terrain-road",nodeId:"b",name:"End"}]};
+  checkpoints:[{id:"start",roadId:"terrain-road",nodeId:"a",name:"Start",elevationMeters:null},
+   {id:"end",roadId:"terrain-road",nodeId:"b",name:"End",elevationMeters:null}]};
  const scene={id:"preview-regression",grid:{size:100},getFlag:(_scope,key)=>key==="atlas"?atlas:null};
  try{
   globalThis.document={createElement:tag=>new Element(tag)};
