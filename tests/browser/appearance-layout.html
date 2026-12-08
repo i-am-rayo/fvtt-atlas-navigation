@@ -676,7 +676,8 @@ try{
        if(grid.children.length!==4 ||
           [...grid.children].map(cell=>cell.dataset.atlasCostAction).join("|")!=="walk|fly|swim|burrow")
          throw Error("Road type editor must show all four native movement actions");
-       verifyCostGrid(grid,"Road type editor");
+       verifyCostGrid(grid,"Road type editor",
+         grid.getBoundingClientRect().width<=480?1:2);
        if(editor.textContent.includes("Override")||
           editor.querySelector('input[name^="atlasAction_"],.atlas-road-native-cost'))
          throw Error("Road type editor still exposes Native or Override");
