@@ -2212,3 +2212,36 @@ test("declining either linked or standalone Map Marker form exits placement and 
     assert.deepEqual(readAtlas(m.scene),atlas);
   }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
 });
+
+test("H25 Around Map Marker emits a 3px ring even with only one planned point",async()=>{
+ const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();
+ const draws=[];
+ const stroke=m.Graphics.prototype.stroke;
+ try{
+  globalThis.game={user:{isGM:true}};
+  globalThis.PIXI={Graphics:m.Graphics};
+  m.canvas.stage={scale:{x:2}};
+  await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+  m.Graphics.prototype.stroke=function(options){
+   draws.push({options,points:this.drawn.slice()});
+   return stroke.call(this,options);
+  };
+  const owner=Symbol("Terrain window");
+  const plan={kind:"checkpoint",points:[{x:80,y:90}],radius:25,shapes:[]};
+  m.controller.showRegionPreview(m.scene,plan,{color:"#44DD99",owner});
+  assert.equal(m.controller.regionPreview.owner,owner);
+  assert.ok(draws.some(draw=>draw.options?.color===0x10151c&&
+    draw.points.length>=40),"the dark single-point ring must be stroked");
+  assert.ok(draws.some(draw=>draw.options?.width===1.5&&draw.points.length>=40),
+    "the 3 screen pixel border is zoom-scaled to 1.5 canvas units");
+  m.controller.clearRegionPreview(Symbol("stale window"));
+  assert.ok(m.controller.regionPreview,"stale owner must not clear successor");
+  m.controller.clearRegionPreview(owner);
+  assert.equal(m.controller.regionPreview,null);
+ }finally{
+  m.Graphics.prototype.stroke=stroke;
+  m.controller.tearDown();
+  globalThis.game=previous.game;globalThis.PIXI=previous.PIXI;
+ }
+});
