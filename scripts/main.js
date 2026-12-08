@@ -940,16 +940,34 @@ function actions() {
           row.className="atlas-road-linked-row";
           const label=document.createElement("span");label.textContent=regionName;
           label.className="atlas-road-linked-name";
+          const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
+          const selectedType=managed?.presetId?
+            readWorldTravelPresets().presets.find(type=>type.id===managed.presetId):null;
+          const identity=document.createElement("div");identity.className="atlas-road-linked-identity";
+          if(selectedType){
+            const dot=document.createElement("span");dot.className="atlas-road-terrain-dot";
+            dot.style.backgroundColor=managed.color??selectedType.color;
+            dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
+          }
+          const copy=document.createElement("span");copy.className="atlas-road-terrain-identity";
+          copy.appendChild(label);
+          const sub=document.createElement("small");
+          sub.textContent=selectedType?.name??(managed?"Road type unavailable":"Native Region");
+          copy.appendChild(sub);identity.appendChild(copy);
           const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+regionName});
           locate.dataset.atlasRegionLocate=id;
-          const btn=createSettingsIconButton({icon:"gear",label:"Region settings"});
+          const btn=createSettingsIconButton({icon:"gear",label:"Region settings (native Foundry)"});
           btn.dataset.atlasRegionEdit=id;
           locate.dataset.atlasRelatedFocus="region:"+id+":locate";btn.dataset.atlasRelatedFocus="region:"+id+":edit";
-          const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
           const buttons=document.createElement("div");
           buttons.className="atlas-road-linked-actions";
-          buttons.append(locate,btn);
+          buttons.append(locate);
           if(managed?.metadata?.roadId===road.id){
+            const edit=createSettingsIconButton({icon:"pencil",label:"Edit Terrain"});
+            edit.dataset.atlasRegionTerrainEdit=id;
+            edit.dataset.atlasRelatedFocus="region:"+id+":terrain-edit";
+            edit.title="Edit Terrain";edit.disabled=!!managed.invalid;
+            buttons.append(edit,btn);
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
             regenerate.dataset.atlasRelatedFocus="region:"+id+":regenerate";
@@ -986,7 +1004,7 @@ function actions() {
               });
               buttons.insertBefore(move,locate);
             }
-            row.append(handle,label,buttons);
+            row.append(handle,identity,buttons);
           }else{
             if(!otherHeadingAdded){
               const other=document.createElement("h4");other.textContent="Other associated Regions";
@@ -995,7 +1013,8 @@ function actions() {
             const note=document.createElement("small");
             note.textContent="Native or legacy association — not managed for this Road";
             const details=document.createElement("div");details.className="atlas-road-linked-identity";
-            details.append(label,note);row.append(details,buttons);
+            details.append(identity,note);row.append(details,buttons);
+            buttons.appendChild(btn);
           }
           regionTarget.appendChild(row);
         }
@@ -1140,7 +1159,7 @@ function actions() {
         interceptDialogHeaderClose(dialog,()=>!roadMayClose&&roadDirty());
       };
       const onTabClick = event => {
-        const action=event.target?.closest?.("[data-atlas-road-tool],[data-atlas-checkpoint-locate],[data-atlas-checkpoint-edit],[data-atlas-checkpoint-delete],[data-atlas-region-locate],[data-atlas-region-edit],[data-atlas-region-regenerate],[data-atlas-region-delete]");
+        const action=event.target?.closest?.("[data-atlas-road-tool],[data-atlas-checkpoint-locate],[data-atlas-checkpoint-edit],[data-atlas-checkpoint-delete],[data-atlas-region-locate],[data-atlas-region-edit],[data-atlas-region-terrain-edit],[data-atlas-region-regenerate],[data-atlas-region-delete]");
         if (action?.closest?.('form[data-atlas-road-form]')?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
@@ -1161,6 +1180,11 @@ function actions() {
               scene,action.dataset.atlasRegionDelete,refresh)
             :action.dataset.atlasCheckpointDelete ? ()=>api.deleteCheckpointWithDependents(
               scene,action.dataset.atlasCheckpointDelete,refresh)
+            :action.dataset.atlasRegionTerrainEdit ? ()=>{
+              const entry=listGeneratedRegions(scene).find(item=>item.id===action.dataset.atlasRegionTerrainEdit);
+              if(!entry)throw Error("This Terrain is no longer available.");
+              return api.editGeneratedTerrain(scene,entry,refresh);
+            }
             :action.dataset.atlasRegionRegenerate ? ()=>{
               const entry=listGeneratedRegions(scene).find(item=>item.id===action.dataset.atlasRegionRegenerate);
               if(!entry)throw Error("This Atlas Region is no longer available.");
