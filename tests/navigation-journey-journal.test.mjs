@@ -733,3 +733,20 @@ test("new Journey entries display only their approved safe snapshot; historical 
    costBreakdown:[{kind:"terrain",label:"Secret Bridge",multiplier:2,deltaMinutes:20}]}]} }),
   /Invalid Journey cost breakdown/);
 });
+
+test("Journal renders additive base+extra only from immutable approved values",()=>{
+ const planned=itinerary();
+ planned.directions[0].costBreakdown=[{kind:"road-custom",
+  label:"custom cost on this Road",multiplier:1.25,deltaMinutes:15}];
+ planned.directions[0].costBaseMinutes=60;
+ planned.directions[0].costTotalMinutes=75;
+ const record=createJourneyRecord({sceneId:"scene",tokenId:"token",
+  atlasRevision:12,itinerary:planned,now:"2026-11-02T12:00:00Z"});
+ assert.ok(validateJourneyRecord(record));
+ assert.match(formatJourneyJournalHTML(record),
+  /60m \+ 15m custom cost on this Road \(×1\.25\)/);
+ assert.equal(record.legs[0].directions[0].costBaseMinutes,60);
+ const tampered=structuredClone(record);
+ tampered.legs[0].directions[0].costTotalMinutes=76;
+ assert.equal(validateJourneyRecord(tampered),false);
+});

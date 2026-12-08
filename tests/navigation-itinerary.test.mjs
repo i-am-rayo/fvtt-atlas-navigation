@@ -57,3 +57,12 @@ test("new itinerary carries only safe cost effects from the approved route snaps
  assert.equal(saved.reduce((sum,entry)=>sum+entry.deltaMinutes,0),90);
  assert.doesNotMatch(JSON.stringify(saved),/Old Bridge|Stone Road/);
 });
+
+test("new itinerary snapshots base minutes and weighted total for immutable Journal display",()=>{
+ const item=createNavigationItinerary({sceneId:"s",route:route(),travel:{speed:5},roadName:id=>id});
+ assert.equal(item.directions[0].costBaseMinutes,360);
+ assert.equal(item.directions[0].costTotalMinutes,450);
+ assert.equal(item.directions[0].costBaseMinutes+
+   item.directions[0].costBreakdown.reduce((sum,p)=>sum+p.deltaMinutes,0),
+   item.directions[0].costTotalMinutes);
+});

@@ -102,3 +102,17 @@ test("Directions displays per-source cost effects and header total, omitted when
   assert.doesNotMatch(textOf([neutral]).join(" "),/from terrain costs/);
  }finally{restore();}
 });
+
+test("Directions renders one muted base-plus-extra line and matching header delta",()=>{
+ const restore=mockDOM();
+ try{
+  const rows=[{kind:"direction",direction:"east",instruction:"Continue east",
+   distanceValue:5,hoursValue:1.25,info:"5 mi · 75m",
+   costBaseMinutes:60,costDeltaMinutes:15,
+   costParts:[{kind:"road-type",label:"Natural path",multiplier:1.25,deltaMinutes:15}]}];
+  const [root]=renderNavigationDirections({rows,formatHours:h=>Math.round(h*60)+"m"});
+  const txt=textOf([root]).join(" ");
+  assert.match(txt,/60m \+ 15m Natural path \(×1\.25\)/);
+  assert.match(txt,/75m \(\+15m from terrain costs\)/);
+ }finally{restore();}
+});
