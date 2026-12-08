@@ -43,15 +43,18 @@ const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textCo
 const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
 const input=type=>{const node=el("input");node.type=type;return node;};
 const measuredCostGrids={};
-const verifyCostGrid=(grid,context)=>{
+const verifyCostGrid=(grid,context,expectedColumns=2)=>{
  const columns=getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/);
- if(columns.length!==1)throw Error(context+" expected one column; got "+columns.join(" "));
- const gr=grid.getBoundingClientRect();
- measuredCostGrids[context]={grid:Math.round(gr.width),rows:[...grid.children].map(cell=>{
+ if(columns.length!==expectedColumns)
+  throw Error(context+" expected "+expectedColumns+" columns; got "+columns.join(" "));
+ const gr=grid.getBoundingClientRect(),gap=parseFloat(getComputedStyle(grid).columnGap)||0;
+ measuredCostGrids[context]={grid:Math.round(gr.width),columns:columns.length,gap,rows:[...grid.children].map(cell=>{
   const row=cell.getBoundingClientRect(),range=cell.querySelector('input[type="range"]').getBoundingClientRect(),number=cell.querySelector('input[type="number"]').getBoundingClientRect();
-  if(row.width<gr.width-2||range.width<row.width*.7||number.width<64||number.width>96||Math.abs(number.right-row.right)>8||cell.scrollWidth>cell.clientWidth+2)
-   throw Error(context+" clipped movement cost "+JSON.stringify({grid:gr.width,row:row.width,range:range.width,number:number.width,pair:cell.querySelector(".atlas-number-range").getBoundingClientRect().width,columns:getComputedStyle(cell.querySelector(".atlas-number-range")).gridTemplateColumns,maxWidth:getComputedStyle(cell.querySelector('input[type="range"]')).maxWidth,width:getComputedStyle(cell.querySelector('input[type="range"]')).width}));
-  return {row:Math.round(row.width),slider:Math.round(range.width),number:Math.round(number.width)};
+  const expectedWidth=(gr.width-gap*(expectedColumns-1))/expectedColumns;
+  if(Math.abs(row.width-expectedWidth)>3||range.width<row.width*.6||number.width<64||number.width>96||
+     Math.abs(number.right-row.right)>8||cell.scrollWidth>cell.clientWidth+2||grid.scrollWidth>grid.clientWidth+2)
+   throw Error(context+" clipped movement cost "+JSON.stringify({grid:gr.width,row:row.width,range:range.width,number:number.width,expectedWidth,columns}));
+  return {row:Math.round(row.width),slider:Math.round(range.width),number:Math.round(number.width),right:Math.round(number.right),cellRight:Math.round(row.right)};
  })};
 };
 globalThis.measuredAtlasCostGrids=measuredCostGrids;
@@ -334,6 +337,12 @@ try{
  // visibly for geometry assertions, then restore the initial fixture state.
  records[2].editor.hidden=false;
  verifyCostGrid(terrainFixture.querySelector(".atlas-movement-cost-grid"),"Terrain window");
+ const narrow=el("div");narrow.className="atlas-terrain-generator-costs";
+ narrow.style.width="420px"; // Fixture viewport only; production layout has no inline sizing.
+ narrow.append(createAtlasMovementCostGrid({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id})),wire:false}).grid);
+ records[2].editor.querySelector(".atlas-record-test-body").append(narrow);
+ verifyCostGrid(narrow.querySelector(".atlas-movement-cost-grid"),"Terrain narrow stacked",1);
+ narrow.remove();
  records[2].editor.hidden=true;
  globalThis.showReview14=(state)=>{
   const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},

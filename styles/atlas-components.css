@@ -258,14 +258,22 @@
   height:var(--atlas-icon-button-size);
 }
 
-/* Last-loaded shared component: keep every movement action full width. */
-:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
-  .atlas-movement-cost-grid {
-  width:100%;min-width:0;
-  grid-template-columns:minmax(0,1fr);
+/* H24: Foundry form-group widths require an inline-size query at the
+   actual cost section, not at the browser viewport. No layout inline styles. */
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) {
+  container-type:inline-size;
 }
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
-  .atlas-movement-cost-cell {width:100%;min-width:0;}
+  .atlas-movement-cost-grid {
+  display:grid;width:100%;min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--atlas-gap-field);
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-cell {width:100%;min-width:0;box-sizing:border-box;}
+@container (max-width:480px) {
+  .atlas-movement-cost-grid {grid-template-columns:minmax(0,1fr);}
+}
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-range {
   display:flex;width:100%;flex-wrap:nowrap;min-width:0;
