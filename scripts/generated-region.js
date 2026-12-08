@@ -1,3 +1,4 @@
+import {nativeRegionColorHex} from "./native-region-color.js";
 /**
  * Foundry v14 adapter: opt-in native Region creation and conservative
  * regeneration. Never mutates road flags or existing Region Behaviors.
@@ -276,10 +277,10 @@ export async function applyGeneratedRegionPresetColor(scene, regionId, {
   if (preset.color !== expectedColor) {
     throw new Error("The world preset color changed since confirmation.");
   }
-  if ((region.color ?? null) !== expectedCurrentColor) {
+  if (nativeRegionColorHex(region.color) !== nativeRegionColorHex(expectedCurrentColor)) {
     throw new Error("The Region color was manually changed since confirmation.");
   }
-  if (region.color === preset.color) return false;
+  if (nativeRegionColorHex(region.color) === nativeRegionColorHex(preset.color)) return false;
   await region.update({ color: preset.color });
   return true;
 }
