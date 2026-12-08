@@ -685,7 +685,7 @@ function createAtlasNativeRegionLinks(scene,atlas,generated,actions,refresh,acti
 
 function atlasPanel(scene, atlas, actions, refresh,
   { generatorOnly = false, roadsOnly = false, surfacesOnly = false,
-    surfaceExpansion, onPreviewChange = null } = {}) {
+    surfaceExpansion, onPreviewChange = null, editEntry = null } = {}) {
   const root = node("section");
   root.setAttribute("data-fvtt-atlas-setup", "");
   const travelPresets = readWorldTravelPresets().presets;
@@ -1137,8 +1137,9 @@ function atlasPanel(scene, atlas, actions, refresh,
   if(surfacesOnly)generatedSection.setAttribute("data-atlas-surfaces-panel","");
   generatedSection.appendChild(node("legend", generatorOnly
     ? "Generate Terrain" : surfacesOnly ? "Create Terrain" : "Terrain"));
-  if (generatorOnly) generatedSection.appendChild(node("p",
-    "Choose coverage and costs, then preview the Terrain before creating it.", "hint"));
+  if (generatorOnly) generatedSection.appendChild(node("p",editEntry?
+    "Edit this native Terrain's name, size, Road type and costs. Coverage and anchors stay fixed.":
+    "Choose coverage and costs, then Save Terrain. The canvas preview is not saved.", "hint"));
   else if (surfacesOnly) generatedSection.appendChild(node("p","Choose a Road and Map Markers to preview Terrain.","hint"));
   else generatedSection.appendChild(node("p", label("FVTTATLAS.Generated.Hint"), "hint"));
   if (!generatorOnly && !surfacesOnly) generatedSection.appendChild(node("p",
@@ -1197,7 +1198,10 @@ function atlasPanel(scene, atlas, actions, refresh,
     const addField = (title, control) => appendSettingsField(
       generatedSection,label(title),control,{variant:"native-div"});
     const checkpoints = atlas.checkpoints.filter(c => c.roadId === selected.roadId);
-    addField("Terrain coverage", createSettingsSelectToggle(makeSelect([
+    if(editEntry){
+      addField("Terrain coverage",node("span",selected.kind==="corridor"?
+        "Along road":"Around Map Marker"));
+    }else addField("Terrain coverage", createSettingsSelectToggle(makeSelect([
       ["corridor", "Along road"],
       ["checkpoint", "Around Map Marker"]
     ], selected.kind, value => {
@@ -1208,13 +1212,15 @@ function atlasPanel(scene, atlas, actions, refresh,
     const first = checkpoints.some(c => c.id === selected.first)
       ? selected.first : checkpoints[0].id;
     selected.first = first;
-    addField(selected.kind === "corridor" ? "From Map Marker" : "Center Map Marker", makeSelect(
+    addField(selected.kind === "corridor" ? "From Map Marker" : "Center Map Marker",
+      editEntry ? node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
       checkpoints.map(c => [c.id, c.name]), first,
       value => { selected.first = value; }));
     if (selected.kind === "corridor") {
       const other = checkpoints.filter(c => c.id !== first);
       if (!other.some(c => c.id === selected.last)) selected.last = other[0]?.id ?? null;
-      if (other.length) addField("To Map Marker", makeSelect(
+      if (other.length) addField("To Map Marker",editEntry?
+        node("span",other.find(c=>c.id===selected.last)?.name??selected.last):makeSelect(
         other.map(c => [c.id, c.name]), selected.last,
         value => { selected.last = value; }));
     }
@@ -1313,16 +1319,17 @@ function atlasPanel(scene, atlas, actions, refresh,
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()
       : [selected.first];
-    const existingInterval = generated.find(region => region.metadata && !region.invalid &&
+    const existingInterval = generated.find(region => region.id!==editEntry?.id&&
+      region.metadata && !region.invalid &&
       region.metadata.roadId === selected.roadId &&
       region.metadata.kind === selected.kind &&
       region.metadata.checkpointIds.join("|") === selectedCheckpointIds.join("|"));
     const create = button("Save Terrain",
-      "Save this new native Terrain Region",
+      editEntry?"Save changes to this native Terrain Region":"Save this new native Terrain Region",
       () => {
         if(!selected.costDraft||!Object.keys(selected.costDraft).length)
           throw Error("Enter valid movement costs before previewing Terrain.");
-        return actions.generateRegion(scene, {
+        return (editEntry?actions.saveEditedTerrain:actions.generateRegion)(scene, {
           kind:selected.kind,roadId:selected.roadId,
           checkpointId:selected.first,
           endCheckpointId:selected.kind==="corridor"?selected.last:null,
@@ -1344,6 +1351,20 @@ function atlasPanel(scene, atlas, actions, refresh,
       "Terrain already exists at this location. Edit or regenerate it in the Terrain list.",
       "hint"));
     create.disabled ||= !!existingInterval;
+    if(editEntry?.modified&&Number(selected.widthCells)!==editEntry.metadata.widthCells){
+      create.disabled=true;
+      generatedSection.appendChild(node("p",
+        "This Terrain's native shapes were edited manually; Atlas will not overwrite them.","hint"));
+    }
+    if(editEntry?.nativeCost?.existing&&!editableManagedNativeCost(editEntry.nativeCost)){
+      create.disabled=true;
+      generatedSection.appendChild(node("p",
+        "Atlas will not overwrite this manually edited, disabled or duplicated cost Behavior; review it in Foundry.","hint"));
+    }
+    if(editEntry?.colorPreserved){
+      generatedSection.appendChild(node("p",
+        "Region colour was changed manually and is kept.","hint"));
+    }
     create.dataset.atlasTerrainPreview="";
     create.classList.add("atlas-editor-primary");
     create.setAttribute("aria-label","Save Terrain");
@@ -1551,9 +1572,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     window:{ title:"Atlas — Generate Terrain", resizable:true,minimizable:true },
     position:{width:ATLAS_RECORD_WINDOW.width,height:ATLAS_RECORD_WINDOW.height,left:24}
   };
-  constructor({scene,roadId,checkpointId=null,actions,refresh}) {
+  constructor({scene,roadId,checkpointId=null,actions,refresh,editEntry=null}) {
     super({position:{left:24,...recordWindowSize()}});
     this.scene=scene;this.roadId=roadId;this.checkpointId=checkpointId;
+    this.editEntry=editEntry;this._editInitialized=false;
+    if(editEntry)this.options.window.title="Edit Terrain";
     this.actions=actions;this.externalRefresh=refresh;
     this._previewSequence=0;this._previewTimer=null;this._shownPlan=null;
     this._canvasHooks=[];
@@ -1616,6 +1639,26 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
   async _renderHTML() {
     this._scrollY = this.element?.querySelector?.("[data-atlas-generator-scroll]")?.scrollTop ?? 0;
     generatorRoads.set(this.scene.id,this.roadId);
+    if(this.editEntry&&!this._editInitialized){
+      const metadata=this.editEntry.metadata;
+      const savedCost=this.editEntry.nativeCost?.detail;
+      const nativeCosts=savedCost?.schemaVersion===1?
+        {[savedCost.action]:savedCost.multiplier}:savedCost?.movementCosts??{};
+      const supported=availableMovementActions();
+      const preset=readWorldTravelPresets().presets.find(p=>p.id===this.editEntry.presetId);
+      generatorState.set(this.scene.id,{
+        roadId:metadata.roadId,kind:metadata.kind,
+        first:metadata.checkpointIds[0],last:metadata.checkpointIds[1]??null,
+        widthCells:metadata.widthCells,
+        presetId:this.editEntry.presetId,presetEdited:true,
+        terrainName:this.editEntry.name,terrainNameEdited:true,
+        costDraft:Object.fromEntries(supported.map(({id})=>
+          [id,nativeCosts[id]??(this.editEntry.nativeCost.existing?1:preset?.movementCosts?.[id]??1)])),
+        costDraftPresetId:this.editEntry.presetId,
+        applyNativeCost:false,movementAction:""
+      });
+      this._editInitialized=true;
+    }
     const selected=generatorState.get(this.scene.id);
     if (selected && selected.roadId!==this.roadId) {
       selected.roadId=this.roadId;selected.presetEdited=false;
@@ -1636,8 +1679,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       if(this._saving)return null;
       this._saving=true;this._inlineError=null;
       try{
-        const saved=await this.actions.generateRegion(...args);
-        if(saved?.created)await this.close();
+        const saved=this.editEntry?
+          await this.actions.saveEditedTerrain(this.scene,this.editEntry.id,args[1],this.editEntry,args[2]):
+          await this.actions.generateRegion(...args);
+        if(saved?.created||saved?.updated)await this.close();
         return saved;
       }catch(error){
         this._inlineError=error.message||String(error);
@@ -1647,7 +1692,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }};
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},
-      {generatorOnly:true,onPreviewChange:()=>this._scheduleLivePreview()});
+      {generatorOnly:true,editEntry:this.editEntry,
+        onPreviewChange:()=>this._scheduleLivePreview()});
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
@@ -1688,12 +1734,12 @@ export async function closeCheckpointRegionGenerator(scene,checkpointId){
   return true;
 }
 
-export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null) {
+export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null,editEntry=null) {
   if (!game.user?.isGM) throw Error("Only the GM can generate terrain Regions.");
   const key=checkpointId?generatorKey(scene,checkpointId):null;
   let app=key?checkpointGenerators.get(key):null;
   if(!app){
-    app=new AtlasRegionGeneratorWindow({scene,roadId,checkpointId,actions,refresh});
+    app=new AtlasRegionGeneratorWindow({scene,roadId,checkpointId,actions,refresh,editEntry});
     if(key){
       checkpointGenerators.set(key,app);
       const baseClose=app.close.bind(app);

@@ -81,6 +81,8 @@ import {readTerritoryDraft,selectedBlankWallBoundary,saveTerritoryDraft,
 import {atlasSettingsTitle,atlasTerrainRegionSheetClass}
   from "./atlas-settings-title.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
+import {captureGeneratedTerrainEdit,saveEditedGeneratedTerrain}
+  from "./generated-terrain-editor.js";
 import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionMovementCost,
   applyGeneratedRegionPresetColor, updateGeneratedRegionMovementCost,
@@ -628,6 +630,24 @@ function actions() {
     showTerrainPreview:(scene,plan,color)=>roadCanvas.showRegionPreview(scene,plan,{color}),
     clearTerrainPreview:()=>roadCanvas.clearRegionPreview(),
     isTerrainPreviewActive:(scene,plan)=>roadCanvas.isRegionPreviewActive(scene,plan),
+    async saveEditedTerrain(scene,regionId,settings,expected,refresh){
+      ensureIdle(scene);
+      const result=await saveEditedGeneratedTerrain(scene,regionId,settings,expected);
+      roadCanvas.clearRegionPreview();roadCanvas.refresh();
+      refresh?.();
+      ui.notifications.info("Terrain saved: "+result.name);
+      if(result.colorPreserved)ui.notifications.warn(
+        "Region colour was changed manually and is kept.");
+      return result;
+    },
+    editGeneratedTerrain(scene,entry,refresh){
+      ensureIdle(scene);
+      const snapshot=captureGeneratedTerrainEdit(scene,entry.id);
+      snapshot.colorPreserved=Boolean(snapshot.presetId&&
+        readPreset(snapshot.presetId).color?.toUpperCase()!==snapshot.color?.toUpperCase());
+      return openAtlasRegionGenerator(scene,snapshot.metadata.roadId,
+        actions(),refresh,null,snapshot);
+    },
     async generateRegion(scene, settings, refresh) {
       const result=await previewAndSaveRegion(scene, settings);
       refresh();
