@@ -352,3 +352,9 @@
 }
 
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll {container-type:inline-size;}
+
+/* Generated Terrain: native colour dot and a readable inherited Road type. */
+.atlas-road-terrain-dot {display:inline-block;flex:0 0 10px;width:10px;height:10px;border-radius:50%;border:1px solid currentColor;}
+.atlas-road-terrain-identity {display:flex;flex-direction:column;gap:var(--atlas-label-gap);min-width:0;}
+.atlas-road-terrain-identity > small {color:var(--atlas-marker-muted);font-size:var(--atlas-font-size-body);}
+.atlas-terrain-list-identity {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}

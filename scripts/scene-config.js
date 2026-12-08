@@ -1647,7 +1647,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       const nativeCosts=savedCost?.schemaVersion===1?
         {[savedCost.action]:savedCost.multiplier}:savedCost?.movementCosts??{};
       const supported=availableMovementActions();
-      const preset=readWorldTravelPresets().presets.find(p=>p.id===this.editEntry.presetId);
       generatorState.set(this.scene.id,{
         roadId:metadata.roadId,kind:metadata.kind,
         first:metadata.checkpointIds[0],last:metadata.checkpointIds[1]??null,
@@ -1655,7 +1654,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         presetId:this.editEntry.presetId,presetEdited:true,
         terrainName:this.editEntry.name,terrainNameEdited:true,
         costDraft:Object.fromEntries(supported.map(({id})=>
-          [id,nativeCosts[id]??(this.editEntry.nativeCost.existing?1:preset?.movementCosts?.[id]??1)])),
+          [id,nativeCosts[id]??1])),
         costDraftPresetId:this.editEntry.presetId,
         applyNativeCost:false,movementAction:""
       });

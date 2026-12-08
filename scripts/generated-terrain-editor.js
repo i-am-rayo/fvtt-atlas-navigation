@@ -107,7 +107,8 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
   const currentCost=nativeCostSummary(region);
   if(currentCost.existing&&!editableManagedNativeCost(currentCost))
    throw Error(blockedBehavior);
-  const oldPreset=entry.presetId?readPreset(entry.presetId):null;
+  let oldPreset=null;
+  if(entry.presetId){try{oldPreset=readPreset(entry.presetId);}catch{/* Historical preset: preserve native colour. */}}
   // A manually recoloured Region is authoritative. If the historical type no
   // longer exists, leave the native colour untouched rather than guessing.
   const autoColor=oldPreset&&
