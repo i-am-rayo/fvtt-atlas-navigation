@@ -1586,6 +1586,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this.actions=actions;this.externalRefresh=refresh;
     this._previewSequence=0;this._previewTimer=null;this._shownPlan=null;
     this._previewOwner=Symbol("Atlas Terrain window");this._closed=false;
+    this._previewSuspended=false;
     this._canvasHooks=[];
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
@@ -1606,7 +1607,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     if(notice){notice.textContent=message;notice.hidden=!message;}
   }
   _refreshLivePreview(){
-    if(this._closed||activeTerrainGenerator!==this||
+    if(this._closed||this._previewSuspended||activeTerrainGenerator!==this||
        typeof this.actions.planTerrain!=="function")return;
     const selected=generatorState.get(this.scene.id);
     try{
@@ -1629,7 +1630,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }
   }
   _scheduleLivePreview(){
-    if(this._closed||activeTerrainGenerator!==this||
+    if(this._closed||this._previewSuspended||activeTerrainGenerator!==this||
        typeof this.actions.planTerrain!=="function")return;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     const sequence=++this._previewSequence;
@@ -1706,6 +1707,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         if(saved?.created||saved?.updated)await this.close();
         return saved;
       }catch(error){
+        this._previewSuspended=true;
         this._clearLivePreview();
         this._inlineError=error.message||String(error);
         void this.render(true);
@@ -1715,7 +1717,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},
       {generatorOnly:true,editEntry:this.editEntry,
-        onPreviewChange:()=>this._scheduleLivePreview()});
+        onPreviewChange:()=>{this._previewSuspended=false;this._scheduleLivePreview();}});
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
@@ -1774,7 +1776,8 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
       error.message??String(error)));
   }
   const key=checkpointId?generatorKey(scene,checkpointId):null;
-  let app=key?checkpointGenerators.get(key):null;
+  // A replacement must never reuse the old owner, even for the same marker.
+  let app=null;
   if(!app){
     app=new AtlasRegionGeneratorWindow({scene,roadId,checkpointId,actions,refresh,editEntry});
     if(key){
