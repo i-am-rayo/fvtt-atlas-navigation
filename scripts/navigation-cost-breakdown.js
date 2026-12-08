@@ -37,6 +37,6 @@ export function validPublicCostBreakdown(parts){
   item&&["terrain","road-custom","road-type"].includes(item.kind)&&
   item.label===(item.kind==="terrain"?"terrain":item.kind==="road-custom"?
    "custom cost on this Road":"road conditions")&&
-  Number.isFinite(item.multiplier)&&item.multiplier>0&&item.multiplier<=10&&
+  Number.isFinite(item.multiplier)&&item.multiplier>0&&item.multiplier<=1000000&&
   Number.isSafeInteger(item.deltaMinutes)&&Math.abs(item.deltaMinutes)<10000000);
 }

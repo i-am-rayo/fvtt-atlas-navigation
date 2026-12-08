@@ -45,3 +45,15 @@ test("itinerary rejects incomplete routes and malformed geometry without externa
   assert.throws(()=>createNavigationItinerary({sceneId:"scene-1",route:invalidSlice}),
     /invalid leg geometry/);
 });
+
+test("new itinerary carries only safe cost effects from the approved route snapshot",()=>{
+ const item=createNavigationItinerary({sceneId:"scene-1",route:route(),travel:{speed:5},
+  roadName:id=>id});
+ assert.equal(item.directions.length,1);
+ const saved=item.directions[0].costBreakdown;
+ assert.ok(saved?.length);
+ assert.equal(saved[0].kind,"terrain");
+ assert.equal(saved[0].label,"terrain");
+ assert.equal(saved.reduce((sum,entry)=>sum+entry.deltaMinutes,0),90);
+ assert.doesNotMatch(JSON.stringify(saved),/Old Bridge|Stone Road/);
+});

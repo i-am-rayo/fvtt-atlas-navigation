@@ -713,3 +713,23 @@ test("confirmed-arrival precision displays 100%, while material partial progress
     schedule:{...schedule,completedHours:17},progress:99.9,status:"interrupted"});
   assert.match(formatJourneyJournalHTML(partial),/Confirmed progress: 99%/);
 });
+
+test("new Journey entries display only their approved safe snapshot; historical entries remain unchanged",()=>{
+ const planned=itinerary();
+ planned.directions[0].costBreakdown=[{kind:"terrain",label:"terrain",
+  multiplier:2,deltaMinutes:20}];
+ const record=createJourneyRecord({sceneId:"scene",tokenId:"token",
+  atlasRevision:12,itinerary:planned,now:"2026-11-02T12:00:00Z"});
+ assert.equal(record.legs[0].directions[0].costBreakdown[0].label,"terrain");
+ assert.ok(validateJourneyRecord(record));
+ const html=formatJourneyJournalHTML(record);
+ assert.match(html,/Estimated travel cost effects at approval/);
+ assert.match(html,/from terrain \(×2\.00\)/);
+ const legacy=createRecord();
+ assert.equal(legacy.legs[0].directions[0].costBreakdown,undefined);
+ assert.doesNotMatch(formatJourneyJournalHTML(legacy),/Estimated travel cost effects at approval/);
+ assert.throws(()=>createJourneyRecord({sceneId:"scene",tokenId:"token",
+  atlasRevision:12,itinerary:{...planned,directions:[{...planned.directions[0],
+   costBreakdown:[{kind:"terrain",label:"Secret Bridge",multiplier:2,deltaMinutes:20}]}]} }),
+  /Invalid Journey cost breakdown/);
+});

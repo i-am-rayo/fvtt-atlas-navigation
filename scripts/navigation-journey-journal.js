@@ -1,3 +1,4 @@
+import {validPublicCostBreakdown,publicCostBreakdown} from "./navigation-cost-breakdown.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import {validateWalkingCargoConvoy} from "./navigation-mixed-convoy.js";
 import {validateMixedLandConvoy} from "./navigation-mixed-land.js";
@@ -91,7 +92,14 @@ export function journeyLegFromItinerary(itinerary){
     directions:itinerary.directions.map(step=>({
       instruction:String(step.instruction),distance:step.distance,
       cost:step.cost,kind:step.kind,
-      terrain:String(step.terrain??""),roadId:step.roadId??null
+      terrain:String(step.terrain??""),roadId:step.roadId??null,
+      ...(step.costBreakdown!==undefined?{
+        costBreakdown:(()=>{
+          if(!validPublicCostBreakdown(step.costBreakdown))
+            throw Error("Invalid Journey cost breakdown snapshot.");
+          return publicCostBreakdown(step.costBreakdown);
+        })()
+      }:{})
     })),
     completedMovingHours:0,completedPercent:0,events:[],
     worldTravelSeconds:0,worldRestSeconds:0,
@@ -169,6 +177,8 @@ export function validateJourneyRecord(value){
             event[key]!==undefined&&(typeof event[key]!=="string"||
               event[key].length>100)))||
         !Array.isArray(leg.directions)||leg.directions.length>4096||
+        leg.directions.some(step=>step.costBreakdown!==undefined&&
+          !validPublicCostBreakdown(step.costBreakdown))||
         (leg.participation!==undefined&&
           !(()=>{try{validateJourneyParticipation(leg.participation);return true;}catch{return false;}})())||
         (leg.livestock!==undefined&&
@@ -642,6 +652,17 @@ export function formatJourneyJournalHTML(raw,{settings=globalThis.game?.settings
           (step.hours&&!isRestUnderway(step.action)&&step.endedTimeLabel===step.startedTimeLabel?
             " (World clock unchanged)":""))+"</li>":
         `<li class="atlas-journey-direction">${escapeHTML(step.instruction)} — ${escapeHTML(displayDistance(Number(step.distance)))}</li>`).join("");
+      // Estimate from the approved, player-safe snapshot only. Never re-read
+      // current World types, native Regions or previously committed time.
+      const effects=leg.directions.flatMap(direction=>
+        (direction.costBreakdown??[]).map(part=>({instruction:direction.instruction,...part})));
+      const costText=effects.length?'<div class="atlas-journey-leg-group">'+
+        '<h4>Estimated travel cost effects at approval</h4><ul>'+effects.map(part=>
+          '<li>'+escapeHTML(part.instruction)+': '+
+          escapeHTML((part.deltaMinutes<0?"−":"+")+
+            formatNavigationDuration(Math.abs(part.deltaMinutes)/60,24))+
+          ' from '+escapeHTML(part.label)+
+          ' (×'+part.multiplier.toFixed(2)+')</li>').join("")+'</ul></div>':"";
       // Use the same tolerance as the confirmed-arrival predicate.
       const percent=leg.completedPercent>=99.999?100:Math.floor(leg.completedPercent);
       return `<section class="atlas-journey-leg" aria-label="${sectionLabel}">`+
@@ -655,7 +676,7 @@ export function formatJourneyJournalHTML(raw,{settings=globalThis.game?.settings
         `Confirmed progress: ${percent}% `+
         `(${escapeHTML(formatNavigationDuration(leg.completedMovingHours,24))} moving).</p>`+
         (leg.uncreditedNativeMove?`<p>GM replanned from the party token. Native checkpoint ${leg.uncreditedNativeMove.checkpointIndex+1} remained unverified and received no movement or World-time credit.</p>`:"")+
-        participants+livestock+
+        participants+livestock+costText+
         (transportLines||landMethod||convoyLines||serviceLines?
           `<div class="atlas-journey-leg-group"><h4>Confirmed Transportation and Transfers</h4>`+
           `<ul>${transportLines}${landMethod}${convoyLines}${serviceLines}</ul></div>`:"")+
