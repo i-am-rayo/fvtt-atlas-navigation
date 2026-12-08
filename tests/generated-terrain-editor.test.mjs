@@ -126,7 +126,7 @@ test("stale state, manual shapes and manual Behavior changes block before writin
  await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
   input(snapshot,{terrainName:"new"}),snapshot),/changed since/);
  scene.regions.get("terrain1").name=snapshot.name;
- scene.regions.get("terrain1").shapes[0].radius=(scene.regions.get("terrain1").shapes[0].radius??0)+3;
+ scene.regions.get("terrain1").shapes[0].points[0]+=3;
  await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
   input(snapshot,{widthCells:1}),snapshot),/native shapes were manually edited/);
  assert.equal(changes.length,0);
