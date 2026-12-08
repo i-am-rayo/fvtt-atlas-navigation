@@ -1330,7 +1330,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       () => {
         if(!selected.costDraft||!Object.keys(selected.costDraft).length)
           throw Error("Enter valid movement costs before previewing Terrain.");
-        return (editEntry?actions.saveEditedTerrain:actions.generateRegion)(scene, {
+        return actions.generateRegion(scene, {
           kind:selected.kind,roadId:selected.roadId,
           checkpointId:selected.first,
           endCheckpointId:selected.kind==="corridor"?selected.last:null,
