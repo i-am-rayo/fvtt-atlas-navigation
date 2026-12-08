@@ -300,6 +300,12 @@ try{
     Buffer.from(narrowImage.data,"base64"));
   await command("Runtime.evaluate",{expression:
     'document.querySelectorAll("article")[2].style.removeProperty("width")'});
+  const finalMetrics=await command("Runtime.evaluate",{
+    expression:"JSON.stringify({costGrids:globalThis.measuredAtlasCostGrids,primary:globalThis.measuredAtlasPrimaryButtons})",
+    returnByValue:true});
+  if(finalMetrics.exceptionDetails||!finalMetrics.result?.value)
+    throw Error("Missing final Handoff 23 geometry metrics.");
+  console.log("H23 FINAL rendered geometry and computed colours:",finalMetrics.result.value);
   console.log(appearanceResult);
 
 }catch(error){

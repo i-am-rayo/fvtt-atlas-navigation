@@ -1260,3 +1260,13 @@ test("road-generated native Regions are excluded from the geographic boundary ma
     assert.doesNotMatch(textContents(regionRows[0]),/Road corridor/);
   }finally{Object.assign(globalThis,previous);}
 });
+
+test("Edit Terrain Save goes through scoped native validation and leaves anchors read-only",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../scripts/scene-config.js",import.meta.url),"utf8");
+ assert.match(source,/return actions\.generateRegion\(scene, \{/);
+ assert.match(source,/this\.editEntry\?\s*await this\.actions\.saveEditedTerrain/);
+ assert.match(source,/\{generatorOnly:true,editEntry:this\.editEntry,/);
+ assert.match(source,/editEntry \? node\("span",checkpoints\.find/);
+ assert.match(source,/editEntry\?\s*node\("span",other\.find/);
+});
