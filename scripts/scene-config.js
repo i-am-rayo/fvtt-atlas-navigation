@@ -1566,6 +1566,8 @@ export function createAtlasTopologyPanel(scene, refresh) {
   return panel;
 }
 
+/** Only one Terrain authoring window owns the transient canvas preview. */
+let activeTerrainGenerator=null;
 /** Standalone native Region generator; never changes graph or Region Behaviors implicitly. */
 class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -1583,6 +1585,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     if(editEntry&&this.options?.window)this.options.window.title="Edit Terrain";
     this.actions=actions;this.externalRefresh=refresh;
     this._previewSequence=0;this._previewTimer=null;this._shownPlan=null;
+    this._previewOwner=Symbol("Atlas Terrain window");this._closed=false;
     this._canvasHooks=[];
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
@@ -1595,14 +1598,16 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }
   }
   _clearLivePreview(){
-    if(this._shownPlan){this.actions.clearTerrainPreview?.();this._shownPlan=null;}
+    this._shownPlan=null;
+    this.actions.clearTerrainPreview?.(this._previewOwner);
   }
   _showPreviewError(message){
     const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
     if(notice){notice.textContent=message;notice.hidden=!message;}
   }
   _refreshLivePreview(){
-    if(typeof this.actions.planTerrain!=="function")return;
+    if(this._closed||activeTerrainGenerator!==this||
+       typeof this.actions.planTerrain!=="function")return;
     const selected=generatorState.get(this.scene.id);
     try{
       if(!globalThis.canvas?.ready||globalThis.canvas.scene?.id!==this.scene.id)
@@ -1616,7 +1621,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         endCheckpointId:selected.kind==="corridor"?selected.last:null,
         widthCells:Number(selected.widthCells)
       });
-      this.actions.showTerrainPreview?.(this.scene,plan,preset.color);
+      this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
       this._shownPlan=plan;this._showPreviewError("");
     }catch(error){
       this._clearLivePreview();
@@ -1624,7 +1629,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }
   }
   _scheduleLivePreview(){
-    if(typeof this.actions.planTerrain!=="function")return;
+    if(this._closed||activeTerrainGenerator!==this||
+       typeof this.actions.planTerrain!=="function")return;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     const sequence=++this._previewSequence;
     this._previewTimer=setTimeout(()=>{
@@ -1633,18 +1639,23 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     },150);
   }
   async close(options){
-    ++this._previewSequence;
+    this._closed=true;++this._previewSequence;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
-    this._previewTimer=null;this._clearLivePreview();
-    // Editing never pollutes the next new-Terrain draft in this Scene.
-    if(this.editEntry&&this._editInitialized&&
-       generatorState.get(this.scene.id)===this._editState){
-      if(this._preEditState)generatorState.set(this.scene.id,this._preEditState);
-      else generatorState.delete(this.scene.id);
+    this._previewTimer=null;
+    try{return await super.close(options);}
+    finally{
+      this._clearLivePreview();
+      if(activeTerrainGenerator===this)activeTerrainGenerator=null;
+      // Editing never pollutes the next new-Terrain draft in this Scene.
+      if(this.editEntry&&this._editInitialized&&
+         generatorState.get(this.scene.id)===this._editState){
+        if(this._preEditState)generatorState.set(this.scene.id,this._preEditState);
+        else generatorState.delete(this.scene.id);
+      }
+      for(const [event,id] of this._canvasHooks)
+        globalThis.Hooks?.off?.(event,id);
+      this._canvasHooks=[];
     }
-    for(const [event,id] of this._canvasHooks)globalThis.Hooks?.off?.(event,id);
-    this._canvasHooks=[];
-    return super.close(options);
   }
   async _renderHTML() {
     this._scrollY = this.element?.querySelector?.("[data-atlas-generator-scroll]")?.scrollTop ?? 0;
@@ -1695,6 +1706,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         if(saved?.created||saved?.updated)await this.close();
         return saved;
       }catch(error){
+        this._clearLivePreview();
         this._inlineError=error.message||String(error);
         void this.render(true);
         return null;
@@ -1744,8 +1756,23 @@ export async function closeCheckpointRegionGenerator(scene,checkpointId){
   return true;
 }
 
+export async function closeActiveAtlasRegionGenerator(scene=null){
+  const app=activeTerrainGenerator;
+  if(!app||scene&&app.scene.id!==scene.id)return false;
+  await app.close();
+  return true;
+}
 export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null,editEntry=null) {
   if (!game.user?.isGM) throw Error("Only the GM can generate terrain Regions.");
+  if(activeTerrainGenerator){
+    const prior=activeTerrainGenerator;
+    prior._closed=true;++prior._previewSequence;
+    if(prior._previewTimer!==null)clearTimeout(prior._previewTimer);
+    prior._previewTimer=null;
+    prior._clearLivePreview();
+    void prior.close().catch(error=>globalThis.ui?.notifications?.error?.(
+      error.message??String(error)));
+  }
   const key=checkpointId?generatorKey(scene,checkpointId):null;
   let app=key?checkpointGenerators.get(key):null;
   if(!app){
@@ -1760,6 +1787,8 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
       };
     }
   }
+  activeTerrainGenerator=app;
+  app._closed=false;
   void app.render(true);
   return app;
 }

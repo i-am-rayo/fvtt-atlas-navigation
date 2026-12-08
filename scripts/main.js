@@ -11,7 +11,8 @@ import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territ
  * FVTT Atlas Navigation — Foundry v14 bootstrap.
  * v0.2.22 adds GM-only authoring shortcuts and a floating road editor.
  */
-import { openAtlasRegionGenerator,closeCheckpointRegionGenerator } from "./scene-config.js";
+import { openAtlasRegionGenerator,closeCheckpointRegionGenerator,
+  closeActiveAtlasRegionGenerator } from "./scene-config.js";
 import { openAtlasSceneWorkspace,
   refreshAtlasSceneWorkspace, restoreAtlasSceneWorkspace, captureAtlasWorkspaceFocus }
   from "./atlas-scene-workspace.js";
@@ -628,8 +629,9 @@ function actions() {
     draft: scene => roadCanvas.getDraft(scene),
     // Read-only geometry planner is shared with the explicit Save Terrain path.
     planTerrain:(scene,settings)=>planSceneGeneratedRegion(scene,settings),
-    showTerrainPreview:(scene,plan,color)=>roadCanvas.showRegionPreview(scene,plan,{color}),
-    clearTerrainPreview:()=>roadCanvas.clearRegionPreview(),
+    showTerrainPreview:(scene,plan,color,owner)=>
+      roadCanvas.showRegionPreview(scene,plan,{color,owner}),
+    clearTerrainPreview:owner=>roadCanvas.clearRegionPreview(owner),
     isTerrainPreviewActive:(scene,plan)=>roadCanvas.isRegionPreviewActive(scene,plan),
     async saveEditedTerrain(scene,regionId,settings,expected,refresh){
       ensureIdle(scene);
@@ -1400,6 +1402,7 @@ function actions() {
           canSave:()=>roadDirty()&&!roadSaveBlocked
         });
       } finally {
+        await closeActiveAtlasRegionGenerator(scene);
         regionLocator.clear();
         Hooks.off("updateScene",updateHook);
         Hooks.off("createRegion",createHook);

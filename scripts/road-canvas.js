@@ -631,7 +631,7 @@ export class RoadCanvasController {
   }
 
   /** Preview is disposable GM-only canvas graphics, never a native Region. */
-  showRegionPreview(scene, plan, {color=null}={}) {
+  showRegionPreview(scene, plan, {color=null,owner=null}={}) {
     const view = this.canvasProvider();
     if (!globalThis.game?.user?.isGM || !view?.ready || view.scene?.id !== scene.id) {
       throw new Error("View this Scene as GM to preview generated Regions.");
@@ -640,7 +640,7 @@ export class RoadCanvasController {
     const tint=/^#[0-9a-f]{6}$/i.test(color??"")
       ?Number.parseInt(color.slice(1),16):0x7bdb9c;
     this.regionPreview = { sceneId: scene.id, plan, points: plan.points,
-      radius: plan.radius, tint };
+      radius: plan.radius, tint,owner };
     this.refresh();
   }
 
@@ -672,7 +672,9 @@ export class RoadCanvasController {
       this.regionPreview.plan === plan && this.canvasProvider()?.scene?.id === scene.id;
   }
 
-  clearRegionPreview() {
+  clearRegionPreview(owner=null) {
+    if(owner!==null && this.regionPreview?.owner!==owner)return;
+    if(!this.regionPreview)return;
     this.regionPreview = null;
     this.refresh();
   }
@@ -2140,18 +2142,27 @@ export class RoadCanvasController {
             drawLine(g,preview.points,paint.borderColor,widths.border,1);
             drawLine(g,preview.points,paint.tint,widths.fill,paint.fillAlpha);
           }
-          if(typeof g.circle==="function"&&typeof g.stroke==="function"&&
-             typeof g.fill==="function"){
-            for(const point of preview.points){
-              g.circle(point.x,point.y,radius+3.5/zoom).stroke({
-                color:paint.darkOutlineColor,width:widths.circleOutline,alpha:1
-              });
-              g.circle(point.x,point.y,radius+1.5/zoom).stroke({
-                color:paint.borderColor,width:widths.circleBorder,alpha:1
-              });
+          for(const point of preview.points){
+            // A one-point Around Map Marker plan has no line segment.
+            // Always draw its visible rings using the shared stroke path;
+            // fill availability must not gate its outline.
+            const circle=(r)=>Array.from({length:49},(_,i)=>{
+              const angle=i*Math.PI/24;
+              return {x:point.x+Math.cos(angle)*r,
+                y:point.y+Math.sin(angle)*r};
+            });
+            drawLine(g,circle(radius+3.5/zoom),
+              paint.darkOutlineColor,widths.circleOutline,1);
+            drawLine(g,circle(radius+1.5/zoom),
+              paint.borderColor,widths.circleBorder,1);
+            if(typeof g.circle==="function"&&typeof g.fill==="function")
               g.circle(point.x,point.y,radius).fill({
                 color:paint.tint,alpha:paint.fillAlpha
               });
+            else if(typeof g.drawCircle==="function"&&typeof g.beginFill==="function"){
+              g.beginFill(paint.tint,paint.fillAlpha);
+              g.drawCircle(point.x,point.y,radius);
+              g.endFill?.();
             }
           }
         }
