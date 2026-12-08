@@ -305,7 +305,16 @@ try{
     returnByValue:true});
   if(finalMetrics.exceptionDetails||!finalMetrics.result?.value)
     throw Error("Missing final Handoff 23 geometry metrics.");
-  console.log("H23 FINAL rendered geometry and computed colours:",finalMetrics.result.value);
+  console.log("H24 measured cost grid geometry and primary colours:",finalMetrics.result.value);
+  const h24=await command("Runtime.evaluate",{
+    expression:"JSON.stringify(showH24DirectionsBreakdown())",returnByValue:true});
+  if(h24.exceptionDetails||!h24.result?.value)
+    throw Error("H24 cost breakdown screenshot fixture failed.");
+  console.log("H24 Directions cost breakdown:",h24.result.value);
+  const h24Shot=await command("Page.captureScreenshot",{
+    format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"handoff24-directions-cost-breakdown.png"),
+    Buffer.from(h24Shot.data,"base64"));
   console.log(appearanceResult);
 
 }catch(error){
