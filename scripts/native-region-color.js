@@ -5,7 +5,7 @@ export function nativeRegionColorHex(value) {
   if (typeof value === "number" || value instanceof Number) {
     const number = Number(value);
     return Number.isSafeInteger(number) && number >= 0 && number <= 0xffffff ?
-      `#${number.toString(16).padStart(6, "0")}` : null;
+      `#${number.toString(16).padStart(6, "0").toUpperCase()}` : null;
   }
   if (value && typeof value === "object") {
     try {
@@ -17,17 +17,17 @@ export function nativeRegionColorHex(value) {
     return null;
   }
   if (typeof value !== "string") return null;
-  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toUpperCase();
   if (/^#[0-9a-f]{3}$/i.test(value))
-    return `#${[...value.slice(1)].map(n => n+n).join("").toLowerCase()}`;
+    return `#${[...value.slice(1)].map(n => n+n).join("").toUpperCase()}`;
   // Some Foundry ColorField inputs are expressed as 0xRRGGBB.
-  if (/^0x[0-9a-f]{6}$/i.test(value)) return `#${value.slice(2).toLowerCase()}`;
+  if (/^0x[0-9a-f]{6}$/i.test(value)) return `#${value.slice(2).toUpperCase()}`;
   // ColorField may expose an otherwise-equivalent CSS RGB serialization.
   const rgb=/^rgb\(\s*(\d{1,3})\s*(?:,\s*|\s+)(\d{1,3})\s*(?:,\s*|\s+)(\d{1,3})\s*\)$/i.exec(value);
   if(rgb){
     const channels=rgb.slice(1).map(Number);
     if(channels.every(n=>n>=0&&n<=255))
-      return `#${channels.map(n=>n.toString(16).padStart(2,"0")).join("")}`;
+      return `#${channels.map(n=>n.toString(16).padStart(2,"0")).join("").toUpperCase()}`;
   }
   return null;
 }

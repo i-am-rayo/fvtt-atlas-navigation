@@ -219,7 +219,7 @@ test("Color-like native Region input is a stable read-only edit snapshot",async(
  await terrain(scene,selected.id);
  scene.regions.get("terrain1").color=new FoundryColor(parseInt(selected.color.slice(1),16));
  const before=captureGeneratedTerrainEdit(scene,"terrain1");
- assert.equal(before.color,selected.color.toLowerCase());
+ assert.equal(before.color,selected.color.toUpperCase());
  const result=await saveEditedGeneratedTerrain(scene,"terrain1",input(before,{terrainName:"Color-safe"}),before);
  assert.equal(result.updated,true);
  assert.equal(scene.regions.get("terrain1").name,"Color-safe");

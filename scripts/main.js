@@ -3182,7 +3182,7 @@ Hooks.once("init", () => {
     // concurrent color, flag, Behavior or elevation edits must not be deleted
     // under an earlier confirmation.
     const documentSnapshot=JSON.stringify(region.toObject?.()??{
-      name:region.name,hidden:region.hidden,color:region.color,
+      name:region.name,hidden:region.hidden,color:nativeRegionColorHex(region.color),
       shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
       flags:region.flags,behaviors:region.behaviors
     });
@@ -3202,7 +3202,7 @@ Hooks.once("init", () => {
        scene.regions?.get?.(regionId)!==region||region.name!==originalName||
        JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape))!==originalShapes||
        JSON.stringify(region.toObject?.()??{
-         name:region.name,hidden:region.hidden,color:region.color,
+         name:region.name,hidden:region.hidden,color:nativeRegionColorHex(region.color),
          shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
          flags:region.flags,behaviors:region.behaviors
        })!==documentSnapshot||
