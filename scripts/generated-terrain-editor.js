@@ -1,3 +1,4 @@
+import {nativeRegionColorHex} from "./native-region-color.js";
 /**
  * Explicit native Region edit transaction. Preflight every independent Foundry
  * document before writing; never mutate on read, infer manual edits as ours,
@@ -38,7 +39,7 @@ export function captureGeneratedTerrainEdit(scene,regionId){
   throw Error("This Terrain has missing or invalid Atlas generation metadata.");
  return {
   id:region.id,sceneId:scene.id,atlasRevision:readAtlas(scene).revision,
-  name:region.name,color:region.color??null,presetId:entry.presetId,
+  name:region.name,color:nativeRegionColorHex(region.color),presetId:entry.presetId,
   metadata:copy(entry.metadata),modified:entry.modified,
   nativeCost:copy(entry.nativeCost)
  };
@@ -49,7 +50,7 @@ function requireCurrent(scene,regionId,expected){
  if(!entry?.metadata||entry.invalid||entry.invalidPreset||
    expected?.id!==regionId||expected.sceneId!==scene.id||
    readAtlas(scene).revision!==expected.atlasRevision||
-   region.name!==expected.name||(region.color??null)!==expected.color||
+   region.name!==expected.name||nativeRegionColorHex(region.color)!==expected.color||
    entry.presetId!==expected.presetId||
    !equal(entry.metadata,expected.metadata)||
    !equal(entry.nativeCost,expected.nativeCost))
@@ -111,9 +112,11 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
   if(entry.presetId){try{oldPreset=readPreset(entry.presetId);}catch{/* Historical preset: preserve native colour. */}}
   // A manually recoloured Region is authoritative. If the historical type no
   // longer exists, leave the native colour untouched rather than guessing.
-  const autoColor=oldPreset&&
-    String(region.color??"").toUpperCase()===String(oldPreset.color).toUpperCase();
-  const colorPreserved=!autoColor&&!!oldPreset&&preset.color!==region.color;
+  const actualColor=nativeRegionColorHex(region.color);
+  const oldColor=nativeRegionColorHex(oldPreset?.color);
+  const newColor=nativeRegionColorHex(preset.color);
+  const autoColor=!!oldColor&&actualColor===oldColor;
+  const colorPreserved=!autoColor&&!!oldColor&&newColor!==actualColor;
   const hasCostChange=currentCost.existing?
     !needsCost||!sameMovementCosts(managedCosts(currentCost),costs)||
       currentCost.detail.presetId!==preset.id:
@@ -141,7 +144,7 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
    patch["flags."+MODULE_ID+"."+REGION_TRAVEL_PRESET_FLAG]={
     schemaVersion:TRAVEL_PRESET_SCHEMA_VERSION,presetId:preset.id
    };
-  if(autoColor&&region.color!==preset.color)patch.color=preset.color;
+  if(autoColor&&actualColor!==newColor)patch.color=preset.color;
   // No writes before this point: all three authorities were preflighted.
   if(Object.keys(patch).length){
    stage="native Region update";
