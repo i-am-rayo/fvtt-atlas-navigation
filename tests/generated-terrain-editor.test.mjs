@@ -140,3 +140,56 @@ test("non-GM editing fails closed without native changes",async()=>{
   input(before,{terrainName:"No"}),before),/Only a Scene-authorized GM/);
  assert.equal(changes.length,0);
 });
+
+test("manual color is preserved when the Road type changes; automatic color follows old type",async()=>{
+ const {scene,world,selected,changes}=setup();
+ await terrain(scene,selected.id);
+ const next=world.presets.find(p=>p.mode==="land"&&p.id!==selected.id);
+ const region=scene.regions.get("terrain1");
+ const initial=captureGeneratedTerrainEdit(scene,"terrain1");
+ await saveEditedGeneratedTerrain(scene,"terrain1",
+  input(initial,{presetId:next.id}),initial);
+ assert.equal(region.color,next.color);
+ assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,next.id);
+ region.color="#BADA55";
+ const manual=captureGeneratedTerrainEdit(scene,"terrain1");
+ const result=await saveEditedGeneratedTerrain(scene,"terrain1",
+  input(manual,{presetId:selected.id}),manual);
+ assert.equal(result.colorPreserved,true);
+ assert.equal(region.color,"#BADA55");
+ assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,selected.id);
+ assert.equal(changes.length,2);
+});
+test("manual or duplicated native cost Behaviors block all edits before any write",async()=>{
+ const {scene,selected,changes}=setup();
+ await terrain(scene,selected.id);
+ const before=captureGeneratedTerrainEdit(scene,"terrain1");
+ await saveEditedGeneratedTerrain(scene,"terrain1",
+  input(before,{movementCosts:{walk:2,fly:1}}),before);
+ changes.length=0;
+ const region=scene.regions.get("terrain1");
+ const original=region.behaviors[0];
+ original.system.difficulties.walk=3;
+ const edited=captureGeneratedTerrainEdit(scene,"terrain1");
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
+  input(edited,{terrainName:"Unsafe"}),edited),/Atlas will not overwrite it/);
+ assert.equal(changes.length,0);
+ original.system.difficulties.walk=2;
+ region.behaviors.push({...structuredClone(original),id:"manual-second"});
+ const duplicated=captureGeneratedTerrainEdit(scene,"terrain1");
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
+  input(duplicated,{terrainName:"Unsafe"}),duplicated),/Atlas will not overwrite it/);
+ assert.equal(changes.length,0);
+});
+test("a later native Behavior failure reports already committed Region fields",async()=>{
+ const {scene,selected}=setup();
+ await terrain(scene,selected.id);
+ const before=captureGeneratedTerrainEdit(scene,"terrain1");
+ const region=scene.regions.get("terrain1");
+ region.createEmbeddedDocuments=async()=>{throw Error("Test native Behavior failure");};
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
+  input(before,{terrainName:"Saved name",movementCosts:{walk:2,fly:1}}),before),
+  /native Region fields were already saved.*Test native Behavior failure/);
+ assert.equal(region.name,"Saved name");
+ assert.equal(region.behaviors.length,0);
+});
