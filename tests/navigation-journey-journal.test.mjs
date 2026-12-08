@@ -748,5 +748,5 @@ test("Journal renders additive base+extra only from immutable approved values",(
  assert.equal(record.legs[0].directions[0].costBaseMinutes,60);
  const tampered=structuredClone(record);
  tampered.legs[0].directions[0].costTotalMinutes=76;
- assert.equal(validateJourneyRecord(tampered),false);
+ assert.throws(()=>validateJourneyRecord(tampered),/invalid recovery metadata/);
 });
