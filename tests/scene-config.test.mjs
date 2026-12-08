@@ -1302,7 +1302,8 @@ test("Edit Terrain generator prefills native values and shows the fixed coverage
   base.render=function(){app=this;return this;};
   base.options={window:{title:"Atlas — Generate Terrain"}};
   globalThis.document={createElement:tag=>new Element(tag)};
-  globalThis.game={user:{isGM:true},settings:{get:()=>world},
+  globalThis.game={user:{isGM:true},settings:{get:(_scope,key)=>
+    key==="corridorTravelPresets"?world:null},
    i18n:{localize:k=>k,lang:"en"}};
   globalThis.window={innerWidth:1200,innerHeight:900};
   globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
