@@ -684,7 +684,8 @@ function createAtlasNativeRegionLinks(scene,atlas,generated,actions,refresh,acti
 }
 
 function atlasPanel(scene, atlas, actions, refresh,
-  { generatorOnly = false, roadsOnly = false, surfacesOnly = false, surfaceExpansion } = {}) {
+  { generatorOnly = false, roadsOnly = false, surfacesOnly = false,
+    surfaceExpansion, onPreviewChange = null } = {}) {
   const root = node("section");
   root.setAttribute("data-fvtt-atlas-setup", "");
   const travelPresets = readWorldTravelPresets().presets;
@@ -1242,8 +1243,8 @@ function atlasPanel(scene, atlas, actions, refresh,
       label:selected.kind==="corridor"
         ? "Reach each side (grid cells)"
         : "Radius (grid cells)",
-      onChange:value=>{selected.widthCells=value;},
-      onInvalid:()=>{selected.widthCells=NaN;}
+      onChange:value=>{selected.widthCells=value;onPreviewChange?.();},
+      onInvalid:()=>{selected.widthCells=NaN;onPreviewChange?.();}
     });
     addField(selected.kind === "corridor"
       ? "Reach each side (grid cells)" : "Radius (grid cells)", widthControl.element);
@@ -1279,6 +1280,7 @@ function atlasPanel(scene, atlas, actions, refresh,
         onChange:value=>{
           selected.costDraft=value;
           selected.nativeCostPreview=null; // Revalidated at preview/save, never stored on input.
+          onPreviewChange?.();
         }
       });
       const costsSection=node("fieldset");
@@ -1553,6 +1555,63 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     super({position:{left:24,...recordWindowSize()}});
     this.scene=scene;this.roadId=roadId;this.checkpointId=checkpointId;
     this.actions=actions;this.externalRefresh=refresh;
+    this._previewSequence=0;this._previewTimer=null;this._shownPlan=null;
+    this._canvasHooks=[];
+    if(globalThis.Hooks?.on){
+      for(const event of ["canvasTearDown","canvasReady"]){
+        const id=globalThis.Hooks.on(event,()=>{
+          if(event==="canvasTearDown")this._clearLivePreview();
+          else this._scheduleLivePreview();
+        });
+        this._canvasHooks.push([event,id]);
+      }
+    }
+  }
+  _clearLivePreview(){
+    if(this._shownPlan){this.actions.clearTerrainPreview?.();this._shownPlan=null;}
+  }
+  _showPreviewError(message){
+    const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
+    if(notice){notice.textContent=message;notice.hidden=!message;}
+  }
+  _refreshLivePreview(){
+    if(typeof this.actions.planTerrain!=="function")return;
+    const selected=generatorState.get(this.scene.id);
+    try{
+      if(!globalThis.canvas?.ready||globalThis.canvas.scene?.id!==this.scene.id)
+        throw Error("Open this Scene on the canvas to preview Terrain.");
+      if(!selected)throw Error("Choose Terrain coverage and a Road.");
+      const preset=readWorldTravelPresets().presets.find(item=>item.id===selected.presetId);
+      if(!preset)throw Error("Choose a Road type to preview Terrain.");
+      const plan=this.actions.planTerrain(this.scene,{
+        kind:selected.kind,roadId:selected.roadId,
+        checkpointId:selected.first,
+        endCheckpointId:selected.kind==="corridor"?selected.last:null,
+        widthCells:Number(selected.widthCells)
+      });
+      this.actions.showTerrainPreview?.(this.scene,plan,preset.color);
+      this._shownPlan=plan;this._showPreviewError("");
+    }catch(error){
+      this._clearLivePreview();
+      this._showPreviewError(error.message||String(error));
+    }
+  }
+  _scheduleLivePreview(){
+    if(typeof this.actions.planTerrain!=="function")return;
+    if(this._previewTimer!==null)clearTimeout(this._previewTimer);
+    const sequence=++this._previewSequence;
+    this._previewTimer=setTimeout(()=>{
+      if(sequence!==this._previewSequence)return;
+      this._previewTimer=null;this._refreshLivePreview();
+    },150);
+  }
+  async close(options){
+    ++this._previewSequence;
+    if(this._previewTimer!==null)clearTimeout(this._previewTimer);
+    this._previewTimer=null;this._clearLivePreview();
+    for(const [event,id] of this._canvasHooks)globalThis.Hooks?.off?.(event,id);
+    this._canvasHooks=[];
+    return super.close(options);
   }
   async _renderHTML() {
     this._scrollY = this.element?.querySelector?.("[data-atlas-generator-scroll]")?.scrollTop ?? 0;
@@ -1587,13 +1646,18 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       }finally{this._saving=false;}
     }};
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
-      ()=>{this.externalRefresh?.();void this.render(true);},{generatorOnly:true});
+      ()=>{this.externalRefresh?.();void this.render(true);},
+      {generatorOnly:true,onPreviewChange:()=>this._scheduleLivePreview()});
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
     scroll.className="atlas-terrain-generator-scroll";
     scroll.dataset.atlasGeneratorScroll="";
     scroll.appendChild(body);
+    const previewError=node("p","","atlas-inline-validation");
+    previewError.dataset.atlasGeneratorPreviewError="";
+    previewError.setAttribute("role","alert");previewError.hidden=true;
+    scroll.appendChild(previewError);
     if(this._inlineError){
       const error=node("p",this._inlineError,"atlas-inline-validation");
       error.setAttribute("role","alert");
@@ -1607,6 +1671,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     content.replaceChildren(result);
     const scroll=content.querySelector?.("[data-atlas-generator-scroll]");
     if (scroll) scroll.scrollTop=this._scrollY??0;
+    this._scheduleLivePreview();
   }
 }
 

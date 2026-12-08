@@ -735,6 +735,51 @@ test("Region generator submits the displayed corridor half-width without a stale
 });
 
 
+test("Terrain canvas preview is read-only, shares the Save planner and clears on Scene change",async()=>{
+ const saved={document:globalThis.document,game:globalThis.game,
+  CONFIG:globalThis.CONFIG,canvas:globalThis.canvas,window:globalThis.window};
+ const original=globalThis.foundry.applications.api.ApplicationV2.prototype.render;
+ let app=null;const calls=[];
+ const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,
+  calibration:null,roads:[{id:"terrain-road",name:"Sample road",travelPresetId:"land-plains-paved-road"}],
+  nodes:[{id:"a",x:0,y:0},{id:"b",x:50,y:0}],
+  segments:[{id:"s",roadId:"terrain-road",from:"a",to:"b",via:[],bidirectional:true}],
+  checkpoints:[{id:"start",roadId:"terrain-road",nodeId:"a",name:"Start"},
+   {id:"end",roadId:"terrain-road",nodeId:"b",name:"End"}]};
+ const scene={id:"preview-regression",grid:{size:100},getFlag:(_scope,key)=>key==="atlas"?atlas:null};
+ try{
+  globalThis.document={createElement:tag=>new Element(tag)};
+  globalThis.game={user:{isGM:true},settings:{get:()=>null},
+   i18n:{localize:key=>key,lang:"en"}};
+  globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+   static schema={fields:{difficulties:{}}};constructor(data){this.data=data;}
+   validate(){return true;}toObject(){return this.data;}
+  }}},Token:{movement:{actions:{walk:{label:"Walk"}}}}};
+  globalThis.canvas={ready:true,scene};
+  globalThis.window={innerWidth:1200,innerHeight:900};
+  globalThis.foundry.applications.api.ApplicationV2.prototype.render=function(){app=this;return this;};
+  openAtlasRegionGenerator(scene,"terrain-road",{
+   draft:()=>null,
+   planTerrain:(_scene,settings)=>{calls.push({kind:"plan",settings});return {shapes:[],points:[],radius:50};},
+   showTerrainPreview:(_scene,plan,color)=>calls.push({kind:"show",plan,color}),
+   clearTerrainPreview:()=>calls.push({kind:"clear"})
+  },()=>{});
+  await app._renderHTML();app._refreshLivePreview();
+  assert.ok(calls.some(call=>call.kind==="plan"));
+  assert.ok(calls.some(call=>call.kind==="show"&&/^#[A-Fa-f0-9]{6}$/.test(call.color)));
+  const plan=calls.find(call=>call.kind==="plan").settings;
+  assert.equal(plan.roadId,"terrain-road");
+  assert.equal(plan.checkpointId,"start");
+  globalThis.canvas={ready:false,scene:{id:"other-scene"}};
+  app._refreshLivePreview();
+  assert.equal(calls.at(-1).kind,"clear","Scene change discards the transient preview");
+  assert.equal(Object.hasOwn(scene,"setFlag"),false,"preview cannot write Scene data");
+ }finally{
+  globalThis.foundry.applications.api.ApplicationV2.prototype.render=original;
+  for(const [key,value] of Object.entries(saved))globalThis[key]=value;
+ }
+});
+
 test("native Region generation stays separate from Atlas line styling",async()=>{
   const saved={document:globalThis.document,game:globalThis.game,
     CONFIG:globalThis.CONFIG,ui:globalThis.ui};

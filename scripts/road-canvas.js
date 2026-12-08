@@ -630,13 +630,16 @@ export class RoadCanvasController {
   }
 
   /** Preview is disposable GM-only canvas graphics, never a native Region. */
-  showRegionPreview(scene, plan) {
+  showRegionPreview(scene, plan, {color=null}={}) {
     const view = this.canvasProvider();
     if (!globalThis.game?.user?.isGM || !view?.ready || view.scene?.id !== scene.id) {
       throw new Error("View this Scene as GM to preview generated Regions.");
     }
     if (this.getDraft(scene)) throw new Error("Finish or cancel road editing first.");
-    this.regionPreview = { sceneId: scene.id, plan, points: plan.points, radius: plan.radius };
+    const tint=/^#[0-9a-f]{6}$/i.test(color??"")
+      ?Number.parseInt(color.slice(1),16):0x7bdb9c;
+    this.regionPreview = { sceneId: scene.id, plan, points: plan.points,
+      radius: plan.radius, tint };
     this.refresh();
   }
 
@@ -2127,12 +2130,12 @@ export class RoadCanvasController {
         polygon(preview.result,0x7bdb9c,1);
         if(preview.kind==="territory-trim")polygon(preview.protected,0x75bfff,.95);
       } else if (preview.points.length > 1) {
-        drawLine(g, preview.points, 0x7bdb9c, preview.radius * 2, 0.38);
+        drawLine(g, preview.points, preview.tint??0x7bdb9c, preview.radius * 2, 0.38);
       }
       if(!["territory","territory-trim"].includes(preview.kind)&&
           typeof g.circle === "function" && typeof g.fill === "function") {
         for (const point of preview.points) g.circle(point.x, point.y, preview.radius)
-          .fill({ color: 0x7bdb9c, alpha: 0.22 });
+          .fill({ color: preview.tint??0x7bdb9c, alpha: 0.22 });
       }
     }
     const nodes = new Map(atlas.nodes.map(n => [n.id, n]));

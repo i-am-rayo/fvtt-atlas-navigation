@@ -622,6 +622,11 @@ function actions() {
         roadCanvas.start(scene,onChange,null,onCreated));
     },
     draft: scene => roadCanvas.getDraft(scene),
+    // Read-only geometry planner is shared with the explicit Save Terrain path.
+    planTerrain:(scene,settings)=>planSceneGeneratedRegion(scene,settings),
+    showTerrainPreview:(scene,plan,color)=>roadCanvas.showRegionPreview(scene,plan,{color}),
+    clearTerrainPreview:()=>roadCanvas.clearRegionPreview(),
+    isTerrainPreviewActive:(scene,plan)=>roadCanvas.isRegionPreviewActive(scene,plan),
     async generateRegion(scene, settings, refresh) {
       const result=await previewAndSaveRegion(scene, settings);
       refresh();
