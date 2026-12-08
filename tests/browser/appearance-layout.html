@@ -54,7 +54,34 @@ const verifyCostGrid=(grid,context)=>{
  })};
 };
 globalThis.measuredAtlasCostGrids=measuredCostGrids;
+const measuredPrimaryButtons={};
+const assertPrimaryStyle=()=>{
+ const road=document.createElement("article"),terrain=document.createElement("article");
+ for(const root of [road,terrain]){
+  root.className="application atlas-cartography";
+  const content=el("div");content.className="window-content";root.append(content);document.body.append(root);
+ }
+ road.querySelector(".window-content").append(el("div")).firstElementChild.dataset.atlasRoadLive="";
+ const roadFooter=el("footer"),terrainFooter=el("footer");
+ roadFooter.className="form-footer";terrainFooter.className="form-footer atlas-terrain-generator-footer";
+ const saveRoad=createSettingsSaveButton("Save Road"),saveTerrain=createSettingsSaveButton("Preview & Confirm");
+ roadFooter.append(saveRoad);terrainFooter.append(saveTerrain);
+ road.querySelector(".window-content").append(roadFooter);
+ terrain.querySelector(".window-content").append(terrainFooter);
+ const measure=button=>{
+  const style=getComputedStyle(button);
+  return {background:style.backgroundColor,border:style.borderTopColor,height:Math.round(button.getBoundingClientRect().height),font:style.font};
+ };
+ measuredPrimaryButtons.road=measure(saveRoad);
+ measuredPrimaryButtons.terrain=measure(saveTerrain);
+ if(JSON.stringify(measuredPrimaryButtons.road)!==JSON.stringify(measuredPrimaryButtons.terrain)||
+    measuredPrimaryButtons.road.background==="rgba(0, 0, 0, 0)")
+  throw Error("Save Road and Terrain primary styles differ: "+JSON.stringify(measuredPrimaryButtons));
+ road.remove();terrain.remove();
+};
+globalThis.measuredAtlasPrimaryButtons=measuredPrimaryButtons;
 try{
+ assertPrimaryStyle();
  for(const title of ["Territory","Map Marker","Road"]){
   const app=el("article");app.className="application atlas-cartography atlas-map-marker-editor";
   const content=el("div");content.className="window-content";app.append(content);document.body.append(app);

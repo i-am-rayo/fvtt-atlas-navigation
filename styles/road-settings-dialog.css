@@ -281,10 +281,6 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
   background:var(--atlas-map-sample-bg);
 }
-.application.atlas-cartography:has([data-atlas-road-live]) .form-footer button.atlas-editor-primary {
-  background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
-}
-
 /* Compact Road record shell, reusing the accepted Cartography tokens. */
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;

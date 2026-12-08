@@ -168,6 +168,19 @@
   font-weight: var(--atlas-tab-weight-selected);
 }
 
+/* A single primary Save treatment for all Atlas-owned record and Terrain footers.
+ * Formerly Road-only :has([data-atlas-road-live]) left Terrain unstyled. */
+.application.atlas-cartography .form-footer button.atlas-editor-primary {
+  box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:var(--atlas-gap-field);
+  min-height:var(--atlas-control-height);height:var(--atlas-control-height);
+  font:inherit;
+  background:var(--atlas-marker-save);
+  border-color:var(--atlas-marker-save);
+  color:var(--atlas-marker-ink);
+}
+
 /* Footers: one padding and gap. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-checkpoint-form-actions,.form-footer,.atlas-territory-settings-footer,.atlas-navigation-footer,.atlas-layers-footer) {
