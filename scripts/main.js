@@ -636,7 +636,9 @@ function actions() {
     async saveEditedTerrain(scene,regionId,settings,expected,refresh){
       ensureIdle(scene);
       const result=await saveEditedGeneratedTerrain(scene,regionId,settings,expected);
-      roadCanvas.clearRegionPreview();roadCanvas.refresh();
+      // The owning Terrain window releases only its own overlay on close.
+      // A stale save callback cannot clear a newer window's preview.
+      roadCanvas.refresh();
       refresh?.();
       ui.notifications.info("Terrain saved: "+result.name);
        return result;

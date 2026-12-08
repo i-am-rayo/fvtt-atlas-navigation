@@ -162,7 +162,6 @@ test("every Edit Terrain Save applies selected Road type color, even after a man
  assert.equal(nativeRegionColorHex(region.color),selected.color.toUpperCase());
  assert.equal(region.getFlag(MODULE_ID,"travelPreset").presetId,selected.id);
  assert.equal(changes.length,2);
- const sameType=captureGeneratedTerrainEdit(scene,"terrain1");
  region.color=new FoundryColor(0xabcd12);
  // Capture the authorized external edit before the next Save.
  const changedColor=captureGeneratedTerrainEdit(scene,"terrain1");
