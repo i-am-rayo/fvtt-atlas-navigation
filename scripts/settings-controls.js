@@ -66,14 +66,17 @@ export const createSettingsAddButton=createAtlasAddButton;
  * segmented control. Events still reach the select's existing draft handler.
  * No document updates, persistence, or replacement option IDs. */
 export function createSettingsSelectToggle(select,{label="Choices"}={}){
-  if(!select||select.options.length<2||select.options.length>4)
+  // Native Select exposes .options; the lightweight DOM used by our Node
+  // regression harness exposes direct child options instead.
+  const options=[...(select?.options??select?.children??[])];
+  if(options.length<2||options.length>4)
     throw Error("Atlas segmented choice requires two to four options.");
   const group=node("div");
   group.className="atlas-settings-segmented-choice atlas-select-toggle";
   group.setAttribute("role","group");
   group.setAttribute("aria-label",label);
   const buttons=[];
-  for(const option of select.options){
+  for(const option of options){
     const control=node("button",option.textContent);
     control.type="button";
     control.disabled=option.disabled;
@@ -89,7 +92,7 @@ export function createSettingsSelectToggle(select,{label="Choices"}={}){
   const sync=()=>{
     for(const [value,control] of buttons){
       control.setAttribute("aria-pressed",String(select.value===value));
-      control.disabled=select.disabled||[...select.options].find(option=>option.value===value)?.disabled===true;
+      control.disabled=select.disabled||options.find(option=>option.value===value)?.disabled===true;
     }
   };
   select.addEventListener("change",sync);

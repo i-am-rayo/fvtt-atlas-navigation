@@ -9,7 +9,10 @@ const { addAtlasRoadsToSceneConfig,
 class Element {
   constructor(tag) { this.tag = tag; this.attributes = new Map(); this.children = []; this.listeners = new Map(); this.style = {}; this.dataset = {}; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
-  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+  appendChild(child) {
+    child.remove?.();
+    child.parentNode = this; this.children.push(child); return child;
+  }
   append(...children) { for (const child of children) this.appendChild(child); }
   prepend(...children) {
     for (const child of children) child.parentNode = this;
@@ -30,9 +33,22 @@ class Element {
     this.parentNode = null;
   }
   get lastElementChild() { return this.children.at(-1); }
-  querySelector() { return null; }
+  querySelector(selector) {
+    if(selector==="[data-atlas-terrain-preview]") {
+      const find=element=>element.dataset?.atlasTerrainPreview!==undefined
+        ? element : element.children?.map(find).find(Boolean);
+      return find(this)??null;
+    }
+    return null;
+  }
   querySelectorAll() { return []; }
+  get ownerDocument() { return globalThis.document; }
+  get options() { return this.tag==="select"?this.children:undefined; }
+  get classList() { return {add:(...names)=>{
+    this.className=[this.className??"",...names].filter(Boolean).join(" ");
+  }}; }
   addEventListener(name, callback) { this.listeners.set(name, callback); }
+  dispatchEvent(event) { this.listeners.get(event.type)?.(event);return true; }
 }
 
 function buttons(root) {

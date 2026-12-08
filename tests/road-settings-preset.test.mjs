@@ -160,5 +160,7 @@ test("Road taxonomy edits do not prompt or save a type-specific appearance",()=>
  assert.match(main,/appearance: appearanceEdited\?\(inherits\?null:selected\):\(actual.appearance\?\?null\)/);
  assert.match(main,/editRoadType\.addEventListener\("click"/);
  assert.doesNotMatch(main,/editTypes|Edit .*for all Roads/);
- assert.match(main,/menu\.append\(editRoadType\)/);
+ assert.match(main,/menu\.append\(editRoadType,resetLookMenu\)/);
+ assert.match(main,/resetLookMenu\.hidden=!game\.user\?\.isGM/);
+ assert.match(main,/resetLookMenu\.disabled=!game\.user\?\.isGM\|\|!actual\.appearance/);
 });
