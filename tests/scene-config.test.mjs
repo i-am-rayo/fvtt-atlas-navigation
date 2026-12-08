@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
+globalThis.foundry = { applications: { api: { ApplicationV2: class { async close(){} } } } };
 const { addAtlasRoadsToSceneConfig,
   filteredRoadIds, openAtlasRegionGenerator, createAtlasRoadsPanel,
   createAtlasTopologyPanel,createAtlasTerritoryPanel } =
