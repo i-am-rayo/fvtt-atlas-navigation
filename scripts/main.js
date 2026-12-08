@@ -1,3 +1,4 @@
+import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasConfirmationContent} from "./settings-confirmation-content.js";
 import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
 import {settingsFormValues} from "./settings-input.js";
@@ -644,7 +645,7 @@ function actions() {
       ensureIdle(scene);
       const snapshot=captureGeneratedTerrainEdit(scene,entry.id);
       snapshot.colorPreserved=Boolean(snapshot.presetId&&
-        readPreset(snapshot.presetId).color?.toUpperCase()!==snapshot.color?.toUpperCase());
+        nativeRegionColorHex(readPreset(snapshot.presetId).color)!==snapshot.color);
       return openAtlasRegionGenerator(scene,snapshot.metadata.roadId,
         actions(),refresh,null,snapshot);
     },
@@ -946,7 +947,7 @@ function actions() {
           const identity=document.createElement("div");identity.className="atlas-road-linked-identity";
           if(selectedType){
             const dot=document.createElement("span");dot.className="atlas-road-terrain-dot";
-            dot.style.backgroundColor=managed.color??selectedType.color;
+            dot.style.backgroundColor=nativeRegionColorHex(managed.color)??selectedType.color;
             dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
           }
           const copy=document.createElement("span");copy.className="atlas-road-terrain-identity";
