@@ -1270,3 +1270,62 @@ test("Edit Terrain Save goes through scoped native validation and leaves anchors
  assert.match(source,/editEntry \? node\("span",checkpoints\.find/);
  assert.match(source,/editEntry\?\s*node\("span",other\.find/);
 });
+
+test("Edit Terrain generator prefills native values and shows the fixed coverage/anchors read-only",async()=>{
+ const saved={document:globalThis.document,game:globalThis.game,
+  CONFIG:globalThis.CONFIG,ui:globalThis.ui,window:globalThis.window};
+ const base=globalThis.foundry.applications.api.ApplicationV2.prototype;
+ const previousRender=base.render,previousOptions=base.options;
+ let app=null;
+ const {defaultTravelPresets}=await import("../scripts/travel-preset-model.js");
+ const world=defaultTravelPresets();
+ const scene={id:"edit-forms",grid:{size:100},regions:{contents:[],values:()=>[].values()},
+  canUserModify:()=>true,
+  getFlag:(_scope,key)=>key==="atlas"?{
+   schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,calibration:null,
+   roads:[{id:"r",name:"Ridge",travelPresetId:"land-plains-paved-road"}],
+   nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
+   segments:[{id:"segment",roadId:"r",from:"a",to:"b",via:[],bidirectional:true}],
+   checkpoints:[{id:"first",roadId:"r",nodeId:"a",name:"First",elevationMeters:null},
+    {id:"last",roadId:"r",nodeId:"b",name:"Last",elevationMeters:null}]
+  }:null};
+ const entry={id:"terrain1",name:"Existing terrain",color:"#FFCC77",
+  presetId:"land-plains-paved-road",modified:false,invalid:false,
+  nativeCost:{existing:false,managed:false,detail:null},
+  metadata:{kind:"corridor",roadId:"r",checkpointIds:["first","last"],widthCells:1}};
+ const visit=(root,predicate)=>{
+  if(predicate(root))return root;
+  for(const child of root.children??[]){const found=visit(child,predicate);if(found)return found;}
+  return null;
+ };
+ try{
+  base.render=function(){app=this;return this;};
+  base.options={window:{title:"Atlas — Generate Terrain"}};
+  globalThis.document={createElement:tag=>new Element(tag)};
+  globalThis.game={user:{isGM:true},settings:{get:()=>world},
+   i18n:{localize:k=>k,lang:"en"}};
+  globalThis.window={innerWidth:1200,innerHeight:900};
+  globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+    static schema={fields:{difficulties:{}}};constructor(data){this.data=data;}
+    validate(){return true;}toObject(){return this.data;}
+   }}},Token:{movement:{actions:{walk:{label:"Walk"},fly:{label:"Fly"}}}}};
+  globalThis.ui={notifications:{error:message=>{throw Error(message);}}};
+  openAtlasRegionGenerator(scene,"r",{draft:()=>null,
+    generateRegion:()=>{throw Error("New Terrain creation must not run in edit mode");},
+    saveEditedTerrain:()=>({updated:true})},()=>{},null,entry);
+  const body=await app._renderHTML();
+  assert.equal(app.options.window.title,"Edit Terrain");
+  const name=visit(body,e=>e.tag==="input"&&e.attributes?.get("aria-label")==="Terrain name");
+  assert.equal(name?.value,"Existing terrain");
+  const save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
+  assert.ok(save,"shared Save Terrain primary exists");
+  assert.match(textContents(body),/Along road/);
+  assert.match(textContents(body),/First/);
+  assert.match(textContents(body),/Last/);
+  assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor")),null);
+ }finally{
+  base.render=previousRender;
+  if(previousOptions===undefined)delete base.options;else base.options=previousOptions;
+  for(const [key,value] of Object.entries(saved))globalThis[key]=value;
+ }
+});

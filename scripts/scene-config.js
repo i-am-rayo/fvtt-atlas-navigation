@@ -1578,7 +1578,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     super({position:{left:24,...recordWindowSize()}});
     this.scene=scene;this.roadId=roadId;this.checkpointId=checkpointId;
     this.editEntry=editEntry;this._editInitialized=false;
-    if(editEntry)this.options.window.title="Edit Terrain";
+    this._preEditState=editEntry?(generatorState.get(scene.id)??null):null;
+    this._editState=null;
+    if(editEntry&&this.options?.window)this.options.window.title="Edit Terrain";
     this.actions=actions;this.externalRefresh=refresh;
     this._previewSequence=0;this._previewTimer=null;this._shownPlan=null;
     this._canvasHooks=[];
@@ -1634,6 +1636,12 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     ++this._previewSequence;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     this._previewTimer=null;this._clearLivePreview();
+    // Editing never pollutes the next new-Terrain draft in this Scene.
+    if(this.editEntry&&this._editInitialized&&
+       generatorState.get(this.scene.id)===this._editState){
+      if(this._preEditState)generatorState.set(this.scene.id,this._preEditState);
+      else generatorState.delete(this.scene.id);
+    }
     for(const [event,id] of this._canvasHooks)globalThis.Hooks?.off?.(event,id);
     this._canvasHooks=[];
     return super.close(options);
@@ -1659,6 +1667,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         applyNativeCost:false,movementAction:""
       });
       this._editInitialized=true;
+      this._editState=generatorState.get(this.scene.id);
     }
     const selected=generatorState.get(this.scene.id);
     if (selected && selected.roadId!==this.roadId) {
