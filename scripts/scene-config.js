@@ -1390,7 +1390,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     const identity=node("div",undefined,"atlas-terrain-list-identity");
     if(associatedType){
       const dot=node("span",undefined,"atlas-road-terrain-dot");
-      dot.style.backgroundColor=region.color??associatedType.color;
+      dot.style.backgroundColor=nativeRegionColorHex(region.color)??associatedType.color;
       dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
     }
     const title=node("span",undefined,"atlas-road-terrain-identity");
@@ -1408,8 +1408,8 @@ function atlasPanel(scene, atlas, actions, refresh,
             : label("FVTTATLAS.Travel.MissingPreset")
           : label("FVTTATLAS.Travel.None"), "hint"));
       if (preset) {
-        const currentColor = String(region.color ?? "").toUpperCase();
-        const colorMatches = currentColor === preset.color;
+        const currentColor = nativeRegionColorHex(region.color);
+        const colorMatches = currentColor === nativeRegionColorHex(preset.color);
         const swatch = node("span");
         swatch.style.cssText = "display:inline-block;width:0.9rem;height:0.9rem;" +
           "margin-right:0.4rem;border:1px solid currentColor;border-radius:0.15rem;" +
@@ -1463,8 +1463,8 @@ function atlasPanel(scene, atlas, actions, refresh,
         const color = button("🎨", "NATIVE REGION COLOR — Apply surface preset color (with confirmation)",
           () => actions.applyGeneratedRegionColor(scene, region, refresh));
         color.disabled = !!draft || !presetById.has(region.presetId) ||
-          String(region.color ?? "").toUpperCase() ===
-          presetById.get(region.presetId)?.color;
+          nativeRegionColorHex(region.color) ===
+          nativeRegionColorHex(presetById.get(region.presetId)?.color);
         controls.appendChild(color);
       }
       const regenerate = button("↻", label("FVTTATLAS.Generated.Regenerate"),
