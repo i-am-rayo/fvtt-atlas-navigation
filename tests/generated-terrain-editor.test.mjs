@@ -175,7 +175,8 @@ test("manual or duplicated native cost Behaviors block all edits before any writ
   input(edited,{terrainName:"Unsafe"}),edited),/Atlas will not overwrite it/);
  assert.equal(changes.length,0);
  original.system.difficulties.walk=2;
- region.behaviors.push({...structuredClone(original),id:"manual-second"});
+ region.behaviors.push({...original,id:"manual-second",
+  system:structuredClone(original.system),flags:structuredClone(original.flags)});
  const duplicated=captureGeneratedTerrainEdit(scene,"terrain1");
  await assert.rejects(()=>saveEditedGeneratedTerrain(scene,"terrain1",
   input(duplicated,{terrainName:"Unsafe"}),duplicated),/Atlas will not overwrite it/);
