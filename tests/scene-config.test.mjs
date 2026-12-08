@@ -47,7 +47,14 @@ class Element {
   get classList() { return {add:(...names)=>{
     this.className=[this.className??"",...names].filter(Boolean).join(" ");
   }}; }
-  addEventListener(name, callback) { this.listeners.set(name, callback); }
+  // Simulate EventTarget: registering the toggle sync listener must not
+  // replace the existing select change handler that updates the draft.
+  addEventListener(name, callback) {
+    const previous=this.listeners.get(name);
+    this.listeners.set(name,previous
+      ? event=>{previous(event);callback(event);}
+      : callback);
+  }
   dispatchEvent(event) { this.listeners.get(event.type)?.(event);return true; }
 }
 
