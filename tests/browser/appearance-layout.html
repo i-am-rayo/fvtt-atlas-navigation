@@ -49,7 +49,7 @@ const verifyCostGrid=(grid,context)=>{
  measuredCostGrids[context]={grid:Math.round(gr.width),rows:[...grid.children].map(cell=>{
   const row=cell.getBoundingClientRect(),range=cell.querySelector('input[type="range"]').getBoundingClientRect(),number=cell.querySelector('input[type="number"]').getBoundingClientRect();
   if(row.width<gr.width-2||range.width<row.width*.7||number.width<64||number.width>96||Math.abs(number.right-row.right)>8||cell.scrollWidth>cell.clientWidth+2)
-   throw Error(context+" clipped movement cost "+JSON.stringify({grid:gr.width,row:row.width,range:range.width,number:number.width}));
+   throw Error(context+" clipped movement cost "+JSON.stringify({grid:gr.width,row:row.width,range:range.width,number:number.width,pair:cell.querySelector(".atlas-number-range").getBoundingClientRect().width,columns:getComputedStyle(cell.querySelector(".atlas-number-range")).gridTemplateColumns,maxWidth:getComputedStyle(cell.querySelector('input[type="range"]')).maxWidth,width:getComputedStyle(cell.querySelector('input[type="range"]')).width}));
   return {row:Math.round(row.width),slider:Math.round(range.width),number:Math.round(number.width)};
  })};
 };
