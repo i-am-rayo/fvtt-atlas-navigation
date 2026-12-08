@@ -25,6 +25,7 @@
 <div id="result" hidden></div>
 <script type="module">
 import {createRoadMovementCosts,createRoadTypePicker} from "/scripts/road-type-details.js";
+import {createAtlasMovementCostGrid} from "/scripts/atlas-movement-cost-grid.js";
 import {defaultTravelPresets} from "/scripts/travel-preset-model.js";
 import {DEFAULT_WORLD_ROAD_APPEARANCE} from "/scripts/road-appearance.js";
 import {checkpointFontIcon} from "/scripts/checkpoint-appearance.js";
@@ -40,6 +41,19 @@ import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
 const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
 const input=type=>{const node=el("input");node.type=type;return node;};
+const measuredCostGrids={};
+const verifyCostGrid=(grid,context)=>{
+ const columns=getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/);
+ if(columns.length!==1)throw Error(context+" expected one column; got "+columns.join(" "));
+ const gr=grid.getBoundingClientRect();
+ measuredCostGrids[context]={grid:Math.round(gr.width),rows:[...grid.children].map(cell=>{
+  const row=cell.getBoundingClientRect(),range=cell.querySelector('input[type="range"]').getBoundingClientRect(),number=cell.querySelector('input[type="number"]').getBoundingClientRect();
+  if(row.width<gr.width-2||range.width<row.width*.7||number.width<64||number.width>96||Math.abs(number.right-row.right)>8||cell.scrollWidth>cell.clientWidth+2)
+   throw Error(context+" clipped movement cost "+JSON.stringify({grid:gr.width,row:row.width,range:range.width,number:number.width}));
+  return {row:Math.round(row.width),slider:Math.round(range.width),number:Math.round(number.width)};
+ })};
+};
+globalThis.measuredAtlasCostGrids=measuredCostGrids;
 try{
  for(const title of ["Territory","Map Marker","Road"]){
   const app=el("article");app.className="application atlas-cartography atlas-map-marker-editor";
@@ -284,6 +298,10 @@ try{
      throw Error("Road header eye must remain borderless and transparent");
    return true;
  };
+ const terrainFixture=el("fieldset");terrainFixture.className="atlas-terrain-generator-costs";
+ terrainFixture.append(el("legend","Terrain movement costs"),createAtlasMovementCostGrid({actions:["walk","fly","swim","burrow"].map(id=>({id,label:id})),wire:false}).grid);
+ records[2].editor.querySelector(".atlas-record-test-body").append(terrainFixture);
+ verifyCostGrid(terrainFixture.querySelector(".atlas-movement-cost-grid"),"Terrain window");
  globalThis.showReview14=(state)=>{
   const types=[{id:"stone",name:"Stone Road",mode:"land",color:"#9ca3af",movementCosts:{walk:1.25}},
     {id:"river",name:"River Passage",mode:"water",color:"#3e9cba",movementCosts:{swim:2}},
@@ -319,8 +337,7 @@ try{
   if(picker.categoryRow.querySelector("select").name)throw Error("Category is stored");
   if(costs.section.querySelector(".atlas-road-look-source"))throw Error("Stale Road type summary line");
   const grid=costs.section.querySelector(".atlas-road-type-cost-grid");
-  if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
-   throw Error("Editable Road movement cost needs two columns");
+  verifyCostGrid(grid,"Road Details");
   if([...grid.children].length!==4)throw Error("Road cost needs four movement modes");
   if(costs.section.querySelector(".atlas-road-type-edit")||
      costs.section.textContent.includes("for all Roads"))
@@ -617,8 +634,7 @@ try{
        if(grid.children.length!==4 ||
           [...grid.children].map(cell=>cell.dataset.atlasCostAction).join("|")!=="walk|fly|swim|burrow")
          throw Error("Road type editor must show all four native movement actions");
-       if(getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length!==2)
-         throw Error("Road type cost grid is not 2x2");
+       verifyCostGrid(grid,"Road type editor");
        if(editor.textContent.includes("Override")||
           editor.querySelector('input[name^="atlasAction_"],.atlas-road-native-cost'))
          throw Error("Road type editor still exposes Native or Override");

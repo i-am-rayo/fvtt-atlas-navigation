@@ -225,11 +225,11 @@
   height:var(--atlas-icon-button-size);
 }
 
-/* Shared movement costs: sliders take the available width of each grid cell. */
+/* Last-loaded shared component: keep every movement action full width. */
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-grid {
   width:100%;min-width:0;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:minmax(0,1fr);
 }
 :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
   .atlas-movement-cost-cell {width:100%;min-width:0;}
