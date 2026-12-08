@@ -922,7 +922,8 @@ function atlasPanel(scene, atlas, actions, refresh,
         else expandedDetails.delete(key);
       });
       miniActions(child,[
-        ["Region settings","Region settings",()=>actions.configureRegion(scene,region.id),"gear"],
+        ["Edit Terrain","Edit Terrain",()=>actions.editGeneratedTerrain(scene,region,refresh),"pencil"],
+        ["Region settings","Region settings (native Foundry)",()=>actions.configureRegion(scene,region.id),"gear"],
         ["Public name","Public Journey label",
           ()=>actions.configurePublicTerritory(scene,refresh,region.id),"tag"],
         ["Travel preset" + (presetById.get(region.presetId)?.name ? ": " + presetById.get(region.presetId).name : ": None"),
@@ -1385,6 +1386,17 @@ function atlasPanel(scene, atlas, actions, refresh,
     const detail = node("div");
     detail.style.flex = "1 1 auto";
     if (!surfacesOnly) detail.appendChild(node("span", region.name));
+    const associatedType=region.presetId?presetById.get(region.presetId):null;
+    const identity=node("div",undefined,"atlas-terrain-list-identity");
+    if(associatedType){
+      const dot=node("span",undefined,"atlas-road-terrain-dot");
+      dot.style.backgroundColor=region.color??associatedType.color;
+      dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
+    }
+    const title=node("span",undefined,"atlas-road-terrain-identity");
+    title.append(node("span",region.name),node("small",associatedType?.name??"Road type unavailable"));
+    identity.appendChild(title);
+    if(surfacesOnly)detail.appendChild(identity);
     if (region.metadata?.kind === "corridor") {
       const preset = region.presetId ? presetById.get(region.presetId) : null;
       detail.appendChild(node("div", region.invalidPreset
@@ -1434,7 +1446,11 @@ function atlasPanel(scene, atlas, actions, refresh,
     }
     row.appendChild(detail);
     const controls = node("div", undefined, "form-fields");
-    controls.appendChild(button("⚙", label("FVTTATLAS.Regions.Configure"),
+    if(region.metadata&&!region.invalid){
+      const edit=iconAction("pencil","Edit Terrain",()=>actions.editGeneratedTerrain(scene,region,refresh));
+      edit.disabled=!!draft;controls.appendChild(edit);
+    }
+    controls.appendChild(iconAction("gear","Region settings (native Foundry)",
       () => actions.configureRegion(scene, region.id)));
     const publishName=button("🏷","Edit this road Region's public Journey label",
       ()=>actions.configurePublicTerritory(scene,refresh,region.id));
@@ -1450,20 +1466,6 @@ function atlasPanel(scene, atlas, actions, refresh,
           String(region.color ?? "").toUpperCase() ===
           presetById.get(region.presetId)?.color;
         controls.appendChild(color);
-        const apply = button("⬆", label("FVTTATLAS.Cost.ApplyExisting"),
-          () => actions.applyGeneratedRegionCost(scene, region, refresh));
-        apply.disabled = !!draft || !region.presetId || !presetById.has(region.presetId) ||
-          region.nativeCost.existing || availableMovementActions().length === 0 ||
-          (presetById.get(region.presetId)?.movementCosts !== null &&
-            !Object.keys(presetById.get(region.presetId)?.movementCosts ?? {}).length);
-        controls.appendChild(apply);
-        if (region.nativeCost.existing) {
-          const update = button("↺", "Refresh this Terrain's Atlas-managed native movement costs (confirmation)",
-            () => actions.updateGeneratedRegionCost(scene, region, refresh));
-          update.disabled = !!draft || !presetById.has(region.presetId) ||
-            !editableManagedNativeCost(region.nativeCost);
-          controls.appendChild(update);
-        }
       }
       const regenerate = button("↻", label("FVTTATLAS.Generated.Regenerate"),
         () => actions.regenerateRegion(scene, region, refresh));
