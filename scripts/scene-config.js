@@ -15,9 +15,11 @@ import { readWorldTravelPresets } from "./travel-preset-settings.js";
 import { checkpointTerrainSuggestion } from "./checkpoint-preset-snapshot.js";
 import { createCheckpointRegionWidth, createCheckpointRange } from "./checkpoint-form-controls.js";
 import { appendSettingsField } from "./settings-layout.js";
-import { createSettingsActionButton } from "./settings-controls.js";
+import { createSettingsActionButton,createSettingsSelectToggle } from "./settings-controls.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { createSettingsInput } from "./settings-input.js";
+import {recordWindowSize,ATLAS_RECORD_WINDOW} from "./atlas-record-window-enhancements.js";
+import {arrangeAtlasPrimaryFooter} from "./road-settings-dialog-footer.js";
 import { createTerrainRegionTravelPresetControl } from "./terrain-region-generator-controls.js";
 import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
 import { presetCostSummary } from "./travel-preset-model.js";
@@ -1135,7 +1137,7 @@ function atlasPanel(scene, atlas, actions, refresh,
   generatedSection.appendChild(node("legend", generatorOnly
     ? "Generate Terrain" : surfacesOnly ? "Create Terrain" : "Terrain"));
   if (generatorOnly) generatedSection.appendChild(node("p",
-    "Create Terrain covering one Map Marker or following a road. Review confirms creation of a native Foundry Region.", "hint"));
+    "Choose coverage and costs, then preview the Terrain before creating it.", "hint"));
   else if (surfacesOnly) generatedSection.appendChild(node("p","Choose a Road and Map Markers to preview Terrain.","hint"));
   else generatedSection.appendChild(node("p", label("FVTTATLAS.Generated.Hint"), "hint"));
   if (!generatorOnly && !surfacesOnly) generatedSection.appendChild(node("p",
@@ -1194,14 +1196,14 @@ function atlasPanel(scene, atlas, actions, refresh,
     const addField = (title, control) => appendSettingsField(
       generatedSection,label(title),control,{variant:"native-div"});
     const checkpoints = atlas.checkpoints.filter(c => c.roadId === selected.roadId);
-    addField("Terrain coverage", makeSelect([
-      ["checkpoint", "Around Map Marker"],
-      ["corridor", "Along road"]
+    addField("Terrain coverage", createSettingsSelectToggle(makeSelect([
+      ["corridor", "Along road"],
+      ["checkpoint", "Around Map Marker"]
     ], selected.kind, value => {
       selected.kind = value;
       selected.applyNativeCost = false;
       selected.movementAction = "";
-    }));
+    }),{label:"Terrain coverage"}));
     const first = checkpoints.some(c => c.id === selected.first)
       ? selected.first : checkpoints[0].id;
     selected.first = first;
@@ -1224,8 +1226,6 @@ function atlasPanel(scene, atlas, actions, refresh,
     });
     addField(selected.kind === "corridor"
       ? "Reach each side (grid cells)" : "Radius (grid cells)", widthControl.element);
-    if(selected.kind==="corridor")generatedSection.appendChild(node("p",
-      "Terrain extends this far on both sides of the road.","hint"));
     // Shared with the Preview button state below; keep it outside the
     // corridor-only block so opting in cannot crash the Atlas render.
     const selectedRoad=available.find(road=>road.id===selected.roadId);
@@ -1262,9 +1262,8 @@ function atlasPanel(scene, atlas, actions, refresh,
         previewNativeMovementCost(selectedPreset.id,null,globalThis.CONFIG,selected.costDraft);
       if(!selected.nativeCostPreview.ok)
         generatedSection.appendChild(node("p",selected.nativeCostPreview.message,"hint"));
-      generatedSection.appendChild(node("p",allNeutral?
-        "All costs are ×1.00: the native Foundry Region will have no movement-cost Behavior.":
-        "One native Modify Movement Cost Behavior will use these exact editable costs.",
+      if(allNeutral)generatedSection.appendChild(node("p",
+        "All costs are ×1.00: no native movement-cost Behavior will be created.",
         "hint"));
       generatedSection.appendChild(node("p",
         "Overlapping native Terrain effects are combined by the active game system, not Atlas routing priority.",
@@ -1311,11 +1310,10 @@ function atlasPanel(scene, atlas, actions, refresh,
       "Terrain already exists at this location. Edit or regenerate it in the Terrain list.",
       "hint"));
     create.disabled ||= !!existingInterval;
-    const previewActions = node("div");
-    previewActions.style.cssText = "position:sticky;bottom:0;z-index:2;padding:.65rem 0 .2rem;" +
-      "background:var(--color-bg-primary, #100f17);";
-    previewActions.appendChild(create);
-    generatedSection.appendChild(previewActions);
+    create.dataset.atlasTerrainPreview="";
+    create.classList.add("atlas-editor-primary");
+    create.setAttribute("aria-label","Preview and confirm Terrain creation");
+    generatedSection.appendChild(create);
   }
   if (generatorOnly) return generatedSection;
   const visibleGenerated = generated.filter(region => !region.metadata ||
@@ -1517,14 +1515,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     classes:["atlas-cartography"],
     id:"fvtt-atlas-region-generator",
     window:{ title:"Atlas — Generate Terrain", resizable:true,minimizable:true },
-    position:{width:600,height:620,left:24}
+    position:{width:ATLAS_RECORD_WINDOW.width,height:ATLAS_RECORD_WINDOW.height,left:24}
   };
   constructor({scene,roadId,checkpointId=null,actions,refresh}) {
-    super({ position:{
-      left: 24,
-      width:Math.min(600,window.innerWidth-60),
-      height:Math.min(620,window.innerHeight-85)
-    } });
+    super({position:{left:24,...recordWindowSize()}});
     this.scene=scene;this.roadId=roadId;this.checkpointId=checkpointId;
     this.actions=actions;this.externalRefresh=refresh;
   }
@@ -1560,11 +1554,13 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},{generatorOnly:true});
     const root=node("div");
-    root.dataset.atlasGeneratorScroll = "";
-    root.style.cssText="padding:.65rem;box-sizing:border-box;min-height:0;overflow-y:auto;" +
-      "max-height:"+Math.max(250,Math.min(610,(this.position?.height??620)-100,window.innerHeight-165))+"px;";
-    root.appendChild(body);
-    root.appendChild(button("Close","Close Terrain generator",()=>this.close()));
+    root.className="atlas-terrain-generator-shell";
+    const scroll=node("div");
+    scroll.className="atlas-terrain-generator-scroll";
+    scroll.dataset.atlasGeneratorScroll="";
+    scroll.appendChild(body);
+    root.appendChild(scroll);
+    arrangeAtlasPrimaryFooter(root,{actionSelector:"[data-atlas-terrain-preview]"});
     return root;
   }
   _replaceHTML(result,content){

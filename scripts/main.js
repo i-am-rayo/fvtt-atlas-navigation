@@ -784,7 +784,7 @@ function actions() {
       const editRoadType=createRecordMenuItem({icon:"sliders",
         label:"Edit Road type…",title:"Choose a Road type first",disabled:true});
       editRoadType.hidden=!game.user?.isGM;
-      const resetLookMenu=createRecordMenuItem({icon:"rotate-ccw",
+      const resetLookMenu=createRecordMenuItem({icon:"rotate-left",
         label:"Reset look to default",title:"This Road has no custom look",disabled:true});
       resetLookMenu.hidden=!game.user?.isGM;
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
