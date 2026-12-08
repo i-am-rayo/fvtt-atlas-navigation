@@ -224,3 +224,20 @@
   width:var(--atlas-icon-button-size);
   height:var(--atlas-icon-button-size);
 }
+
+/* Shared movement costs: sliders take the available width of each grid cell. */
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-grid {
+  width:100%;min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-cell {width:100%;min-width:0;}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-range {
+  display:grid;width:100%;
+  grid-template-columns:minmax(0,1fr) var(--atlas-number-input-width);
+  gap:var(--atlas-gap-field);align-items:center;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-range > input[type="range"] {width:100%;min-width:0;}

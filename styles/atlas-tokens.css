@@ -50,5 +50,6 @@
 
   --atlas-gap-field: 8px;
   --atlas-gap-section: 8px;
+  --atlas-linked-legend-gap: 4px;
   --atlas-gap-page: 16px;
 }

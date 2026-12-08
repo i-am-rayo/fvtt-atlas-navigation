@@ -784,10 +784,13 @@ function actions() {
       const editRoadType=createRecordMenuItem({icon:"sliders",
         label:"Edit Road type…",title:"Choose a Road type first",disabled:true});
       editRoadType.hidden=!game.user?.isGM;
+      const resetLookMenu=createRecordMenuItem({icon:"rotate-ccw",
+        label:"Reset look to default",title:"This Road has no custom look",disabled:true});
+      resetLookMenu.hidden=!game.user?.isGM;
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
-      if(game.user?.isGM)menu.append(editRoadType);
+      if(game.user?.isGM)menu.append(editRoadType,resetLookMenu);
       menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
@@ -806,11 +809,7 @@ function actions() {
       const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode,readWorldTravelPresets().presets);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
       let appearanceEdited=false;
-      const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
-      const lookLabel=document.createElement("small");
-      const resetLook=document.createElement("button");resetLook.type="button";resetLook.textContent="Reset to default look";
-      lookSource.append(lookLabel,resetLook);
-      panels.style.append(lookSource,appearanceForm);
+      panels.style.append(appearanceForm);
       const addCheckpoint=createSettingsAddButton("Add Map Marker");
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
        const checkpointSection=document.createElement("fieldset");
@@ -827,8 +826,8 @@ function actions() {
       const addRegion=createSettingsAddButton("Add terrain");
       addRegion.dataset.atlasRoadTool="generateRegion";
        const priorityHelp=document.createElement("p");
-      priorityHelp.textContent="Drag or use the arrows to set relative Atlas routing priority (top wins on overlap). Native Region Behaviors are unchanged. Regenerate previews geometry and preserves Behaviors.";
-      priorityHelp.style.cssText="font-size:.82em;opacity:.75;line-height:1.4;margin:.5rem 0;";
+      priorityHelp.textContent="Drag or use the arrows to set routing priority (top wins on overlap).";
+      priorityHelp.className="atlas-road-linked-hint";
       const regionSection=document.createElement("fieldset");
       regionSection.className="atlas-road-linked-section";
       const regionLegend=document.createElement("legend");
@@ -862,7 +861,7 @@ function actions() {
           const row=document.createElement("div");
           row.className="atlas-road-linked-row";
           const name=document.createElement("span");name.textContent=checkpoint.name;
-          name.style.cssText="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;";
+          name.className="atlas-road-linked-name";
           const controls=document.createElement("div");
           controls.className="atlas-road-linked-actions";
           const locate=createSettingsIconButton({icon:"location-dot",
@@ -892,7 +891,6 @@ function actions() {
         }
         regionTitle.textContent="Terrain ("+regions.size+")";
         regionTarget.replaceChildren();
-        if(managedOrder.length){const managedHeading=document.createElement("h4");managedHeading.textContent="Generated Terrain";regionTarget.appendChild(managedHeading);}
         if(!regions.size){
           const empty=document.createElement("p");
           empty.textContent="No Terrain yet. Use + to add one.";
@@ -903,7 +901,7 @@ function actions() {
           const row=document.createElement("div");
           row.className="atlas-road-linked-row";
           const label=document.createElement("span");label.textContent=regionName;
-          label.style.cssText="flex:1 1 0;min-width:0;overflow-wrap:anywhere;";
+          label.className="atlas-road-linked-name";
           const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+regionName});
           locate.dataset.atlasRegionLocate=id;
           const btn=createSettingsIconButton({icon:"gear",label:"Region settings"});
@@ -1000,13 +998,10 @@ function actions() {
         conditionSwatch.hidden=!selected||roadTypePicker.conditionRow.hidden;
         terrainSwatch.style.backgroundColor=selected?.color??"";
         conditionSwatch.style.backgroundColor=selected?.color??"";
-        let custom=false;
-        try{const values=roadAppearanceFromForm(settingsFormValues(appearanceForm.querySelectorAll("[name]")));
-          const defaults=defaultLook();
-          custom=Object.keys(values).some(key=>values[key]!==defaults[key]);
-        }catch{custom=true;}
-        lookLabel.textContent=custom?"Look: customized for this Road":"Look: "+categoryLabel+" default";
-        resetLook.disabled=!custom;
+        resetLookMenu.disabled=!game.user?.isGM||!actual.appearance;
+        resetLookMenu.title=actual.appearance?
+          "Stage the World default look for this Road; Save Road to commit.":
+          "This Road has no custom look";
         const typeIdentity=selected?(selected.group&&selected.variant?
           (category==="land"?selected.group+" · "+selected.variant+" · Land":
             selected.variant+" · "+categoryLabel):
@@ -1022,7 +1017,12 @@ function actions() {
         appearanceForm.replaceWith(next);appearanceForm=next;
         next.dispatchEvent(new Event("change",{bubbles:true}));
       };
-      resetLook.addEventListener("click",setDefaultLook);
+      resetLookMenu.addEventListener("click",()=>{
+        if(!game.user?.isGM||resetLookMenu.disabled)return;
+        if(menu.matches(":popover-open"))menu.hidePopover();
+        // Stage the same Road Appearance draft; only Save Road commits.
+        setDefaultLook();
+      });
       editRoadType.addEventListener("click",()=>{
         if(!game.user?.isGM||editRoadType.disabled)return;
         const type=roadType();
