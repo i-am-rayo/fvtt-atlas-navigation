@@ -14,6 +14,11 @@ class Element {
     child.parentNode = this; this.children.push(child); return child;
   }
   append(...children) { for (const child of children) this.appendChild(child); }
+  replaceChildren(...children) {
+    for(const child of this.children)child.parentNode=null;
+    this.children=[];
+    for(const child of children)this.appendChild(child);
+  }
   prepend(...children) {
     for (const child of children) child.parentNode = this;
     this.children.unshift(...children);
