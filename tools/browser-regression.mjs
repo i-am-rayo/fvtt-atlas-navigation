@@ -91,6 +91,11 @@ try{
     await delay(100);
   }
   if(appearanceResult!=="PASS: Atlas appearance layout browser regression")throw Error("Appearance layout did not complete.");
+  const metrics=await command("Runtime.evaluate",{
+    expression:"JSON.stringify({costGrids:globalThis.measuredAtlasCostGrids,primary:globalThis.measuredAtlasPrimaryButtons})",
+    returnByValue:true});
+  if(metrics.exceptionDetails||!metrics.result?.value)throw Error("Missing Handoff 23 measured browser geometry.");
+  console.log("H23 rendered geometry and computed colours:",metrics.result.value);
   const {mkdir,writeFile}=await import("node:fs/promises");
   const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
   await mkdir(output,{recursive:true});
