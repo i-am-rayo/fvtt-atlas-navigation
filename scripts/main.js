@@ -1,3 +1,4 @@
+import {createAtlasConfirmationContent} from "./settings-confirmation-content.js";
 import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
 import {settingsFormValues} from "./settings-input.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
@@ -1284,10 +1285,13 @@ function actions() {
         const selectedType=readWorldTravelPresets().presets.find(p=>p.id===selectedPresetId);
         const confirm=await DialogV2.confirm({classes:["atlas-cartography"],
           window:{title:"Change Road type with custom costs?"},
-          content:"This Road has custom movement costs. Changing its Road type will "+
-            "preserve its custom action values while the other actions inherit "+
-            (selectedType?.name??"the new type")+
-            ". No World Road type or native Region is changed. Continue?",
+          content:createAtlasConfirmationContent({name:nextName,sections:[
+            {title:"Changes",items:["Use Road type: "+(selectedType?.name??"the selected Road type"),
+              "Other movement actions inherit the new type"]},
+            {title:"Not changed",items:["Custom movement costs on this Road",
+              "World Road types","Native Regions and their Behaviors",
+              "Journeys already committed"]}
+          ]}),
           yes:{label:"Keep Custom Costs and Change Type",default:false},
           no:{label:"Cancel",default:true},rejectClose:false,modal:true
         });
@@ -1375,7 +1379,11 @@ function actions() {
       }
       const approved = await DialogV2.confirm({classes:["atlas-cartography"],
         window: { title: "Reset Road Appearance" },
-        content: "Use the current World appearance defaults for " + road.name + "?",
+        content:createAtlasConfirmationContent({name:road.name,sections:[
+          {title:"Changes",items:["Reset this Road's look to current World defaults"]},
+          {title:"Not changed",items:["Road type and movement costs",
+            "Native Regions and their Behaviors","Journeys already committed"]}
+        ]}),
         yes: { label: "Reset to Defaults" }, rejectClose: false, modal: true
       });
       if (!approved) return;

@@ -181,6 +181,19 @@
   color:var(--atlas-marker-ink);
 }
 
+/* Shared confirmation layout uses Atlas spacing and native text controls. */
+.application.atlas-cartography .atlas-confirmation-content {
+ display:grid;gap:var(--atlas-gap-section);font:inherit;
+}
+.application.atlas-cartography .atlas-confirmation-section {
+ display:grid;gap:var(--atlas-label-gap);
+}
+.application.atlas-cartography .atlas-confirmation-section > :is(h3,p) {margin:0;}
+.application.atlas-cartography .atlas-confirmation-section > ul {
+ margin:0;padding-inline-start:var(--atlas-gap-page);
+}
+.application.atlas-cartography .atlas-confirmation-identity {margin:0;font-weight:700;}
+
 /* Footers: one padding and gap. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-checkpoint-form-actions,.form-footer,.atlas-territory-settings-footer,.atlas-navigation-footer,.atlas-layers-footer) {

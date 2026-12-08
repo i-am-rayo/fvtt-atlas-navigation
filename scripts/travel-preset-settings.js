@@ -1,3 +1,4 @@
+import {createAtlasConfirmationContent,roadTypeCostConfirmation} from "./settings-confirmation-content.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
 import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
@@ -545,17 +546,12 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     if(changedCosts){
       const usage=roadTypeUsage(id);
       if(usage.count>0||usage.incomplete>0){
-        const minimum=usage.incomplete>0?"at least ":"";
         const accepted=await foundry.applications.api.DialogV2.confirm({
           classes:["atlas-cartography"],modal:true,rejectClose:false,
           window:{title:"Confirm Road type cost changes"},
-          content:"<p>Changed World Road type movement costs affect "+minimum+
-            usage.count+" assigned Roads. Of the readable assigned Roads, "+
-            usage.custom+" have their own custom Road costs which remain unchanged. "+
-            (usage.incomplete?usage.incomplete+" Scene(s) could not be read, so totals are a lower bound. ":"")+
-            "Only inherited Atlas estimates will change. Existing native Regions, "+
-            "Behaviors, Levels, Road line appearance and committed Journeys will not be modified.</p>",
-          yes:{label:"Update Road type Costs",default:false},
+          content:roadTypeCostConfirmation({before:existing,after:prepared.preset,
+            usage,actions:availableMovementActions()}),
+          yes:{label:"Update Road type",default:false},
           no:{label:"Cancel",default:true}
         });
         if(!accepted)return;
@@ -577,7 +573,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         " Reassign those roads/Regions before deleting it.");
     }
     const content=document.createElement("div");
-    content.textContent="Delete " + preset.name + "? Existing native Regions and Behaviors will not be touched.";
+    content.appendChild(createAtlasConfirmationContent({name:preset.name,sections:[
+      {title:"Changes",items:["Remove this unused Road type from World settings"]},
+      {title:"Not changed",items:["Existing native Regions and their Behaviors",
+        "Road line appearance","Journeys already committed"]}
+    ]}));
     const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
       window: { title: "Delete Road type" },content,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},

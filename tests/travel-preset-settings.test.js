@@ -268,3 +268,31 @@ test("assigned Road type locks Category with a tooltip and never writes on read"
     assert.equal(namedField(editor,"presetMode").disabled,true);
   }finally{Object.assign(globalThis,old);}
 });
+
+test("Road type cost-change review has readable singular, plural, missing-scene and change details",async()=>{
+ const previous=globalThis.document;
+ class Stub{
+  constructor(tag){this.tag=tag;this.children=[];}
+  appendChild(child){this.children.push(child);}
+  set textContent(value){this.text=String(value);}
+  get textContent(){return [this.text??"",...this.children.map(x=>x.textContent)].join(" ");}
+ }
+ try{
+  globalThis.document={createElement:tag=>new Stub(tag)};
+  const {roadTypeCostConfirmation}=await import("../scripts/settings-confirmation-content.js");
+  const before={name:"Plains — Trail",movementCosts:{walk:1,fly:1}};
+  const after={name:"Plains — Trail",movementCosts:{walk:1.5,fly:1}};
+  const one=roadTypeCostConfirmation({before,after,usage:{count:1,custom:0,incomplete:0},
+   actions:[{id:"walk",label:"Walk"},{id:"fly",label:"Fly"}]});
+  assert.match(one.textContent,/Walk ×1\.00 → ×1\.50/);
+  assert.doesNotMatch(one.textContent,/Fly ×/);
+  assert.match(one.textContent,/1 Road uses this type/);
+  assert.match(one.textContent,/No Roads have custom costs/);
+  assert.doesNotMatch(one.textContent,/Scene could/);
+  assert.match(one.textContent,/Native Regions and their Behaviors/);
+  const many=roadTypeCostConfirmation({before,after,usage:{count:5,custom:2,incomplete:3}});
+  assert.match(many.textContent,/5 Roads use this type/);
+  assert.match(many.textContent,/2 Roads have custom costs/);
+  assert.match(many.textContent,/3 Scenes could not be read/);
+ }finally{globalThis.document=previous;}
+});
