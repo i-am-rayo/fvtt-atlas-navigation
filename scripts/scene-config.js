@@ -1217,6 +1217,27 @@ function atlasPanel(scene, atlas, actions, refresh,
         other.map(c => [c.id, c.name]), selected.last,
         value => { selected.last = value; }));
     }
+    const currentRoad=available.find(road=>road.id===selected.roadId);
+    const firstMarker=checkpoints.find(item=>item.id===selected.first);
+    const lastMarker=checkpoints.find(item=>item.id===selected.last);
+    const defaultName=(currentRoad?.name??"Terrain")+" — "+(firstMarker?.name??"Map Marker")+
+      (selected.kind==="corridor"?" → "+(lastMarker?.name??"Map Marker"):"");
+    if(!selected.terrainNameEdited)selected.terrainName=defaultName;
+    const validName=()=>typeof selected.terrainName==="string"&&
+      selected.terrainName.trim().length>0&&selected.terrainName.trim().length<=120;
+    let submitButton=null,baseBlocked=true;
+    const terrainName=createSettingsInput("text",selected.terrainName,{ariaLabel:"Terrain name"});
+    terrainName.maxLength=120;
+    const nameWarning=node("p","Enter a Terrain name of 1–120 characters.","atlas-inline-validation");
+    nameWarning.setAttribute("role","alert");nameWarning.hidden=validName();
+    terrainName.addEventListener("input",()=>{
+      selected.terrainName=terrainName.value;
+      selected.terrainNameEdited=true;
+      nameWarning.hidden=validName();
+      if(submitButton)submitButton.disabled=baseBlocked||!validName();
+    });
+    addField("Name",terrainName);
+    generatedSection.appendChild(nameWarning);
     const widthControl=createCheckpointRegionWidth(selected.widthCells??.5,{
       label:selected.kind==="corridor"
         ? "Reach each side (grid cells)"
@@ -1233,8 +1254,16 @@ function atlasPanel(scene, atlas, actions, refresh,
     const travelSelect=createTerrainRegionTravelPresetControl(selected,{
       category,noneLabel:"Choose Road type",onChange:refresh
     });
-    addField("Road type",travelSelect);
     const selectedPreset=presetById.get(selected.presetId);
+    const typeChoice=node("div");typeChoice.className="atlas-road-type-selection";
+    typeChoice.appendChild(travelSelect);
+    if(selectedPreset){
+      const dot=node("span");dot.className="atlas-road-type-swatch";
+      dot.style.backgroundColor=selectedPreset.color;
+      dot.setAttribute("aria-label","Terrain colour "+selectedPreset.color);
+      typeChoice.appendChild(dot);
+    }
+    addField("Road type",typeChoice);
     const supported=availableMovementActions();
     if(selectedPreset&&selectedPreset.mode!==category){
       selected.nativeCostPreview={ok:false,message:"Choose a Road type for this Road's category."};
@@ -1286,8 +1315,8 @@ function atlasPanel(scene, atlas, actions, refresh,
       region.metadata.roadId === selected.roadId &&
       region.metadata.kind === selected.kind &&
       region.metadata.checkpointIds.join("|") === selectedCheckpointIds.join("|"));
-    const create = button("Preview & Confirm",
-      "Preview and confirm this native Region",
+    const create = button("Save Terrain",
+      "Save this new native Terrain Region",
       () => {
         if(!selected.costDraft||!Object.keys(selected.costDraft).length)
           throw Error("Enter valid movement costs before previewing Terrain.");
@@ -1299,20 +1328,23 @@ function atlasPanel(scene, atlas, actions, refresh,
           presetId:selected.presetId??null,
           applyNativeCost:Object.values(selected.costDraft).some(cost=>cost!==1),
           movementCosts:{...selected.costDraft},
+          terrainName:selected.terrainName,
           movementAction:null
         },refresh);
       });
-    create.disabled = !!draft || !selectedPreset ||
+    baseBlocked = !!draft || !selectedPreset ||
       selectedPreset.mode!==category || !supported.length ||
       (selected.kind === "corridor" && checkpoints.length < 2) ||
       selected.nativeCostPreview?.ok !== true;
+    create.disabled=baseBlocked||!validName();
+    submitButton=create;
     if (existingInterval) generatedSection.appendChild(node("p",
       "Terrain already exists at this location. Edit or regenerate it in the Terrain list.",
       "hint"));
     create.disabled ||= !!existingInterval;
     create.dataset.atlasTerrainPreview="";
     create.classList.add("atlas-editor-primary");
-    create.setAttribute("aria-label","Preview and confirm Terrain creation");
+    create.setAttribute("aria-label","Save Terrain");
     generatedSection.appendChild(create);
   }
   if (generatorOnly) return generatedSection;
@@ -1541,15 +1573,18 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       });
     }
     const scopedActions={...this.actions,generateRegion:async(...args)=>{
-      // Let the GM inspect the live canvas without the editor obscuring the
-      // preview. Cancel restores the form; a committed Region closes it.
-      await this.minimize?.();
+      // Save is direct, non-modal and idempotently guarded while pending.
+      if(this._saving)return null;
+      this._saving=true;this._inlineError=null;
       try{
         const saved=await this.actions.generateRegion(...args);
         if(saved?.created)await this.close();
-        else await this.maximize?.();
         return saved;
-      }catch(error){await this.maximize?.();throw error;}
+      }catch(error){
+        this._inlineError=error.message||String(error);
+        void this.render(true);
+        return null;
+      }finally{this._saving=false;}
     }};
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},{generatorOnly:true});
@@ -1559,6 +1594,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     scroll.className="atlas-terrain-generator-scroll";
     scroll.dataset.atlasGeneratorScroll="";
     scroll.appendChild(body);
+    if(this._inlineError){
+      const error=node("p",this._inlineError,"atlas-inline-validation");
+      error.setAttribute("role","alert");
+      scroll.appendChild(error);
+    }
     root.appendChild(scroll);
     arrangeAtlasPrimaryFooter(root,{actionSelector:"[data-atlas-terrain-preview]"});
     return root;

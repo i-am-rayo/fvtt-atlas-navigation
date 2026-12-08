@@ -95,7 +95,7 @@ function confirmedCostSnapshot(behavior, multiplier, costs) {
 export async function saveGeneratedNativeRegion(scene, plan,
   { regenerate = false, presetId = null, movementAction = null,
     expectedMultiplier = null, applyNativeCost = false, expectedCosts = null,
-    costSnapshot = null, expectedColor = undefined } = {}) {
+    costSnapshot = null, expectedColor = undefined, regionName = null } = {}) {
   checkScene(scene);
   // Rebuild against current image origin, grid and graph to reject stale dialogs.
   const checkpointId = plan.startCheckpointId;
@@ -160,8 +160,12 @@ export async function saveGeneratedNativeRegion(scene, plan,
   if (behavior && !confirmedCostSnapshot(behavior, expectedMultiplier, expectedCosts)) {
     throw new Error("The world preset costs changed since confirmation. Preview again; nothing was created.");
   }
+  // The optional explicit GM name is a native Region field, never an Atlas flag.
+  const name=regionName===null?fresh.name:String(regionName).trim();
+  if(regionName!==null&&(!name||name.length>120))
+    throw Error("Terrain name must contain 1–120 characters.");
   const [created] = await scene.createEmbeddedDocuments("Region", [{
-    name: fresh.name,
+    name,
     ...(selectedPreset ? { color: selectedPreset.color } : {}),
     shapes: fresh.shapes,
     behaviors: behavior ? [behavior] : [],

@@ -380,6 +380,18 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   const multiplier=nativeOptIn&&!perMode?selectedPreset.movementCostMultiplier:null;
   const expectedCosts=nativeOptIn&&perMode?
     {...(customCosts??selectedPreset.movementCosts)}:null;
+  // New Terrain uses one explicit Save, with the same validation and native
+  // creation guard. Existing-Region geometry regeneration still confirms.
+  if(!regenerate){
+    const result=await saveGeneratedNativeRegion(scene,plan,{
+      presetId:settings.presetId??null,applyNativeCost:nativeOptIn,
+      movementAction:nativeOptIn&&!perMode?settings.movementAction:null,
+      expectedMultiplier:multiplier,expectedCosts,costSnapshot:customCosts,
+      expectedColor:selectedPreset?.color,regionName:settings.terrainName??plan.name
+    });
+    ui.notifications.info("Terrain created: "+String(settings.terrainName??plan.name).trim());
+    return result;
+  }
   for (const message of [
     plan.name,
     plan.kind === "checkpoint"

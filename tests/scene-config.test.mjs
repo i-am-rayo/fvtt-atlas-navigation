@@ -685,7 +685,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(slider,"corridor half-width slider is rendered");
     slider.value="0.75";
     slider.listeners.get("input")();
-    const preview=visit(body,e=>e.tag==="button"&&e.textContent==="Preview & Confirm");
+    const preview=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
     assert.ok(preview&&!preview.disabled,"Region preview is available");
     await preview.listeners.get("click")({preventDefault(){}});
     assert.deepEqual(errors,[],"no JavaScript reference error is shown");
@@ -706,7 +706,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(radius);
     radius.value="0.5";
     radius.listeners.get("input")();
-    await visit(body,e=>e.tag==="button"&&e.textContent==="Preview & Confirm")
+    await visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")
       .listeners.get("click")({preventDefault(){}});
     assert.deepEqual(errors,[]);
     assert.equal(submissions.length,2);
@@ -726,7 +726,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/Other Road/);
     assert.match(textContents(body),/directly assigned to this road/i);
     assert.match(textContents(body),/Add Map Marker/);
-    assert.equal(visit(body,e=>e.tag==="button"&&e.textContent==="Preview & Confirm"),null);
+    assert.equal(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain"),null);
     assert.equal(submissions.length,2,"ineligible markers cannot generate a Region");
   }finally{
     base.render=previousRender;

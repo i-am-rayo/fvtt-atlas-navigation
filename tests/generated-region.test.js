@@ -64,6 +64,16 @@ test("GM can create one native Region, no Behaviors added, duplicate rejected",a
  assert.equal(existing.size,1);
  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan),/already exists/);
 });
+test("explicit Terrain names are stored as native Region names, with validated bounds",async()=>{
+ const {scene,records}=setup();
+ const plan=planSceneGeneratedRegion(scene,settings);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regionName:"   "}),/name must/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regionName:"x".repeat(121)}),/name must/);
+ assert.equal(records.length,0,"invalid names cannot write Regions");
+ const saved=await saveGeneratedNativeRegion(scene,plan,{regionName:"  Muddy road  "});
+ assert.equal(saved.created,true);
+ assert.equal(records[0].items[0].name,"Muddy road");
+});
 test("regeneration keeps native Behaviors, name, and blocks manual shape edits",async()=>{
  const {scene,existing}=setup();
  const initial=planSceneGeneratedRegion(scene,settings);
