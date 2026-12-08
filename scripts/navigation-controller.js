@@ -1,3 +1,4 @@
+import {stepCostBreakdown,formatStepCostEffect} from "./navigation-cost-breakdown.js";
 import {checkpointDestinationControl} from "./navigation-checkpoint-destination.js";
 import {createNavigationMapPickPrompt} from "./navigation-map-pick-prompt.js";
 import { MODULE_ID,readAtlas } from "./atlas-storage.js";
@@ -5544,7 +5545,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           leg?.terrainAware?step.cost:step.distance,speed)*3600)),
       surface:[step.terrain==="Unspecified terrain"?null:step.terrain,
         step.regionName&&step.regionName!==step.terrain?step.regionName:null]
-        .filter(Boolean).join(" · ")});
+        .filter(Boolean).join(" · "),
+      ...(()=>{const impact=stepCostBreakdown(step,speed,
+        {terrainAware:Boolean(leg?.terrainAware)});
+        return {costDeltaMinutes:impact.deltaMinutes,
+          costLines:impact.parts.map(part=>formatStepCostEffect(part,
+            hours=>formatGuidedWorldTime(Math.round(hours*3600))))};
+      })()
+    });
     const destinationLabel=naming.preferRoadName?
       naming.directionRoadName(routeLegs.find(l=>l.kind==="road")?.roadId):null;
     directionsTab.append(...renderNavigationDirections({

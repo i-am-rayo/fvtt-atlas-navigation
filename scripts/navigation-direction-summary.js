@@ -93,6 +93,8 @@ export function compactNavigationDirectionRows(rows,{markers=[],
       previous.hoursValue=previous.hoursValue===null||hours===null?null:
         previous.hoursValue+hours;
       previous.segments.push({info:row.info,surface:row.surface});
+      previous.costDeltaMinutes=(previous.costDeltaMinutes??0)+(row.costDeltaMinutes??0);
+      previous.costLines=[...(previous.costLines??[]),...(row.costLines??[])];
       previous.info=formatDistance?
         formatDistance(previous.distanceValue)+(previous.hoursValue===null?
           " · time unavailable":formatHours?

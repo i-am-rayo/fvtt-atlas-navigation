@@ -181,6 +181,13 @@
   color:var(--atlas-marker-ink);
 }
 
+/* Directions: additive time effects from Road type and sampled Terrain. */
+.application.atlas-cartography .atlas-navigation-cost-effects {
+  display:grid;gap:var(--atlas-label-gap);
+  padding-inline-start:var(--atlas-gap-page);margin:var(--atlas-label-gap) 0 0;
+  color:var(--atlas-marker-muted);font-size:var(--atlas-font-size-body);
+}
+
 /* Shared confirmation layout uses Atlas spacing and native text controls. */
 .application.atlas-cartography .atlas-confirmation-content {
  display:grid;gap:var(--atlas-gap-section);font:inherit;

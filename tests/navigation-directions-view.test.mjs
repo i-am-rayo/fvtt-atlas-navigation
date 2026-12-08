@@ -85,3 +85,20 @@ test("approximate vertical confirmed progress marks the current direction",()=>{
     assert.equal(textOf([view]).some(x=>x.includes("How Atlas calculated")),false);
   }finally{restore();}
 });
+
+test("Directions displays per-source cost effects and header total, omitted when neutral",()=>{
+ const restore=mockDOM();
+ try{
+  const rows=[{kind:"direction",direction:"east",instruction:"Continue east",
+    distanceValue:10,hoursValue:3,info:"10 mi · 3h",
+    costDeltaMinutes:60,costLines:["+1h from Natural path (walk ×1.50)"]}];
+  const [root]=renderNavigationDirections({rows,
+    formatHours:hours=>Math.round(hours*60)+"m"});
+  const output=textOf([root]).join(" ");
+  assert.match(output,/Directions · 1 step.*180m \(\+60m from terrain costs\)/);
+  assert.match(output,/\+1h from Natural path \(walk ×1\.50\)/);
+  const [neutral]=renderNavigationDirections({rows:rows.map(row=>({...row,
+    costDeltaMinutes:0,costLines:[]})),formatHours:hours=>Math.round(hours*60)+"m"});
+  assert.doesNotMatch(textOf([neutral]).join(" "),/from terrain costs/);
+ }finally{restore();}
+});
