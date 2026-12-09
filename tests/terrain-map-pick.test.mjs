@@ -52,7 +52,7 @@ test("H28 pick uses existing node identity or keeps ghost in memory only",()=>{
 test("H30 marker canvas hit test accepts independent Map Markers and rejects bare nodes",()=>{
  const a=network(),orphan={id:"isolated",x:300,y:300};
  a.nodes.push(orphan);
- a.checkpoints.push({id:"village",nodeId:"isolated",name:"Village"});
+ a.checkpoints=[{id:"village",nodeId:"isolated",name:"Village"}];
  const before=structuredClone(a);
  assert.deepEqual(terrainCanvasMarkerPick(a,{x:305,y:300}),{
    kind:"marker",markerId:"village",nodeId:"isolated",x:300,y:300});

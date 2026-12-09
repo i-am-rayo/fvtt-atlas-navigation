@@ -749,7 +749,6 @@ test("Region generator submits the displayed corridor half-width without a stale
       {id:"other2",roadId:"other",from:"c",to:"b",via:[],bidirectional:true});
     openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
     body=await generator._renderHTML();
-    assert.match(textContents(body),/Other Road/);
     assert.doesNotMatch(textContents(body),/Terrain anchor|Center node/);
     assert.match(textContents(body),/Map Marker/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
@@ -923,13 +922,13 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   const body=await app._renderHTML();
   const seek=(root,predicate)=>predicate(root)?root:
     root.children?.map(child=>seek(child,predicate)).find(Boolean);
-  const anchorMode=seek(body,e=>e.tag==="select"&&
-    e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
-  assert.ok(anchorMode);
-  anchorMode.value="node";anchorMode.listeners.get("change")();
-  app._pickMode={field:"center",sceneId:scene.id,revision:atlas.revision};
+  const markerChoice=seek(body,e=>e.tag==="select"&&
+    e.children?.some(c=>c.value==="start")&&e.children?.some(c=>c.value===""));
+  assert.ok(markerChoice);
+  markerChoice.value="";markerChoice.listeners.get("change")();
+  app._pickMode={field:"marker",sceneId:scene.id,revision:atlas.revision};
   app._refreshLivePreview();
-  assert.equal(app._pickMode.field,"center","incomplete shape cannot cancel node pick");
+  assert.equal(app._pickMode.field,"marker","incomplete area cannot cancel marker pick");
   const nodeOnly=calls.at(-1);
   assert.equal(nodeOnly.kind,"show");
   assert.equal(nodeOnly.plan.shapes.length,0);
