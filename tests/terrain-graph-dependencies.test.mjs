@@ -80,7 +80,7 @@ test("B2 all Road storage writes preflight Region dependencies, with revision un
   await assert.rejects(saveReshapedRoad(s.scene,{segmentId:"s1",
     via:[{x:50,y:40}],expectedRevision:4}),/Terrain/);
   await assert.rejects(saveRemovedRoad(s.scene,{roadId:"r",
-    expectedRevision:4}),/Terrain/);
+    expectedRevision:4,removeCheckpoints:true}),/Terrain/);
   await assert.rejects(savePointEdits(s.scene,{roadId:"r",expectedRevision:4,
     operations:[{kind:"move-node",nodeId:"b",x:110,y:15}]}),/Terrain/);
   await assert.rejects(saveRemovedCheckpoint(s.scene,{
