@@ -442,3 +442,13 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
 .application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-choose-node {
   flex:0 0 auto;
 }
+
+/* Handoff 30: Linear uses one shared slider/number/unit/cell-equivalent line. */
+.application.atlas-cartography .atlas-terrain-linear-length {
+  flex-wrap:nowrap;
+  gap:var(--atlas-gap-field);
+}
+.application.atlas-cartography .atlas-terrain-linear-length > .hint {
+  flex:0 0 auto;
+  white-space:nowrap;
+}
