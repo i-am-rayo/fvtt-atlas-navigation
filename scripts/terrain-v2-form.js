@@ -16,25 +16,12 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     return {v2Requested:false,nodeMode:false,sequence:null};
   }
   selected.legacyEdit=false;
-  if(!checkpoints.length)selected.anchorMode="node";
-  else selected.anchorMode??="marker";
   selected.areaShape??="grid";
   let sequence=null,topologyError=null;
   const viewAtlas=stagedAtlas??atlas;
   if(selected.roadId)try{sequence=orderedTerrainRoadNodes(viewAtlas,selected.roadId);}
   catch(error){topologyError=error.message??String(error);}
-  const mode=makeSelect([["marker","Map Marker"],["node","Road node"]],
-    selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;});
-  addField("Terrain anchor",createSettingsSelectToggle(mode,{label:"Terrain anchor"}));
-  if(selected.kind==="checkpoint"){
-    const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
-      selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
-    addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));
-  }
-  if(!checkpoints.length)section.appendChild(node("p",
-    "No Map Markers are directly assigned to "+
-    (atlas.roads?.find(r=>r.id===selected.roadId)?.name??"this Road")+
-    ". Select Road nodes for a v2 preview.","hint"));
+  // Handoff 30: no Terrain anchor toggle; corridor uses nodes, area uses a Map Marker.
   if(topologyError&&(selected.kind==="corridor"||selected.areaShape==="linear"))
     section.appendChild(node("p","The selected Road cannot provide a path: "+
       topologyError,"atlas-inline-validation"));
@@ -43,7 +30,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     "hint"));
   if(selected.pendingStageError)section.appendChild(node("p",
     selected.pendingStageError,"atlas-inline-validation"));
-  const nodeMode=selected.anchorMode==="node",v2Requested=true;
+  const nodeMode=selected.kind==="corridor",v2Requested=true;
   if(nodeMode){
     const gridSize=terrainSceneMeasurementGrid(scene);
     const nodeLabel=(road,point)=>{
@@ -106,10 +93,28 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       controls.classList.add("atlas-terrain-node-selected");
       addField(title,controls);
     };
-    if(selected.kind==="corridor"){
-      picker("Start node","v2Start","from","start");
-      picker("End node","v2End","to","end");
-    }else picker("Center node","v2Center","center","center");
+    picker("Start node","v2Start","from","start");
+    picker("End node","v2End","to","end");
+  }else{
+    const markers=viewAtlas.checkpoints??[];
+    const chosen=markers.find(marker=>marker.id===selected.first);
+    const selector=makeSelect([["","Choose Map Marker…"],
+      ...markers.map(marker=>[marker.id,marker.name])],selected.first??"",
+      value=>{selected.first=value||null;selected.highlightNodeId=null;});
+    const locate=iconAction("location-dot","Locate "+(chosen?.name??"Map Marker"),
+      ()=>chosen&&actions.selectCheckpoint?.(scene,chosen.id));
+    locate.disabled=!chosen;
+    const active=activePickField==="marker";
+    const choose=node("button",active?
+      "Click a Map Marker on the map… (Esc to cancel)":"Choose on map…");
+    choose.type="button";choose.className="atlas-terrain-choose-node";
+    choose.setAttribute("aria-label",active?
+      "Click a Map Marker on the map; Escape to cancel":"Choose Map Marker on map");
+    choose.addEventListener("click",()=>onPickOnMap?.("marker"));
+    addField("Map Marker",createSettingsControlPair(selector,locate,choose));
+    const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
+      selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
+    addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));
   }
   const grid=terrainSceneMeasurementGrid(scene);
   const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;

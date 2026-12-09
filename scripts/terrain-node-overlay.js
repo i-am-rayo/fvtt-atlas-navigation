@@ -17,10 +17,25 @@ export function terrainNodePaint(node,zoom=1){
  * Shared nodes are full style even when they also belong to other Roads. */
 export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
   show=true,grid=null,settings=null,systemId=null,origin={x:0,y:0},
-  hoverId=null,pendingNodes=[],limit=MAX_TERRAIN_OVERLAY_NODES}={}){
+  hoverId=null,pendingNodes=[],markersOnly=false,limit=MAX_TERRAIN_OVERLAY_NODES}={}){
   if(!show)return [];
   if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))
     throw Error("Terrain node overlay requires a valid Scene image origin.");
+  if(markersOnly){
+    const points=new Map((atlas.nodes??[]).map(n=>[n.id,n]));
+    const markers=new Map(),selected=new Set(selectedIds.filter(Boolean));
+    for(const marker of atlas.checkpoints??[]){
+      const point=points.get(marker.nodeId);
+      if(!point)continue;
+      const existing=markers.get(point.id);
+      if(existing){existing.markerNames.push(marker.name);continue;}
+      markers.set(point.id,{id:point.id,x:point.x+origin.x,y:point.y+origin.y,
+        primary:marker.roadId===roadId,chosen:selected.has(point.id),
+        hovered:point.id===hoverId,label:marker.name,
+        markerNames:[marker.name]});
+    }
+    return [...markers.values()].slice(0,Math.max(0,limit));
+  }
   const native=terrainSceneMeasurementGrid({grid});
   const roads=[...(atlas.roads??[])].sort((a,b)=>
     Number(b.id===roadId)-Number(a.id===roadId)||
