@@ -5,6 +5,7 @@ import {terrainListSummary} from "./terrain-list-summary.js";
 import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
+import {terrainDefaultName} from "./terrain-default-name.js";
 import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
 import {terrainCanvasPick} from "./terrain-map-pick.js";
 import {terrainStageMapPick,terrainPendingJunctionPlan}
@@ -1263,16 +1264,7 @@ function atlasPanel(scene, atlas, actions, refresh,
               value=>{selected.last=value;}),"to"),{readOnly:!!editEntry});
       }
     }
-    const currentRoad=available.find(road=>road.id===selected.roadId);
-    const firstMarker=checkpoints.find(item=>item.id===selected.first);
-    const lastMarker=checkpoints.find(item=>item.id===selected.last);
-    const startName=nodeMode?sequence?.nodes.find(item=>item.id===
-      (selected.kind==="corridor"?selected.v2Start:selected.v2Center))?.label:
-      firstMarker?.name;
-    const endName=nodeMode?sequence?.nodes.find(item=>item.id===selected.v2End)?.label:
-      lastMarker?.name;
-    const defaultName=(currentRoad?.name??"Terrain")+" — "+(startName??"Road node")+
-      (selected.kind==="corridor"?" → "+(endName??"Road node"):"");
+    const defaultName=terrainDefaultName(terrainDraftAtlas??atlas,selected,{nodeMode});
     if(!selected.terrainNameEdited)selected.terrainName=defaultName;
     const validName=()=>typeof selected.terrainName==="string"&&
       selected.terrainName.trim().length>0&&selected.terrainName.trim().length<=120;
