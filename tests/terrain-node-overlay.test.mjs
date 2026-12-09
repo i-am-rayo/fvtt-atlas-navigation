@@ -50,6 +50,15 @@ test("H30 node picker draws the Road editor's bend handles",()=>{
  assert.equal(bend.primary,true);
  assert.equal(terrainNodePaint({...bend,hovered:true},2).radius,3);
 });
+test("H30 Map Marker-only overlay includes independent saved marker nodes",()=>{
+ const data=atlas();
+ data.nodes.push({id:"orphan",x:400,y:300});
+ data.checkpoints.push({id:"orphan-marker",nodeId:"orphan",roadId:null,name:"Orchard"});
+ const markers=terrainNodeOverlay(data,"selected",{markersOnly:true,show:true});
+ assert.deepEqual(new Set(markers.map(marker=>marker.id)),new Set(["b","orphan"]));
+ assert.equal(markers.some(marker=>marker.kind==="bend"),false);
+ assert.ok(markers.find(marker=>marker.id==="orphan").markerNames.includes("Orchard"));
+});
 test("H28 node cap and selected priority are deterministic",()=>{
  const data=atlas();
  for(let i=0;i<400;i++){

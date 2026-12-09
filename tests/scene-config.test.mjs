@@ -693,10 +693,9 @@ test("Region generator submits the displayed corridor half-width without a stale
     shape.value="corridor";
     shape.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.ok(buttons(body).some(b=>b.title==="Locate Deep Sea"));
-    await click(buttons(body).find(b=>b.title==="Locate Deep sea"));
-    assert.equal(located.at(-1),"end");
-    body=await generator._renderHTML();
+    assert.match(textContents(body),/Choose start node/);
+    assert.match(textContents(body),/Choose end node/);
+    assert.doesNotMatch(textContents(body),/From Map Marker|To Map Marker|Terrain anchor/);
     let save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
     assert.ok(save?.disabled,"new Along road v2 Save stays disabled");
     assert.match(textContents(body),/Saving is enabled in the next build/);
@@ -722,14 +721,13 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.doesNotMatch(textContents(body),/Reach each side/);
     assert.doesNotMatch(textContents(body),/Diamond|Square/);
     assert.doesNotMatch(textContents(body),/Show road nodes|Map overlay/);
-    const markerMode=visit(body,e=>e.tag==="select"&&
-      e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
-    assert.ok(markerMode);
-    markerMode.value="node";markerMode.listeners.get("change")();
-    body=await generator._renderHTML();
-    assert.match(textContents(body),/Choose center node/);
+    assert.doesNotMatch(textContents(body),/Terrain anchor|Center node/);
+    assert.match(textContents(body),/Map Marker/);
+    assert.ok(buttons(body).some(b=>b.textContent==="Choose on map…"));
     assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="a")),
       null,"Road-node IDs never appear in a selector");
+    const rows=body.children?.flatMap(section=>section.children??[])??[];
+    assert.ok(rows.length>0);
     const kindChoice=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
     kindChoice.value="corridor";kindChoice.listeners.get("change")();
@@ -752,9 +750,12 @@ test("Region generator submits the displayed corridor half-width without a stale
     openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
     body=await generator._renderHTML();
     assert.match(textContents(body),/Other Road/);
-    assert.match(textContents(body),/No Map Markers are directly assigned to Other Road/);
-    assert.match(textContents(body),/Start node|Center node/);
+    assert.doesNotMatch(textContents(body),/Terrain anchor|Center node/);
+    assert.match(textContents(body),/Map Marker/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    const chooseCoverage=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor"));
+    chooseCoverage.value="corridor";chooseCoverage.listeners.get("change")();
+    body=await generator._renderHTML();
     assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
     // H28 Pick on map owns the canvas click and never touches Token/Region/Scene.
     const canvasListeners=new Map(),keyListeners=new Map(),classes=new Set();
