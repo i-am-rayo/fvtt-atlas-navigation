@@ -56,7 +56,7 @@ import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.
 import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
 import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
 import {createSettingsFieldRow} from "/scripts/settings-layout.js";
-import {createSettingsActionButton} from "/scripts/settings-controls.js";
+import {createAtlasIconButton} from "/scripts/ui-action-button.js";
 import {terrainV2DraftPlan} from "/scripts/terrain-v2-draft.js";
 import {terrainV2PreviewOutlines} from "/scripts/terrain-v2-preview-geometry.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
@@ -882,7 +882,7 @@ try{
      return control;
    };
    const pair=(control,name)=>{
-     const locate=createSettingsActionButton({icon:"location-dot",
+     const locate=createAtlasIconButton({icon:"location-dot",
        label:"Locate "+name,onClick:()=>{}});
      const group=createSettingsControlPair(control,locate);
      group.classList.add("atlas-terrain-anchor-control");return group;
