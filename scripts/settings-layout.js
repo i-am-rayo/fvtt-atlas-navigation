@@ -5,8 +5,9 @@
 export function createSettingsFieldRow(title,control,{variant="native"}={}){
   if(typeof title!=="string"||!title.trim()||typeof control?.appendChild!=="function")
     throw new Error("Atlas settings fields require a label and DOM control.");
-  const row=document.createElement(variant==="native-div"?"div":"label");
+  const row=document.createElement((variant==="native-div"||variant==="atlas-grid")?"div":"label");
   if(variant==="native"||variant==="native-div")row.className="form-group";
+  else if(variant==="atlas-grid")row.className="atlas-settings-field-grid";
   else if(variant==="split"){
     row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:1rem;";
     control.style.maxWidth="16rem";

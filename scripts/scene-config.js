@@ -1211,7 +1211,7 @@ function atlasPanel(scene, atlas, actions, refresh,
         onChange:value=>{changed(value);refresh();}});
     };
     const addField=(title,control,{readOnly=false}={})=>{
-      const row=createSettingsFieldRow(label(title),control,{variant:"native-div"});
+      const row=createSettingsFieldRow(label(title),control,{variant:"atlas-grid"});
       row.classList.add("atlas-terrain-field-row");
       if(readOnly)row.classList.add("atlas-terrain-readonly-row");
       generatedSection.appendChild(row);
