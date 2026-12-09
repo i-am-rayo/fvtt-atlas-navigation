@@ -68,3 +68,16 @@ test("Checkpoint marker and native Region width require valid numeric drafts",()
   assert.throws(()=>width.getValue(),/increments/);
   assert.deepEqual(widths,[1.25]);
 }));
+
+test("H30 numeric entry can exceed slider only within its own validated bound",()=>withDOM(()=>{
+ const changes=[];
+ const input=createSettingsNumberRange(2,{min:.1,max:10,step:.5,
+   numberMax:40,numberStep:"any",label:"Length",
+   onInput:value=>changes.push(value)});
+ assert.equal(input.slider.max,"10");assert.equal(input.number.max,"40");
+ input.number.value="23.4";input.number.listeners.get("input")();
+ assert.equal(input.slider.value,"10");assert.equal(input.getValue(),23.4);
+ input.number.value="40.1";input.number.listeners.get("input")();
+ assert.throws(()=>input.getValue(),/between/);
+ assert.deepEqual(changes,[23.4]);
+}));
