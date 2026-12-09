@@ -1,6 +1,6 @@
 # Road types, twenty-sixth review: Terrain window rows and Locate, then terrain anchors and shapes (design)
 
-Source: PO live test on 2026-12-09 of build 0.3.13-rc.3.204 (2 annotations) and PO decisions on terrain anchors and marker shapes. Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, `docs/UI_POLISH_REVIEW_25_HANDOFF.md`, `docs/UI_POLISH_REVIEW_21_HANDOFF.md`, `docs/ROAD_BREAKPOINT_INVENTORY.md`, then this file; this file wins where they differ. Work on `feat/road-types-stage2` (draft PR #558). Part A is implemented now. Part B is design only: write the document and STOP for PO approval; no feature code.
+Source: PO live test on 2026-12-09 of build 0.3.13-rc.3.204 (2 annotations) and PO decisions on terrain anchors and marker shapes. Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, `docs/UI_POLISH_REVIEW_25_HANDOFF.md`, `docs/UI_POLISH_REVIEW_21_HANDOFF.md`, `docs/ROAD_BREAKPOINT_INVENTORY.md`, then this file; this file wins where they differ. Work on `feat/road-types-stage2` (draft PR #558). Part A was implemented in 0.3.13-rc.3.205 and passed automated CI; PO live acceptance remains pending. The PO explicitly approved Part B implementation in groups B0–B3. B4 remains separately gated after the PO live check of B3.
 
 ## Part A. Terrain window feedback (implement now)
 
@@ -12,7 +12,7 @@ In edit mode the read-only lines run caption and value together ("Terrain covera
 
 Put a **Locate** icon button (shared 32 px icon button, locate glyph, tooltip "Locate {Map Marker name}") to the right of every Map Marker control in the Terrain window: **Center Map Marker** (Around Map Marker), **From Map Marker** and **To Map Marker** (Along road), in create mode as a select and in edit mode on the read-only rows. It pans and zooms the canvas to the currently chosen Map Marker using the same Locate helper as the Map Markers list in Road Settings. It follows the select when the choice changes, does nothing else, never writes, and works while the live preview is shown (the preview stays). Test the three buttons and that the target follows the selected marker.
 
-## Part B. Terrain anchors and marker shapes (design only)
+## Part B. Terrain anchors and marker shapes (PO-approved, staged implementation)
 
 PO decisions, 2026-12-09:
 
@@ -35,7 +35,13 @@ Update the existing inventory (keep it one document; rename its title to "Terrai
 6. Updated edge-protection table, test plan and commit checkpoints (model, topology, UI, v2 save and regenerate) with PO gates, as in the current inventory, extended for shapes.
 7. Risks and open questions for the PO, if any.
 
-Commit the updated inventory and stop. Do not implement Part B until the PO approves it.
+**PO amendment 2026-12-09:** Part B is implemented through separately committed groups, each with passing CI before the next:
+- **B0** — Update `ROAD_BREAKPOINT_INVENTORY.md` and this amendment in the same commit; inventory is the governing design.
+- **B1** — Pure v2 validators, no-write v1 reader, simple open Road ordered nodes, scene-pixel shapes, Atlas measuring-units conversion, exact duplicate rules.
+- **B2** — Graph mutation guards for all potentially destructive node/segment/Road changes, no native Region rewriting.
+- **B3** — New Terrain UI, node controls, shape preview and list summaries; **v2 Save disabled** with "Saving is enabled in the next build"; existing v1 Save intact. **STOP after CI and report for PO live review.**
+- **B4** — Requires **new explicit PO approval** after the B3 live test; enable v2 Save/regenerate/shape switches and confirmed Add break point. No automatic Journey recalculation. 
+All builds use separate version bumps, and a failed CI group must be repaired and rerun before advancing. Unresolved native thin-Region movement-cost questions require the PO's live experiment before B4, as documented in inventory section 8.
 
 ## Process
 
