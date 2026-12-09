@@ -6,7 +6,10 @@ import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
 import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
-import {terrainCanvasPick,terrainApplyMapPick} from "./terrain-map-pick.js";
+import {terrainCanvasPick} from "./terrain-map-pick.js";
+import {terrainStageMapPick,terrainPendingJunctionPlan}
+  from "./terrain-pending-junction.js";
+import {assertTerrainGraphDependencies} from "./terrain-graph-dependencies.js";
 import {acquireAtlasCanvasEditorFocus} from "./atlas-canvas-editor-focus.js";
 import { readPartyExploration, savePartyExplorationConfig } from "./party-exploration-storage.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
@@ -695,7 +698,7 @@ function createAtlasNativeRegionLinks(scene,atlas,generated,actions,refresh,acti
 function atlasPanel(scene, atlas, actions, refresh,
   { generatorOnly = false, roadsOnly = false, surfacesOnly = false,
     surfaceExpansion, onPreviewChange = null, onPickOnMap = null,
-    editEntry = null } = {}) {
+    terrainDraftAtlas = null, editEntry = null } = {}) {
   const root = node("section");
   root.setAttribute("data-fvtt-atlas-setup", "");
   const travelPresets = readWorldTravelPresets().presets;
@@ -1243,7 +1246,8 @@ function atlasPanel(scene, atlas, actions, refresh,
     selected.first = first;
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
-      iconAction,actions,section:generatedSection,onPreviewChange,onPickOnMap,node
+      iconAction,actions,section:generatedSection,onPreviewChange,onPickOnMap,node,
+      stagedAtlas:terrainDraftAtlas
     });
     if(!nodeMode){
       if(first!==null)addField(selected.kind==="corridor"?"From Map Marker":"Center Map Marker",
@@ -1745,7 +1749,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         }
         const selected=generatorState.get(this.scene.id);
         if(!selected)throw Error("Terrain draft is no longer available.");
-        Object.assign(selected,terrainApplyMapPick(selected,field,hit,latest));
+        Object.assign(selected,terrainStageMapPick(selected,field,hit,latest));
         this._endTerrainPick();
         void this.render(true);
         this._scheduleLivePreview();
@@ -1778,8 +1782,14 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       if(!selected)throw Error("Choose Terrain coverage and a Road.");
       const preset=readWorldTravelPresets().presets.find(item=>item.id===selected.presetId);
       if(!preset)throw Error("Choose a Road type to preview Terrain.");
+      const savedAtlas=readAtlas(this.scene);
+      const staged=selected.pendingNodes?.length?terrainPendingJunctionPlan(
+        savedAtlas,selected.pendingNodes,
+        {expectedRevision:selected.pendingBaseRevision}):null;
+      if(staged)assertTerrainGraphDependencies(this.scene,savedAtlas,staged.previewAtlas);
+      const previewAtlas=staged?.previewAtlas??savedAtlas;
       const plan=terrainV2IsDraft(selected)?
-        terrainV2DraftPlan(readAtlas(this.scene),selected,this.scene.grid.size,{
+        terrainV2DraftPlan(previewAtlas,selected,this.scene.grid.size,{
           origin:sceneImageOrigin(globalThis.canvas),grid:globalThis.canvas.grid
         }):
         this.actions.planTerrain(this.scene,{
@@ -1789,13 +1799,14 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           widthCells:Number(selected.widthCells)
         });
       if(terrainV2IsDraft(selected)&&selected.showRoadNodes){
-        const atlas=readAtlas(this.scene);
+        const atlas=previewAtlas;
         const markerIds=[selected.first,selected.last]
           .map(id=>atlas.checkpoints?.find(cp=>cp.id===id)?.nodeId);
         plan.nodeOverlay=terrainNodeOverlay(atlas,selected.roadId,{
           selectedIds:[selected.v2Start,selected.v2End,selected.v2Center,
             ...markerIds],
           show:true,hoverId:selected.hoverNodeId,
+          pendingNodes:selected.pendingNodes??[],
           grid:this.scene.grid,
           settings:game.settings,systemId:game.system?.id,
           origin:sceneImageOrigin(globalThis.canvas)
@@ -1823,8 +1834,18 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       this._previewTimer=null;this._refreshLivePreview();
     },150);
   }
+  _discardPendingNodes(){
+    const selected=generatorState.get(this.scene.id);
+    if(!selected?.pendingNodes?.length)return;
+    const ids=new Set(selected.pendingNodes.map(item=>item.pendingId));
+    for(const key of ["v2Start","v2End","v2Center"])
+      if(ids.has(selected[key]))selected[key]=null;
+    selected.pendingNodes=[];selected.pendingBaseRevision=null;
+    selected.pendingStageError=null;selected.ghostPoint=null;
+    selected.ghostTarget=null;
+  }
   async close(options){
-    this._closed=true;this._endTerrainPick();++this._previewSequence;
+    this._closed=true;this._discardPendingNodes();this._endTerrainPick();++this._previewSequence;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     this._previewTimer=null;
     try{return await super.close(options);}
@@ -1880,6 +1901,15 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         presetEdited:false,applyNativeCost:false,movementAction:""
       });
     }
+    let stagedAtlas=null;
+    const draft=generatorState.get(this.scene.id);
+    if(draft?.pendingNodes?.length)try{
+      const stored=readAtlas(this.scene);
+      const stage=terrainPendingJunctionPlan(stored,draft.pendingNodes,
+        {expectedRevision:draft.pendingBaseRevision});
+      assertTerrainGraphDependencies(this.scene,stored,stage.previewAtlas);
+      stagedAtlas=stage.previewAtlas;draft.pendingStageError=null;
+    }catch(error){draft.pendingStageError=error.message??String(error);}
     const scopedActions={...this.actions,generateRegion:async(...args)=>{
       // Save is direct, non-modal and idempotently guarded while pending.
       if(this._saving)return null;
@@ -1902,7 +1932,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       ()=>{this.externalRefresh?.();void this.render(true);},
       {generatorOnly:true,editEntry:this.editEntry,
         onPreviewChange:()=>{this._previewSuspended=false;this._scheduleLivePreview();},
-        onPickOnMap:field=>this._beginTerrainPick(field)});
+        onPickOnMap:field=>this._beginTerrainPick(field),
+        terrainDraftAtlas:stagedAtlas});
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
@@ -1960,7 +1991,7 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
     prior._closed=true;++prior._previewSequence;
     if(prior._previewTimer!==null)clearTimeout(prior._previewTimer);
     prior._previewTimer=null;
-    prior._clearLivePreview();
+    prior._clearLivePreview();prior._discardPendingNodes();
     void prior.close().catch(error=>globalThis.ui?.notifications?.error?.(
       error.message??String(error)));
   }

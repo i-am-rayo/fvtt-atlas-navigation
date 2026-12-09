@@ -786,6 +786,22 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(canvasListeners.has("pointerdown"),false,"Escape detaches listener");
     assert.equal(keyListeners.has("keydown"),false,"Escape restores key handling");
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
+    // H28-3: picking a Road interior stages an unsaved node in the list.
+    body=await generator._renderHTML();
+    await buttons(body).find(b=>b.title==="Pick on map")
+      .listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    canvasListeners.get("pointerdown")({button:0,clientX:25,clientY:50,
+      preventDefault(){},stopImmediatePropagation(){}});
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/New point on Other Road/);
+    assert.match(textContents(body),/A road node will be added when you save/);
+    assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    assert.equal(submissions.length,0,"staged junction and Terrain do not write");
+    await generator.close();
+    openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
+    body=await generator._renderHTML();
+    assert.doesNotMatch(textContents(body),/New point on Other Road/,
+      "a closed window discards its pending junction");
     await generator.close();
 
     // Regression from PO's v14 runtime log: an absent Scene grid distance

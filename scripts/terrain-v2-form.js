@@ -6,9 +6,11 @@ import {createSettingsSelectToggle} from "./settings-controls.js";
 import {createSettingsInput} from "./settings-input.js";
 import {createSettingsControlPair} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
+import {terrainPendingLabel} from "./terrain-pending-junction.js";
 
 export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry,
-  addField,makeSelect,iconAction,actions,section,onPreviewChange,onPickOnMap,node}){
+  addField,makeSelect,iconAction,actions,section,onPreviewChange,onPickOnMap,node,
+  stagedAtlas=null}){
   if(editEntry){
     selected.legacyEdit=true;selected.anchorMode="marker";selected.areaShape="circle";
     return {v2Requested:false,nodeMode:false,sequence:null};
@@ -18,7 +20,8 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   else selected.anchorMode??="marker";
   selected.areaShape??="grid";
   let sequence=null,topologyError=null;
-  if(selected.roadId)try{sequence=orderedTerrainRoadNodes(atlas,selected.roadId);}
+  const viewAtlas=stagedAtlas??atlas;
+  if(selected.roadId)try{sequence=orderedTerrainRoadNodes(viewAtlas,selected.roadId);}
   catch(error){topologyError=error.message??String(error);}
   const mode=makeSelect([["marker","Map Marker"],["node","Road node"]],
     selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;
@@ -36,6 +39,11 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   if(topologyError&&(selected.kind==="corridor"||selected.areaShape==="linear"))
     section.appendChild(node("p","The selected Road cannot provide a path: "+
       topologyError,"atlas-inline-validation"));
+  if(selected.pendingNodes?.length)section.appendChild(node("p",
+    "A road node will be added when you save. Saving is enabled in the next build.",
+    "hint"));
+  if(selected.pendingStageError)section.appendChild(node("p",
+    selected.pendingStageError,"atlas-inline-validation"));
   const nodeMode=selected.anchorMode==="node",v2Requested=true;
   selected.showRoadNodes??=nodeMode||selected.kind==="corridor";
   const show=createSettingsInput("checkbox",selected.showRoadNodes,
@@ -49,14 +57,17 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   addField("Map overlay",showLabel);
   if(nodeMode){
     const allNodes=new Map((sequence?.nodes??[]).map(n=>[n.id,n.label]));
-    for(const road of atlas.roads??[]){
+    for(const road of viewAtlas.roads??[]){
       if(road.id===selected.roadId)continue;
       try{
-        for(const point of orderedTerrainRoadNodes(atlas,road.id).nodes)
+        for(const point of orderedTerrainRoadNodes(viewAtlas,road.id).nodes)
           if(!allNodes.has(point.id))allNodes.set(point.id,
             String(road.name??road.id)+" · "+point.label);
       }catch{/* Incomplete Roads never prevent selecting a valid other Road. */}
     }
+    for(const item of selected.pendingNodes??[])
+      allNodes.set(item.pendingId,terrainPendingLabel(viewAtlas,item,
+        scene.grid,globalThis.game?.settings,globalThis.game?.system?.id));
     const choices=[...allNodes];
     const ids=[...allNodes.keys()];
     if(!ids.includes(selected.v2Start))selected.v2Start=ids[0]??null;
@@ -65,15 +76,21 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     if(!ids.includes(selected.v2Center))selected.v2Center=ids[0]??null;
     const picker=(title,key)=>{
       const id=selected[key],entry=allNodes.get(id);
+      const field=key==="v2Start"?"from":key==="v2End"?"to":"center";
       const select=makeSelect(choices,id,value=>{
         selected[key]=value;selected.highlightNodeId=value;
+        selected.pendingNodes=(selected.pendingNodes??[])
+          .filter(item=>item.field!==field);
+        if(!selected.pendingNodes.length){
+          selected.pendingBaseRevision=null;selected.ghostPoint=null;
+          selected.ghostTarget=null;
+        }
       });
       const locate=iconAction("location-dot","Locate "+(entry??"Road node"),()=>{
         selected.highlightNodeId=selected[key];onPreviewChange?.();
         return actions.selectTerrainNode?.(scene,selected[key]);
       });
       locate.disabled=!entry;
-      const field=key==="v2Start"?"from":key==="v2End"?"to":"center";
       const pick=iconAction("mouse-pointer-click","Pick on map",()=>onPickOnMap?.(field));
       const pair=createSettingsControlPair(select,locate,pick);
       pair.classList.add("atlas-terrain-anchor-control");

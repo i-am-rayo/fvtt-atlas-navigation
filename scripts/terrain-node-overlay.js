@@ -15,7 +15,7 @@ export function terrainNodePaint(node,zoom=1){
  * Shared nodes are full style even when they also belong to other Roads. */
 export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
   show=true,grid=null,settings=null,systemId=null,origin={x:0,y:0},
-  hoverId=null,limit=MAX_TERRAIN_OVERLAY_NODES}={}){
+  hoverId=null,pendingNodes=[],limit=MAX_TERRAIN_OVERLAY_NODES}={}){
   if(!show)return [];
   if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))
     throw Error("Terrain node overlay requires a valid Scene image origin.");
@@ -43,10 +43,13 @@ export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
           native,settings,systemId):null;
       const location=distance?" · "+Number(distance.value.toFixed(1))+
         " "+distance.unit+" from start":"";
+      const pending=pendingNodes.find(item=>item.pendingId===entry.id);
       result.set(entry.id,{
         id:entry.id,x:point.x+origin.x,y:point.y+origin.y,
         primary,chosen:selected.has(entry.id),hovered:entry.id===hoverId,
-        label:primary?entry.role+location:
+        pending:!!pending,
+        label:pending?"New point on "+String(road.name??road.id)+location:
+          primary?entry.role+location:
           String(road.name??road.id)+" · "+entry.role,
         markerNames:labels
       });
