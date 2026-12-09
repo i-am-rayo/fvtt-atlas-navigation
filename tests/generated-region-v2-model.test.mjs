@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {orderedTerrainRoadNodes,validateGeneratedTerrainV2,readGeneratedTerrainEvidence,
-  terrainV2ShapeSignature,terrainV2Geometry,terrainDisplaySizeFromCells,
+  terrainV2ShapeSignature,terrainV2Geometry,terrainSceneMeasurementGrid,terrainDisplaySizeFromCells,
   terrainCellsFromDisplaySize,sameTerrainV2Coverage,sameTerrainCoverage}
   from "../scripts/generated-region-v2-model.js";
 
@@ -143,4 +143,27 @@ test("B1 only exact matching shape/size/node/path duplicates are rejected, overl
  assert.equal(sameTerrainCoverage(legacy,base,a),true);
  assert.equal(sameTerrainCoverage(legacy,area({areaShape:"square"}),a),false);
  assert.equal(sameTerrainCoverage(legacy,area({widthCells:1}),a),false);
+});
+
+test("Terrain honors an explicit Atlas preference, otherwise the native Scene units",()=>{
+ const settings={get:(ns,key)=>ns==="fvtt-atlas-navigation"&&key==="measuringUnits"?
+   "system":ns==="dnd5e"&&key==="metricLengthUnits"?false:null};
+ const scene={grid:{size:100,units:"km"},dimensions:{distance:5,units:"km"}};
+ const grid=terrainSceneMeasurementGrid(scene);
+ assert.deepEqual(grid,{size:100,distance:5,units:"km"});
+ assert.deepEqual(terrainDisplaySizeFromCells(.5,grid,settings,"dnd5e"),{value:2.5,unit:"km"});
+ assert.equal(terrainCellsFromDisplaySize(2.5,grid,settings,"dnd5e"),.5);
+ assert.equal(terrainSceneMeasurementGrid({grid:{size:100,distance:5,units:"km"},
+   dimensions:{distance:10}}).distance,5);
+ const imperial={get:(ns,key)=>key==="measuringUnits"?"imperial":null};
+ const value=terrainDisplaySizeFromCells(1,grid,imperial,"dnd5e");
+ assert.equal(value.unit,"mi");
+ assert.equal(terrainCellsFromDisplaySize(value.value,grid,imperial,"dnd5e"),1);
+});
+test("missing Scene distance is invalid but reading does not mutate Scene",()=>{
+ const scene={grid:{size:100,units:"km"},dimensions:{distance:0}};
+ const before=structuredClone(scene);
+ assert.deepEqual(terrainSceneMeasurementGrid(scene),{size:100,distance:null,units:"km"});
+ assert.deepEqual(scene,before);
+ assert.throws(()=>terrainDisplaySizeFromCells(.5,terrainSceneMeasurementGrid(scene)),/distance/);
 });

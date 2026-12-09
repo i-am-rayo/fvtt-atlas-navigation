@@ -1,5 +1,5 @@
 /** B3: shared, draft-only Terrain anchor/shape controls. No storage or native writes. */
-import {orderedTerrainRoadNodes,terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
+import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
   from "./generated-region-v2-model.js";
 import {terrainV2IsDraft} from "./terrain-v2-draft.js";
 import {createSettingsSelectToggle} from "./settings-controls.js";
@@ -55,16 +55,27 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     }else picker("Center node","v2Center");
   }
   if(v2Requested){
-    const grid=scene.grid,settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
+    const grid=terrainSceneMeasurementGrid(scene);
+    const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
+    const measured=Number.isFinite(grid.distance)&&grid.distance>0;
+    if(!measured)section.appendChild(node("p",
+      "This Scene has no positive grid distance. Set its distance and units in Scene Configuration to preview measured Terrain sizes.",
+      "atlas-inline-validation"));
     const measurement=(title,key,initial,max)=>{
-      const amount=terrainDisplaySizeFromCells(selected[key]??initial,grid,settings,systemId);
-      const input=createSettingsInput("number",amount.value,{
+      const current=selected[key]??initial;
+      const amount=measured?terrainDisplaySizeFromCells(
+        Number.isFinite(current)?current:initial,grid,settings,systemId):
+        {value:current,unit:"grid cells"};
+      const input=createSettingsInput("number",Number.isFinite(current)?amount.value:"",{
         ariaLabel:title+" ("+amount.unit+")",min:0,step:"any"});
+      input.disabled=!measured;
       const field=createSettingsControlPair(input,node("span",amount.unit,"hint"));
       field.classList.add("atlas-terrain-unit-control");
       const warning=node("small","","atlas-inline-validation");
-      warning.setAttribute("role","alert");warning.hidden=true;
+      warning.setAttribute("role","alert");
+      warning.hidden=Number.isFinite(current);
       input.addEventListener("input",()=>{
+        if(!measured)return;
         try{
           const next=terrainCellsFromDisplaySize(Number(input.value),grid,settings,systemId);
           if(next<.25||next>max)throw Error("Use quarter-cell increments within the Terrain limits.");

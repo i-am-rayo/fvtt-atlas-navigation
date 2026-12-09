@@ -774,6 +774,30 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/Start node|Center node/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,2,"unapproved v2 previews cannot save a Region");
+    // Regression from PO's v14 runtime log: an absent Scene grid distance
+    // must not crash render or later reopen, and km wins over D&D 5e's miles.
+    const initialGrid=scene.grid;
+    scene.grid={size:100,units:"km"};
+    scene.dimensions={distance:5,units:"km"};
+    globalThis.game.system={id:"dnd5e"};
+    globalThis.game.settings.get=(ns,key)=>ns==="fvtt-atlas-navigation"?
+      "system":ns==="dnd5e"&&key==="metricLengthUnits"?false:null;
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/km/,"Scene km is not replaced with miles");
+    scene.dimensions={distance:0,units:"km"};
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/no positive grid distance/);
+    assert.match(textContents(body),/grid cells/);
+    assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/no positive grid distance/,
+      "reopening the same Scene remains recoverable");
+    scene.grid={size:100,distance:5,units:"km"};
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/km/);
+    scene.grid=initialGrid;
+    assert.equal(Object.hasOwn(scene,"setFlag"),false,"no Scene write during recovery");
   }finally{
     base.render=previousRender;
     for(const [key,value] of Object.entries(saved))globalThis[key]=value;

@@ -1,7 +1,7 @@
 /** Handoff 26 B1: pure, read-only graph/geometry contracts for v2 Terrain.
  * No Foundry objects, canvas, storage, native Regions or scene writes here. */
 import {validateGeneratedRegionFlag} from "./generated-region-model.js";
-import {atlasDisplayDistance,atlasSceneDistanceFromDisplay}
+import {ATLAS_MEASURING_UNITS_SETTING,atlasDisplayDistance,atlasSceneDistanceFromDisplay}
   from "./navigation-measure-units.js";
 
 export const GENERATED_TERRAIN_V2=2;
@@ -315,17 +315,39 @@ export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
   }
   return {points,shapes,clipped,shapeSignature:terrainV2ShapeSignature(shapes)};
 }
+/** Read the native Scene's configured distance, with its dimensions as a
+ * v14 fallback. Never infer distance from zoom or create a Scene write. */
+export function terrainSceneMeasurementGrid(scene){
+  const grid=scene?.grid??{},dimensions=scene?.dimensions??{};
+  const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
+  return {
+    size:positive(grid.size)?grid.size:positive(dimensions.size)?dimensions.size:null,
+    distance:positive(grid.distance)?grid.distance:
+      positive(dimensions.distance)?dimensions.distance:null,
+    units:String(grid.units||dimensions.units||"")
+  };
+}
+/** Explicit Atlas units override; otherwise the Terrain measurement is
+ * displayed using the Scene units instead of a D&D 5e-only fallback. */
+function terrainMeasurementSystemId(settings,systemId){
+  let selection;
+  try{selection=settings?.get?.("fvtt-atlas-navigation",ATLAS_MEASURING_UNITS_SETTING);}
+  catch{/* Settings may not yet exist during rendering. */}
+  return selection==="metric"||selection==="imperial"?systemId:null;
+}
 export function terrainDisplaySizeFromCells(cells,sceneGrid,settings,systemId){
   if(!finite(cells)||!finite(sceneGrid?.distance)||sceneGrid.distance<=0)
     fail("the Scene grid distance is invalid");
-  return atlasDisplayDistance(cells*sceneGrid.distance,sceneGrid.units,settings,systemId);
+  return atlasDisplayDistance(cells*sceneGrid.distance,sceneGrid.units,
+    settings,terrainMeasurementSystemId(settings,systemId));
 }
 export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId){
   if(!finite(value)||!finite(sceneGrid?.distance)||sceneGrid.distance<=0)
     fail("invalid Terrain size or Scene grid");
-  const display=atlasDisplayDistance(sceneGrid.distance,sceneGrid.units,settings,systemId);
+  const context=terrainMeasurementSystemId(settings,systemId);
+  const display=atlasDisplayDistance(sceneGrid.distance,sceneGrid.units,settings,context);
   const sceneUnits=display.unit===sceneGrid.units||display.unit==="Scene units"?
-    value:atlasSceneDistanceFromDisplay(value,sceneGrid.units,settings,systemId);
+    value:atlasSceneDistanceFromDisplay(value,sceneGrid.units,settings,context);
   const cells=sceneUnits/sceneGrid.distance;
   if(!quarter(cells))fail("size must be a quarter-cell increment");
   return Math.round(cells*4)/4;
