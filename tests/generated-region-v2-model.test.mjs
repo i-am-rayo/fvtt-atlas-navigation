@@ -219,3 +219,19 @@ test("H28 cross-Road alternatives warn and stored path identity is immutable",as
  assert.throws(()=>validateGeneratedTerrainV2(corridor({pathSegmentIds:["s1","shortAlt","returnAlt"]}),a),
   /Terrain:/);
 });
+
+test("H29 saved v2 path resolves a split continuation without modifying the flag",()=>{
+ const a=graph(),saved=corridor(),before=structuredClone(saved);
+ a.nodes.push({id:"junction",x:50,y:0});
+ const old=a.segments.find(s=>s.id==="s1");old.to="junction";
+ a.segments.push({id:"cut",roadId:"r",from:"junction",to:"b",via:[]});
+ const evidence=readGeneratedTerrainEvidence(saved,a);
+ assert.equal(evidence.invalid,false);
+ assert.equal(evidence.stale,false);
+ assert.equal(evidence.splitResolved,true);
+ assert.deepEqual(evidence.pathSegmentIds,["s1","cut","s2"]);
+ const newFlag=corridor({pathSegmentIds:["s1","cut","s2"]});
+ assert.equal(sameTerrainV2Coverage(saved,newFlag,a),true);
+ assert.equal(sameTerrainCoverage(saved,newFlag,a),true);
+ assert.deepEqual(saved,before,"read-only evidence must preserve the stored flag");
+});

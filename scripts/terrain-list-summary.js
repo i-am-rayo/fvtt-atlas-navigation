@@ -1,6 +1,6 @@
 /** Human-readable, read-only Terrain coverage summaries for the GM list.
  * Never reconstruct or alter native Region geometry or provenance flags. */
-import {orderedTerrainRoadNodes} from "./generated-region-v2-model.js";
+import {orderedTerrainRoadNodes,readGeneratedTerrainEvidence} from "./generated-region-v2-model.js";
 import {terrainDisplaySizeFromCells} from "./generated-region-v2-model.js";
 
 const shapeNames={circle:"Circle",square:"Square",diamond:"Diamond",
@@ -39,7 +39,8 @@ export function terrainListSummary(metadata,atlas,grid,settings,systemId){
     if(nodes.length)lines.push((corridor?"Start / End nodes: ":"Center node: ")+
       nodes.map(id=>names?.get(id)??"Node "+text(id)).join(" → "));
     if(corridor){
-      const covered=[...new Set((metadata.pathSegmentIds??[])
+      const evidence=readGeneratedTerrainEvidence(metadata,atlas);
+      const covered=[...new Set((evidence?.pathSegmentIds??metadata.pathSegmentIds??[])
         .map(id=>atlas.segments?.find(seg=>seg.id===id)?.roadId)
         .filter(id=>id&&id!==metadata.roadId))];
       const otherNames=covered.map(id=>atlas.roads?.find(r=>r.id===id)?.name??id).sort();
