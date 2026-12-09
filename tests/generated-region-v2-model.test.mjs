@@ -55,7 +55,7 @@ test("B1 strict v2 validators require exact keys, valid shapes, stable nodes and
  assert.equal(validateGeneratedTerrainV2(corridor(),a).kind,"corridor");
  for(const invalid of [
    {...area(),future:1},area({schemaVersion:3}),area({nodeIds:["z"]}),
-   area({checkpointIds:["missing"]}),area({widthCells:Infinity,areaShape:"linear",gridRings:null,lengthEachWayCells:1}),
+   area({checkpointIds:["missing"]}),area({checkpointIds:[]}),area({widthCells:Infinity,areaShape:"linear",gridRings:null,lengthEachWayCells:1}),
    area({gridRings:9}),area({areaShape:"grid",gridRings:1,widthCells:.5}),
    area({areaShape:"linear",gridRings:null,widthCells:.5,lengthEachWayCells:null}),
    corridor({pathSegmentIds:["s2","s1"]}),corridor({nodeIds:["a","a"]}),

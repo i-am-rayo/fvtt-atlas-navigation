@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmptyAtlas} from "../scripts/atlas-model.js";
 import {addRoad} from "../scripts/road-model.js";
-import {terrainCanvasPick,terrainPickSnapDistance,terrainApplyMapPick}
+import {terrainCanvasPick,terrainCanvasMarkerPick,terrainPickSnapDistance,terrainApplyMapPick}
   from "../scripts/terrain-map-pick.js";
 function network(){
  let n=0;const make=()=>"id"+(++n);
@@ -47,4 +47,16 @@ test("H28 pick uses existing node identity or keeps ghost in memory only",()=>{
  assert.equal(pending.v2End,picked.v2End,"edge pick does not mutate persisted node");
  assert.ok(!a.nodes.some(n=>n.x===100&&n.y===50));
  assert.equal(terrainCanvasPick(a,{x:400,y:400}),null);
+});
+
+test("H30 marker canvas hit test accepts independent Map Markers and rejects bare nodes",()=>{
+ const a=network(),orphan={id:"isolated",x:300,y:300};
+ a.nodes.push(orphan);
+ a.checkpoints.push({id:"village",nodeId:"isolated",name:"Village"});
+ const before=structuredClone(a);
+ assert.deepEqual(terrainCanvasMarkerPick(a,{x:305,y:300}),{
+   kind:"marker",markerId:"village",nodeId:"isolated",x:300,y:300});
+ assert.equal(terrainCanvasMarkerPick(a,{x:100,y:0}),null);
+ assert.equal(terrainCanvasMarkerPick(a,{x:308,y:300},{zoom:2}),null);
+ assert.deepEqual(a,before);
 });

@@ -13,8 +13,7 @@ test("H29 name remains blank until every selected Road node exists",()=>{
  assert.equal(terrainDefaultName(atlas,{...draft,v2Start:"a"},{nodeMode:true}),"");
  assert.equal(terrainDefaultName(atlas,{...draft,v2Start:"a",v2End:"c"},{nodeMode:true}),
   "Millstone Road — South Gate → Forest Road · End of road");
- assert.equal(terrainDefaultName(atlas,{...draft,kind:"checkpoint",v2Center:"b"},
-  {nodeMode:true}),"Millstone Road — End of road");
+ assert.equal(terrainDefaultName(atlas,{...draft,kind:"checkpoint",v2Center:"b"}),"");
 });
 test("H29 marker and staged nodes use real names without Road node placeholders",()=>{
  const marker={roadId:"r",kind:"checkpoint",first:"gate"};

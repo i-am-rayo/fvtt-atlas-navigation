@@ -44,15 +44,10 @@ test("H27 Grid cells rings and Linear fractional distances produce only transien
  const three=terrainV2DraftPlan(atlas(),{...base,gridRings:3},100,scene);
  assert.equal(three.shapes[0].offsets.length,25);
 });
-test("H27 node corridor and Map Marker corridor use the same shortest Road path",()=>{
+test("H30 corridor always uses nodes while marker areas require a Map Marker",()=>{
  for(const selected of [
-   {...base,kind:"corridor",anchorMode:"node",v2Start:"c",v2End:"a"},
-   {...base,kind:"corridor",anchorMode:"marker",first:"city",last:"city"}
+   {...base,kind:"corridor",v2Start:"c",v2End:"a"}
  ]){
-   if(selected.anchorMode==="marker"){
-     assert.throws(()=>terrainV2DraftFlag(atlas(),selected,100),/distinct/);
-     continue;
-   }
    const flag=terrainV2DraftFlag(atlas(),selected,100);
    assert.deepEqual(flag.nodeIds,["c","a"]);
    assert.deepEqual(flag.pathSegmentIds,["s2","s1"]);
@@ -60,6 +55,10 @@ test("H27 node corridor and Map Marker corridor use the same shortest Road path"
    assert.deepEqual(plan.points[0],{x:215,y:25});
    assert.deepEqual(plan.points.at(-1),{x:15,y:25});
  }
+ assert.throws(()=>terrainV2DraftFlag(atlas(),{...base,first:null},100),
+   /Choose a Map Marker/);
+ assert.throws(()=>terrainV2DraftFlag(atlas(),{
+   ...base,kind:"corridor",v2Start:"a",v2End:"a"},100),/distinct/);
 });
 test("H27 Grid cells do not require a Road; Linear does",()=>{
  const a=atlas();
