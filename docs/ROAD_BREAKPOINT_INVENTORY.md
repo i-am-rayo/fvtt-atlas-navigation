@@ -255,3 +255,22 @@ B4 remains locked. All v2 changes here are read/preview/validation only. Existin
 ## Handoff 29 item 3 — Fixed creation width
 
 The GM-facing v2 Along road and Linear movement bands always preview `widthCells:0.5` **each side** regardless of any stale draft input. The creator shows the read-only hint **Width: 0.5 cells each side**, without a Reach field. Grid cells retain native rings; Linear retains its independently measured Length. New shape flags remain **unsavable until B4**. The strict v2 reader still accepts valid historical width values; it does not normalize saved native Regions on read. Existing v1 corridor Terrain retains its stored width exactly and the Edit window displays that width without exposing a Reach mutation control. No approved Journey is recomputed.
+
+## Handoff 29 item 4 — Lossless split-aware Terrain dependencies
+
+A GM-authored `create-junction` can split exactly one covered Road section at a pass-through point **without changing the existing Road polyline or length**. The preflight examines the before/after graphs without writes. It accepts only an unchanged Road catalog, unchanged Map Markers and prior nodes, exactly one added pass-through node and segment, preserved segment attributes, and an ordered geometric path proven identical within 0.001 image pixels in both directions. More complex simultaneous edits remain blocked unless explicitly proven; no dependency bypass is granted to a reshape merely because its endpoints are unchanged.
+
+| Graph edit | Guard action | Why |
+| --- | --- | --- |
+| One lossless `create-junction` split | **Allow** | Stable anchors and geometric coverage unchanged |
+| Move or reshape covered segments | **Block** | Terrain's saved path geometry changes |
+| Move/delete a saved anchor node | **Block** | Authoritative anchor identity or position changes |
+| Demote a referenced node | **Block** | Saved anchor/path identity disappears |
+| Connect, detach, merge, delete affecting protected path | **Block** | Traversal/owner/dependencies change |
+| Other Road with no protected segment/anchor | Allow | No dependent Terrain coverage |
+
+**Read-only split resolution:** a saved v2 `pathSegmentIds` can be interpreted as the same ordered current shortest path plus newly inserted pass-through continuation segments. These must remain on the same named Road as adjacent saved segments, connect through degree-2 unmarked nodes, preserve the stored segment order and obey the existing 100-edge ceiling. The resolved path is used for duplicate/list/dependency evidence. V1 marker-anchored routes continue to resolve through the present Road graph and retain their original flags. The stored `generatedRegion` flag and native Region geometry/signature are **never rewritten by the reader or Road editor**.
+
+**Integrity limitation:** the v2 flag records segment IDs, not immutable historical polyline snapshots. After an unrelated external mutation/reload, a reader cannot prove the history of an inserted section by IDs alone. Therefore, the authoritative lossless-geometry check occurs at the revision-checked Road writer's before/after dependency boundary; ambiguous later graph states fail closed where current path/anchor evidence is inconsistent. No unverified split is a license to regenerate native Regions.
+
+Blocked operations identify the Terrain and affected Road and require explicit GM review/edit or deletion. No automatic Journey, Levels, Region Color, Behaviors, Journal or Token changes occur. B4 remains locked.
