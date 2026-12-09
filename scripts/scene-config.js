@@ -1825,6 +1825,28 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       this._showTerrainAlternatives(plan.alternatives===true);
       this._showPreviewError("");
     }catch(error){
+      // Missing draft anchors must not terminate the active canvas picker.
+      // Show selectable nodes even when there is no valid Terrain shape yet.
+      if(this._pickMode&&globalThis.canvas?.ready&&
+         globalThis.canvas.scene?.id===this.scene.id){
+        try{
+          const selected=generatorState.get(this.scene.id);
+          const atlas=readAtlas(this.scene);
+          const plan={terrainV2:true,shapes:[],
+            nodeOverlay:terrainNodeOverlay(atlas,selected.roadId,{
+              selectedIds:[selected.v2Start,selected.v2End,selected.v2Center],
+              show:true,pendingNodes:selected.pendingNodes??[],
+              grid:this.scene.grid,settings:game.settings,
+              systemId:game.system?.id,
+              origin:sceneImageOrigin(globalThis.canvas)
+            })};
+          this.actions.showTerrainPreview?.(this.scene,plan,"#f0bf6c",this._previewOwner);
+          this._shownPlan=plan;this._bindTerrainHover();
+          this._showTerrainAlternatives(false);
+          this._showPreviewError(error.message||String(error));
+          return;
+        }catch{/* Invalid Scene/graph data still uses the normal safe cleanup. */}
+      }
       this._clearLivePreview();this._showTerrainAlternatives(false);
       this._showPreviewError(error.message||String(error));
     }

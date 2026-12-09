@@ -912,6 +912,22 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   assert.equal(preview.plan.shapes[0].type,"grid");
   assert.equal(preview.plan.selectedFlag.roadId,"terrain-road");
   assert.equal(preview.plan.selectedFlag.nodeIds[0],"a");
+  // A new node pick has no complete Terrain shape yet. Its preview error
+  // must never tear down the picker or hide the selectable graph nodes.
+  const body=await app._renderHTML();
+  const seek=(root,predicate)=>predicate(root)?root:
+    root.children?.map(child=>seek(child,predicate)).find(Boolean);
+  const anchorMode=seek(body,e=>e.tag==="select"&&
+    e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
+  assert.ok(anchorMode);
+  anchorMode.value="node";anchorMode.listeners.get("change")();
+  app._pickMode={field:"center",sceneId:scene.id,revision:atlas.revision};
+  app._refreshLivePreview();
+  assert.equal(app._pickMode.field,"center","incomplete shape cannot cancel node pick");
+  const nodeOnly=calls.at(-1);
+  assert.equal(nodeOnly.kind,"show");
+  assert.equal(nodeOnly.plan.shapes.length,0);
+  assert.equal(nodeOnly.plan.nodeOverlay.length,2);
   globalThis.canvas={ready:false,scene:{id:"other-scene"}};
   app._refreshLivePreview();
   assert.equal(calls.at(-1).kind,"clear","Scene change discards the transient preview");
