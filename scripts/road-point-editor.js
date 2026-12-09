@@ -333,7 +333,7 @@ export class RoadPointEditor {
     s.onKeydown = event => {
       if (s.confirming) return;
       if (event.key === "Escape") {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         if(s.extending){s.extending=null;s.selectedHandle=null;this.refresh();}
         else this.cancel();
       } else if ((event.ctrlKey||event.metaKey) &&
@@ -362,7 +362,7 @@ export class RoadPointEditor {
     element.addEventListener("pointermove", s.onMove, true);
     element.addEventListener("pointerup", s.onUp, true);
     element.addEventListener("pointercancel", s.onUp, true);
-    this.doc()?.addEventListener?.("keydown", s.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", s.onKeydown, true);
     this.#notifyChange(onChange);
   }
 
@@ -374,7 +374,7 @@ export class RoadPointEditor {
     s.element.removeEventListener("pointermove", s.onMove, true);
     s.element.removeEventListener("pointerup", s.onUp, true);
     s.element.removeEventListener("pointercancel", s.onUp, true);
-    this.doc()?.removeEventListener?.("keydown", s.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.removeEventListener?.("keydown", s.onKeydown, true);
   }
 
   undo() {

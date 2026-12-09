@@ -600,7 +600,7 @@ export class RoadCanvasController {
     const draft = this.draft;
     if (!draft) return;
     draft.element.removeEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.removeEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.removeEventListener?.("keydown", draft.onKeydown, true);
   }
 
   cancel() {
@@ -795,7 +795,7 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape") {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         this.cancel();
       }
     };
@@ -805,7 +805,7 @@ export class RoadCanvasController {
     this.selectedJunctionId = null;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
@@ -948,14 +948,14 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape" && !draft.confirming) {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         this.cancel();
       }
     };
     this.draft = draft;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
@@ -1028,13 +1028,13 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape" && !draft.confirming) {
-        event.preventDefault?.(); this.cancel();
+        event.preventDefault?.();event.stopImmediatePropagation?.(); this.cancel();
       }
     };
     this.draft = draft;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh(); this.#changed();
   }
 
@@ -1115,7 +1115,7 @@ export class RoadCanvasController {
     };
     draft.onKeydown=event=>{
       if(event.key==="Escape"&&!draft.confirming){
-        event.preventDefault?.();this.cancel();
+        event.preventDefault?.();event.stopImmediatePropagation?.();this.cancel();
       }
     };
     this.draft=draft;this.selectedCheckpointId=checkpointId;
@@ -1238,7 +1238,7 @@ export class RoadCanvasController {
     this.draft = draft;
     this.selectedRoadId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
