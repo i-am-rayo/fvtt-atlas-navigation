@@ -780,8 +780,9 @@ test("Region generator submits the displayed corridor half-width without a stale
     scene.grid={size:100,units:"km"};
     scene.dimensions={distance:5,units:"km"};
     globalThis.game.system={id:"dnd5e"};
-    globalThis.game.settings.get=(ns,key)=>ns==="fvtt-atlas-navigation"?
-      "system":ns==="dnd5e"&&key==="metricLengthUnits"?false:null;
+    globalThis.game.settings.get=(ns,key)=>
+      ns==="fvtt-atlas-navigation"&&key==="measuringUnits"?"system":
+      ns==="dnd5e"&&key==="metricLengthUnits"?false:null;
     body=await generator._renderHTML();
     assert.match(textContents(body),/km/,"Scene km is not replaced with miles");
     scene.dimensions={distance:0,units:"km"};
