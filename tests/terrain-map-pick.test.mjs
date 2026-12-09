@@ -60,3 +60,26 @@ test("H30 marker canvas hit test accepts independent Map Markers and rejects bar
  assert.equal(terrainCanvasMarkerPick(a,{x:308,y:300},{zoom:2}),null);
  assert.deepEqual(a,before);
 });
+
+test("H30 choosing a Map Marker node for Along road keeps node identity",()=>{
+ const a=network();
+ const chosenNode=a.segments[0].to;
+ a.checkpoints=[{id:"harbor",roadId:a.roads[0].id,nodeId:chosenNode,name:"Harbor"}];
+ const hit=terrainCanvasPick(a,{x:100,y:0});
+ const draft=terrainApplyMapPick({roadId:a.roads[0].id,
+   kind:"corridor",anchorMode:"marker",v2Start:a.segments[0].from},
+   "to",hit,a);
+ assert.equal(draft.v2End,chosenNode);
+ assert.equal(draft.anchorMode,"node");
+ assert.equal(draft.last,undefined,"marker identity is not substituted for a corridor endpoint");
+});
+test("H30 clicking near a rendered bend selects it as an unsaved vertex",()=>{
+ const a=network();a.segments[0].via=[{x:50,y:10}];
+ const near=terrainCanvasPick(a,{x:54,y:13});
+ assert.equal(near.kind,"edge");
+ assert.equal(near.atVertex,true);
+ assert.deepEqual(near.point,{x:50,y:10});
+ const outsideHover=terrainCanvasPick(a,{x:54,y:13},{zoom:2});
+ assert.notEqual(outsideHover?.atVertex,true,
+   "bend hover/select radius remains fixed in screen pixels");
+});

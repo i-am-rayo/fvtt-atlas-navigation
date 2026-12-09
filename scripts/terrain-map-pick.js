@@ -2,6 +2,7 @@
  * The exact same Road snap engine used by the native Road point editor owns
  * edge and node snap semantics. This module never creates graph objects. */
 import {findRoadSnap} from "./road-model.js";
+import {roadBendHandles} from "./road-hit.js";
 import {TERRAIN_NODE_SNAP_SCREEN_PX} from "./terrain-node-overlay.js";
 export function terrainPickSnapDistance(zoom=1){
   const scale=Number.isFinite(zoom)&&zoom>0?zoom:1;
@@ -12,8 +13,23 @@ export function terrainCanvasPick(atlas,point,{
   if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||
      !Number.isFinite(origin?.x)||!Number.isFinite(origin?.y))return null;
   const local={x:point.x-origin.x,y:point.y-origin.y};
-  const hit=findRoadSnap(atlas,local,terrainPickSnapDistance(zoom));
+  const tolerance=terrainPickSnapDistance(zoom);
+  let hit=findRoadSnap(atlas,local,tolerance);
   if(!hit)return null;
+  // The Road editor's bend handle is larger than findRoadSnap's 1px vertex
+  // classification. Picking within the visible hover dot must stage the bend.
+  if(hit.kind==="edge"&&!hit.atVertex){
+    const scale=Number.isFinite(zoom)&&zoom>0?zoom:1;
+    const closest=roadBendHandles(atlas.segments??[])
+      .map(bend=>({bend,distance:Math.hypot(local.x-bend.x,local.y-bend.y)}))
+      .filter(item=>item.distance<=6/scale)
+      .sort((a,b)=>a.distance-b.distance||
+        a.bend.segmentId.localeCompare(b.bend.segmentId)||a.bend.viaIndex-b.bend.viaIndex)[0];
+    if(closest){
+      const exact=findRoadSnap(atlas,closest.bend,tolerance);
+      if(exact?.kind==="edge"&&exact.atVertex)hit=exact;
+    }
+  }
   const roadIds=hit.kind==="node"?
     [...new Set((atlas.segments??[]).filter(s=>
       s.from===hit.nodeId||s.to===hit.nodeId).map(s=>s.roadId))].sort():
@@ -29,14 +45,10 @@ export function terrainApplyMapPick(selected,field,hit,atlas){
     throw Error("Terrain map pick target is invalid.");
   const draft={...selected};
   if(hit.kind==="node"){
-    const marker=(atlas.checkpoints??[]).find(cp=>cp.nodeId===hit.nodeId);
-    const primary=field==="to"?"last":"first";
-    if(draft.anchorMode!=="node"&&marker?.roadId===draft.roadId){
-      draft[primary]=marker.id;
-    }else{
-      draft.anchorMode="node";
-      draft[field==="from"?"v2Start":field==="to"?"v2End":"v2Center"]=hit.nodeId;
-    }
+    // A marker's graph node is still a node for Along road, never a marker
+    // area or an implicit change to corridor coverage.
+    draft.anchorMode="node";
+    draft[field==="from"?"v2Start":field==="to"?"v2End":"v2Center"]=hit.nodeId;
     draft.highlightNodeId=hit.nodeId;
     draft.ghostPoint=null;
     draft.ghostTarget=null;
