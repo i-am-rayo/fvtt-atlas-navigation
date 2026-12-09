@@ -14,10 +14,12 @@ function network(){
 }
 test("H28 canvas snap scales to zoom at two levels and retains native IDs",()=>{
  const a=network(),before=structuredClone(a),origin={x:20,y:30};
- assert.equal(terrainPickSnapDistance(1),12);
- assert.equal(terrainPickSnapDistance(2),6);
+ assert.equal(terrainPickSnapDistance(1),14);
+ assert.equal(terrainPickSnapDistance(2),7);
  assert.equal(terrainCanvasPick(a,{x:37,y:46},{origin,zoom:1}),null);
  const near=terrainCanvasPick(a,{x:20,y:38},{origin,zoom:1});
+ const boundary=terrainCanvasPick(a,{x:20,y:43},{origin,zoom:1});
+ assert.equal(boundary.kind,"node","Road editor 14 px node target remains selectable");
  assert.equal(near.kind,"node");assert.equal(near.roadIds.length,1);
  assert.equal(terrainCanvasPick(a,{x:20,y:38},{origin,zoom:2}),null);
  const exact=terrainCanvasPick(a,{x:120,y:30},{origin,zoom:2});

@@ -35,7 +35,7 @@ test("H28 overlay styles stay screen-fixed across two zoom levels",()=>{
  assert.deepEqual(terrainNodePaint(other,2),
    {color:0x87a1bb,alpha:.35,radius:2});
  assert.equal(terrainNodePaint({primary:true,chosen:true},2).radius,4.5);
- assert.equal(TERRAIN_NODE_SNAP_SCREEN_PX,12);
+ assert.equal(TERRAIN_NODE_SNAP_SCREEN_PX,14);
  const nodes=[{id:"a",x:10,y:10,primary:true}];
  assert.equal(terrainHoverNode(nodes,{x:22,y:10},1)?.id,"a");
  assert.equal(terrainHoverNode(nodes,{x:22,y:10},2),null);

@@ -4,7 +4,8 @@ import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
   terrainDisplaySizeFromCells} from "./generated-region-v2-model.js";
 
 export const MAX_TERRAIN_OVERLAY_NODES=300;
-export const TERRAIN_NODE_SNAP_SCREEN_PX=12;
+// Match Road editor's 14-pixel native findRoadSnap default at every zoom.
+export const TERRAIN_NODE_SNAP_SCREEN_PX=14;
 export function terrainNodePaint(node,zoom=1){
   const scale=Number.isFinite(zoom)&&zoom>0?zoom:1;
   return {color:node.chosen?0xffe7a3:node.primary?0xf0bf6c:0x87a1bb,

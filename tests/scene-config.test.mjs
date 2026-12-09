@@ -769,8 +769,12 @@ test("Region generator submits the displayed corridor half-width without a stale
     globalThis.canvas={ready:true,scene,stage:{scale:{x:1}},
       dimensions:{sceneX:0,sceneY:0},app:{canvas:canvasEl},
       canvasCoordinatesFromClient:({x,y})=>({x,y})};
-    globalThis.document.addEventListener=(name,handler)=>keyListeners.set(name,handler);
-    globalThis.document.removeEventListener=(name,handler)=>{
+    globalThis.window.addEventListener=(name,handler,capture)=>{
+      assert.equal(capture,true,"Escape must be captured on window before Foundry");
+      keyListeners.set(name,handler);
+    };
+    globalThis.window.removeEventListener=(name,handler,capture)=>{
+      assert.equal(capture,true);
       if(keyListeners.get(name)===handler)keyListeners.delete(name);
     };
     const pick=buttons(body).find(b=>/Choose (start|center) node/.test(b.textContent));
@@ -796,7 +800,10 @@ test("Region generator submits the displayed corridor half-width without a stale
     await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
-    keyListeners.get("keydown")({key:"Escape",preventDefault(){},stopPropagation(){}});
+    let escapeStopped=false,escapePrevented=false;
+    keyListeners.get("keydown")({key:"Escape",preventDefault(){escapePrevented=true;},
+      stopImmediatePropagation(){escapeStopped=true;}});
+    assert.ok(escapeStopped&&escapePrevented,"Escape is consumed before native close-windows");
     assert.equal(canvasListeners.has("pointerdown"),false,"Escape detaches listener");
     assert.equal(keyListeners.has("keydown"),false,"Escape restores key handling");
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");

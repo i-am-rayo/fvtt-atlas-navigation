@@ -1751,10 +1751,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     };
     this._pickKeydown=event=>{
       if(event.key!=="Escape")return;
-      event.preventDefault?.();event.stopPropagation?.();
+      event.preventDefault?.();event.stopImmediatePropagation?.();
       this._endTerrainPick();void this.render(true);
     };
-    this._pickDocument=globalThis.document;
+    // Window capture precedes document-level Foundry Escape keybindings.
+    this._pickDocument=globalThis.window;
     element.classList?.add?.("atlas-terrain-pick-active");
     element.addEventListener("pointerdown",this._pickListener,true);
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
