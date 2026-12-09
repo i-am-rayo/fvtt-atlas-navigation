@@ -282,3 +282,15 @@ The shared `createSettingsFieldRow` gains an explicit Atlas-owned `atlas-grid` p
 New Terrain Name is computed only from **both chosen actual anchors** for Along road or one chosen anchor for an area. Labels prioritize the chosen Map Marker, otherwise named Road + node role; a pending new point uses `New point on {Road}`. Until all required anchors exist, the name stays empty. A manually edited name is preserved; existing native v1 Edit names remain authoritative. The default is presentation-only and does not authorize a v2 Save, graph write, Scene migration, or Journey recalculation.
 
 Chromium geometry asserts all Terrain rows remain two-column, with only the caption/control children, aligned vertical centres and unchanged 32px icon actions. Those fixtures do not constitute PO live Foundry acceptance.
+
+## Handoff 30 — marker area anchor removal (PO decision, 2026-12-09)
+
+This section supersedes the earlier v2 standalone Road-node area anchor
+proposal. New `kind:"checkpoint"` v2 Grid cells and Linear previews require
+exactly one saved Map Marker identity in `checkpointIds`, with its authoritative
+Node in `nodeIds`. A Road node without a Map Marker is not an eligible v2 area
+anchor. The `Terrain anchor` toggle and `Center node` selector are removed.
+Along road keeps distinct start/end Node identities, including marker nodes.
+Field names and persisted shapes remain unchanged. The v1 reader and explicit
+edit Save remain intact. B4 is locked: no v2 save or graph write, native Region
+mutation, or approved Journey replan.

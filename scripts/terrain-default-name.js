@@ -1,6 +1,6 @@
 /** Uncommitted Terrain naming; reads selected stable IDs, never writes a Scene. */
 import {orderedTerrainRoadNodes} from "./generated-region-v2-model.js";
-export function terrainDefaultName(atlas,selected,{nodeMode=false}={}){
+export function terrainDefaultName(atlas,selected){
   const road=atlas?.roads?.find(r=>r.id===selected?.roadId);
   if(!road||!selected)return "";
   const markerName=id=>atlas.checkpoints?.find(m=>m.id===id)?.name||null;
@@ -24,10 +24,9 @@ export function terrainDefaultName(atlas,selected,{nodeMode=false}={}){
     }
     return null;
   };
-  const from=nodeMode?nodeName(selected.kind==="corridor"?
-    selected.v2Start:selected.v2Center):markerName(selected.first);
-  const to=selected.kind==="corridor"?(nodeMode?
-    nodeName(selected.v2End):markerName(selected.last)):null;
+  const from=selected.kind==="corridor"?nodeName(selected.v2Start):
+    markerName(selected.first);
+  const to=selected.kind==="corridor"?nodeName(selected.v2End):null;
   if(!from||selected.kind==="corridor"&&!to)return "";
   return road.name+" — "+from+(selected.kind==="corridor"?" → "+to:"");
 }

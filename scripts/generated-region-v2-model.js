@@ -154,7 +154,7 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
       fail("invalid corridor nodes, path or reach");
   }else{
     if(flag.nodeIds.length!==1||flag.pathSegmentIds.length!==0||
-      flag.checkpointIds.length>1||!SHAPES.has(flag.areaShape)||
+      flag.checkpointIds.length!==1||!SHAPES.has(flag.areaShape)||
       flag.rotationDeg!==0)
       fail("invalid marker/node area identity or shape");
     if(flag.areaShape==="grid"){

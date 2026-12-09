@@ -13,12 +13,11 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
   const sequence=selected.roadId?orderedTerrainRoadNodes(atlas,selected.roadId):null;
   const markers=atlas.checkpoints??[];
   const marker=markers.find(m=>m.id===selected.first);
-  const nodeStart=selected.anchorMode==="node"?
-    (selected.kind==="corridor"?selected.v2Start: selected.v2Center):
-    marker?.nodeId;
-  const nodeEnd=selected.anchorMode==="node"?selected.v2End:
-    markers.find(m=>m.id===selected.last)?.nodeId;
   const corridor=selected.kind==="corridor";
+  const nodeStart=corridor?selected.v2Start:marker?.nodeId;
+  const nodeEnd=corridor?selected.v2End:null;
+  if(!corridor&&!marker)
+    throw Error("Choose a Map Marker for this Terrain area.");
   if(!atlas.nodes?.some(n=>n.id===nodeStart))
     throw Error("Choose an existing Road node or Map Marker.");
   if(shape==="linear"&&(!sequence||!sequence.nodeIds.includes(nodeStart)))
@@ -33,7 +32,7 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
   return {
     schemaVersion:2,kind:selected.kind,
     roadId:shape==="grid"&&!sequence?.nodeIds.includes(nodeStart)?null:selected.roadId??null,
-    checkpointIds:!corridor&&selected.anchorMode!=="node"?[marker.id]:[],
+    checkpointIds:corridor?[]:[marker.id],
     nodeIds:corridor?[nodeStart,nodeEnd]:[nodeStart],pathSegmentIds,
     widthCells:!corridor&&shape==="grid"?null:0.5,
     gridSize,shapeSignature:"00000000",

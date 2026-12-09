@@ -49,3 +49,19 @@ export function terrainApplyMapPick(selected,field,hit,atlas){
   draft.showRoadNodes=true;
   return draft;
 }
+
+/** Marker-only picking includes independent Map Markers without Road segments. */
+export function terrainCanvasMarkerPick(atlas,point,{origin={x:0,y:0},zoom=1}={}){
+  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||
+     !Number.isFinite(origin?.x)||!Number.isFinite(origin?.y))return null;
+  const local={x:point.x-origin.x,y:point.y-origin.y};
+  const nodes=new Map((atlas.nodes??[]).map(n=>[n.id,n]));
+  const matches=(atlas.checkpoints??[]).map(marker=>{
+    const node=nodes.get(marker.nodeId);
+    return node?{marker,node,distance:Math.hypot(node.x-local.x,node.y-local.y)}:null;
+  }).filter(candidate=>candidate&&candidate.distance<=terrainPickSnapDistance(zoom))
+    .sort((a,b)=>a.distance-b.distance||a.marker.id.localeCompare(b.marker.id));
+  const chosen=matches[0];
+  return chosen?{kind:"marker",markerId:chosen.marker.id,
+    nodeId:chosen.node.id,x:chosen.node.x,y:chosen.node.y}:null;
+}
