@@ -39,11 +39,16 @@ When the GM presses a Choose node button the map must show what the Road editor 
 - **Escape closes every Atlas window.** While pick mode is active, Escape must only cancel the pick. Handle Escape in the capture phase on the window and stop it from reaching Foundry's close-windows handling, and verify with Foundry's own keybinding active (reproduce first, say what handled it). The same must hold for any other Atlas canvas mode that listens for Escape; list what you checked.
 - **A single node cannot be selected.** Reproduce and fix (hit radius, event routing, dim nodes not clickable, or events captured by the canvas layer). Test with real pointer events on the canvas, not only synthetic calls, and report the snap radius in screen pixels at two zoom levels.
 
-## Process
+## Process (changed by PO decision)
 
-The PO cannot save new Terrain kinds until B4, so the PO verifies picking, previews and form flow only. Give measured values for the form order, control geometry and snap radius. Screenshots to attach and inspect: Along road form with Choose buttons; Around Map Marker form (Name first, Map Marker row, Choose on map); node picker mode showing nodes, bends and the ghost marker; a pending node after a double click; Linear length with the slider and the unit hint on one line. Say which you could not inspect. Also list any handoff 28 and 29 screenshots still missing.
+The PO verifies everything visual live in Foundry. **Do not capture, inspect or attach screenshots in this round, and do not add new Chromium baseline captures.** Focus on the code, the model and the tests. The PO cannot save new Terrain kinds until B4, so the PO verifies picking, previews and form flow only.
 
-No new `!important`, no inline layout styles; stored field names and shapes unchanged except the approved v2 additive flag; never change existing native Region shapes, colours, Levels or Behaviors except through the explicit Save Terrain in edit mode; bump the version for each build; if CI fails, fix and rerun before reporting. Keep the Chromium baselines in the green run.
+- Keep the existing automated checks green, including the existing Chromium jobs. If an existing Chromium baseline fails because of an intentional change in this handoff, update only that baseline with the smallest change and name it in the report; do not spend effort on baselines otherwise.
+- Row and control geometry stay covered by DOM geometry assertions in the normal test suite, not by screenshots.
+- Give measured values from the tests: form order, control geometry, snap radius in screen pixels at two zoom levels.
+- Say plainly what could only be verified live (for example Escape against Foundry's real keybinding, real canvas pointer behaviour) so the PO knows exactly what to test.
+
+No new `!important`, no inline layout styles; stored field names and shapes unchanged except the approved v2 additive flag; never change existing native Region shapes, colours, Levels or Behaviors except through the explicit Save Terrain in edit mode; bump the version for each build; if CI fails, fix and rerun before reporting.
 
 ## Tests
 
