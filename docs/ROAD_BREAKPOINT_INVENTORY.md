@@ -294,3 +294,14 @@ Along road keeps distinct start/end Node identities, including marker nodes.
 Field names and persisted shapes remain unchanged. The v1 reader and explicit
 edit Save remain intact. B4 is locked: no v2 save or graph write, native Region
 mutation, or approved Journey replan.
+
+### Handoff 30 item 6 — Linear control measurements
+
+Linear area creation uses a shared paired slider/numeric field with the native
+Scene/Atlas configured distance unit and its grid-cell equivalence on the same
+row. The slider covers total Length from **0.1 to 10 native grid cells**;
+direct number entry can reach the existing validated maximum of **40 total
+cells** (20 each direction). Both limits are converted into configured
+measurement units by the existing unit adapter. The form does not expose a
+width hint or a Reach mutation control. Historical v1 widths and Regions are
+unmodified; B4 remains locked.

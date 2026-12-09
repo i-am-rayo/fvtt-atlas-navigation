@@ -717,7 +717,27 @@ test("Region generator submits the displayed corridor half-width without a stale
     areaShape.value="linear";areaShape.listeners.get("change")();
     body=await generator._renderHTML();
     assert.match(textContents(body),/Length/);
-    assert.match(textContents(body),/Width: 0.5 cells each side/);
+    assert.doesNotMatch(textContents(body),/Width: 0.5 cells each side/);
+    const lengthRange=visit(body,e=>e.tag==="input"&&e.type==="range"&&
+      e.attributes?.get("aria-label")==="Length slider");
+    const lengthNumber=visit(body,e=>e.tag==="input"&&e.type==="number"&&
+      e.attributes?.get("aria-label")==="Length number");
+    assert.ok(lengthRange&&lengthNumber,"Linear length shares range and number");
+    assert.equal(lengthRange.min,"0.5","slider starts at 0.1 native Scene cells");
+    assert.equal(lengthRange.max,"50","slider ends at 10 native Scene cells");
+    assert.equal(lengthNumber.max,"200","number can reach 40 cells under v2 validator");
+    const fieldRows=[];
+    const collectRows=e=>{
+      if(String(e.className??"").includes("atlas-terrain-field-row"))
+        fieldRows.push(textContents(e).trim());
+      for(const child of e.children??[])collectRows(child);
+    };
+    collectRows(body);
+    assert.deepEqual(fieldRows.slice(0,5).map(text=>
+      ["Name","Terrain coverage","Map Marker","Area shape","Length"].find(
+        label=>text.startsWith(label))),[
+      "Name","Terrain coverage","Map Marker","Area shape","Length"]);
+    assert.match(fieldRows[4],/≈ 2 cells/);
     assert.doesNotMatch(textContents(body),/Reach each side/);
     assert.doesNotMatch(textContents(body),/Diamond|Square/);
     assert.doesNotMatch(textContents(body),/Show road nodes|Map overlay/);
