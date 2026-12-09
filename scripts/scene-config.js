@@ -1,6 +1,7 @@
 import { readAtlas } from "./atlas-storage.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {sameTerrainCoverage} from "./generated-region-v2-model.js";
+import {terrainListSummary} from "./terrain-list-summary.js";
 import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
@@ -1436,16 +1437,9 @@ function atlasPanel(scene, atlas, actions, refresh,
     title.append(node("span",region.name),node("small",associatedType?.name??"Road type unavailable"));
     identity.appendChild(title);
     if(surfacesOnly)detail.appendChild(identity);
-    if(region.metadata){
-      const shape=region.metadata.kind==="corridor"?"Along road":
-        region.metadata.schemaVersion===2?({
-          circle:"Circle",square:"Square",diamond:"Diamond",
-          grid:"Grid cells",linear:"Linear"
-        }[region.metadata.areaShape]??"Around Map Marker"):"Circle";
-      const size=region.metadata.areaShape==="grid"?
-        region.metadata.gridRings+" rings":region.metadata.widthCells+" cells";
-      detail.appendChild(node("small","Coverage: "+shape+" · "+size,"hint"));
-    }
+    for(const line of terrainListSummary(region.metadata,atlas,scene.grid,
+      globalThis.game?.settings,globalThis.game?.system?.id))
+      detail.appendChild(node("small",line,"hint"));
     if (region.metadata?.kind === "corridor") {
       const preset = region.presetId ? presetById.get(region.presetId) : null;
       detail.appendChild(node("div", region.invalidPreset
