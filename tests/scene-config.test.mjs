@@ -631,7 +631,8 @@ test("native Region creation is offered from a road without legacy inline cost c
 
 test("Region generator submits the displayed corridor half-width without a stale width reference",async()=>{
   const saved={document:globalThis.document,game:globalThis.game,
-    CONFIG:globalThis.CONFIG,ui:globalThis.ui,window:globalThis.window};
+    CONFIG:globalThis.CONFIG,ui:globalThis.ui,window:globalThis.window,
+    canvas:globalThis.canvas};
   const base=globalThis.foundry.applications.api.ApplicationV2.prototype;
   const previousRender=base.render;
   let generator=null;
