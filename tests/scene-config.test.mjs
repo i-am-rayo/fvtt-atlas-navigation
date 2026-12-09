@@ -1267,8 +1267,8 @@ test("Edit Terrain Save goes through scoped native validation and leaves anchors
  assert.match(source,/return actions\.generateRegion\(scene, \{/);
  assert.match(source,/this\.editEntry\?\s*await this\.actions\.saveEditedTerrain/);
  assert.match(source,/\{generatorOnly:true,editEntry:this\.editEntry,/);
- assert.match(source,/editEntry \? node\("span",checkpoints\.find/);
- assert.match(source,/editEntry\?\s*node\("span",other\.find/);
+ assert.match(source,/anchorControl/,"Terrain read-only anchors retain Locate controls");
+ assert.match(source,/anchorControl/,"Terrain read-only anchors retain Locate controls");
 });
 
 test("Edit Terrain generator prefills native values and shows the fixed coverage/anchors read-only",async()=>{
@@ -1324,6 +1324,13 @@ test("Edit Terrain generator prefills native values and shows the fixed coverage
   assert.match(textContents(body),/First/);
   assert.match(textContents(body),/Last/);
   assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor")),null);
+  const rows=[];
+  const gather=n=>{if(n.className?.includes?.("atlas-terrain-readonly-row"))rows.push(n);for(const c of n.children??[])gather(c);};
+  gather(body);
+  assert.equal(rows.length,3);
+  assert.ok(rows.every(row=>row.children.length===2&&row.children[0].className==="atlas-settings-caption"));
+  assert.ok(buttons(body).some(b=>b.title==="Locate First"));
+  assert.ok(buttons(body).some(b=>b.title==="Locate Last"));
  }finally{
   base.render=previousRender;
   if(previousOptions===undefined)delete base.options;else base.options=previousOptions;

@@ -14,7 +14,7 @@ import { listGeneratedRegions } from "./generated-region.js";
 import { readWorldTravelPresets } from "./travel-preset-settings.js";
 import { checkpointTerrainSuggestion } from "./checkpoint-preset-snapshot.js";
 import { createCheckpointRegionWidth, createCheckpointRange } from "./checkpoint-form-controls.js";
-import { appendSettingsField } from "./settings-layout.js";
+import { appendSettingsField,createSettingsFieldRow,createSettingsControlPair } from "./settings-layout.js";
 import { createSettingsActionButton,createSettingsSelectToggle } from "./settings-controls.js";
 import { createSettingsSelect } from "./settings-select.js";
 import { createSettingsInput } from "./settings-input.js";
@@ -1196,12 +1196,26 @@ function atlasPanel(scene, atlas, actions, refresh,
       return createSettingsSelect(choices,{selectedId:current,
         onChange:value=>{changed(value);refresh();}});
     };
-    const addField = (title, control) => appendSettingsField(
-      generatedSection,label(title),control,{variant:"native-div"});
+    const addField=(title,control,{readOnly=false}={})=>{
+      const row=createSettingsFieldRow(label(title),control,{variant:"native-div"});
+      row.classList.add("atlas-terrain-field-row");
+      if(readOnly)row.classList.add("atlas-terrain-readonly-row");
+      generatedSection.appendChild(row);
+      return control;
+    };
+    const anchorControl=(markerId,control)=>{
+      const marker=checkpoints.find(c=>c.id===markerId);
+      const locate=iconAction("location-dot","Locate "+(marker?.name??markerId??"Map Marker"),
+        ()=>actions.selectCheckpoint(scene,markerId));
+      locate.disabled=!marker;
+      const pair=createSettingsControlPair(control,locate);
+      pair.classList.add("atlas-terrain-anchor-control");
+      return pair;
+    };
     const checkpoints = atlas.checkpoints.filter(c => c.roadId === selected.roadId);
     if(editEntry){
       addField("Terrain coverage",node("span",selected.kind==="corridor"?
-        "Along road":"Around Map Marker"));
+        "Along road":"Around Map Marker"),{readOnly:true});
     }else addField("Terrain coverage", createSettingsSelectToggle(makeSelect([
       ["corridor", "Along road"],
       ["checkpoint", "Around Map Marker"]
@@ -1213,17 +1227,19 @@ function atlasPanel(scene, atlas, actions, refresh,
     const first = checkpoints.some(c => c.id === selected.first)
       ? selected.first : checkpoints[0].id;
     selected.first = first;
-    addField(selected.kind === "corridor" ? "From Map Marker" : "Center Map Marker",
-      editEntry ? node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
-      checkpoints.map(c => [c.id, c.name]), first,
-      value => { selected.first = value; }));
-    if (selected.kind === "corridor") {
-      const other = checkpoints.filter(c => c.id !== first);
-      if (!other.some(c => c.id === selected.last)) selected.last = other[0]?.id ?? null;
-      if (other.length) addField("To Map Marker",editEntry?
-        node("span",other.find(c=>c.id===selected.last)?.name??selected.last):makeSelect(
-        other.map(c => [c.id, c.name]), selected.last,
-        value => { selected.last = value; }));
+    addField(selected.kind==="corridor"?"From Map Marker":"Center Map Marker",
+      anchorControl(first,editEntry?
+        node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
+          checkpoints.map(c=>[c.id,c.name]),first,
+          value=>{selected.first=value;})),{readOnly:!!editEntry});
+    if(selected.kind==="corridor"){
+      const other=checkpoints.filter(c=>c.id!==first);
+      if(!other.some(c=>c.id===selected.last))selected.last=other[0]?.id??null;
+      if(other.length)addField("To Map Marker",
+        anchorControl(selected.last,editEntry?
+          node("span",other.find(c=>c.id===selected.last)?.name??selected.last):
+          makeSelect(other.map(c=>[c.id,c.name]),selected.last,
+            value=>{selected.last=value;})),{readOnly:!!editEntry});
     }
     const currentRoad=available.find(road=>road.id===selected.roadId);
     const firstMarker=checkpoints.find(item=>item.id===selected.first);

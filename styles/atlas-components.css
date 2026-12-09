@@ -329,3 +329,20 @@
 .application.atlas-cartography .atlas-settings-toggle-field > select[hidden] {
   display:none;
 }
+
+/* H26 A: terrain forms keep caption and value in aligned columns. */
+.application.atlas-cartography .atlas-terrain-field-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
+  align-items:center;gap:var(--atlas-gap-field);
+}
+.application.atlas-cartography .atlas-terrain-field-row > :last-child {min-width:0;}
+.application.atlas-cartography .atlas-terrain-anchor-control {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-anchor-control > :first-child {
+  flex:1 1 auto;min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-anchor-control > .atlas-ui-icon-button {
+  flex:0 0 var(--atlas-icon-button-size);
+  width:var(--atlas-icon-button-size);height:var(--atlas-icon-button-size);
+}
