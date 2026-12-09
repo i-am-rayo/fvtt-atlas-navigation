@@ -789,7 +789,7 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   segments:[{id:"s",roadId:"terrain-road",from:"a",to:"b",via:[],bidirectional:true}],
   checkpoints:[{id:"start",roadId:"terrain-road",nodeId:"a",name:"Start",elevationMeters:null},
    {id:"end",roadId:"terrain-road",nodeId:"b",name:"End",elevationMeters:null}]};
- const scene={id:"preview-regression",grid:{size:100},getFlag:(_scope,key)=>key==="atlas"?atlas:null};
+ const scene={id:"preview-regression",grid:{size:100,distance:5,units:"km"},getFlag:(_scope,key)=>key==="atlas"?atlas:null};
  try{
   globalThis.document={createElement:tag=>new Element(tag)};
   globalThis.game={user:{isGM:true},settings:{get:()=>null},
@@ -798,7 +798,12 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
    static schema={fields:{difficulties:{}}};constructor(data){this.data=data;}
    validate(){return true;}toObject(){return this.data;}
   }}},Token:{movement:{actions:{walk:{label:"Walk"}}}}};
-  globalThis.canvas={ready:true,scene};
+  globalThis.canvas={ready:true,scene,grid:{
+  getOffset:()=>({i:0,j:0}),getAdjacentOffsets:({i,j})=>
+    [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}],
+  getVertices:({i,j})=>[{x:i*100,y:j*100},{x:(i+1)*100,y:j*100},
+    {x:(i+1)*100,y:(j+1)*100},{x:i*100,y:(j+1)*100}]
+ }};
   globalThis.window={innerWidth:1200,innerHeight:900};
   globalThis.foundry.applications.api.ApplicationV2.prototype.render=function(){app=this;return this;};
   openAtlasRegionGenerator(scene,"terrain-road",{
@@ -808,11 +813,14 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
    clearTerrainPreview:()=>calls.push({kind:"clear"})
   },()=>{});
   await app._renderHTML();app._refreshLivePreview();
-  assert.ok(calls.some(call=>call.kind==="plan"));
-  assert.ok(calls.some(call=>call.kind==="show"&&/^#[A-Fa-f0-9]{6}$/.test(call.color)));
-  const plan=calls.find(call=>call.kind==="plan").settings;
-  assert.equal(plan.roadId,"terrain-road");
-  assert.equal(plan.checkpointId,"start");
+  assert.equal(calls.some(call=>call.kind==="plan"),false,
+    "new v2 never calls the legacy v1 Save planner");
+  const preview=calls.find(call=>call.kind==="show");
+  assert.ok(preview&&/^#[A-Fa-f0-9]{6}$/.test(preview.color));
+  assert.equal(preview.plan.terrainV2,true);
+  assert.equal(preview.plan.shapes[0].type,"grid");
+  assert.equal(preview.plan.selectedFlag.roadId,"terrain-road");
+  assert.equal(preview.plan.selectedFlag.nodeIds[0],"a");
   globalThis.canvas={ready:false,scene:{id:"other-scene"}};
   app._refreshLivePreview();
   assert.equal(calls.at(-1).kind,"clear","Scene change discards the transient preview");
