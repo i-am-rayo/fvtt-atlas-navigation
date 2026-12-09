@@ -1289,15 +1289,17 @@ function atlasPanel(scene, atlas, actions, refresh,
     });
     addField("Name",terrainName);
     generatedSection.appendChild(nameWarning);
-    const widthControl=createCheckpointRegionWidth(selected.widthCells??.5,{
-      label:selected.kind==="corridor"
-        ? "Reach each side (grid cells)"
-        : "Radius (grid cells)",
-      onChange:value=>{selected.widthCells=value;onPreviewChange?.();},
-      onInvalid:()=>{selected.widthCells=NaN;onPreviewChange?.();}
-    });
-    if(!v2Requested)addField(selected.kind === "corridor"
-      ? "Reach each side (grid cells)" : "Radius (grid cells)", widthControl.element);
+    if(!v2Requested&&selected.kind==="corridor"){
+      generatedSection.appendChild(node("p",
+        "Width: "+selected.widthCells+" cells each side (existing Terrain; unchanged)","hint"));
+    }else if(!v2Requested){
+      const widthControl=createCheckpointRegionWidth(selected.widthCells??.5,{
+        label:"Radius (grid cells)",
+        onChange:value=>{selected.widthCells=value;onPreviewChange?.();},
+        onInvalid:()=>{selected.widthCells=NaN;onPreviewChange?.();}
+      });
+      addField("Radius (grid cells)",widthControl.element);
+    }
     // Shared with the Preview button state below; keep it outside the
     // corridor-only block so opting in cannot crash the Atlas render.
     const selectedRoad=available.find(road=>road.id===selected.roadId);

@@ -35,7 +35,7 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
     roadId:shape==="grid"&&!sequence?.nodeIds.includes(nodeStart)?null:selected.roadId??null,
     checkpointIds:!corridor&&selected.anchorMode!=="node"?[marker.id]:[],
     nodeIds:corridor?[nodeStart,nodeEnd]:[nodeStart],pathSegmentIds,
-    widthCells:!corridor&&shape==="grid"?null:Number(selected.v2WidthCells??selected.widthCells??.5),
+    widthCells:!corridor&&shape==="grid"?null:0.5,
     gridSize,shapeSignature:"00000000",
     areaShape:corridor?null:shape,
     rotationDeg:corridor?null:0,

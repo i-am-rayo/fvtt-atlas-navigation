@@ -169,8 +169,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     addField("Rings around the center cell",rings.element);
     section.appendChild(hint);
   }else{
-    numeric("Reach each side","v2WidthCells",selected.widthCells??.5,3,
-      {fractional:selected.areaShape==="linear"});
+    section.appendChild(node("p","Width: 0.5 cells each side","hint"));
     if(selected.kind==="checkpoint"&&selected.areaShape==="linear")
       numeric("Length","linearLengthCells",2,40,{fractional:true});
   }
