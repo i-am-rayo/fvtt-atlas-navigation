@@ -379,3 +379,17 @@
 .application.atlas-cartography .atlas-terrain-generator-scroll .atlas-select-toggle {
   width:100%;
 }
+
+/* H28 transient GM Terrain canvas-node visibility control. */
+.application.atlas-cartography .atlas-terrain-node-toggle {
+  display:flex;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+  cursor:pointer;
+  min-height:var(--atlas-control-height);
+}
+.application.atlas-cartography .atlas-terrain-node-toggle > input[type="checkbox"] {
+  width:var(--atlas-checkbox-size);
+  height:var(--atlas-checkbox-size);
+  flex:0 0 var(--atlas-checkbox-size);
+}

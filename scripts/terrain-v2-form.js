@@ -21,7 +21,8 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   if(selected.roadId)try{sequence=orderedTerrainRoadNodes(atlas,selected.roadId);}
   catch(error){topologyError=error.message??String(error);}
   const mode=makeSelect([["marker","Map Marker"],["node","Road node"]],
-    selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;});
+    selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;
+      if(!selected.showRoadNodesEdited)selected.showRoadNodes=value==="node"||selected.kind==="corridor";});
   addField("Terrain anchor",createSettingsSelectToggle(mode,{label:"Terrain anchor"}));
   if(selected.kind==="checkpoint"){
     const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
@@ -36,6 +37,16 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     section.appendChild(node("p","The selected Road cannot provide a path: "+
       topologyError,"atlas-inline-validation"));
   const nodeMode=selected.anchorMode==="node",v2Requested=true;
+  selected.showRoadNodes??=nodeMode||selected.kind==="corridor";
+  const show=createSettingsInput("checkbox",selected.showRoadNodes,
+    {ariaLabel:"Show road nodes"});
+  show.addEventListener("change",()=>{
+    selected.showRoadNodes=show.checked;selected.showRoadNodesEdited=true;
+    onPreviewChange?.();
+  });
+  const showLabel=node("label");showLabel.className="atlas-terrain-node-toggle";
+  showLabel.append(show,node("span","Show road nodes"));
+  addField("Map overlay",showLabel);
   if(nodeMode){
     const choices=sequence?.nodes.map(n=>[n.id,n.label])??[];
     const ids=sequence?.nodeIds??[];

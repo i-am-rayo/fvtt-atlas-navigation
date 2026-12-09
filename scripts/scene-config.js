@@ -5,6 +5,7 @@ import {terrainListSummary} from "./terrain-list-summary.js";
 import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
+import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
 import { readPartyExploration, savePartyExplorationConfig } from "./party-exploration-storage.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, openAtlasJournal, canOpenAtlasJournal }
@@ -1228,6 +1229,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       ["checkpoint", "Around Map Marker"]
     ], selected.kind, value => {
       selected.kind = value;
+      if(!selected.showRoadNodesEdited)selected.showRoadNodes=value==="corridor"||selected.anchorMode==="node";
       selected.applyNativeCost = false;
       selected.movementAction = "";
     }),{label:"Terrain coverage"}));
@@ -1631,6 +1633,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._previewOwner=Symbol("Atlas Terrain window");this._closed=false;
     this._previewSuspended=false;
     this._canvasHooks=[];
+    this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1642,8 +1645,44 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }
   }
   _clearLivePreview(){
+    this._unbindTerrainHover();
     this._shownPlan=null;
     this.actions.clearTerrainPreview?.(this._previewOwner);
+  }
+  _unbindTerrainHover(){
+    const element=this._terrainHoverElement;
+    if(element){
+      element.removeEventListener?.("pointermove",this._terrainHoverMove,true);
+      element.removeEventListener?.("pointerleave",this._terrainHoverLeave,true);
+    }
+    this._terrainHoverElement=null;this._terrainHoverMove=null;
+    this._terrainHoverLeave=null;
+  }
+  _bindTerrainHover(){
+    const view=globalThis.canvas,element=view?.app?.canvas??view?.app?.view;
+    if(!element?.addEventListener||!this._shownPlan?.nodeOverlay?.length||
+       !game.user?.isGM){
+      this._unbindTerrainHover();return;
+    }
+    if(element===this._terrainHoverElement)return;
+    this._unbindTerrainHover();
+    this._terrainHoverElement=element;
+    const setHover=hit=>{
+      if(this._closed||activeTerrainGenerator!==this)return;
+      const selected=generatorState.get(this.scene.id);
+      if(!selected||selected.hoverNodeId===(hit?.id??null))return;
+      selected.hoverNodeId=hit?.id??null;
+      this._scheduleLivePreview();
+    };
+    this._terrainHoverMove=event=>{
+      if(view!==globalThis.canvas||view.scene?.id!==this.scene.id)return;
+      const point=view.canvasCoordinatesFromClient?.({x:event.clientX,y:event.clientY});
+      const zoom=view.stage?.scale?.x??1;
+      setHover(terrainHoverNode(this._shownPlan?.nodeOverlay,point,zoom));
+    };
+    this._terrainHoverLeave=()=>setHover(null);
+    element.addEventListener("pointermove",this._terrainHoverMove,true);
+    element.addEventListener("pointerleave",this._terrainHoverLeave,true);
   }
   _showPreviewError(message){
     const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
@@ -1669,8 +1708,21 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           endCheckpointId:selected.kind==="corridor"?selected.last:null,
           widthCells:Number(selected.widthCells)
         });
+      if(terrainV2IsDraft(selected)&&selected.showRoadNodes){
+        const atlas=readAtlas(this.scene);
+        const markerIds=[selected.first,selected.last]
+          .map(id=>atlas.checkpoints?.find(cp=>cp.id===id)?.nodeId);
+        plan.nodeOverlay=terrainNodeOverlay(atlas,selected.roadId,{
+          selectedIds:[selected.v2Start,selected.v2End,selected.v2Center,
+            ...markerIds],
+          show:true,hoverId:selected.hoverNodeId,
+          grid:this.scene.grid,
+          settings:game.settings,systemId:game.system?.id,
+          origin:sceneImageOrigin(globalThis.canvas)
+        });
+      }
       this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
-      this._shownPlan=plan;this._showPreviewError("");
+      this._shownPlan=plan;this._bindTerrainHover();this._showPreviewError("");
     }catch(error){
       this._clearLivePreview();
       this._showPreviewError(error.message||String(error));

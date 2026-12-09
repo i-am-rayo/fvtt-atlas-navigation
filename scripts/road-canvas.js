@@ -4,6 +4,7 @@ import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoin
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
 import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
 import {terrainV2PreviewOutlines} from "./terrain-v2-preview-geometry.js";
+import {terrainNodePaint} from "./terrain-node-overlay.js";
 import {resolveCheckpointElevationUnits} from "./navigation-measure-units.js";
 import { readAtlasJournalLinks, journalUuidFor, canOpenAtlasJournal, openAtlasJournal } from "./atlas-journal-links.js";
 import { createRoadFromDraft, createCheckpointFromDraft } from "./road-authoring-foundry.js";
@@ -2440,6 +2441,24 @@ export class RoadCanvasController {
       for (const handle of roadHandles(atlas, editing.roadId)) {
         drawDot(g, toCanvasPoint(canvas, atlas, handle), handle.kind === "node" ? 0xf4b65a : 0xffffff);
       }
+    }
+    // GM-only, window-owned Terrain nodes render last so Road strokes cannot
+    // cover them. PIXI hit testing stays off: the window owns pointer events.
+    const overlay=this.regionPreview?.sceneId===canvas.scene.id&&
+      this.regionPreview?.terrainV2?this.regionPreview.plan?.nodeOverlay:null;
+    if(Array.isArray(overlay)){
+      for(const item of overlay){
+        const paint=terrainNodePaint(item,zoom);
+        if(typeof g.circle==="function"&&typeof g.fill==="function"){
+          g.circle(item.x,item.y,paint.radius)
+            .fill({color:paint.color,alpha:paint.alpha});
+        }else drawDot(g,item,paint.color,paint.radius);
+      }
+      const hovered=overlay.find(n=>n.hovered);
+      if(hovered)this.#addQuickInfo(g,
+        hovered.label+(hovered.markerNames.length?
+          "\nMap Marker: "+hovered.markerNames.join(", "):""),
+        hovered,zoom,{xOffset:14,yOffset:-18});
     }
   }
 

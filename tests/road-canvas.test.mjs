@@ -2245,3 +2245,42 @@ test("H25 Around Map Marker emits a 3px ring even with only one planned point",a
   globalThis.game=previous.game;globalThis.PIXI=previous.PIXI;
  }
 });
+
+test("H28 GM Terrain node overlay uses dim/full PIXI paints and owner cleanup",async()=>{
+ const old={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup(),fills=[],circles=[];
+ const priorCircle=m.Graphics.prototype.circle,priorFill=m.Graphics.prototype.fill;
+ try{
+   globalThis.game={user:{isGM:true}};
+   globalThis.PIXI={Graphics:m.Graphics};
+   m.canvas.stage={scale:{x:2}};
+   await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+   m.Graphics.prototype.circle=function(x,y,r){
+     circles.push({x,y,r});return priorCircle.call(this,x,y,r);
+   };
+   m.Graphics.prototype.fill=function(options){
+     fills.push(options);return priorFill.call(this,options);
+   };
+   const owner=Symbol("H28 Terrain preview");
+   m.controller.showRegionPreview(m.scene,{
+     terrainV2:true,points:[],shapes:[],radius:0,nodeOverlay:[
+       {id:"full",x:90,y:40,primary:true,chosen:false,hovered:false,
+         label:"Point 1",markerNames:[]},
+       {id:"other",x:100,y:70,primary:false,chosen:false,hovered:false,
+         label:"Other Road · Point 2",markerNames:[]}]
+   },{color:"#44DD99",owner});
+   assert.ok(fills.some(v=>v?.color===0xf0bf6c&&v.alpha===.96));
+   assert.ok(fills.some(v=>v?.color===0x87a1bb&&v.alpha===.35));
+   assert.ok(circles.some(v=>v.r===3),"6px full node at 2× zoom");
+   assert.ok(circles.some(v=>v.r===2),"4px dim node at 2× zoom");
+   m.controller.clearRegionPreview(Symbol("not owner"));
+   assert.equal(m.controller.regionPreview.owner,owner);
+   m.controller.clearRegionPreview(owner);
+   assert.equal(m.controller.regionPreview,null);
+ }finally{
+   m.Graphics.prototype.circle=priorCircle;
+   m.Graphics.prototype.fill=priorFill;
+   m.controller.tearDown();
+   Object.assign(globalThis,old);
+ }
+});
