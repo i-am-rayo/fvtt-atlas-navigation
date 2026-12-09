@@ -346,3 +346,20 @@
   flex:0 0 var(--atlas-icon-button-size);
   width:var(--atlas-icon-button-size);height:var(--atlas-icon-button-size);
 }
+
+/* H26 B3: unit controls wrap as one accessible draft field. */
+.application.atlas-cartography .atlas-terrain-unit-control {
+  display:flex;
+  gap:var(--atlas-gap-field);
+  align-items:center;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-unit-control > input {
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-unit-control > .hint {
+  flex:0 0 auto;
+  white-space:nowrap;
+}

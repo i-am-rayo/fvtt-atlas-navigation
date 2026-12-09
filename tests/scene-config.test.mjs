@@ -730,6 +730,36 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions[1].widthCells,.5);
     assert.equal(submissions[1].endCheckpointId,null);
     assert.equal(Object.hasOwn(scene,"setFlag"),false,"the preview does not write Scene data");
+    // H26 B3: four new Map Marker shapes and node anchors are preview-only.
+    const areaChoices=()=>visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="square")&&e.children?.some(c=>c.value==="linear"));
+    for(const choice of ["square","diamond","grid","linear"]){
+      const picker=areaChoices();
+      assert.ok(picker,"shape chooser offers all new kinds");
+      picker.value=choice;picker.listeners.get("change")();
+      body=await generator._renderHTML();
+      const save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
+      assert.ok(save?.disabled,choice+" v2 Save must remain disabled");
+      assert.match(textContents(body),/Saving is enabled in the next build/);
+      if(choice==="grid")assert.match(textContents(body),/Grid-cell rings/);
+      if(choice==="linear")assert.match(textContents(body),/Length each way/);
+    }
+    const markerMode=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
+    assert.ok(markerMode,"marker/node selector must be available");
+    markerMode.value="node";markerMode.listeners.get("change")();
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/Center node/);
+    assert.ok(buttons(body).some(b=>b.title?.startsWith("Locate Start of road")));
+    const kindChoice=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
+    kindChoice.value="corridor";kindChoice.listeners.get("change")();
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/Start node/);
+    assert.match(textContents(body),/End node/);
+    assert.match(textContents(body),/Deep Sea|Deep sea/);
+    assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    assert.equal(submissions.length,2,"new v2 controls cannot save during B3");
     // The directory also shows markers incident to another road's segments.
     // That does not make them authored anchors of the other road.
     atlas.roads.push({id:"other",name:"Other Road"});
@@ -740,10 +770,10 @@ test("Region generator submits the displayed corridor half-width without a stale
     openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
     body=await generator._renderHTML();
     assert.match(textContents(body),/Other Road/);
-    assert.match(textContents(body),/directly assigned to this road/i);
-    assert.match(textContents(body),/Add Map Marker/);
-    assert.equal(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain"),null);
-    assert.equal(submissions.length,2,"ineligible markers cannot generate a Region");
+    assert.match(textContents(body),/No Map Markers are assigned to this Road/);
+    assert.match(textContents(body),/Start node|Center node/);
+    assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    assert.equal(submissions.length,2,"unapproved v2 previews cannot save a Region");
   }finally{
     base.render=previousRender;
     for(const [key,value] of Object.entries(saved))globalThis[key]=value;

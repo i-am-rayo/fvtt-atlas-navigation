@@ -3,6 +3,7 @@ import { readAtlas } from "./atlas-storage.js";
 import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
 import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
+import {terrainV2PreviewOutlines} from "./terrain-v2-preview-geometry.js";
 import {resolveCheckpointElevationUnits} from "./navigation-measure-units.js";
 import { readAtlasJournalLinks, journalUuidFor, canOpenAtlasJournal, openAtlasJournal } from "./atlas-journal-links.js";
 import { createRoadFromDraft, createCheckpointFromDraft } from "./road-authoring-foundry.js";
@@ -640,7 +641,7 @@ export class RoadCanvasController {
     const tint=/^#[0-9a-f]{6}$/i.test(color??"")
       ?Number.parseInt(color.slice(1),16):0x7bdb9c;
     this.regionPreview = { sceneId: scene.id, plan, points: plan.points,
-      radius: plan.radius, tint,owner };
+      radius: plan.radius, tint,owner,terrainV2:!!plan.terrainV2 };
     this.refresh();
   }
 
@@ -2132,6 +2133,25 @@ export class RoadCanvasController {
         polygon(preview.source,0xffa35e,.9);
         polygon(preview.result,0x7bdb9c,1);
         if(preview.kind==="territory-trim")polygon(preview.protected,0x75bfff,.95);
+      } else if(preview.terrainV2){
+        const paint=terrainPreviewPaint(preview.tint);
+        const outlines=terrainV2PreviewOutlines(preview.plan,canvas.grid);
+        for(const vertices of outlines){
+          if(vertices.length<3)continue;
+          if(typeof g.moveTo==="function"&&typeof g.lineTo==="function"&&
+             typeof g.fill==="function"){
+            g.moveTo(vertices[0].x,vertices[0].y);
+            for(const p of vertices.slice(1))g.lineTo(p.x,p.y);
+            g.closePath?.();
+            g.fill({color:paint.tint,alpha:paint.fillAlpha});
+          }
+          drawLine(g,[...vertices,vertices[0]],
+            paint.darkOutlineColor,3/zoom,1);
+          drawLine(g,[...vertices,vertices[0]],paint.borderColor,1.5/zoom,1);
+        }
+        const pin=preview.plan.highlightPoint;
+        if(pin&&typeof g.circle==="function"&&typeof g.fill==="function")
+          g.circle(pin.x,pin.y,5/zoom).fill({color:0xf0bf6c,alpha:1});
       } else {
         const paint=terrainPreviewPaint(preview.tint);
         const radius=preview.radius;

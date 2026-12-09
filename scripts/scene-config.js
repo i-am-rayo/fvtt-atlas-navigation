@@ -1,4 +1,9 @@
 import { readAtlas } from "./atlas-storage.js";
+import {sceneImageOrigin} from "./road-coordinates.js";
+import {sameTerrainCoverage} from "./generated-region-v2-model.js";
+import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
+  from "./terrain-v2-draft.js";
+import {addTerrainV2Controls} from "./terrain-v2-form.js";
 import { readPartyExploration, savePartyExplorationConfig } from "./party-exploration-storage.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, openAtlasJournal, canOpenAtlasJournal }
@@ -1148,7 +1153,8 @@ function atlasPanel(scene, atlas, actions, refresh,
     "after a separate GM-confirmed action. They do not change Atlas road lines or labels.", "hint"));
   const available = atlas.schemaVersion >= 4 ? atlas.roads.filter(r =>
     (generatorOnly ? r.id===generatorRoads.get(scene.id) : (!sharedFilter || shownRoads.has(r.id))) &&
-    atlas.checkpoints.some(c => c.roadId === r.id)) : [];
+    (atlas.checkpoints.some(c => c.roadId === r.id) ||
+      generatorOnly&&atlas.segments.some(s=>s.roadId===r.id))) : [];
   if (!available.length) {
     const road = generatorOnly ? atlas.roads?.find(r => r.id === generatorRoads.get(scene.id)) : null;
     const guidance = road ?
@@ -1225,27 +1231,38 @@ function atlasPanel(scene, atlas, actions, refresh,
       selected.movementAction = "";
     }),{label:"Terrain coverage"}));
     const first = checkpoints.some(c => c.id === selected.first)
-      ? selected.first : checkpoints[0].id;
+      ? selected.first : checkpoints[0]?.id??null;
     selected.first = first;
-    addField(selected.kind==="corridor"?"From Map Marker":"Center Map Marker",
-      anchorControl(first,editEntry?
-        node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
-          checkpoints.map(c=>[c.id,c.name]),first,
-          value=>{selected.first=value;})),{readOnly:!!editEntry});
-    if(selected.kind==="corridor"){
-      const other=checkpoints.filter(c=>c.id!==first);
-      if(!other.some(c=>c.id===selected.last))selected.last=other[0]?.id??null;
-      if(other.length)addField("To Map Marker",
-        anchorControl(selected.last,editEntry?
-          node("span",other.find(c=>c.id===selected.last)?.name??selected.last):
-          makeSelect(other.map(c=>[c.id,c.name]),selected.last,
-            value=>{selected.last=value;})),{readOnly:!!editEntry});
+    const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
+      atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
+      iconAction,actions,section:generatedSection,onPreviewChange,node
+    });
+    if(!nodeMode){
+      if(first!==null)addField(selected.kind==="corridor"?"From Map Marker":"Center Map Marker",
+        anchorControl(first,editEntry?
+          node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
+            checkpoints.map(c=>[c.id,c.name]),first,
+            value=>{selected.first=value;})),{readOnly:!!editEntry});
+      if(selected.kind==="corridor"){
+        const other=checkpoints.filter(c=>c.id!==first);
+        if(!other.some(c=>c.id===selected.last))selected.last=other[0]?.id??null;
+        if(other.length)addField("To Map Marker",
+          anchorControl(selected.last,editEntry?
+            node("span",other.find(c=>c.id===selected.last)?.name??selected.last):
+            makeSelect(other.map(c=>[c.id,c.name]),selected.last,
+              value=>{selected.last=value;})),{readOnly:!!editEntry});
+      }
     }
     const currentRoad=available.find(road=>road.id===selected.roadId);
     const firstMarker=checkpoints.find(item=>item.id===selected.first);
     const lastMarker=checkpoints.find(item=>item.id===selected.last);
-    const defaultName=(currentRoad?.name??"Terrain")+" — "+(firstMarker?.name??"Map Marker")+
-      (selected.kind==="corridor"?" → "+(lastMarker?.name??"Map Marker"):"");
+    const startName=nodeMode?sequence?.nodes.find(item=>item.id===
+      (selected.kind==="corridor"?selected.v2Start:selected.v2Center))?.label:
+      firstMarker?.name;
+    const endName=nodeMode?sequence?.nodes.find(item=>item.id===selected.v2End)?.label:
+      lastMarker?.name;
+    const defaultName=(currentRoad?.name??"Terrain")+" — "+(startName??"Road node")+
+      (selected.kind==="corridor"?" → "+(endName??"Road node"):"");
     if(!selected.terrainNameEdited)selected.terrainName=defaultName;
     const validName=()=>typeof selected.terrainName==="string"&&
       selected.terrainName.trim().length>0&&selected.terrainName.trim().length<=120;
@@ -1258,7 +1275,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       selected.terrainName=terrainName.value;
       selected.terrainNameEdited=true;
       nameWarning.hidden=validName();
-      if(submitButton)submitButton.disabled=baseBlocked||!validName();
+      if(submitButton)submitButton.disabled=v2Requested||baseBlocked||!validName();
     });
     addField("Name",terrainName);
     generatedSection.appendChild(nameWarning);
@@ -1269,7 +1286,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       onChange:value=>{selected.widthCells=value;onPreviewChange?.();},
       onInvalid:()=>{selected.widthCells=NaN;onPreviewChange?.();}
     });
-    addField(selected.kind === "corridor"
+    if(!v2Requested)addField(selected.kind === "corridor"
       ? "Reach each side (grid cells)" : "Radius (grid cells)", widthControl.element);
     // Shared with the Preview button state below; keep it outside the
     // corridor-only block so opting in cannot crash the Atlas render.
@@ -1336,14 +1353,19 @@ function atlasPanel(scene, atlas, actions, refresh,
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()
       : [selected.first];
-    const existingInterval = generated.find(region => region.id!==editEntry?.id&&
-      region.metadata && !region.invalid &&
-      region.metadata.roadId === selected.roadId &&
-      region.metadata.kind === selected.kind &&
-      region.metadata.checkpointIds.join("|") === selectedCheckpointIds.join("|"));
+    let previewFlag=null;
+    if(v2Requested)try{previewFlag=terrainV2DraftFlag(atlas,selected,scene.grid.size);}
+    catch{/* Invalid drafts remain preview-only and cannot be saved. */}
+    const existingInterval=generated.find(region=>region.id!==editEntry?.id&&
+      region.metadata&&!region.invalid&&(v2Requested?
+        previewFlag&&sameTerrainCoverage(region.metadata,previewFlag,atlas):
+        region.metadata.roadId===selected.roadId&&
+        region.metadata.kind===selected.kind&&
+        region.metadata.checkpointIds.join("|")===selectedCheckpointIds.join("|")));
     const create = button("Save Terrain",
       editEntry?"Save changes to this native Terrain Region":"Save this new native Terrain Region",
       () => {
+        if(v2Requested)throw Error("Saving is enabled in the next build");
         if(!selected.costDraft||!Object.keys(selected.costDraft).length)
           throw Error("Enter valid movement costs before previewing Terrain.");
         return actions.generateRegion(scene, {
@@ -1362,8 +1384,13 @@ function atlasPanel(scene, atlas, actions, refresh,
       selectedPreset.mode!==category || !supported.length ||
       (selected.kind === "corridor" && checkpoints.length < 2) ||
       selected.nativeCostPreview?.ok !== true;
-    create.disabled=baseBlocked||!validName();
+    create.disabled=v2Requested||baseBlocked||!validName();
     submitButton=create;
+    if(v2Requested){
+      const hint=node("p","Saving is enabled in the next build","hint");
+      hint.setAttribute("data-atlas-terrain-v2-save-hint","");
+      generatedSection.appendChild(hint);
+    }
     if (existingInterval) generatedSection.appendChild(node("p",
       "Terrain already exists at this location. Edit or regenerate it in the Terrain list.",
       "hint"));
@@ -1409,6 +1436,16 @@ function atlasPanel(scene, atlas, actions, refresh,
     title.append(node("span",region.name),node("small",associatedType?.name??"Road type unavailable"));
     identity.appendChild(title);
     if(surfacesOnly)detail.appendChild(identity);
+    if(region.metadata){
+      const shape=region.metadata.kind==="corridor"?"Along road":
+        region.metadata.schemaVersion===2?({
+          circle:"Circle",square:"Square",diamond:"Diamond",
+          grid:"Grid cells",linear:"Linear"
+        }[region.metadata.areaShape]??"Around Map Marker"):"Circle";
+      const size=region.metadata.areaShape==="grid"?
+        region.metadata.gridRings+" rings":region.metadata.widthCells+" cells";
+      detail.appendChild(node("small","Coverage: "+shape+" · "+size,"hint"));
+    }
     if (region.metadata?.kind === "corridor") {
       const preset = region.presetId ? presetById.get(region.presetId) : null;
       detail.appendChild(node("div", region.invalidPreset
@@ -1628,12 +1665,16 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       if(!selected)throw Error("Choose Terrain coverage and a Road.");
       const preset=readWorldTravelPresets().presets.find(item=>item.id===selected.presetId);
       if(!preset)throw Error("Choose a Road type to preview Terrain.");
-      const plan=this.actions.planTerrain(this.scene,{
-        kind:selected.kind,roadId:selected.roadId,
-        checkpointId:selected.first,
-        endCheckpointId:selected.kind==="corridor"?selected.last:null,
-        widthCells:Number(selected.widthCells)
-      });
+      const plan=terrainV2IsDraft(selected)?
+        terrainV2DraftPlan(readAtlas(this.scene),selected,this.scene.grid.size,{
+          origin:sceneImageOrigin(globalThis.canvas),grid:globalThis.canvas.grid
+        }):
+        this.actions.planTerrain(this.scene,{
+          kind:selected.kind,roadId:selected.roadId,
+          checkpointId:selected.first,
+          endCheckpointId:selected.kind==="corridor"?selected.last:null,
+          widthCells:Number(selected.widthCells)
+        });
       this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
       this._shownPlan=plan;this._showPreviewError("");
     }catch(error){
