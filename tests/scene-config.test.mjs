@@ -736,6 +736,11 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.match(textContents(body),/Choose start node/);
     assert.match(textContents(body),/Choose end node/);
+    const unchosenName=visit(body,e=>e.tag==="input"&&
+      e.attributes?.get("aria-label")==="Terrain name");
+    assert.equal(unchosenName?.value??"","",
+      "new node-anchored Terrain remains unnamed until both endpoints are picked");
+    assert.doesNotMatch(textContents(body),/→ Road node/);
     assert.equal(submissions.length,0,"B4 is locked and no new v2 Region was written");
     // The directory also shows markers incident to another road's segments.
     // That does not make them authored anchors of the other road.
@@ -779,6 +784,11 @@ test("Region generator submits the displayed corridor half-width without a stale
       stopImmediatePropagation(){interrupted=true;}
     });
     assert.equal(interrupted,true,"map pick blocks native Token/object handlers");
+    body=await generator._renderHTML();
+    const oneNodeName=visit(body,e=>e.tag==="input"&&
+      e.attributes?.get("aria-label")==="Terrain name");
+    assert.equal(oneNodeName?.value??"","",
+      "choosing only one endpoint must not generate a placeholder name");
     assert.equal(canvasListeners.has("pointerdown"),false,"one pick ends the mode");
     assert.equal(classes.size,0,"crosshair is restored");
     assert.equal(submissions.length,0,"Pick must not create a Region");
@@ -798,6 +808,7 @@ test("Region generator submits the displayed corridor half-width without a stale
       preventDefault(){},stopImmediatePropagation(){}});
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
+    assert.doesNotMatch(textContents(body),/→ Road node/);
     assert.match(textContents(body),/Change…/);
     assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
     assert.match(textContents(body),/A road node will be added when you save/);

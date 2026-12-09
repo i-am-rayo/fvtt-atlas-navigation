@@ -315,7 +315,8 @@ try{
     format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"handoff24-directions-cost-breakdown.png"),
     Buffer.from(h24Shot.data,"base64"));
-  for(const state of ["edit","create-corridor","node-lists","grid-0","grid","grid-3",
+  for(const state of ["edit","create-corridor","node-lists","node-chosen","node-ghost",
+    "cross-road","row-layout","grid-0","grid","grid-3",
     "grid-hex-0","grid-hex","grid-hex-3","linear-1","linear-15"]){
     const metrics=await command("Runtime.evaluate",{
       expression:"JSON.stringify(showH26Terrain("+JSON.stringify(state)+"))",
@@ -325,7 +326,16 @@ try{
         (metrics.exceptionDetails?.exception?.description??"missing geometry"));
     const data=JSON.parse(metrics.result.value);
     if(!data.polygonCount||!data.rows?.length)
-      throw Error("H26 "+state+" has no measured polygons or field rows");
+      throw Error("H29 "+state+" has no measured polygons or field rows");
+    if(data.rows.some(row=>row.children!==2||Math.abs(row.topDelta)>2))
+      throw Error("H29 "+state+" row has an empty extra box or misaligned caption");
+    if(state!=="edit"&&!state.startsWith("grid")&&data.fixedWidth!==.5)
+      throw Error("H29 "+state+" preview width is not fixed at 0.5 cells");
+    if(state==="node-lists"&&data.chooseButtons?.length!==2)
+      throw Error("H29 Choose buttons missing");
+    if(["node-chosen","node-ghost","cross-road"].includes(state)&&
+       !data.chooseButtons?.every(button=>button.text==="Change…"))
+      throw Error("H29 Change controls missing");
     console.log("H26 measured Terrain "+state+":",metrics.result.value);
     const image=await command("Page.captureScreenshot",{format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});

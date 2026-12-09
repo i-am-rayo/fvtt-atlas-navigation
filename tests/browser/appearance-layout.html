@@ -868,7 +868,7 @@ try{
    fieldset.appendChild(el("legend",state==="edit"?"Edit Terrain":"Create Terrain"));
    const rows=[];
    const add=(title,control,readOnly=false)=>{
-     const row=createSettingsFieldRow(title,control,{variant:"native-div"});
+     const row=createSettingsFieldRow(title,control,{variant:"atlas-grid"});
      row.classList.add("atlas-terrain-field-row");
      if(readOnly)row.classList.add("atlas-terrain-readonly-row");
      fieldset.appendChild(row);rows.push(row);return row;
@@ -889,7 +889,7 @@ try{
    };
    const nodeStart="Start of road — South-East Gate";
    const nodeEnd="End of road — West Gate";
-   const corridor=state==="edit"||state==="create-corridor"||state==="node-lists";
+   const corridor=["edit","create-corridor","node-lists","node-chosen","node-ghost","cross-road","row-layout"].includes(state);
    add("Terrain coverage",el("span",corridor?"Along road":"Around Map Marker"),state==="edit");
    if(state==="edit"){
      add("From Map Marker",pair(el("span","South-East Gate"),"South-East Gate"),true);
@@ -899,26 +899,50 @@ try{
        "South-East Gate"));
      add("To Map Marker",pair(select(["South-East Gate","West Gate"],"West Gate"),
        "West Gate"));
-   }else if(state==="node-lists"){
-     add("Start node",pair(select([nodeStart,"Point 1",nodeEnd],nodeStart),nodeStart));
-     add("End node",pair(select([nodeStart,"Point 1",nodeEnd],nodeEnd),nodeEnd));
+   }else if(["node-lists","node-chosen","node-ghost","cross-road","row-layout"].includes(state)){
+     const chosen=state!=="node-lists";
+     const choose=text=>{
+       const btn=el("button",text);
+       btn.type="button";btn.className="atlas-terrain-choose-node";
+       return btn;
+     };
+     const field=(label,value)=>{
+       if(!chosen)return choose("Choose "+label+" node…");
+       const text=el("span",state==="node-ghost"&&label==="end"?
+         "New point on Forest Road":value);
+       text.className="atlas-terrain-selected-node";
+       const pair=createSettingsControlPair(text,
+         createAtlasIconButton({icon:"location-dot",label:"Locate "+label,onClick:()=>{}}),
+         choose("Change…"),
+         createAtlasIconButton({icon:"x",label:"Clear "+label+" node",onClick:()=>{}}));
+       pair.classList.add("atlas-terrain-node-selected");
+       return pair;
+     };
+     add("Start node",field("start",nodeStart));
+     add("End node",field("end",nodeEnd));
    }else{
+     add("Area shape"   }else{
      add("Area shape",el("span",state.startsWith("grid-hex")?"Grid cells (hex)":state));
      add("Center Map Marker",pair(select(["South-East Gate","West Gate"],"South-East Gate"),
        "South-East Gate"));
    }
-   const size=createSettingsControlPair(el("input"),el("span","km"));
-   size.classList.add("atlas-terrain-unit-control");
-   size.children[0].type="number";size.children[0].value="0.5";
-   if(state.startsWith("grid"))add("Rings around the center cell",select(["0","1","3"],state.endsWith("-0")?"0":state.endsWith("-3")?"3":"1"));
-   else add(state.startsWith("linear")?"Reach each side":"Radius / half-size",size);
-   if(state.startsWith("linear"))add("Length",el("span",state==="linear-1"?"1 km":"15 km"));
+   if(state.startsWith("grid")){
+     add("Rings around the center cell",select(["0","1","3"],
+       state.endsWith("-0")?"0":state.endsWith("-3")?"3":"1"));
+   }else{
+     const fixed=el("p",state==="edit"?
+       "Width: 0.5 cells each side (existing Terrain; unchanged)":
+       "Width: 0.5 cells each side");
+     fixed.className="hint";fieldset.appendChild(fixed);
+   }
+   if(state.startsWith("linear"))add("Length",el("span",
+     state==="linear-1"?"1 km":"15 km"));
    host.appendChild(fieldset);
    const graph={
-     roads:[{id:"r",name:"East Road"}],
+     roads:[{id:"r",name:"East Road"},{id:"other",name:"Forest Road"}],
      nodes:[{id:"a",x:100,y:100},{id:"b",x:200,y:100},{id:"c",x:300,y:100}],
      segments:[{id:"s1",roadId:"r",from:"a",to:"b",via:[]},
-       {id:"s2",roadId:"r",from:"b",to:"c",via:[]}],
+       {id:"s2",roadId:state==="cross-road"?"other":"r",from:"b",to:"c",via:[]}],
      checkpoints:[{id:"start",roadId:"r",nodeId:"b",name:"South-East Gate"}]
    };
    const hex=state.startsWith("grid-hex");
@@ -972,10 +996,14 @@ try{
      const a=row.children[0].getBoundingClientRect();
      const b=row.children[1].getBoundingClientRect();
      const gap=b.left-a.right;
+     const topDelta=Math.round((a.top+a.height/2)-(b.top+b.height/2));
      const count=getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length;
-     if(count!==2||gap<7.5)throw Error("H26 two-column row clipped: "+JSON.stringify({state,gap,count}));
+     const children=row.children.length;
+     if(count!==2||gap<7.5||children!==2||Math.abs(topDelta)>2)
+       throw Error("H29 one-line row misaligned: "+
+         JSON.stringify({state,gap,count,children,topDelta}));
      return {caption:Math.round(a.width),value:Math.round(b.width),
-       gap:Math.round(gap*10)/10};
+       gap:Math.round(gap*10)/10,topDelta,children};
    });
    const buttons=[...fieldset.querySelectorAll("button[aria-label^='Locate']")].map(btn=>{
      const rect=btn.getBoundingClientRect();
@@ -983,11 +1011,20 @@ try{
        throw Error("H26 Locate button wrong size: "+JSON.stringify({width:rect.width,height:rect.height}));
      return {width:Math.round(rect.width),height:Math.round(rect.height)};
    });
-   if((state==="edit"||state==="create-corridor"||state==="node-lists")&&buttons.length!==2||
-     !corridor&&buttons.length!==1)
-     throw Error("H26 missing Locate buttons for "+state+": "+buttons.length);
-   return {state,rows:geometry,locateButtons:buttons,
-     polygonCount:outlines.length,disabledSave:save.disabled};
+   if((state==="edit"||state==="create-corridor"||corridor&&state!=="node-lists")&&
+      buttons.length!==2||state==="node-lists"&&buttons.length!==0||
+      !corridor&&buttons.length!==1)
+     throw Error("H29 missing Locate buttons for "+state+": "+buttons.length);
+   const chooseButtons=[...fieldset.querySelectorAll(".atlas-terrain-choose-node")]
+     .map(btn=>({text:btn.textContent,
+       height:Math.round(btn.getBoundingClientRect().height)}));
+   if(state==="node-lists"&&chooseButtons.length!==2)
+     throw Error("H29 missing initial Choose buttons");
+   if(["node-chosen","node-ghost","cross-road"].includes(state)&&
+     chooseButtons.length!==2)throw Error("H29 missing Change actions");
+   return {state,rows:geometry,locateButtons:buttons,chooseButtons,
+     polygonCount:outlines.length,disabledSave:save.disabled,
+     fixedWidth:plan.selectedFlag?.widthCells??null};
  };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}
