@@ -9,6 +9,7 @@ import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
 import { validateRoadAppearance } from "./road-appearance.js";
 import { TRAVEL_PRESET_SETTING, validateTravelPresets, validateTravelPresetId } from "./travel-preset-model.js";
 import { ATLAS_FLAG, MODULE_ID, readAtlas } from "./atlas-storage.js";
+import {assertTerrainGraphDependencies} from "./terrain-graph-dependencies.js";
 import { setRoadPlayerVisibility, setCheckpointPlayerVisibility }
   from "./player-visibility.js";
 import {assertNoDeletedTerritoryCheckpoints} from "./territory-checkpoint-link.js";
@@ -34,6 +35,7 @@ async function saveChange(scene, expectedRevision, update) {
   const updated = update(previous);
   const next = validateAtlas({ ...updated, revision: previous.revision + 1 });
   assertNoDeletedTerritoryCheckpoints(scene,previous,next);
+  assertTerrainGraphDependencies(scene,previous,next);
   await scene.setFlag(MODULE_ID, ATLAS_FLAG, next);
   return next;
 }
