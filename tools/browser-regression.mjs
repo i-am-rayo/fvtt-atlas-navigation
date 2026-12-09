@@ -315,8 +315,8 @@ try{
     format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"handoff24-directions-cost-breakdown.png"),
     Buffer.from(h24Shot.data,"base64"));
-  for(const state of ["edit","create-corridor","node-lists","circle","square",
-    "diamond","grid","grid-hex","linear"]){
+  for(const state of ["edit","create-corridor","node-lists","grid-0","grid","grid-3",
+    "grid-hex-0","grid-hex","grid-hex-3","linear-1","linear-15"]){
     const metrics=await command("Runtime.evaluate",{
       expression:"JSON.stringify(showH26Terrain("+JSON.stringify(state)+"))",
       returnByValue:true});

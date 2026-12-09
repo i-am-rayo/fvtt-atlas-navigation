@@ -903,16 +903,16 @@ try{
      add("Start node",pair(select([nodeStart,"Point 1",nodeEnd],nodeStart),nodeStart));
      add("End node",pair(select([nodeStart,"Point 1",nodeEnd],nodeEnd),nodeEnd));
    }else{
-     add("Area shape",el("span",state==="grid-hex"?"Grid cells (hex)":state));
+     add("Area shape",el("span",state.startsWith("grid-hex")?"Grid cells (hex)":state));
      add("Center Map Marker",pair(select(["South-East Gate","West Gate"],"South-East Gate"),
        "South-East Gate"));
    }
-   const size=createSettingsControlPair(el("input"),el("span","mi"));
+   const size=createSettingsControlPair(el("input"),el("span","km"));
    size.classList.add("atlas-terrain-unit-control");
    size.children[0].type="number";size.children[0].value="0.5";
-   if(state==="grid"||state==="grid-hex")add("Grid-cell rings",select(["0","1","2"],"1"));
-   else add(state==="linear"?"Reach each side":"Radius / half-size",size);
-   if(state==="linear")add("Length each way",el("span","0.5 mi"));
+   if(state.startsWith("grid"))add("Rings around the center cell",select(["0","1","3"],state.endsWith("-0")?"0":state.endsWith("-3")?"3":"1"));
+   else add(state.startsWith("linear")?"Reach each side":"Radius / half-size",size);
+   if(state.startsWith("linear"))add("Length",el("span",state==="linear-1"?"1 km":"15 km"));
    host.appendChild(fieldset);
    const graph={
      roads:[{id:"r",name:"East Road"}],
@@ -921,7 +921,7 @@ try{
        {id:"s2",roadId:"r",from:"b",to:"c",via:[]}],
      checkpoints:[{id:"start",roadId:"r",nodeId:"b",name:"South-East Gate"}]
    };
-   const hex=state==="grid-hex";
+   const hex=state.startsWith("grid-hex");
    const grid={
      getOffset:()=>({i:2,j:1}),
      getAdjacentOffsets:({i,j})=>hex?
@@ -934,14 +934,17 @@ try{
        [{x:i*100-50,y:j*100-50},{x:i*100+50,y:j*100-50},
          {x:i*100+50,y:j*100+50},{x:i*100-50,y:j*100+50}]
    };
-   const shape=state==="grid-hex"?"grid":state;
+   const shape=state.startsWith("grid")?"grid":state.startsWith("linear")?"linear":state;
+   const ringCount=state.endsWith("-0")?0:state.endsWith("-3")?3:1;
    const selected=corridor?
      {roadId:"r",kind:"corridor",anchorMode:"node",v2Start:"a",v2End:"c",
        v2WidthCells:.25,highlightNodeId:"b"}:
      {roadId:"r",kind:"checkpoint",anchorMode:shape==="circle"?"node":"marker",
        v2Center:"b",first:"start",areaShape:shape,
-       widthCells:.5,linearLengthCells:.5,gridRings:1};
-   const plan=terrainV2DraftPlan(graph,selected,100,{origin:{x:0,y:0},grid});
+       widthCells:.5,linearLengthCells:state==="linear-1"?.1:1.5,gridRings:ringCount};
+   const plan=state==="edit"?{
+     shapes:[{type:"ellipse",x:200,y:100,radiusX:50,radiusY:50}],terrainV2:true
+   }:terrainV2DraftPlan(graph,selected,100,{origin:{x:0,y:0},grid});
    const outlines=terrainV2PreviewOutlines(plan,grid);
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
    svg.setAttribute("class","atlas-h26-map");
@@ -962,7 +965,7 @@ try{
    const hint=el("span","Saving is enabled in the next build");
    hint.className="hint atlas-h26-note";
    const save=el("button","Save Terrain");
-   save.disabled=state!=="edit"&&state!=="create-corridor";
+   save.disabled=state!=="edit";
    footer.append(hint,save);host.appendChild(footer);
    document.body.appendChild(host);
    const geometry=rows.map(row=>{
