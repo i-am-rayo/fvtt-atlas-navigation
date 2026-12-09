@@ -728,7 +728,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.match(textContents(body),/Choose center node/);
     assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="a")),
-      undefined,"Road-node IDs never appear in a selector");
+      null,"Road-node IDs never appear in a selector");
     const kindChoice=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
     kindChoice.value="corridor";kindChoice.listeners.get("change")();
