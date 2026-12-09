@@ -637,6 +637,7 @@ test("Region generator submits the displayed corridor half-width without a stale
   let generator=null;
   const errors=[];
   const submissions=[];
+  const located=[];
   const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,
     calibration:null,
     roads:[{id:"road",name:"Sea Route",travelPresetId:"water-calm"}],
@@ -669,16 +670,31 @@ test("Region generator submits the displayed corridor half-width without a stale
       walk:{label:"Walk"},fly:{label:"Fly"},swim:{label:"Swim"},burrow:{label:"Burrow"}
     }}}};
     globalThis.ui={notifications:{error:message=>errors.push(message)}};
-    openAtlasRegionGenerator(scene,"road",{draft:()=>null,generateRegion:(_scene,settings)=>{
+    openAtlasRegionGenerator(scene,"road",{draft:()=>null,selectCheckpoint:(_scene,id)=>located.push(id),generateRegion:(_scene,settings)=>{
       submissions.push(settings);
     }},()=>{});
     assert.ok(generator,"native Region generator window opened");
     let body=await generator._renderHTML();
+    const click=async b=>b.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    await click(buttons(body).find(b=>b.title==="Locate Deep Sea"));
+    assert.deepEqual(located,["start"]);
+    const markerSelect=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="start")&&e.children?.some(c=>c.value==="end"));
+    assert.ok(markerSelect);
+    markerSelect.value="end";markerSelect.listeners.get("change")();
+    body=await generator._renderHTML();
+    await click(buttons(body).find(b=>b.title==="Locate Deep sea"));
+    assert.deepEqual(located,["start","end"]);
+    markerSelect.value="start";markerSelect.listeners.get("change")();
+    body=await generator._renderHTML();
     const shape=visit(body,e=>e.tag==="select"&&e.children?.some(option=>
       option.value==="corridor"));
     assert.ok(shape,"the native Region shape selector is rendered");
     shape.value="corridor";
     shape.listeners.get("change")();
+    body=await generator._renderHTML();
+    assert.ok(buttons(body).some(b=>b.title==="Locate Deep Sea"));
+    await click(buttons(body).find(b=>b.title==="Locate Deep sea"));
+    assert.equal(located.at(-1),"end");
     body=await generator._renderHTML();
     const slider=visit(body,e=>e.tag==="input"&&e.type==="range"&&
       e.attributes?.get("aria-label")?.includes("Reach each side"));
