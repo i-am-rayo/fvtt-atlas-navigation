@@ -25,7 +25,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       ["grid","Grid cells"],["linear","Linear"]
     ],selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;}));
   if(!checkpoints.length)section.appendChild(node("p",
-    "No Map Markers are assigned to this Road. Select Road nodes for a v2 preview.","hint"));
+    "No Map Markers are directly assigned to "+(atlas.roads?.find(r=>r.id===selected.roadId)?.name??"this Road")+". Select Road nodes for a v2 preview.","hint"));
   if(topologyError)section.appendChild(node("p",
     "New Terrain needs one simple open Road: "+topologyError,"hint"));
   const nodeMode=selected.anchorMode==="node",v2Requested=terrainV2IsDraft(selected);
