@@ -1768,6 +1768,14 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
     this._showTerrainPickHint("Click a road node, or click a road to add one. Esc to cancel.");
   }
+  _showTerrainAlternatives(visible){
+    const label=this.element?.querySelector?.("[data-atlas-terrain-alternatives]");
+    if(label){
+      label.textContent=visible?
+        "Alternate Road paths exist. Review the shortest path before saving.":"";
+      label.hidden=!visible;
+    }
+  }
   _showPreviewError(message){
     const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
     if(notice){notice.textContent=message;notice.hidden=!message;}
@@ -1818,9 +1826,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           y:selected.ghostPoint.y+origin.y};
       }
       this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
-      this._shownPlan=plan;this._bindTerrainHover();this._showPreviewError("");
+      this._shownPlan=plan;this._bindTerrainHover();
+      this._showTerrainAlternatives(plan.alternatives===true);
+      this._showPreviewError("");
     }catch(error){
-      this._clearLivePreview();
+      this._clearLivePreview();this._showTerrainAlternatives(false);
       this._showPreviewError(error.message||String(error));
     }
   }
@@ -1944,6 +1954,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     pickHint.dataset.atlasTerrainPickHint="";
     pickHint.setAttribute("role","status");pickHint.hidden=true;
     scroll.appendChild(pickHint);
+    const alternatives=node("p","","hint atlas-terrain-alternatives");
+    alternatives.dataset.atlasTerrainAlternatives="";
+    alternatives.setAttribute("role","status");alternatives.hidden=true;
+    scroll.appendChild(alternatives);
     const previewError=node("p","","atlas-inline-validation");
     previewError.dataset.atlasGeneratorPreviewError="";
     previewError.setAttribute("role","alert");previewError.hidden=true;

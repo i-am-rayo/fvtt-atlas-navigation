@@ -232,3 +232,22 @@ The PO's 2026-12-09 decisions supersede the earlier Circle/Square/Diamond propos
 - A branched Road's nodes are listed by shortest on-Road distance from a stable start terminal, not segment-array order. A corridor selects the deterministic shortest path between explicitly chosen nodes via the existing shortest-path solver. Alternatives are reported for GM review; disconnected endpoints are refused. The existing 100-section / 100 geometry edge safety ceilings still apply.
 - Native Region movement cost for a 0.1-cell bridge or thin Linear strip remains a **live empirical unknown**. Atlas Journey distance slices use exact road/Region intersection geometry and do not authorize silent rerouting or recomputation of previously approved Journeys.
 - All v2 writer operations and staged junction writes remain **disabled** until a separate PO approval of B4. No native Region or Road flag is changed by a preview.
+
+## Handoff 28 item 4 — Multi-Road Terrain provenance and routing
+
+A new v2 corridor is allowed to start on one named Road and finish on another **only through existing shared graph node identities**. A crossing with separate node IDs is not a junction. The v2 `roadId` remains the Road Settings owner; the existing `pathSegmentIds` may hold segments from all traversed Roads. No additional persisted field, migration or Road stretch schema is authorized.
+
+| Case | Preview / validator | Graph dependency protection |
+| --- | --- | --- |
+| Shared junction on two Roads | Deterministic shortest path across both Roads, with ordered, bounded `pathSegmentIds` | Every referenced Road's covered segments and nodes protected |
+| Visually crossing Roads, separate IDs | Disconnected; refuse without write | No auto-connect / no implied junction |
+| Alternative route | Show shortest path with alternatives warning; no automatic Save authority | Changed path identity invalidates saved v2 evidence |
+| Native Region on unrelated Road | Overlap allowed; only exact duplicates refused | Independent topology edit allowed |
+| Segment move, reshape, delete, Road merge or node movement | Stale/invalid provenance stops execution | Fail-closed guard before Scene revision write |
+| v1 legacy Terrain | Remains Road-local, no migration on read | Native Region unchanged |
+
+**Duplicate equivalence:** for v2 *corridors* compare saved/reversed anchor IDs and ordered/reversed path segment IDs, shape, grid and width; owner `roadId` does not make an otherwise identical corridor different. Distinct overlapping paths are allowed. For v1 equivalence, use the existing resolved marker identity and unchanged native shape authority; never assume that intersecting bounds prove equality.
+
+**GM Terrain list:** the owner's entry displays `also covers: {Road name}` for the sorted, distinct additional named Roads in its approved path. For Journey playback, Atlas continues to measure the confirmed route's intersection with native Regions; no approved Journey, Journal, Token, time or resource state is recalculated or replayed because of this provenance update.
+
+B4 remains locked. All v2 changes here are read/preview/validation only. Existing v1 edit Save is unchanged.
