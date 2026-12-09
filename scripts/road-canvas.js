@@ -2460,6 +2460,12 @@ export class RoadCanvasController {
           "\nMap Marker: "+hovered.markerNames.join(", "):""),
         hovered,zoom,{xOffset:14,yOffset:-18});
     }
+    const ghost=this.regionPreview?.sceneId===canvas.scene.id&&
+      this.regionPreview?.terrainV2?this.regionPreview.plan?.ghostPoint:null;
+    if(ghost&&Number.isFinite(ghost.x)&&Number.isFinite(ghost.y)){
+      drawDot(g,ghost,0xffd166,9/zoom);
+      drawDot(g,ghost,0x23324b,3/zoom);
+    }
   }
 
   /** Redraw the player overlay as Foundry saves or expands explored fog. */

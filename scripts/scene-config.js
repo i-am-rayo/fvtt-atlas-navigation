@@ -6,6 +6,8 @@ import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
 import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
+import {terrainCanvasPick,terrainApplyMapPick} from "./terrain-map-pick.js";
+import {acquireAtlasCanvasEditorFocus} from "./atlas-canvas-editor-focus.js";
 import { readPartyExploration, savePartyExplorationConfig } from "./party-exploration-storage.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, openAtlasJournal, canOpenAtlasJournal }
@@ -692,7 +694,8 @@ function createAtlasNativeRegionLinks(scene,atlas,generated,actions,refresh,acti
 
 function atlasPanel(scene, atlas, actions, refresh,
   { generatorOnly = false, roadsOnly = false, surfacesOnly = false,
-    surfaceExpansion, onPreviewChange = null, editEntry = null } = {}) {
+    surfaceExpansion, onPreviewChange = null, onPickOnMap = null,
+    editEntry = null } = {}) {
   const root = node("section");
   root.setAttribute("data-fvtt-atlas-setup", "");
   const travelPresets = readWorldTravelPresets().presets;
@@ -1211,12 +1214,14 @@ function atlasPanel(scene, atlas, actions, refresh,
       generatedSection.appendChild(row);
       return control;
     };
-    const anchorControl=(markerId,control)=>{
+    const anchorControl=(markerId,control,field)=>{
       const marker=checkpoints.find(c=>c.id===markerId);
       const locate=iconAction("location-dot","Locate "+(marker?.name??markerId??"Map Marker"),
         ()=>actions.selectCheckpoint(scene,markerId));
       locate.disabled=!marker;
-      const pair=createSettingsControlPair(control,locate);
+      const pick=editEntry?null:iconAction("mouse-pointer-click","Pick on map",
+        ()=>onPickOnMap?.(field));
+      const pair=createSettingsControlPair(...[control,locate,pick].filter(Boolean));
       pair.classList.add("atlas-terrain-anchor-control");
       return pair;
     };
@@ -1238,14 +1243,15 @@ function atlasPanel(scene, atlas, actions, refresh,
     selected.first = first;
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
-      iconAction,actions,section:generatedSection,onPreviewChange,node
+      iconAction,actions,section:generatedSection,onPreviewChange,onPickOnMap,node
     });
     if(!nodeMode){
       if(first!==null)addField(selected.kind==="corridor"?"From Map Marker":"Center Map Marker",
         anchorControl(first,editEntry?
           node("span",checkpoints.find(c=>c.id===first)?.name??first):makeSelect(
             checkpoints.map(c=>[c.id,c.name]),first,
-            value=>{selected.first=value;})),{readOnly:!!editEntry});
+            value=>{selected.first=value;}),
+          selected.kind==="corridor"?"from":"center"),{readOnly:!!editEntry});
       if(selected.kind==="corridor"){
         const other=checkpoints.filter(c=>c.id!==first);
         if(!other.some(c=>c.id===selected.last))selected.last=other[0]?.id??null;
@@ -1253,7 +1259,7 @@ function atlasPanel(scene, atlas, actions, refresh,
           anchorControl(selected.last,editEntry?
             node("span",other.find(c=>c.id===selected.last)?.name??selected.last):
             makeSelect(other.map(c=>[c.id,c.name]),selected.last,
-              value=>{selected.last=value;})),{readOnly:!!editEntry});
+              value=>{selected.last=value;}),"to"),{readOnly:!!editEntry});
       }
     }
     const currentRoad=available.find(road=>road.id===selected.roadId);
@@ -1634,6 +1640,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._previewSuspended=false;
     this._canvasHooks=[];
     this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
+    this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;this._pickListener=null;
+    this._pickKeydown=null;this._pickDocument=null;
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1645,6 +1653,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }
   }
   _clearLivePreview(){
+    this._endTerrainPick();
     this._unbindTerrainHover();
     this._shownPlan=null;
     this.actions.clearTerrainPreview?.(this._previewOwner);
@@ -1684,6 +1693,77 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointermove",this._terrainHoverMove,true);
     element.addEventListener("pointerleave",this._terrainHoverLeave,true);
   }
+  _showTerrainPickHint(message=""){
+    const hint=this.element?.querySelector?.("[data-atlas-terrain-pick-hint]");
+    if(hint){hint.textContent=message;hint.hidden=!message;}
+  }
+  _endTerrainPick(){
+    const element=this._pickCanvas;
+    if(element){
+      element.removeEventListener?.("pointerdown",this._pickListener,true);
+      element.classList?.remove?.("atlas-terrain-pick-active");
+    }
+    this._pickDocument?.removeEventListener?.("keydown",this._pickKeydown,true);
+    const release=this._pickRelease;
+    this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;
+    this._pickListener=null;this._pickKeydown=null;this._pickDocument=null;
+    this._showTerrainPickHint("");
+    if(release)void Promise.resolve(release()).catch(error=>
+      console.warn("[fvtt-atlas-navigation] Terrain focus restore failed",error));
+  }
+  _beginTerrainPick(field){
+    const view=globalThis.canvas,atlas=readAtlas(this.scene);
+    if(this._closed||!globalThis.game?.user?.isGM||
+       !this.scene.canUserModify?.(game.user,"update")||
+       !view?.ready||view.scene?.id!==this.scene.id)
+      throw Error("Open this Scene as GM before picking a Terrain node.");
+    const element=view.app?.canvas??view.app?.view;
+    if(!element?.addEventListener||typeof view.canvasCoordinatesFromClient!=="function")
+      throw Error("The native Foundry canvas cannot accept Terrain node picks.");
+    if(!["from","to","center"].includes(field))throw Error("Invalid Terrain picker.");
+    this._endTerrainPick();
+    const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
+    this._pickRelease=release;this._pickCanvas=element;
+    this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
+    this._pickListener=event=>{
+      if(event.button!==0||this._closed)return;
+      // Canvas token handlers cannot receive a Terrain authoring click.
+      event.preventDefault?.();event.stopImmediatePropagation?.();
+      if(globalThis.canvas!==view||view.scene?.id!==this.scene.id){
+        this._endTerrainPick();return;
+      }
+      try{
+        const latest=readAtlas(this.scene);
+        if(latest.revision!==this._pickMode?.revision)
+          throw Error("Roads changed. Restart Pick on map.");
+        const point=view.canvasCoordinatesFromClient({x:event.clientX,y:event.clientY});
+        const hit=terrainCanvasPick(latest,point,{
+          origin:sceneImageOrigin(view),zoom:view.stage?.scale?.x??1});
+        if(!hit){
+          this._showTerrainPickHint("No Road or node within the snap distance. Click closer or press Esc.");
+          return;
+        }
+        const selected=generatorState.get(this.scene.id);
+        if(!selected)throw Error("Terrain draft is no longer available.");
+        Object.assign(selected,terrainApplyMapPick(selected,field,hit,latest));
+        this._endTerrainPick();
+        void this.render(true);
+        this._scheduleLivePreview();
+      }catch(error){
+        this._endTerrainPick();this._showPreviewError(error.message??String(error));
+      }
+    };
+    this._pickKeydown=event=>{
+      if(event.key!=="Escape")return;
+      event.preventDefault?.();event.stopPropagation?.();
+      this._endTerrainPick();
+    };
+    this._pickDocument=globalThis.document;
+    element.classList?.add?.("atlas-terrain-pick-active");
+    element.addEventListener("pointerdown",this._pickListener,true);
+    this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
+    this._showTerrainPickHint("Click a road node, or click a road to add one. Esc to cancel.");
+  }
   _showPreviewError(message){
     const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
     if(notice){notice.textContent=message;notice.hidden=!message;}
@@ -1721,6 +1801,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           origin:sceneImageOrigin(globalThis.canvas)
         });
       }
+      if(terrainV2IsDraft(selected)&&selected.ghostPoint){
+        const origin=sceneImageOrigin(globalThis.canvas);
+        plan.ghostPoint={x:selected.ghostPoint.x+origin.x,
+          y:selected.ghostPoint.y+origin.y};
+      }
       this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
       this._shownPlan=plan;this._bindTerrainHover();this._showPreviewError("");
     }catch(error){
@@ -1739,7 +1824,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     },150);
   }
   async close(options){
-    this._closed=true;++this._previewSequence;
+    this._closed=true;this._endTerrainPick();++this._previewSequence;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     this._previewTimer=null;
     try{return await super.close(options);}
@@ -1816,13 +1901,18 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},
       {generatorOnly:true,editEntry:this.editEntry,
-        onPreviewChange:()=>{this._previewSuspended=false;this._scheduleLivePreview();}});
+        onPreviewChange:()=>{this._previewSuspended=false;this._scheduleLivePreview();},
+        onPickOnMap:field=>this._beginTerrainPick(field)});
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
     scroll.className="atlas-terrain-generator-scroll";
     scroll.dataset.atlasGeneratorScroll="";
     scroll.appendChild(body);
+    const pickHint=node("p","","atlas-terrain-pick-hint hint");
+    pickHint.dataset.atlasTerrainPickHint="";
+    pickHint.setAttribute("role","status");pickHint.hidden=true;
+    scroll.appendChild(pickHint);
     const previewError=node("p","","atlas-inline-validation");
     previewError.dataset.atlasGeneratorPreviewError="";
     previewError.setAttribute("role","alert");previewError.hidden=true;

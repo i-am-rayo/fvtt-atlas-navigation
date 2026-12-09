@@ -393,3 +393,10 @@
   height:var(--atlas-checkbox-size);
   flex:0 0 var(--atlas-checkbox-size);
 }
+
+/* H28 pick mode only changes pointer appearance, never canvas layout. */
+canvas.atlas-terrain-pick-active {cursor:crosshair;}
+.application.atlas-cartography .atlas-terrain-pick-hint {
+  color:var(--atlas-ink-muted, var(--color-text-light-3));
+  font-size:var(--atlas-font-size-hint);
+}

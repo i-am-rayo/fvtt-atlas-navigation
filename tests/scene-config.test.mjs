@@ -746,6 +746,47 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/Start node|Center node/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
+    // H28 Pick on map owns the canvas click and never touches Token/Region/Scene.
+    const canvasListeners=new Map(),keyListeners=new Map(),classes=new Set();
+    const canvasEl={
+      addEventListener:(name,handler)=>canvasListeners.set(name,handler),
+      removeEventListener:(name,handler)=>{
+        if(canvasListeners.get(name)===handler)canvasListeners.delete(name);
+      },
+      classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}
+    };
+    scene.canUserModify=()=>true;
+    globalThis.canvas={ready:true,scene,stage:{scale:{x:1}},
+      dimensions:{sceneX:0,sceneY:0},app:{canvas:canvasEl},
+      canvasCoordinatesFromClient:({x,y})=>({x,y})};
+    globalThis.document.addEventListener=(name,handler)=>keyListeners.set(name,handler);
+    globalThis.document.removeEventListener=(name,handler)=>{
+      if(keyListeners.get(name)===handler)keyListeners.delete(name);
+    };
+    const pick=buttons(body).find(b=>b.title==="Pick on map");
+    assert.ok(pick,"the native node choice includes a shared Pick on map icon");
+    await pick.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    assert.ok(canvasListeners.has("pointerdown"));
+    assert.ok(classes.has("atlas-terrain-pick-active"));
+    let interrupted=false;
+    canvasListeners.get("pointerdown")({
+      button:0,clientX:50,clientY:100,preventDefault(){},
+      stopImmediatePropagation(){interrupted=true;}
+    });
+    assert.equal(interrupted,true,"map pick blocks native Token/object handlers");
+    assert.equal(canvasListeners.has("pointerdown"),false,"one pick ends the mode");
+    assert.equal(classes.size,0,"crosshair is restored");
+    assert.equal(submissions.length,0,"Pick must not create a Region");
+    body=await generator._renderHTML();
+    await buttons(body).find(b=>b.title==="Pick on map")
+      .listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    assert.ok(canvasListeners.has("pointerdown"));
+    keyListeners.get("keydown")({key:"Escape",preventDefault(){},stopPropagation(){}});
+    assert.equal(canvasListeners.has("pointerdown"),false,"Escape detaches listener");
+    assert.equal(keyListeners.has("keydown"),false,"Escape restores key handling");
+    assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
+    await generator.close();
+
     // Regression from PO's v14 runtime log: an absent Scene grid distance
     // must not crash render or later reopen, and km wins over D&D 5e's miles.
     const initialGrid=scene.grid;
