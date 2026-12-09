@@ -10,7 +10,7 @@ import {terrainPendingLabel} from "./terrain-pending-junction.js";
 
 export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry,
   addField,makeSelect,iconAction,actions,section,onPreviewChange,onPickOnMap,node,
-  stagedAtlas=null}){
+  stagedAtlas=null,activePickField=null,onClearNode=null}){
   if(editEntry){
     selected.legacyEdit=true;selected.anchorMode="marker";selected.areaShape="circle";
     return {v2Requested:false,nodeMode:false,sequence:null};
@@ -45,48 +45,71 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     selected.pendingStageError,"atlas-inline-validation"));
   const nodeMode=selected.anchorMode==="node",v2Requested=true;
   if(nodeMode){
-    const allNodes=new Map((sequence?.nodes??[]).map(n=>[n.id,n.label]));
+    const gridSize=terrainSceneMeasurementGrid(scene);
+    const nodeLabel=(road,point)=>{
+      const marker=point.markers?.map(m=>m.name).filter(Boolean).join(", ");
+      let distance="";
+      if(Number.isFinite(point.distancePixels)&&gridSize.size&&gridSize.distance)try{
+        const measured=terrainDisplaySizeFromCells(point.distancePixels/gridSize.size,
+          gridSize,globalThis.game?.settings,globalThis.game?.system?.id);
+        distance=" · "+Number(measured.value.toFixed(2))+" "+measured.unit+" from start";
+      }catch{/* A missing native unit is never invented. */}
+      return String(road?.name??road?.id??"Road")+" · "+(marker??point.role)+distance;
+    };
+    const owner=viewAtlas.roads?.find(r=>r.id===selected.roadId);
+    const allNodes=new Map((sequence?.nodes??[])
+      .map(n=>[n.id,nodeLabel(owner,n)]));
     for(const road of viewAtlas.roads??[]){
       if(road.id===selected.roadId)continue;
       try{
         for(const point of orderedTerrainRoadNodes(viewAtlas,road.id).nodes)
           if(!allNodes.has(point.id))allNodes.set(point.id,
-            String(road.name??road.id)+" · "+point.label);
+            nodeLabel(road,point));
       }catch{/* Incomplete Roads never prevent selecting a valid other Road. */}
     }
     for(const item of selected.pendingNodes??[])
       allNodes.set(item.pendingId,terrainPendingLabel(viewAtlas,item,
         scene.grid,globalThis.game?.settings,globalThis.game?.system?.id));
-    const choices=[...allNodes];
-    const ids=[...allNodes.keys()];
-    if(!ids.includes(selected.v2Start))selected.v2Start=ids[0]??null;
-    if(!ids.includes(selected.v2End)||selected.v2End===selected.v2Start)
-      selected.v2End=ids.at(-1)??null;
-    if(!ids.includes(selected.v2Center))selected.v2Center=ids[0]??null;
-    const picker=(title,key)=>{
+    const picker=(title,key,field,caption)=>{
       const id=selected[key],entry=allNodes.get(id);
-      const field=key==="v2Start"?"from":key==="v2End"?"to":"center";
-      const select=makeSelect(choices,id,value=>{
-        selected[key]=value;selected.highlightNodeId=value;
-        selected.pendingNodes=(selected.pendingNodes??[])
-          .filter(item=>item.field!==field);
+      const active=activePickField===field;
+      const action=(text,change=false)=>{
+        const button=node("button",active?
+          "Click a node on the map… (Esc to cancel)":text);
+        button.type="button";
+        button.className="atlas-terrain-choose-node";
+        button.setAttribute("aria-label",active?
+          "Click a node on the map, Escape to cancel":text);
+        button.addEventListener("click",()=>onPickOnMap?.(field));
+        return button;
+      };
+      if(!entry){
+        addField(title,action("Choose "+caption+" node…"));
+        return;
+      }
+      const selectedNode=node("span",entry,"atlas-terrain-selected-node");
+      selectedNode.setAttribute("role","status");
+      const locate=iconAction("location-dot","Locate "+entry,()=>{
+        selected.highlightNodeId=id;onPreviewChange?.();
+        return actions.selectTerrainNode?.(scene,id);
+      });
+      const clear=iconAction("x","Clear "+caption+" node",()=>{
+        selected[key]=null;selected.highlightNodeId=null;
+        selected.pendingNodes=(selected.pendingNodes??[]).filter(p=>p.field!==field);
         if(!selected.pendingNodes.length){
           selected.pendingBaseRevision=null;selected.ghostPoint=null;
           selected.ghostTarget=null;
         }
+        onClearNode?.();
       });
-      const locate=iconAction("location-dot","Locate "+(entry??"Road node"),()=>{
-        selected.highlightNodeId=selected[key];onPreviewChange?.();
-        return actions.selectTerrainNode?.(scene,selected[key]);
-      });
-      locate.disabled=!entry;
-      const pick=iconAction("mouse-pointer-click","Pick on map",()=>onPickOnMap?.(field));
-      const pair=createSettingsControlPair(select,locate,pick);
-      pair.classList.add("atlas-terrain-anchor-control");
-      addField(title,pair);
+      const controls=createSettingsControlPair(selectedNode,locate,action("Change…",true),clear);
+      controls.classList.add("atlas-terrain-node-selected");
+      addField(title,controls);
     };
-    if(selected.kind==="corridor"){picker("Start node","v2Start");picker("End node","v2End");}
-    else picker("Center node","v2Center");
+    if(selected.kind==="corridor"){
+      picker("Start node","v2Start","from","start");
+      picker("End node","v2End","to","end");
+    }else picker("Center node","v2Center","center","center");
   }
   const grid=terrainSceneMeasurementGrid(scene);
   const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
