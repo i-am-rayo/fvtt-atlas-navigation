@@ -1,6 +1,6 @@
 /** Handoff 28: bounded, transient GM node overlay for the Terrain editor.
  * Stable graph identities; no Scene/Region/Token writes. */
-import {roadHandles} from "./road-hit.js";
+import {roadBendHandles} from "./road-hit.js";
 import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
   terrainDisplaySizeFromCells} from "./generated-region-v2-model.js";
 
@@ -57,7 +57,8 @@ export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
       });
     }
     // Use the Road editor's handles for selectable uncommitted bends.
-    for(const bend of roadHandles(atlas,road.id).filter(h=>h.kind==="bend")){
+    for(const bend of roadBendHandles((atlas.segments??[])
+      .filter(segment=>segment.roadId===road.id))){
       const id="bend:"+bend.segmentId+":"+bend.viaIndex;
       result.set(id,{id,kind:"bend",x:bend.x+origin.x,y:bend.y+origin.y,
         primary:road.id===roadId,chosen:false,hovered:id===hoverId,
