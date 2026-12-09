@@ -80,7 +80,7 @@ function setup() {
     confirmAttach: async details => { prompts.push(details); return approve; },
     confirmDetach: async details => { detachPrompts.push(details); return detachApproved; }
   });
-  return { controller, scene, canvas, listeners, docListeners, notifications, Graphics,
+  return { controller, scene, canvas, doc, listeners, docListeners, notifications, Graphics,
     prompts, approve: value => { approve = value; },
     detachPrompts, approveDetach: value => { detachApproved = value; } };
 }
@@ -1254,6 +1254,28 @@ test("Escape cancels a draft with no Scene flag mutation", () => {
     m.controller.tearDown();
     Object.assign(globalThis, prev);
   }
+});
+
+test("H30 Road canvas Escape is captured on window before close-windows keybinding",()=>{
+ const old={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();m.doc.defaultView=new EventTarget();
+ let nativeCloseCalled=false;
+ try{
+   globalThis.game={user:{isGM:true}};
+   globalThis.PIXI={Graphics:m.Graphics};
+   m.controller.start(m.scene,()=>{});
+   assert.equal(m.docListeners.has("keydown"),false,
+     "canvas keyboard mode must use the window when a native defaultView exists");
+   m.doc.defaultView.addEventListener("keydown",()=>{nativeCloseCalled=true;});
+   const escape=new Event("keydown",{cancelable:true,bubbles:true});
+   Object.defineProperty(escape,"key",{value:"Escape"});
+   m.doc.defaultView.dispatchEvent(escape);
+   assert.equal(escape.defaultPrevented,true);
+   assert.equal(nativeCloseCalled,false,
+     "window capture must prevent Foundry's later close-all-windows handler");
+   assert.equal(m.controller.getDraft(m.scene),null);
+   assert.equal(readAtlas(m.scene).revision,0);
+ }finally{m.controller.tearDown();Object.assign(globalThis,old);}
 });
 
 test("non-GM cannot create roads or see overlays", () => {
