@@ -726,13 +726,15 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(markerMode);
     markerMode.value="node";markerMode.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.match(textContents(body),/Center node/);
+    assert.match(textContents(body),/Choose center node/);
+    assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="a")),
+      undefined,"Road-node IDs never appear in a selector");
     const kindChoice=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
     kindChoice.value="corridor";kindChoice.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.match(textContents(body),/Start node/);
-    assert.match(textContents(body),/End node/);
+    assert.match(textContents(body),/Choose start node/);
+    assert.match(textContents(body),/Choose end node/);
     assert.equal(submissions.length,0,"B4 is locked and no new v2 Region was written");
     // The directory also shows markers incident to another road's segments.
     // That does not make them authored anchors of the other road.
@@ -765,8 +767,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     globalThis.document.removeEventListener=(name,handler)=>{
       if(keyListeners.get(name)===handler)keyListeners.delete(name);
     };
-    const pick=buttons(body).find(b=>b.title==="Pick on map");
-    assert.ok(pick,"the native node choice includes a shared Pick on map icon");
+    const pick=buttons(body).find(b=>/Choose (start|center) node/.test(b.textContent));
+    assert.ok(pick,"Road-node anchors offer a legible Choose node button");
     await pick.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
     assert.ok(classes.has("atlas-terrain-pick-active"));
@@ -780,7 +782,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(classes.size,0,"crosshair is restored");
     assert.equal(submissions.length,0,"Pick must not create a Region");
     body=await generator._renderHTML();
-    await buttons(body).find(b=>b.title==="Pick on map")
+    await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
     keyListeners.get("keydown")({key:"Escape",preventDefault(){},stopPropagation(){}});
@@ -789,12 +791,14 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
     // H28-3: picking a Road interior stages an unsaved node in the list.
     body=await generator._renderHTML();
-    await buttons(body).find(b=>b.title==="Pick on map")
+    await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     canvasListeners.get("pointerdown")({button:0,clientX:25,clientY:50,
       preventDefault(){},stopImmediatePropagation(){}});
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
+    assert.match(textContents(body),/Change…/);
+    assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
     assert.match(textContents(body),/A road node will be added when you save/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,0,"staged junction and Terrain do not write");

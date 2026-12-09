@@ -386,3 +386,30 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   color:var(--atlas-ink-muted, var(--color-text-light-3));
   font-size:var(--atlas-font-size-hint);
 }
+
+/* H29 Road-node text actions: a single readable row, native 32px control height. */
+.application.atlas-cartography .atlas-terrain-choose-node {
+  min-height:var(--atlas-control-height);
+  min-width:0;
+  padding-inline:var(--atlas-gap-field);
+  max-width:100%;
+  white-space:normal;
+}
+.application.atlas-cartography .atlas-terrain-node-selected {
+  display:flex;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-selected-node {
+  flex:1 1 0;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.application.atlas-cartography .atlas-terrain-node-selected > .atlas-ui-icon-button {
+  flex:0 0 var(--atlas-icon-button-size);
+  width:var(--atlas-icon-button-size);
+  height:var(--atlas-icon-button-size);
+}
