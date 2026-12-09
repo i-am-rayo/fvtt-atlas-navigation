@@ -380,20 +380,6 @@
   width:100%;
 }
 
-/* H28 transient GM Terrain canvas-node visibility control. */
-.application.atlas-cartography .atlas-terrain-node-toggle {
-  display:flex;
-  align-items:center;
-  gap:var(--atlas-gap-field);
-  cursor:pointer;
-  min-height:var(--atlas-control-height);
-}
-.application.atlas-cartography .atlas-terrain-node-toggle > input[type="checkbox"] {
-  width:var(--atlas-checkbox-size);
-  height:var(--atlas-checkbox-size);
-  flex:0 0 var(--atlas-checkbox-size);
-}
-
 /* H28 pick mode only changes pointer appearance, never canvas layout. */
 canvas.atlas-terrain-pick-active {cursor:crosshair;}
 .application.atlas-cartography .atlas-terrain-pick-hint {

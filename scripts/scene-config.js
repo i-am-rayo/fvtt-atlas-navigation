@@ -1237,7 +1237,6 @@ function atlasPanel(scene, atlas, actions, refresh,
       ["checkpoint", "Around Map Marker"]
     ], selected.kind, value => {
       selected.kind = value;
-      if(!selected.showRoadNodesEdited)selected.showRoadNodes=value==="corridor"||selected.anchorMode==="node";
       selected.applyNativeCost = false;
       selected.movementAction = "";
     }),{label:"Terrain coverage"}));
@@ -1712,6 +1711,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;
     this._pickListener=null;this._pickKeydown=null;this._pickDocument=null;
     this._showTerrainPickHint("");
+    if(release&&!this._closed)this._scheduleLivePreview();
     if(release)void Promise.resolve(release()).catch(error=>
       console.warn("[fvtt-atlas-navigation] Terrain focus restore failed",error));
   }
@@ -1767,6 +1767,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointerdown",this._pickListener,true);
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
     this._showTerrainPickHint("Click a road node, or click a road to add one. Esc to cancel.");
+    this._scheduleLivePreview();
   }
   _showTerrainAlternatives(visible){
     const label=this.element?.querySelector?.("[data-atlas-terrain-alternatives]");
@@ -1806,7 +1807,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           endCheckpointId:selected.kind==="corridor"?selected.last:null,
           widthCells:Number(selected.widthCells)
         });
-      if(terrainV2IsDraft(selected)&&selected.showRoadNodes){
+      if(terrainV2IsDraft(selected)&&(selected.anchorMode==="node"||this._pickMode)){
         const atlas=previewAtlas;
         const markerIds=[selected.first,selected.last]
           .map(id=>atlas.checkpoints?.find(cp=>cp.id===id)?.nodeId);

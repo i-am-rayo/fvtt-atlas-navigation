@@ -3,7 +3,6 @@ import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
   terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
   from "./generated-region-v2-model.js";
 import {createSettingsSelectToggle} from "./settings-controls.js";
-import {createSettingsInput} from "./settings-input.js";
 import {createSettingsControlPair} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {terrainPendingLabel} from "./terrain-pending-junction.js";
@@ -24,8 +23,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   if(selected.roadId)try{sequence=orderedTerrainRoadNodes(viewAtlas,selected.roadId);}
   catch(error){topologyError=error.message??String(error);}
   const mode=makeSelect([["marker","Map Marker"],["node","Road node"]],
-    selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;
-      if(!selected.showRoadNodesEdited)selected.showRoadNodes=value==="node"||selected.kind==="corridor";});
+    selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;});
   addField("Terrain anchor",createSettingsSelectToggle(mode,{label:"Terrain anchor"}));
   if(selected.kind==="checkpoint"){
     const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
@@ -45,16 +43,6 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   if(selected.pendingStageError)section.appendChild(node("p",
     selected.pendingStageError,"atlas-inline-validation"));
   const nodeMode=selected.anchorMode==="node",v2Requested=true;
-  selected.showRoadNodes??=nodeMode||selected.kind==="corridor";
-  const show=createSettingsInput("checkbox",selected.showRoadNodes,
-    {ariaLabel:"Show road nodes"});
-  show.addEventListener("change",()=>{
-    selected.showRoadNodes=show.checked;selected.showRoadNodesEdited=true;
-    onPreviewChange?.();
-  });
-  const showLabel=node("label");showLabel.className="atlas-terrain-node-toggle";
-  showLabel.append(show,node("span","Show road nodes"));
-  addField("Map overlay",showLabel);
   if(nodeMode){
     const allNodes=new Map((sequence?.nodes??[]).map(n=>[n.id,n.label]));
     for(const road of viewAtlas.roads??[]){
