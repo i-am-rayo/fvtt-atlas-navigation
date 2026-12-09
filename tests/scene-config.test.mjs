@@ -798,7 +798,7 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
    static schema={fields:{difficulties:{}}};constructor(data){this.data=data;}
    validate(){return true;}toObject(){return this.data;}
   }}},Token:{movement:{actions:{walk:{label:"Walk"}}}}};
-  globalThis.canvas={ready:true,scene,grid:{
+  globalThis.canvas={ready:true,scene,dimensions:{sceneX:0,sceneY:0},grid:{
   getOffset:()=>({i:0,j:0}),getAdjacentOffsets:({i,j})=>
     [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}],
   getVertices:({i,j})=>[{x:i*100,y:j*100},{x:(i+1)*100,y:j*100},
