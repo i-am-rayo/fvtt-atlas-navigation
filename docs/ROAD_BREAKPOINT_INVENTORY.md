@@ -251,3 +251,7 @@ A new v2 corridor is allowed to start on one named Road and finish on another **
 **GM Terrain list:** the owner's entry displays `also covers: {Road name}` for the sorted, distinct additional named Roads in its approved path. For Journey playback, Atlas continues to measure the confirmed route's intersection with native Regions; no approved Journey, Journal, Token, time or resource state is recalculated or replayed because of this provenance update.
 
 B4 remains locked. All v2 changes here are read/preview/validation only. Existing v1 edit Save is unchanged.
+
+## Handoff 29 item 3 — Fixed creation width
+
+The GM-facing v2 Along road and Linear movement bands always preview `widthCells:0.5` **each side** regardless of any stale draft input. The creator shows the read-only hint **Width: 0.5 cells each side**, without a Reach field. Grid cells retain native rings; Linear retains its independently measured Length. New shape flags remain **unsavable until B4**. The strict v2 reader still accepts valid historical width values; it does not normalize saved native Regions on read. Existing v1 corridor Terrain retains its stored width exactly and the Edit window displays that width without exposing a Reach mutation control. No approved Journey is recomputed.

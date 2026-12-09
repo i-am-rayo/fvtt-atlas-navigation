@@ -29,6 +29,7 @@ test("H27 Grid cells rings and Linear fractional distances produce only transien
     v2WidthCells:.1,linearLengthCells:1};
   const plan=terrainV2DraftPlan(atlas(),selected,100,scene);
   assert.equal(plan.terrainV2,true);
+  assert.equal(plan.selectedFlag.widthCells,shape==="grid"?null:.5);
   assert.equal(plan.shapes[0].type,kind);
   assert.ok(terrainV2PreviewOutlines(plan,nativeGrid).length>0);
   assert.match(plan.shapeSignature,/^[a-f0-9]{8}$/);
@@ -96,4 +97,14 @@ test("H28-4 v2 draft traverses a shared node on two Roads, without Scene writes"
  assert.deepEqual(plan.coveredRoadIds,["road","other"]);
  assert.equal(plan.terrainV2,true);
  assert.deepEqual(a,before);
+});
+
+test("H29 fixed width cannot be overridden by stale new-Terrain draft values",()=>{
+ const a=atlas();for(const selected of [
+  {...base,kind:"corridor",anchorMode:"node",v2Start:"a",v2End:"c",v2WidthCells:2},
+  {...base,areaShape:"linear",v2WidthCells:.1,linearLengthCells:1}]){
+  const flag=terrainV2DraftFlag(a,selected,100);
+  assert.equal(flag.widthCells,.5);
+  assert.equal(terrainV2DraftPlan(a,selected,100,scene).selectedFlag.widthCells,.5);
+ }
 });
