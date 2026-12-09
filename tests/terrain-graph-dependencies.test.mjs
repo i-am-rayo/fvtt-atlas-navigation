@@ -1,3 +1,5 @@
+import {losslessTerrainRoadSplit} from "../scripts/terrain-lossless-split.js";
+import {applyRoadGeometryEdit} from "../scripts/road-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {assertTerrainGraphDependencies,changedTerrainGraphRoadIds}
@@ -115,4 +117,18 @@ test("H28-4 v2 owner Region protects covered segment on another Road",()=>{
  const other=clone(a);other.segments.find(s=>s.id==="ss").via=[{x:50,y:300}];
  assert.doesNotThrow(()=>assertTerrainGraphDependencies(scene,a,other));
  assert.deepEqual(a,copy);
+});
+
+test("H29 lossless create-junction proof retains the original Road polyline",()=>{
+ const original=atlas(),snapshot=clone(original);
+ const after=applyRoadGeometryEdit(original,{roadId:"r",operation:{
+  kind:"create-junction",segmentId:"s1",edgeIndex:0,x:50,y:0,
+  newNodeId:"junction_1",newSegmentId:"split_1"
+ }});
+ assert.deepEqual(losslessTerrainRoadSplit(original,after),{
+  priorSegmentId:"s1",continuationId:"split_1",nodeId:"junction_1",roadId:"r"
+ });
+ const changed=clone(after);changed.nodes.find(n=>n.id==="junction_1").y=5;
+ assert.equal(losslessTerrainRoadSplit(original,changed),null);
+ assert.deepEqual(original,snapshot,"no read writes");
 });
