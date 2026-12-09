@@ -969,7 +969,7 @@ try{
      const a=row.children[0].getBoundingClientRect();
      const b=row.children[1].getBoundingClientRect();
      const gap=b.left-a.right;
-     const count=getComputedStyle(row).gridTemplateColumns.trim().split(/\\s+/).length;
+     const count=getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length;
      if(count!==2||gap<7.5)throw Error("H26 two-column row clipped: "+JSON.stringify({state,gap,count}));
      return {caption:Math.round(a.width),value:Math.round(b.width),
        gap:Math.round(gap*10)/10};
