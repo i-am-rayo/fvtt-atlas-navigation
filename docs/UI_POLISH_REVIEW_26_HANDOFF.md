@@ -40,7 +40,7 @@ Update the existing inventory (keep it one document; rename its title to "Terrai
 - **B1** — Pure v2 validators, no-write v1 reader, simple open Road ordered nodes, scene-pixel shapes, Atlas measuring-units conversion, exact duplicate rules.
 - **B2** — Graph mutation guards for all potentially destructive node/segment/Road changes, no native Region rewriting.
 - **B3** — New Terrain UI, node controls, shape preview and list summaries; **v2 Save disabled** with "Saving is enabled in the next build"; existing v1 Save intact. **STOP after CI and report for PO live review.**
-- **B4** — Requires **new explicit PO approval** after the B3 live test; enable v2 Save/regenerate/shape switches and confirmed Add break point. No automatic Journey recalculation. 
+- **B4** — Requires **new explicit PO approval** after the B3 live test; enable v2 Save/regenerate/shape switches and confirmed Add break point. No automatic Journey recalculation.
 All builds use separate version bumps, and a failed CI group must be repaired and rerun before advancing. Unresolved native thin-Region movement-cost questions require the PO's live experiment before B4, as documented in inventory section 8.
 
 ## Process
