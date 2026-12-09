@@ -1636,7 +1636,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._canvasHooks=[];
     this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;this._pickListener=null;
-    this._pickKeydown=null;this._pickDocument=null;
+    this._pickKeydown=null;this._pickDocument=null;this._pickDoubleClick=null;
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1683,6 +1683,17 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       const point=view.canvasCoordinatesFromClient?.({x:event.clientX,y:event.clientY});
       const zoom=view.stage?.scale?.x??1;
       setHover(terrainHoverNode(this._shownPlan?.nodeOverlay,point,zoom));
+      if(this._pickMode){
+        const selected=generatorState.get(this.scene.id);
+        if(!selected)return;
+        const hit=terrainCanvasPick(readAtlas(this.scene),point,{
+          origin:sceneImageOrigin(view),zoom});
+        const ghost=hit?.kind==="edge"&&!hit.atVertex?hit.point:null;
+        if(JSON.stringify(ghost)!==JSON.stringify(selected.hoverGhostPoint)){
+          selected.hoverGhostPoint=ghost;
+          this._scheduleLivePreview();
+        }
+      }
     };
     this._terrainHoverLeave=()=>setHover(null);
     element.addEventListener("pointermove",this._terrainHoverMove,true);
@@ -1696,12 +1707,14 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const element=this._pickCanvas;
     if(element){
       element.removeEventListener?.("pointerdown",this._pickListener,true);
+      element.removeEventListener?.("dblclick",this._pickDoubleClick,true);
       element.classList?.remove?.("atlas-terrain-pick-active");
     }
     this._pickDocument?.removeEventListener?.("keydown",this._pickKeydown,true);
     const release=this._pickRelease;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;
-    this._pickListener=null;this._pickKeydown=null;this._pickDocument=null;
+    this._pickListener=null;this._pickDoubleClick=null;
+    this._pickKeydown=null;this._pickDocument=null;
     this._showTerrainPickHint("");
     if(release&&!this._closed)this._scheduleLivePreview();
     if(release)void Promise.resolve(release()).catch(error=>
@@ -1721,7 +1734,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
     this._pickRelease=release;this._pickCanvas=element;
     this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
-    this._pickListener=event=>{
+    const choose= (event,doubleClick=false)=>{
       if(event.button!==0||this._closed)return;
       // Canvas token handlers cannot receive a Terrain authoring click.
       event.preventDefault?.();event.stopImmediatePropagation?.();
@@ -1739,6 +1752,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           this._showTerrainPickHint("No Road or node within the snap distance. Click closer or press Esc.");
           return;
         }
+        if(hit.kind==="edge"&&!hit.atVertex&&!doubleClick){
+          this._showTerrainPickHint("Double-click to add a node here");
+          return;
+        }
         const selected=generatorState.get(this.scene.id);
         if(!selected)throw Error("Terrain draft is no longer available.");
         Object.assign(selected,terrainStageMapPick(selected,field,hit,latest));
@@ -1749,6 +1766,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         this._endTerrainPick();this._showPreviewError(error.message??String(error));
       }
     };
+    this._pickListener=event=>choose(event);
+    this._pickDoubleClick=event=>choose(event,true);
     this._pickKeydown=event=>{
       if(event.key!=="Escape")return;
       event.preventDefault?.();event.stopImmediatePropagation?.();
@@ -1758,8 +1777,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._pickDocument=globalThis.window;
     element.classList?.add?.("atlas-terrain-pick-active");
     element.addEventListener("pointerdown",this._pickListener,true);
+    element.addEventListener("dblclick",this._pickDoubleClick,true);
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
-    this._showTerrainPickHint("Click a road node, or click a road to add one. Esc to cancel.");
+    this._showTerrainPickHint("Click a node or bend. Double-click a road line to add a node (Esc to cancel).");
     void this.render(true);
     this._scheduleLivePreview();
   }
@@ -1815,10 +1835,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           origin:sceneImageOrigin(globalThis.canvas)
         });
       }
-      if(terrainV2IsDraft(selected)&&selected.ghostPoint){
+      if(terrainV2IsDraft(selected)&&(selected.hoverGhostPoint||selected.ghostPoint)){
+        const point=selected.hoverGhostPoint??selected.ghostPoint;
         const origin=sceneImageOrigin(globalThis.canvas);
-        plan.ghostPoint={x:selected.ghostPoint.x+origin.x,
-          y:selected.ghostPoint.y+origin.y};
+        plan.ghostPoint={x:point.x+origin.x,y:point.y+origin.y};
       }
       this.actions.showTerrainPreview?.(this.scene,plan,preset.color,this._previewOwner);
       this._shownPlan=plan;this._bindTerrainHover();
@@ -1832,7 +1852,11 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         try{
           const selected=generatorState.get(this.scene.id);
           const atlas=readAtlas(this.scene);
+          const origin=sceneImageOrigin(globalThis.canvas);
           const plan={terrainV2:true,shapes:[],
+            ghostPoint:selected.hoverGhostPoint?{
+              x:selected.hoverGhostPoint.x+origin.x,
+              y:selected.hoverGhostPoint.y+origin.y}:null,
             nodeOverlay:terrainNodeOverlay(atlas,selected.roadId,{
               selectedIds:[selected.v2Start,selected.v2End,selected.v2Center],
               show:true,pendingNodes:selected.pendingNodes??[],
@@ -1974,7 +1998,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     pickHint.dataset.atlasTerrainPickHint="";
     pickHint.setAttribute("role","status");
     pickHint.textContent=this._pickMode?
-      "Click a road node, or click a road to add one. Esc to cancel.":"";
+      "Click a node or bend. Double-click a road line to add a node (Esc to cancel).":"";
     pickHint.hidden=!this._pickMode;
     scroll.appendChild(pickHint);
     const alternatives=node("p","","hint atlas-terrain-alternatives");

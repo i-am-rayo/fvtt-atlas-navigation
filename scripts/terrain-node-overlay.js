@@ -1,5 +1,6 @@
 /** Handoff 28: bounded, transient GM node overlay for the Terrain editor.
  * Stable graph identities; no Scene/Region/Token writes. */
+import {roadHandles} from "./road-hit.js";
 import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
   terrainDisplaySizeFromCells} from "./generated-region-v2-model.js";
 
@@ -10,7 +11,7 @@ export function terrainNodePaint(node,zoom=1){
   const scale=Number.isFinite(zoom)&&zoom>0?zoom:1;
   return {color:node.chosen?0xffe7a3:node.primary?0xf0bf6c:0x87a1bb,
     alpha:node.chosen?1:node.primary?.96:.35,
-    radius:(node.chosen?9:node.primary?6:4)/scale};
+    radius:(node.kind==="bend"?(node.hovered?6:3):node.chosen?9:node.primary?6:4)/scale};
 }
 /** All points are Scene-canvas coordinates; selected-road nodes take priority.
  * Shared nodes are full style even when they also belong to other Roads. */
@@ -54,6 +55,13 @@ export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
           String(road.name??road.id)+" · "+entry.role,
         markerNames:labels
       });
+    }
+    // Use the Road editor's handles for selectable uncommitted bends.
+    for(const bend of roadHandles(atlas,road.id).filter(h=>h.kind==="bend")){
+      const id="bend:"+bend.segmentId+":"+bend.viaIndex;
+      result.set(id,{id,kind:"bend",x:bend.x+origin.x,y:bend.y+origin.y,
+        primary:road.id===roadId,chosen:false,hovered:id===hoverId,
+        label:"Bend on "+String(road.name??road.id),markerNames:[]});
     }
   }
   return [...result.values()].sort((a,b)=>Number(b.primary)-Number(a.primary)||

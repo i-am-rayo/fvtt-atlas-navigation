@@ -781,6 +781,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(pick,"Road-node anchors offer a legible Choose node button");
     await pick.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
+    assert.ok(canvasListeners.has("dblclick"));
     assert.ok(classes.has("atlas-terrain-pick-active"));
     let interrupted=false;
     canvasListeners.get("pointerdown")({
@@ -812,6 +813,10 @@ test("Region generator submits the displayed corridor half-width without a stale
     await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     canvasListeners.get("pointerdown")({button:0,clientX:25,clientY:50,
+      preventDefault(){},stopImmediatePropagation(){}});
+    assert.ok(canvasListeners.has("pointerdown"),
+      "single-click on a plain road must remain in pick mode");
+    canvasListeners.get("dblclick")({button:0,clientX:25,clientY:50,
       preventDefault(){},stopImmediatePropagation(){}});
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);

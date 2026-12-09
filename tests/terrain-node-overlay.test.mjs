@@ -41,6 +41,15 @@ test("H28 overlay styles stay screen-fixed across two zoom levels",()=>{
  assert.equal(terrainHoverNode(nodes,{x:22,y:10},2),null);
  assert.equal(terrainHoverNode(nodes,{x:16,y:10},2)?.id,"a");
 });
+test("H30 node picker draws the Road editor's bend handles",()=>{
+ const data=atlas();data.segments[0].via=[{x:50,y:25}];
+ const items=terrainNodeOverlay(data,"selected",{show:true,origin:{x:10,y:20}});
+ const bend=items.find(item=>item.kind==="bend");
+ assert.ok(bend);
+ assert.deepEqual([bend.x,bend.y],[60,45]);
+ assert.equal(bend.primary,true);
+ assert.equal(terrainNodePaint({...bend,hovered:true},2).radius,3);
+});
 test("H28 node cap and selected priority are deterministic",()=>{
  const data=atlas();
  for(let i=0;i<400;i++){
