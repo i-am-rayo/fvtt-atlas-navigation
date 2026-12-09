@@ -116,12 +116,12 @@ export function terrainStoredPathResolves(atlas,savedIds,route){
   const markerNodes=new Set((atlas.checkpoints??[]).map(c=>c.nodeId));
   for(let i=0;i<actual.length;i++){
     if(savedSet.has(actual[i]))continue;
-    const step=route.steps[i],prior=actual.slice(0,i).reverse()
+    const prior=actual.slice(0,i).reverse()
       .find(id=>savedSet.has(id)),next=actual.slice(i+1)
       .find(id=>savedSet.has(id));
     const adjacent=segments.get(prior??next),segment=segments.get(actual[i]);
     if(!adjacent||!segment||segment.roadId!==adjacent.roadId)return false;
-    const shared=prior?step.from:step.to;
+    const shared=prior?route.nodeIds[i]:route.nodeIds[i+1];
     if(links.get(shared)!==2||markerNodes.has(shared))return false;
   }
   return true;
