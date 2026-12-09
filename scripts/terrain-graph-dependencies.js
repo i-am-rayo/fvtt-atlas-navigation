@@ -83,7 +83,15 @@ export function assertTerrainGraphDependencies(scene,previous,next){
     const markers=Array.isArray(raw?.checkpointIds)?raw.checkpointIds:[];
     const boundMarker=markers.some(id=>
       previous.checkpoints?.some(cp=>cp.id===id)&&markerChanged(previous,next,id));
-    if(!changed.has(roadId)&&!boundMarker){
+    const coveredRoadIds=new Set([roadId]);
+    for(const id of before?.pathSegmentIds??[]){
+      const segment=previous.segments?.find(s=>s.id===id);
+      if(segment)coveredRoadIds.add(segment.roadId);
+    }
+    for(const id of before?.nodeIds??[])
+      for(const linkedRoad of roadIdsForNode(previous,id))
+        coveredRoadIds.add(linkedRoad);
+    if(![...coveredRoadIds].some(id=>changed.has(id))&&!boundMarker){
       if(roadId)continue;
       refuse(region,"unidentified generated-Region metadata");
     }
@@ -91,7 +99,7 @@ export function assertTerrainGraphDependencies(scene,previous,next){
       refuse(region,"unresolved saved anchors or legacy path");
     if(!after||after.invalid||after.stale)
       refuse(region,"changed or ambiguous anchors/path");
-    if(!next.roads?.some(r=>r.id===roadId))
+    if(roadId&&!next.roads?.some(r=>r.id===roadId))
       refuse(region,"Road deletion or merge");
     if(boundMarker)refuse(region,"Map Marker relocation, detachment or deletion");
     for(const id of before.nodeIds)

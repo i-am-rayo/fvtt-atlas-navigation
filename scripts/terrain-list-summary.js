@@ -38,6 +38,13 @@ export function terrainListSummary(metadata,atlas,grid,settings,systemId){
     const nodes=Array.isArray(metadata.nodeIds)?metadata.nodeIds:[];
     if(nodes.length)lines.push((corridor?"Start / End nodes: ":"Center node: ")+
       nodes.map(id=>names?.get(id)??"Node "+text(id)).join(" → "));
+    if(corridor){
+      const covered=[...new Set((metadata.pathSegmentIds??[])
+        .map(id=>atlas.segments?.find(seg=>seg.id===id)?.roadId)
+        .filter(id=>id&&id!==metadata.roadId))];
+      const otherNames=covered.map(id=>atlas.roads?.find(r=>r.id===id)?.name??id).sort();
+      if(otherNames.length)lines.push("also covers: "+otherNames.join(", "));
+    }
   }else{
     const markers=new Map((atlas?.checkpoints??[]).map(m=>[m.id,m.name]));
     const ids=Array.isArray(metadata.checkpointIds)?metadata.checkpointIds:[];
