@@ -1572,3 +1572,17 @@ test("H25 preview cleanup runs if Foundry's close throws",async()=>{
   proto.render=render;proto.close=close;globalThis.game=original;
  }
 });
+
+test("H30 selecting a Map Marker from another Road keeps its identity across render",async()=>{
+ const {terrainV2DraftFlag}=await import("../scripts/terrain-v2-draft.js");
+ const atlas={roads:[{id:"road",name:"North Road"}],
+   nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
+   segments:[{id:"s",roadId:"road",from:"a",to:"b",via:[]}],
+   checkpoints:[{id:"independent",roadId:null,nodeId:"b",name:"West Gate"}]};
+ const selected={roadId:"road",kind:"checkpoint",first:"independent",
+   areaShape:"grid",gridRings:0};
+ const flag=terrainV2DraftFlag(atlas,selected,100);
+ assert.deepEqual(flag.nodeIds,["b"]);
+ assert.deepEqual(flag.checkpointIds,["independent"]);
+ assert.equal(flag.kind,"checkpoint");
+});

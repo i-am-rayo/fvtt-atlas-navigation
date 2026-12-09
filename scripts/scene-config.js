@@ -1239,8 +1239,12 @@ function atlasPanel(scene, atlas, actions, refresh,
       selected.applyNativeCost = false;
       selected.movementAction = "";
     }),{label:"Terrain coverage"}));
-    const first = checkpoints.some(c => c.id === selected.first)
-      ? selected.first : checkpoints[0]?.id??null;
+    // New marker areas can anchor to any saved Map Marker, including
+    // independent markers or markers attached to a different named Road.
+    const markerCandidates=selected.kind==="checkpoint"&&!editEntry?
+      atlas.checkpoints:checkpoints;
+    const first = markerCandidates.some(c => c.id === selected.first)
+      ? selected.first : markerCandidates[0]?.id??null;
     selected.first = first;
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
