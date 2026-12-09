@@ -101,3 +101,18 @@ test("B2 collection and Color objects stay untouched by pure dependency reads",(
  assert.equal(s.region.shapes,shape);
  assert.equal(s.region.behaviors,behaviors);
 });
+
+
+test("H28-4 v2 owner Region protects covered segment on another Road",()=>{
+ const a=atlas();a.nodes.push({id:"f",x:300,y:0});
+ a.segments.push({id:"cross",roadId:"other",from:"c",to:"f",via:[],bidirectional:true});
+ const flag={...v2,nodeIds:["a","f"],pathSegmentIds:["s1","s2","cross"]};
+ const scene=setup(flag).scene,copy=clone(a);
+ const changed=clone(a);changed.segments.find(s=>s.id==="cross").via=[{x:250,y:10}];
+ assert.throws(()=>assertTerrainGraphDependencies(scene,a,changed),/Terrain/);
+ const changedNode=clone(a);changedNode.nodes.find(n=>n.id==="f").x+=10;
+ assert.throws(()=>assertTerrainGraphDependencies(scene,a,changedNode),/Terrain/);
+ const other=clone(a);other.segments.find(s=>s.id==="ss").via=[{x:50,y:300}];
+ assert.doesNotThrow(()=>assertTerrainGraphDependencies(scene,a,other));
+ assert.deepEqual(a,copy);
+});

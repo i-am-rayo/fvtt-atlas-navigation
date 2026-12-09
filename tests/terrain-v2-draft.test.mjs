@@ -81,3 +81,19 @@ test("H27 native grid outlines follow the adapter vertices",()=>{
  assert.deepEqual(outlines[0][0],{x:0,y:0});
  assert.deepEqual(outlines[1][0],{x:100,y:0});
 });
+
+
+test("H28-4 v2 draft traverses a shared node on two Roads, without Scene writes",()=>{
+ const a=atlas();a.roads.push({id:"other",name:"Eastern Route"});
+ a.nodes.push({id:"d",x:300,y:0});
+ a.segments.push({id:"cross",roadId:"other",from:"c",to:"d",via:[]});
+ const before=structuredClone(a),selected={...base,kind:"corridor",anchorMode:"node",
+   v2Start:"a",v2End:"d"};
+ const flag=terrainV2DraftFlag(a,selected,100);
+ assert.equal(flag.roadId,"road");
+ assert.deepEqual(flag.pathSegmentIds,["s1","s2","cross"]);
+ const plan=terrainV2DraftPlan(a,selected,100,scene);
+ assert.deepEqual(plan.coveredRoadIds,["road","other"]);
+ assert.equal(plan.terrainV2,true);
+ assert.deepEqual(a,before);
+});

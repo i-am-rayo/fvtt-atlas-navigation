@@ -44,3 +44,14 @@ test("missing legacy markers and stale v2 node order remain inspectable without 
   "branch node labels stay inspectable without inventing one linear order");
  assert.deepEqual(atlas,inputs);
 });
+
+
+test("H28-4 owner Terrain row labels additional covered Roads",()=>{
+ const a=structuredClone(atlas);
+ a.roads.push({id:"other",name:"Eastern Route"});
+ a.nodes.push({id:"d",x:300,y:0});
+ a.segments.push({id:"cross",roadId:"other",from:"c",to:"d",via:[]});
+ const flag={...v2,nodeIds:["a","d"],pathSegmentIds:["s1","s2","cross"]};
+ assert.equal(terrainListSummary(flag,a,grid,settings).at(-1),"also covers: Eastern Route");
+ assert.equal(terrainListSummary(v2,atlas,grid,settings).some(x=>x.includes("also covers")),false);
+});
