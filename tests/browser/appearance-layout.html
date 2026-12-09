@@ -27,6 +27,17 @@
    z-index:500;overflow:auto;}
 </style>
 <div id="result" hidden></div>
+<style>
+ .atlas-h26-terrain-capture{position:absolute;left:1292px;top:0;z-index:1500;
+   background:#142236;color:#e8dfcb;overflow:hidden;border:1px solid #9c7e48;}
+ .atlas-h26-terrain-capture fieldset{border-color:#886a37;}
+ .atlas-h26-terrain-capture legend{color:#e5bf73;}
+ .atlas-h26-terrain-capture .atlas-h26-map{width:100%;height:245px;
+   background:#112038;border:1px solid #99784c;border-radius:6px;}
+ .atlas-h26-terrain-capture .atlas-h26-note{color:#e5bf73;}
+ .atlas-h26-terrain-capture .atlas-h26-footer{display:flex;
+   align-items:center;justify-content:flex-end;gap:var(--atlas-gap-field);}
+</style>
 <script type="module">
 import {createRoadMovementCosts,createRoadTypePicker} from "/scripts/road-type-details.js";
 import {createAtlasMovementCostGrid} from "/scripts/atlas-movement-cost-grid.js";
@@ -44,6 +55,10 @@ import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
 import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
 import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
+import {createSettingsFieldRow} from "/scripts/settings-layout.js";
+import {createSettingsActionButton} from "/scripts/settings-controls.js";
+import {terrainV2DraftPlan} from "/scripts/terrain-v2-draft.js";
+import {terrainV2PreviewOutlines} from "/scripts/terrain-v2-preview-geometry.js";
 import {createSettingsNumberRange} from "/scripts/settings-number-range.js";
 const el=(tag,text)=>{const item=document.createElement(tag);if(text)item.textContent=text;return item;};
 const field=(name,control)=>{const label=el("label");label.className="atlas-marker-field";label.append(createSettingsCaption(name),control);return label;};
@@ -838,6 +853,138 @@ try{
  globalThis.assertSavedCleared=()=>{
    if(records.some(record=>record.status.element.textContent||!record.save.disabled))
      throw Error("Saved should clear automatically");
+ };
+
+ // Chromium-only H26 geometry captures use the shipped CSS, shared field
+ // controls and pure v2 shape planner. These do NOT impersonate a live Foundry canvas.
+ globalThis.showH26Terrain=(state)=>{
+   document.querySelector(".atlas-h26-terrain-capture")?.remove();
+   const host=el("article");
+   host.className="application atlas-cartography atlas-h26-terrain-capture";
+   host.appendChild(el("h2",state==="edit"?"Atlas — Edit Terrain":"Atlas — Generate Terrain"));
+   const note=el("p","Chromium geometry fixture — native Region data is unchanged");
+   note.className="hint";host.appendChild(note);
+   const fieldset=el("fieldset");
+   fieldset.appendChild(el("legend",state==="edit"?"Edit Terrain":"Create Terrain"));
+   const rows=[];
+   const add=(title,control,readOnly=false)=>{
+     const row=createSettingsFieldRow(title,control,{variant:"native-div"});
+     row.classList.add("atlas-terrain-field-row");
+     if(readOnly)row.classList.add("atlas-terrain-readonly-row");
+     fieldset.appendChild(row);rows.push(row);return row;
+   };
+   const select=(names,chosen)=>{
+     const control=el("select");control.setAttribute("aria-label","Terrain anchor");
+     for(const name of names){
+       const option=el("option",name);
+       option.value=name;option.selected=name===chosen;control.appendChild(option);
+     }
+     return control;
+   };
+   const pair=(control,name)=>{
+     const locate=createSettingsActionButton({icon:"location-dot",
+       label:"Locate "+name,onClick:()=>{}});
+     const group=createSettingsControlPair(control,locate);
+     group.classList.add("atlas-terrain-anchor-control");return group;
+   };
+   const nodeStart="Start of road — South-East Gate";
+   const nodeEnd="End of road — West Gate";
+   const corridor=state==="edit"||state==="create-corridor"||state==="node-lists";
+   add("Terrain coverage",el("span",corridor?"Along road":"Around Map Marker"),state==="edit");
+   if(state==="edit"){
+     add("From Map Marker",pair(el("span","South-East Gate"),"South-East Gate"),true);
+     add("To Map Marker",pair(el("span","West Gate"),"West Gate"),true);
+   }else if(state==="create-corridor"){
+     add("From Map Marker",pair(select(["South-East Gate","West Gate"],"South-East Gate"),
+       "South-East Gate"));
+     add("To Map Marker",pair(select(["South-East Gate","West Gate"],"West Gate"),
+       "West Gate"));
+   }else if(state==="node-lists"){
+     add("Start node",pair(select([nodeStart,"Point 1",nodeEnd],nodeStart),nodeStart));
+     add("End node",pair(select([nodeStart,"Point 1",nodeEnd],nodeEnd),nodeEnd));
+   }else{
+     add("Area shape",el("span",state==="grid-hex"?"Grid cells (hex)":state));
+     add("Center Map Marker",pair(select(["South-East Gate","West Gate"],"South-East Gate"),
+       "South-East Gate"));
+   }
+   const size=createSettingsControlPair(el("input"),el("span","mi"));
+   size.classList.add("atlas-terrain-unit-control");
+   size.children[0].type="number";size.children[0].value="0.5";
+   if(state==="grid"||state==="grid-hex")add("Grid-cell rings",select(["0","1","2"],"1"));
+   else add(state==="linear"?"Reach each side":"Radius / half-size",size);
+   if(state==="linear")add("Length each way",el("span","0.5 mi"));
+   host.appendChild(fieldset);
+   const graph={
+     roads:[{id:"r",name:"East Road"}],
+     nodes:[{id:"a",x:100,y:100},{id:"b",x:200,y:100},{id:"c",x:300,y:100}],
+     segments:[{id:"s1",roadId:"r",from:"a",to:"b",via:[]},
+       {id:"s2",roadId:"r",from:"b",to:"c",via:[]}],
+     checkpoints:[{id:"start",roadId:"r",nodeId:"b",name:"South-East Gate"}]
+   };
+   const hex=state==="grid-hex";
+   const grid={
+     getOffset:()=>({i:2,j:1}),
+     getAdjacentOffsets:({i,j})=>hex?
+       [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1},
+         {i:i+1,j:j-1},{i:i-1,j:j+1}]:
+       [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}],
+     getVertices:({i,j})=>hex?
+       Array.from({length:6},(_,k)=>({x:i*100+45*Math.cos(k*Math.PI/3),
+         y:j*100+45*Math.sin(k*Math.PI/3)})):
+       [{x:i*100-50,y:j*100-50},{x:i*100+50,y:j*100-50},
+         {x:i*100+50,y:j*100+50},{x:i*100-50,y:j*100+50}]
+   };
+   const shape=state==="grid-hex"?"grid":state;
+   const selected=corridor?
+     {roadId:"r",kind:"corridor",anchorMode:"node",v2Start:"a",v2End:"c",
+       v2WidthCells:.25,highlightNodeId:"b"}:
+     {roadId:"r",kind:"checkpoint",anchorMode:shape==="circle"?"node":"marker",
+       v2Center:"b",first:"start",areaShape:shape,
+       widthCells:.5,linearLengthCells:.5,gridRings:1};
+   const plan=terrainV2DraftPlan(graph,selected,100,{origin:{x:0,y:0},grid});
+   const outlines=terrainV2PreviewOutlines(plan,grid);
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+   svg.setAttribute("class","atlas-h26-map");
+   svg.setAttribute("viewBox","0 0 500 300");
+   svg.setAttribute("role","img");
+   svg.setAttribute("aria-label","Transient "+state+" Terrain shape preview");
+   for(const vertices of outlines){
+     const poly=document.createElementNS("http://www.w3.org/2000/svg","polygon");
+     poly.setAttribute("points",vertices.map(p=>p.x+","+p.y).join(" "));
+     poly.setAttribute("stroke","#f0c779");
+     poly.setAttribute("stroke-width","2");
+     poly.setAttribute("fill","#7697ad");
+     poly.setAttribute("fill-opacity",".3");
+     svg.appendChild(poly);
+   }
+   host.appendChild(svg);
+   const footer=el("div");footer.className="atlas-h26-footer";
+   const hint=el("span","Saving is enabled in the next build");
+   hint.className="hint atlas-h26-note";
+   const save=el("button","Save Terrain");
+   save.disabled=state!=="edit"&&state!=="create-corridor";
+   footer.append(hint,save);host.appendChild(footer);
+   document.body.appendChild(host);
+   const geometry=rows.map(row=>{
+     const a=row.children[0].getBoundingClientRect();
+     const b=row.children[1].getBoundingClientRect();
+     const gap=b.left-a.right;
+     const count=getComputedStyle(row).gridTemplateColumns.trim().split(/\\s+/).length;
+     if(count!==2||gap<7.5)throw Error("H26 two-column row clipped: "+JSON.stringify({state,gap,count}));
+     return {caption:Math.round(a.width),value:Math.round(b.width),
+       gap:Math.round(gap*10)/10};
+   });
+   const buttons=[...fieldset.querySelectorAll("button[aria-label^='Locate']")].map(btn=>{
+     const rect=btn.getBoundingClientRect();
+     if(Math.abs(rect.width-32)>2||Math.abs(rect.height-32)>2)
+       throw Error("H26 Locate button wrong size: "+JSON.stringify({width:rect.width,height:rect.height}));
+     return {width:Math.round(rect.width),height:Math.round(rect.height)};
+   });
+   if((state==="edit"||state==="create-corridor"||state==="node-lists")&&buttons.length!==2||
+     !corridor&&buttons.length!==1)
+     throw Error("H26 missing Locate buttons for "+state+": "+buttons.length);
+   return {state,rows:geometry,locateButtons:buttons,
+     polygonCount:outlines.length,disabledSave:save.disabled};
  };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}

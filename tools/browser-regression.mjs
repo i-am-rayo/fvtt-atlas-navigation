@@ -315,6 +315,23 @@ try{
     format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"handoff24-directions-cost-breakdown.png"),
     Buffer.from(h24Shot.data,"base64"));
+  for(const state of ["edit","create-corridor","node-lists","circle","square",
+    "diamond","grid","grid-hex","linear"]){
+    const metrics=await command("Runtime.evaluate",{
+      expression:"JSON.stringify(showH26Terrain("+JSON.stringify(state)+"))",
+      returnByValue:true});
+    if(metrics.exceptionDetails||!metrics.result?.value)
+      throw Error("H26 Terrain fixture failed "+state+": "+
+        (metrics.exceptionDetails?.exception?.description??"missing geometry"));
+    const data=JSON.parse(metrics.result.value);
+    if(!data.polygonCount||!data.rows?.length)
+      throw Error("H26 "+state+" has no measured polygons or field rows");
+    console.log("H26 measured Terrain "+state+":",metrics.result.value);
+    const image=await command("Page.captureScreenshot",{format:"png",
+      clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"handoff26-terrain-"+state+".png"),
+      Buffer.from(image.data,"base64"));
+  }
   console.log(appearanceResult);
 
 }catch(error){
