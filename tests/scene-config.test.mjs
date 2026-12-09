@@ -770,7 +770,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
     body=await generator._renderHTML();
     assert.match(textContents(body),/Other Road/);
-    assert.match(textContents(body),/No Map Markers are assigned to this Road/);
+    assert.match(textContents(body),/No Map Markers are directly assigned to Other Road/);
     assert.match(textContents(body),/Start node|Center node/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,2,"unapproved v2 previews cannot save a Region");
