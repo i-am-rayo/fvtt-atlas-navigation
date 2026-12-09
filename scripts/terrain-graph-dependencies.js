@@ -97,9 +97,14 @@ export function assertTerrainGraphDependencies(scene,previous,next){
     for(const id of before.nodeIds)
       if(referencedNodeChanged(previous,next,id))
         refuse(region,"Terrain node moved or was removed");
-    for(const id of before.pathSegmentIds??[])
+    for(const id of before.pathSegmentIds??[]){
       if(referencedSegmentChanged(previous,next,id))
         refuse(region,"Terrain path segment was split, moved or reshaped");
+      const segment=previous.segments?.find(item=>item.id===id);
+      if(segment&&[segment.from,segment.to].some(nodeId=>
+        referencedNodeChanged(previous,next,nodeId)))
+        refuse(region,"a node on the Terrain path moved or was removed");
+    }
     if(!same(before.nodeIds,after.nodeIds)||
        !same(before.pathSegmentIds,after.pathSegmentIds))
       refuse(region,"the saved Terrain path changed");
