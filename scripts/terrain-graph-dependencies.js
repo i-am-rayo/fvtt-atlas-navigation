@@ -4,6 +4,7 @@
 import {MODULE_ID} from "./atlas-storage.js";
 import {GENERATED_REGION_FLAG} from "./generated-region-model.js";
 import {readGeneratedTerrainEvidence} from "./generated-region-v2-model.js";
+import {losslessTerrainRoadSplit} from "./terrain-lossless-split.js";
 
 const byId=items=>new Map((items??[]).map(item=>[item.id,item]));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -62,16 +63,22 @@ function markerChanged(previous,next,id){
   const b=next.checkpoints?.find(cp=>cp.id===id);
   return !a||!b||a.nodeId!==b.nodeId||a.roadId!==b.roadId;
 }
-function refuse(region,reason){
+function refuse(region,reason,previous,changed){
+  const roads=[...changed].map(id=>
+    previous.roads?.find(r=>r.id===id)?.name??id).join(", ");
   throw Error("Terrain \""+String(region?.name??region?.id??"unknown")+
-    "\" depends on this Road edit ("+reason+"). Delete or re-author that Terrain "+
-    "explicitly first; the Road and native Region were not changed.");
+    "\" blocks this change to Road \""+(roads||"unknown")+
+    "\" ("+reason+"). It would alter saved Terrain anchors or path geometry. "+
+    "Review the Terrain and Road in their editors, then explicitly update or "+
+    "remove the dependency; no Road or native Region was changed.");
 }
 /** Called by every revision-checked Road/Map Marker Scene writer.
  * Native RegionDocument values() is the real Foundry collection API. */
 export function assertTerrainGraphDependencies(scene,previous,next){
   const changed=changedTerrainGraphRoadIds(previous,next);
   if(!changed.size)return;
+  const safeSplit=losslessTerrainRoadSplit(previous,next);
+  const block=(region,reason)=>refuse(region,reason,previous,changed);
   for(const region of scene?.regions?.values?.()??[]){
     const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
     if(raw==null)continue;
@@ -93,29 +100,30 @@ export function assertTerrainGraphDependencies(scene,previous,next){
         coveredRoadIds.add(linkedRoad);
     if(![...coveredRoadIds].some(id=>changed.has(id))&&!boundMarker){
       if(roadId)continue;
-      refuse(region,"unidentified generated-Region metadata");
+      block(region,"unidentified generated-Region metadata");
     }
     if(!before||before.invalid||before.stale)
-      refuse(region,"unresolved saved anchors or legacy path");
+      block(region,"unresolved saved anchors or legacy path");
     if(!after||after.invalid||after.stale)
-      refuse(region,"changed or ambiguous anchors/path");
+      block(region,"changed or ambiguous anchors/path");
     if(roadId&&!next.roads?.some(r=>r.id===roadId))
-      refuse(region,"Road deletion or merge");
-    if(boundMarker)refuse(region,"Map Marker relocation, detachment or deletion");
+      block(region,"Road deletion or merge");
+    if(boundMarker)block(region,"Map Marker relocation, detachment or deletion");
+    if(safeSplit&&same(before.nodeIds,after.nodeIds))continue;
     for(const id of before.nodeIds)
       if(referencedNodeChanged(previous,next,id))
-        refuse(region,"Terrain node moved or was removed");
+        block(region,"Terrain node moved or was removed");
     for(const id of before.pathSegmentIds??[]){
       if(referencedSegmentChanged(previous,next,id))
-        refuse(region,"Terrain path segment was split, moved or reshaped");
+        block(region,"Terrain path segment was split, moved or reshaped");
       const segment=previous.segments?.find(item=>item.id===id);
       if(segment&&[segment.from,segment.to].some(nodeId=>
         referencedNodeChanged(previous,next,nodeId)))
-        refuse(region,"a node on the Terrain path moved or was removed");
+        block(region,"a node on the Terrain path moved or was removed");
     }
     if(!same(before.nodeIds,after.nodeIds)||
        !same(before.pathSegmentIds,after.pathSegmentIds))
-      refuse(region,"the saved Terrain path changed");
+      block(region,"the saved Terrain path changed");
     // v2 validation above also refuses new branches, loops and alternative
     // paths even when no existing segment ID was directly modified.
   }

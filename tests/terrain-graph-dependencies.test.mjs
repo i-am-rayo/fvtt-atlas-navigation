@@ -1,5 +1,6 @@
 import {losslessTerrainRoadSplit} from "../scripts/terrain-lossless-split.js";
 import {applyRoadGeometryEdit} from "../scripts/road-model.js";
+import {readGeneratedTerrainEvidence} from "../scripts/generated-region-v2-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {assertTerrainGraphDependencies,changedTerrainGraphRoadIds}
@@ -131,4 +132,43 @@ test("H29 lossless create-junction proof retains the original Road polyline",()=
  const changed=clone(after);changed.nodes.find(n=>n.id==="junction_1").y=5;
  assert.equal(losslessTerrainRoadSplit(original,changed),null);
  assert.deepEqual(original,snapshot,"no read writes");
+});
+
+test("H29 covered Road split is allowed, provenance resolves both pieces without writes",()=>{
+ for(const flag of [v1,v2]){
+  const ss=setup(flag),before=ss.original;
+  const after=applyRoadGeometryEdit(before,{roadId:"r",operation:{
+   kind:"create-junction",segmentId:"s1",edgeIndex:0,x:50,y:0,
+   newNodeId:"junction_1",newSegmentId:"split_1"
+  }});
+  assert.doesNotThrow(()=>assertTerrainGraphDependencies(ss.scene,before,after),
+    "a lossless pass-through must not block native Region coverage");
+  const resolved=readGeneratedTerrainEvidence(flag,after);
+  assert.equal(resolved.invalid,false);
+  assert.equal(resolved.stale,false);
+  assert.deepEqual(resolved.pathSegmentIds,flag.schemaVersion===2?
+    ["s1","split_1","s2"]:["s2","split_1","s1"]);
+  assert.equal(ss.writes,0);assert.equal(ss.regionWrites,0);
+  assert.equal(ss.stored.revision,4);
+  assert.deepEqual(flag.schemaVersion===2?flag.pathSegmentIds:flag.checkpointIds,
+    flag.schemaVersion===2?["s1","s2"]:["exit","gate"],
+    "saved metadata remains untouched");
+  const reshaped=clone(after);reshaped.nodes.find(n=>n.id==="junction_1").y=10;
+  assert.throws(()=>assertTerrainGraphDependencies(ss.scene,before,reshaped),
+    /Terrain.*Road.*segment|Terrain.*Road.*path/);
+ }
+});
+test("H29 moving, deleting, reshaping protected graph yields actionable Road-specific error",()=>{
+ const ss=setup(v2),base=ss.original;
+ for(const changed of [
+  (()=>{const x=clone(base);x.nodes.find(n=>n.id==="a").x=4;return x;})(),
+  (()=>{const x=clone(base);x.segments[0].via=[{x:50,y:4}];return x;})(),
+  (()=>{const x=clone(base);x.roads=x.roads.filter(r=>r.id!=="r");
+    x.segments=x.segments.filter(s=>s.roadId!=="r");return x;})()
+ ]){
+  assert.throws(()=>assertTerrainGraphDependencies(ss.scene,base,changed),
+    error=>/Protected Terrain/.test(error.message)&&/Road "North Road"/.test(error.message)&&
+      /no Road or native Region was changed/.test(error.message));
+ }
+ assert.equal(ss.writes,0);assert.equal(ss.regionWrites,0);
 });

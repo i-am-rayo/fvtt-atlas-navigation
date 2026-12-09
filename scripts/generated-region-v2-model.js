@@ -95,6 +95,37 @@ function chosenPath(atlas,roadId,from,to,{allRoads=false}={}){
       alternatives:route.alternatives};
   }catch(error){fail(error.message??String(error));}
 }
+/** Resolve a read-only saved path across a pass-through split. The saved
+ * segment IDs remain unchanged until explicit Terrain Save/Regenerate.
+ * The graph mutation guard independently verifies lossless geometry. */
+export function terrainStoredPathResolves(atlas,savedIds,route){
+  if(!Array.isArray(savedIds)||!savedIds.length)return false;
+  const actual=route.pathSegmentIds;
+  if(actual.join("|")===savedIds.join("|"))return true;
+  const savedSet=new Set(savedIds);
+  let cursor=0;
+  for(const id of actual){
+    if(id===savedIds[cursor])cursor++;
+    else if(savedSet.has(id))return false;
+  }
+  if(cursor!==savedIds.length)return false;
+  const segments=new Map((atlas.segments??[]).map(s=>[s.id,s]));
+  const links=new Map();
+  for(const seg of atlas.segments??[])for(const id of [seg.from,seg.to])
+    links.set(id,(links.get(id)??0)+1);
+  const markerNodes=new Set((atlas.checkpoints??[]).map(c=>c.nodeId));
+  for(let i=0;i<actual.length;i++){
+    if(savedSet.has(actual[i]))continue;
+    const step=route.steps[i],prior=actual.slice(0,i).reverse()
+      .find(id=>savedSet.has(id)),next=actual.slice(i+1)
+      .find(id=>savedSet.has(id));
+    const adjacent=segments.get(prior??next),segment=segments.get(actual[i]);
+    if(!adjacent||!segment||segment.roadId!==adjacent.roadId)return false;
+    const shared=prior?step.from:step.to;
+    if(links.get(shared)!==2||markerNodes.has(shared))return false;
+  }
+  return true;
+}
 export function validateGeneratedTerrainV2(flag,atlas=null){
   if(!flag||typeof flag!=="object"||Array.isArray(flag)||
      Object.keys(flag).length!==KEYS.length||
@@ -153,7 +184,7 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
     }
     if(corridor){
       const path=chosenPath(atlas,flag.roadId,...flag.nodeIds,{allRoads:true});
-      if(path.pathSegmentIds.join("|")!==flag.pathSegmentIds.join("|"))
+      if(!terrainStoredPathResolves(atlas,flag.pathSegmentIds,path))
         fail("the approved Terrain path changed; regenerate only after explicit review");
     }
   }
@@ -165,8 +196,11 @@ export function readGeneratedTerrainEvidence(raw,atlas){
   try{
     if(raw.schemaVersion===2){
       const flag=validateGeneratedTerrainV2(raw,atlas);
+      const route=atlas&&flag.kind==="corridor"?
+        chosenPath(atlas,flag.roadId,...flag.nodeIds,{allRoads:true}):null;
       return {metadata:flag,invalid:false,stale:false,nodeIds:[...flag.nodeIds],
-        pathSegmentIds:[...flag.pathSegmentIds]};
+        pathSegmentIds:route?.pathSegmentIds??[...flag.pathSegmentIds],splitResolved:!!route&&
+          route.pathSegmentIds.join("|")!==flag.pathSegmentIds.join("|")};
     }
     const flag=validateGeneratedRegionFlag(raw);
     if(!flag)return null;
@@ -370,8 +404,8 @@ export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId,{f
   if(!quarter(cells))fail("size must be a quarter-cell increment");
   return Math.round(cells*4)/4;
 }
-export function sameTerrainV2Coverage(a,b){
-  validateGeneratedTerrainV2(a);validateGeneratedTerrainV2(b);
+export function sameTerrainV2Coverage(a,b,atlas=null){
+  validateGeneratedTerrainV2(a,atlas);validateGeneratedTerrainV2(b,atlas);
   if(a.kind!==b.kind||(a.kind!=="corridor"&&a.roadId!==b.roadId)||
      a.widthCells!==b.widthCells||
      a.gridSize!==b.gridSize||a.areaShape!==b.areaShape||
@@ -379,10 +413,13 @@ export function sameTerrainV2Coverage(a,b){
      a.lengthEachWayCells!==b.lengthEachWayCells||
      a.checkpointIds.join("|")!==b.checkpointIds.join("|"))return false;
   if(a.kind==="checkpoint")return a.nodeIds[0]===b.nodeIds[0];
+  const pathA=atlas?readGeneratedTerrainEvidence(a,atlas)?.pathSegmentIds:a.pathSegmentIds;
+  const pathB=atlas?readGeneratedTerrainEvidence(b,atlas)?.pathSegmentIds:b.pathSegmentIds;
+  if(!pathA||!pathB)return false;
   const forward=a.nodeIds.join("|")===b.nodeIds.join("|")&&
-    a.pathSegmentIds.join("|")===b.pathSegmentIds.join("|");
+    pathA.join("|")===pathB.join("|");
   const reverse=a.nodeIds[0]===b.nodeIds[1]&&a.nodeIds[1]===b.nodeIds[0]&&
-    a.pathSegmentIds.join("|")===[...b.pathSegmentIds].reverse().join("|");
+    pathA.join("|")===[...pathB].reverse().join("|");
   return forward||reverse;
 }
 /** Only provable legacy equivalents count as duplicates; overlap is always legal. */
@@ -391,7 +428,7 @@ export function sameTerrainCoverage(a,b,atlas){
   const right=readGeneratedTerrainEvidence(b,atlas);
   if(!left||!right||left.invalid||right.invalid||left.stale||right.stale)
     return false;
-  if(a.schemaVersion===2&&b.schemaVersion===2)return sameTerrainV2Coverage(a,b);
+  if(a.schemaVersion===2&&b.schemaVersion===2)return sameTerrainV2Coverage(a,b,atlas);
   const legacy=a.schemaVersion===1?left:right,modern=a.schemaVersion===2?a:b;
   if(!legacy||modern?.schemaVersion!==2||
      legacy.metadata.kind!==modern.kind||legacy.metadata.roadId!==modern.roadId||
