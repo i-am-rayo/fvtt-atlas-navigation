@@ -81,7 +81,8 @@ export function assertTerrainGraphDependencies(scene,previous,next){
     const before=readGeneratedTerrainEvidence(raw,previous);
     const after=readGeneratedTerrainEvidence(raw,next);
     const markers=Array.isArray(raw?.checkpointIds)?raw.checkpointIds:[];
-    const boundMarker=markers.some(id=>markerChanged(previous,next,id));
+    const boundMarker=markers.some(id=>
+      previous.checkpoints?.some(cp=>cp.id===id)&&markerChanged(previous,next,id));
     if(!changed.has(roadId)&&!boundMarker){
       if(roadId)continue;
       refuse(region,"unidentified generated-Region metadata");
