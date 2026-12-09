@@ -274,3 +274,11 @@ A GM-authored `create-junction` can split exactly one covered Road section at a 
 **Integrity limitation:** the v2 flag records segment IDs, not immutable historical polyline snapshots. After an unrelated external mutation/reload, a reader cannot prove the history of an inserted section by IDs alone. Therefore, the authoritative lossless-geometry check occurs at the revision-checked Road writer's before/after dependency boundary; ambiguous later graph states fail closed where current path/anchor evidence is inconsistent. No unverified split is a license to regenerate native Regions.
 
 Blocked operations identify the Terrain and affected Road and require explicit GM review/edit or deletion. No automatic Journey, Levels, Region Color, Behaviors, Journal or Token changes occur. B4 remains locked.
+
+## Handoff 29 item 5 — Terrain one-row layout and anchor-derived Name
+
+The shared `createSettingsFieldRow` gains an explicit Atlas-owned `atlas-grid` presentation variant. Terrain create and Edit rows use this instead of Foundry's `form-group`, whose native row/caption rules introduced a second stacked control slot and dark empty boxes in the PO screenshots. Each row renders exactly two children: the left caption and the right control. Shared token-based CSS uses a 1fr / 1.5fr grid, `--atlas-gap-field` spacing and `--atlas-control-height` minimum height. Do not create extra empty input containers, override Foundry globally, or use inline CSS/ `!important`.
+
+New Terrain Name is computed only from **both chosen actual anchors** for Along road or one chosen anchor for an area. Labels prioritize the chosen Map Marker, otherwise named Road + node role; a pending new point uses `New point on {Road}`. Until all required anchors exist, the name stays empty. A manually edited name is preserved; existing native v1 Edit names remain authoritative. The default is presentation-only and does not authorize a v2 Save, graph write, Scene migration, or Journey recalculation.
+
+Chromium geometry asserts all Terrain rows remain two-column, with only the caption/control children, aligned vertical centres and unchanged 32px icon actions. Those fixtures do not constitute PO live Foundry acceptance.
