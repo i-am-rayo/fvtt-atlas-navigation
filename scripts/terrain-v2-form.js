@@ -1,34 +1,41 @@
-/** B3: shared, draft-only Terrain anchor/shape controls. No storage or native writes. */
-import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
+/** Handoff 27: transient, v2-only Terrain controls. Native documents are never modified. */
+import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
+  terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
   from "./generated-region-v2-model.js";
-import {terrainV2IsDraft} from "./terrain-v2-draft.js";
 import {createSettingsSelectToggle} from "./settings-controls.js";
 import {createSettingsInput} from "./settings-input.js";
 import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsNumberRange} from "./settings-number-range.js";
 
 export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry,
   addField,makeSelect,iconAction,actions,section,onPreviewChange,node}){
-  if(editEntry){selected.anchorMode="marker";selected.areaShape="circle";
-    return {v2Requested:false,nodeMode:false,sequence:null};}
+  if(editEntry){
+    selected.legacyEdit=true;selected.anchorMode="marker";selected.areaShape="circle";
+    return {v2Requested:false,nodeMode:false,sequence:null};
+  }
+  selected.legacyEdit=false;
   if(!checkpoints.length)selected.anchorMode="node";
   else selected.anchorMode??="marker";
-  selected.areaShape??="circle";
+  selected.areaShape??="grid";
   let sequence=null,topologyError=null;
-  try{sequence=orderedTerrainRoadNodes(atlas,selected.roadId);}
+  if(selected.roadId)try{sequence=orderedTerrainRoadNodes(atlas,selected.roadId);}
   catch(error){topologyError=error.message??String(error);}
   const mode=makeSelect([["marker","Map Marker"],["node","Road node"]],
     selected.anchorMode,value=>{selected.anchorMode=value;selected.highlightNodeId=null;});
   addField("Terrain anchor",createSettingsSelectToggle(mode,{label:"Terrain anchor"}));
-  if(selected.kind==="checkpoint")
-    addField("Area shape",makeSelect([
-      ["circle","Circle"],["square","Square"],["diamond","Diamond"],
-      ["grid","Grid cells"],["linear","Linear"]
-    ],selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;}));
+  if(selected.kind==="checkpoint"){
+    const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
+      selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
+    addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));
+  }
   if(!checkpoints.length)section.appendChild(node("p",
-    "No Map Markers are directly assigned to "+(atlas.roads?.find(r=>r.id===selected.roadId)?.name??"this Road")+". Select Road nodes for a v2 preview.","hint"));
-  if(topologyError)section.appendChild(node("p",
-    "New Terrain needs one simple open Road: "+topologyError,"hint"));
-  const nodeMode=selected.anchorMode==="node",v2Requested=terrainV2IsDraft(selected);
+    "No Map Markers are directly assigned to "+
+    (atlas.roads?.find(r=>r.id===selected.roadId)?.name??"this Road")+
+    ". Select Road nodes for a v2 preview.","hint"));
+  if(topologyError&&(selected.kind==="corridor"||selected.areaShape==="linear"))
+    section.appendChild(node("p","The selected Road cannot provide a path: "+
+      topologyError,"atlas-inline-validation"));
+  const nodeMode=selected.anchorMode==="node",v2Requested=true;
   if(nodeMode){
     const choices=sequence?.nodes.map(n=>[n.id,n.label])??[];
     const ids=sequence?.nodeIds??[];
@@ -50,55 +57,73 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       pair.classList.add("atlas-terrain-anchor-control");
       addField(title,pair);
     };
-    if(selected.kind==="corridor"){
-      picker("Start node","v2Start");picker("End node","v2End");
-    }else picker("Center node","v2Center");
+    if(selected.kind==="corridor"){picker("Start node","v2Start");picker("End node","v2End");}
+    else picker("Center node","v2Center");
   }
-  if(v2Requested){
-    const grid=terrainSceneMeasurementGrid(scene);
-    const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
-    const measured=Number.isFinite(grid.distance)&&grid.distance>0;
-    if(!measured)section.appendChild(node("p",
-      "This Scene has no positive grid distance. Set its distance and units in Scene Configuration to preview measured Terrain sizes.",
-      "atlas-inline-validation"));
-    const measurement=(title,key,initial,max)=>{
-      const current=selected[key]??initial;
-      const amount=measured?terrainDisplaySizeFromCells(
-        Number.isFinite(current)?current:initial,grid,settings,systemId):
-        {value:current,unit:"grid cells"};
-      const input=createSettingsInput("number",Number.isFinite(current)?amount.value:"",{
-        ariaLabel:title+" ("+amount.unit+")",min:0,step:"any"});
-      input.disabled=!measured;
-      const field=createSettingsControlPair(input,node("span",amount.unit,"hint"));
-      field.classList.add("atlas-terrain-unit-control");
-      const warning=node("small","","atlas-inline-validation");
-      warning.setAttribute("role","alert");
-      warning.hidden=Number.isFinite(current);
-      input.addEventListener("input",()=>{
-        if(!measured)return;
-        try{
-          const next=terrainCellsFromDisplaySize(Number(input.value),grid,settings,systemId);
-          if(next<.25||next>max)throw Error("Use quarter-cell increments within the Terrain limits.");
-          selected[key]=next;input.removeAttribute("aria-invalid");warning.hidden=true;
-        }catch(error){
-          selected[key]=NaN;warning.textContent=error.message??String(error);
-          input.setAttribute("aria-invalid","true");warning.hidden=false;
-        }
-        onPreviewChange?.();
-      });
-      addField(title,field);section.appendChild(warning);
-    };
-    if(selected.kind==="checkpoint"&&selected.areaShape==="grid"){
-      addField("Grid-cell rings",makeSelect(Array.from({length:9},(_,i)=>
-        [String(i),i===0?"Center cell only":i+" ring"+(i===1?"":"s")]),
-        String(selected.gridRings??1),v=>{selected.gridRings=Number(v);}));
-    }else measurement(selected.kind==="corridor"||
-      selected.areaShape==="linear"?"Reach each side":"Radius / half-size",
-      "v2WidthCells",selected.widthCells??.5,3);
-    if(selected.kind==="checkpoint"&&selected.areaShape==="linear")
-      measurement("Length each way","linearLengthCells",1,20);
+  const grid=terrainSceneMeasurementGrid(scene);
+  const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
+  const measured=Number.isFinite(grid.distance)&&grid.distance>0;
+  if(!measured&&!(selected.kind==="checkpoint"&&selected.areaShape==="grid"))
     section.appendChild(node("p",
-      "Sizes use Atlas measuring units. This new coverage is preview-only.","hint"));
+      "This Scene has no positive grid distance. Set the distance in Scene Configuration.",
+      "atlas-inline-validation"));
+  const display=cells=>measured?
+    terrainDisplaySizeFromCells(cells,grid,settings,systemId):
+    {value:cells,unit:"grid cells"};
+  const numeric=(title,key,defaultCells,maxCells,{fractional=false}={})=>{
+    const current=selected[key]??defaultCells,shown=display(
+      Number.isFinite(current)?current:defaultCells);
+    const input=createSettingsInput("number",
+      Number.isFinite(current)?Number(shown.value.toFixed(7)):"",
+      {ariaLabel:title+" ("+shown.unit+")",min:0,step:"any"});
+    input.disabled=!measured;
+    const pair=createSettingsControlPair(input,node("span",shown.unit,"hint"));
+    pair.classList.add("atlas-terrain-unit-control");
+    const warning=node("small","","atlas-inline-validation");
+    warning.setAttribute("role","alert");warning.hidden=true;
+    const equivalence=node("small","≈ "+Number(current.toFixed(4))+
+      " cells","hint");
+    input.addEventListener("input",()=>{
+      if(!measured)return;
+      try{
+        const cells=terrainCellsFromDisplaySize(Number(input.value),grid,
+          settings,systemId,{fractional});
+        if(!Number.isFinite(cells)||cells<=0||cells>maxCells)
+          throw Error("Choose a positive distance within the Terrain limits.");
+        selected[key]=cells;
+        equivalence.textContent="≈ "+Number(cells.toFixed(4))+" cells";
+        warning.hidden=true;input.removeAttribute("aria-invalid");
+      }catch(error){
+        selected[key]=NaN;warning.textContent=error.message??String(error);
+        warning.hidden=false;input.setAttribute("aria-invalid","true");
+      }
+      onPreviewChange?.();
+    });
+    addField(title,pair);section.appendChild(equivalence);section.appendChild(warning);
+  };
+  if(selected.kind==="checkpoint"&&selected.areaShape==="grid"){
+    const initial=selected.gridRings??1;
+    const hint=node("p","","hint");
+    const labelWidth=rings=>{
+      const distance=display(2*rings+1);
+      hint.textContent=measured?"About "+
+        Number(distance.value.toFixed(4))+" "+distance.unit+" across":
+        "Grid rings follow the native Scene grid.";
+    };
+    const rings=createSettingsNumberRange(initial,{
+      min:0,max:8,step:1,label:"Rings around the center cell",
+      onInput:value=>{selected.gridRings=value;labelWidth(value);onPreviewChange?.();}
+    });
+    labelWidth(initial);
+    addField("Rings around the center cell",rings.element);
+    section.appendChild(hint);
+  }else{
+    numeric("Reach each side","v2WidthCells",selected.widthCells??.5,3,
+      {fractional:selected.areaShape==="linear"});
+    if(selected.kind==="checkpoint"&&selected.areaShape==="linear")
+      numeric("Length","linearLengthCells",2,40,{fractional:true});
   }
+  section.appendChild(node("p",
+    "Sizes use the configured Atlas/Scene measuring units. New Terrain is preview-only.","hint"));
   return {v2Requested,nodeMode,sequence,topologyError};
 }

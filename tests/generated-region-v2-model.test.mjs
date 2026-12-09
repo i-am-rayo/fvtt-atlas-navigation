@@ -18,8 +18,8 @@ function graph(){
 const area=(overrides={})=>({
  schemaVersion:2,kind:"checkpoint",roadId:"r",checkpointIds:["gate"],
  nodeIds:["a"],pathSegmentIds:[],widthCells:.5,gridSize:100,
- shapeSignature:"0123abcd",areaShape:"circle",rotationDeg:0,
- gridRings:null,lengthEachWayCells:null,...overrides
+ shapeSignature:"0123abcd",areaShape:"grid",rotationDeg:0,
+ gridRings:0,lengthEachWayCells:null,widthCells:null,...overrides
 });
 const corridor=(overrides={})=>({
  schemaVersion:2,kind:"corridor",roadId:"r",checkpointIds:[],
@@ -37,14 +37,15 @@ test("B1 ordered Road nodes are stable, open, name-attached and direction indepe
  const reversed=graph();reversed.segments.reverse();
  assert.deepEqual(orderedTerrainRoadNodes(reversed,"r").nodeIds,p.nodeIds);
 });
-test("B1 Road ordering refuses branches, loops, disconnected components and invalid bends",()=>{
+test("H27 branched Road order is deterministic and disconnected endpoints still fail",()=>{
  const branch=graph();branch.segments.push({id:"s3",roadId:"r",from:"b",to:"z",via:[]});
- assert.throws(()=>orderedTerrainRoadNodes(branch,"r"),/branches/);
+ assert.equal(orderedTerrainRoadNodes(branch,"r").branched,true);
+ assert.deepEqual(orderedTerrainRoadNodes(branch,"r").nodeIds,["a","b","c","z"]);
  const loop=graph();loop.segments.push({id:"s3",roadId:"r",from:"c",to:"a",via:[]});
- assert.throws(()=>orderedTerrainRoadNodes(loop,"r"),/loop/);
+ assert.equal(orderedTerrainRoadNodes(loop,"r").nodes.length,3);
  const disconnected=graph();disconnected.nodes.push({id:"zz",x:400,y:0});
  disconnected.segments.push({id:"s3",roadId:"r",from:"z",to:"zz",via:[]});
- assert.throws(()=>orderedTerrainRoadNodes(disconnected,"r"),/disconnected|loop/);
+ assert.equal(orderedTerrainRoadNodes(disconnected,"r").nodes.length,5);
  const zero=graph();zero.segments[0].via=[{x:0,y:0}];
  assert.throws(()=>orderedTerrainRoadNodes(zero,"r"),/zero-length/);
 });
@@ -54,14 +55,16 @@ test("B1 strict v2 validators require exact keys, valid shapes, stable nodes and
  assert.equal(validateGeneratedTerrainV2(corridor(),a).kind,"corridor");
  for(const invalid of [
    {...area(),future:1},area({schemaVersion:3}),area({nodeIds:["z"]}),
-   area({checkpointIds:["missing"]}),area({widthCells:.3}),
-   area({gridRings:1}),area({areaShape:"grid",gridRings:1,widthCells:.5}),
-   area({areaShape:"linear",lengthEachWayCells:null}),
+   area({checkpointIds:["missing"]}),area({widthCells:Infinity,areaShape:"linear",gridRings:null,lengthEachWayCells:1}),
+   area({gridRings:9}),area({areaShape:"grid",gridRings:1,widthCells:.5}),
+   area({areaShape:"linear",gridRings:null,widthCells:.5,lengthEachWayCells:null}),
    corridor({pathSegmentIds:["s2","s1"]}),corridor({nodeIds:["a","a"]}),
    corridor({widthCells:Infinity}),corridor({shapeSignature:"bad"})])
    assert.throws(()=>validateGeneratedTerrainV2(invalid,a),/Terrain:/);
- assert.equal(validateGeneratedTerrainV2(area({areaShape:"grid",widthCells:null,gridRings:0}),a).areaShape,"grid");
- assert.equal(validateGeneratedTerrainV2(area({areaShape:"linear",lengthEachWayCells:1}),a).areaShape,"linear");
+ assert.equal(validateGeneratedTerrainV2(area(),a).areaShape,"grid");
+ assert.equal(validateGeneratedTerrainV2(area({areaShape:"linear",gridRings:null,widthCells:.1,lengthEachWayCells:.05}),a).areaShape,"linear");
+ for(const shape of ["circle","square","diamond"])
+   assert.throws(()=>validateGeneratedTerrainV2(area({areaShape:shape}),a),/Terrain:/);
  const moved=graph();moved.checkpoints[0].nodeId="b";
  assert.throws(()=>validateGeneratedTerrainV2(area(),moved),/changed its node/);
 });
@@ -80,21 +83,15 @@ test("B1 tolerant v1 reader resolves Map Marker nodes without mutating legacy fl
  const moved=graph();moved.checkpoints[0].nodeId="z";
  assert.equal(readGeneratedTerrainEvidence(v1,moved).invalid,true);
 });
-test("B1 circle, square and diamond are image-origin-relative native shapes",()=>{
- const a=graph(),options={origin:{x:10,y:20}};
- const circle=terrainV2Geometry(a,area(),options);
- assert.deepEqual(circle.points,[{x:10,y:20}]);
- assert.deepEqual([circle.shapes[0].x,circle.shapes[0].y,circle.shapes[0].radiusX],[10,20,50]);
- const square=terrainV2Geometry(a,area({areaShape:"square"}),options);
- assert.deepEqual([square.shapes[0].type,square.shapes[0].x,square.shapes[0].y,
-   square.shapes[0].width,square.shapes[0].height],["rectangle",-40,-30,100,100]);
- const diamond=terrainV2Geometry(a,area({areaShape:"diamond"}),options);
- assert.deepEqual(diamond.shapes[0].points,[10,-30,60,20,10,70,-40,20]);
- assert.notEqual(circle.shapeSignature,square.shapeSignature);
- assert.notEqual(square.shapeSignature,diamond.shapeSignature);
+test("H27 legacy v1 circle evidence remains readable without v2 circle support",()=>{
+ const a=graph(),legacy={schemaVersion:1,kind:"checkpoint",roadId:"r",
+  checkpointIds:["gate"],widthCells:.5,gridSize:100,shapeSignature:"0123abcd"};
+ const result=readGeneratedTerrainEvidence(legacy,a);
+ assert.equal(result.invalid,false);
+ assert.deepEqual(result.nodeIds,["a"]);
 });
 test("B1 native grid offsets use grid adapter adjacency for square and hex rings",()=>{
- const a=graph(),shape=area({areaShape:"grid",widthCells:null,gridRings:1});
+ const a=graph(),shape=area({gridRings:1});
  const square={getOffset:()=>({i:0,j:0}),getAdjacentOffsets:({i,j})=>
    [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}]};
  const hex={getOffset:()=>({i:0,j:0}),getAdjacentOffsets:({i,j})=>
@@ -111,11 +108,11 @@ test("B1 corridor and linear geometry follow and clip a polyline by arclength",(
  assert.deepEqual(road.points,[{x:10,y:5},{x:110,y:5},{x:210,y:5}]);
  assert.equal(road.shapes.filter(s=>s.type==="polygon").length,2);
  const linear=terrainV2Geometry(a,area({nodeIds:["b"],checkpointIds:["shared"],
-   areaShape:"linear",widthCells:.25,lengthEachWayCells:.5}));
+   areaShape:"linear",widthCells:.25,lengthEachWayCells:.5,gridRings:null}));
  assert.deepEqual(linear.points,[{x:50,y:0},{x:100,y:0},{x:150,y:0}]);
  assert.equal(linear.clipped,false);
  assert.equal(linear.shapes[0].points[1],25);
- const clipped=terrainV2Geometry(a,area({areaShape:"linear",lengthEachWayCells:1}));
+ const clipped=terrainV2Geometry(a,area({areaShape:"linear",widthCells:.25,gridRings:null,lengthEachWayCells:1}));
  assert.equal(clipped.clipped,true);
  assert.deepEqual([clipped.points[0].x,clipped.points.at(-1).x],[0,100]);
 });
@@ -132,17 +129,17 @@ test("B1 Atlas measuring units round-trip without changing Scene grid units",()=
 test("B1 only exact matching shape/size/node/path duplicates are rejected, overlaps allowed",()=>{
  const a=graph(),base=area();
  assert.equal(sameTerrainV2Coverage(base,area()),true);
- assert.equal(sameTerrainV2Coverage(base,area({widthCells:1})),false);
- assert.equal(sameTerrainV2Coverage(base,area({areaShape:"square"})),false);
+ assert.equal(sameTerrainV2Coverage(base,area({gridRings:1})),false);
+ assert.equal(sameTerrainV2Coverage(base,area({areaShape:"linear",widthCells:.25,gridRings:null,lengthEachWayCells:1})),false);
  assert.equal(sameTerrainV2Coverage(base,area({nodeIds:["b"],checkpointIds:["shared"]})),false);
  assert.equal(sameTerrainV2Coverage(corridor(),corridor({nodeIds:["c","a"],
    pathSegmentIds:["s2","s1"]})),true);
  assert.equal(sameTerrainV2Coverage(corridor(),corridor({widthCells:1})),false);
  const legacy={schemaVersion:1,kind:"checkpoint",roadId:"r",checkpointIds:["gate"],
    widthCells:.5,gridSize:100,shapeSignature:"0123abcd"};
- assert.equal(sameTerrainCoverage(legacy,base,a),true);
- assert.equal(sameTerrainCoverage(legacy,area({areaShape:"square"}),a),false);
- assert.equal(sameTerrainCoverage(legacy,area({widthCells:1}),a),false);
+ assert.equal(sameTerrainCoverage(legacy,base,a),false);
+ assert.equal(sameTerrainCoverage(legacy,area({areaShape:"linear",widthCells:.25,gridRings:null,lengthEachWayCells:1}),a),false);
+ assert.equal(sameTerrainCoverage(legacy,area({gridRings:1}),a),false);
 });
 
 test("Terrain honors an explicit Atlas preference, otherwise the native Scene units",()=>{
@@ -166,4 +163,31 @@ test("missing Scene distance is invalid but reading does not mutate Scene",()=>{
  assert.deepEqual(terrainSceneMeasurementGrid(scene),{size:100,distance:null,units:"km"});
  assert.deepEqual(scene,before);
  assert.throws(()=>terrainDisplaySizeFromCells(.5,terrainSceneMeasurementGrid(scene)),/distance/);
+});
+
+test("H27 Linear supports unsnapped partial cells and branched shortest paths",()=>{
+ const a=graph(),branch=graph();
+ branch.segments.push({id:"side",roadId:"r",from:"b",to:"z",via:[]});
+ const projected=orderedTerrainRoadNodes(branch,"r");
+ assert.equal(projected.branched,true);
+ assert.ok(projected.nodes.some(n=>n.id==="z"));
+ const grid={distance:10,units:"km"};
+ assert.equal(terrainCellsFromDisplaySize(1,grid,null,null,{fractional:true}),.1);
+ assert.equal(terrainCellsFromDisplaySize(15,grid,null,null,{fractional:true}),1.5);
+ const partial=area({areaShape:"linear",gridRings:null,widthCells:.1,
+   lengthEachWayCells:.05,nodeIds:["b"],checkpointIds:["shared"]});
+ assert.equal(validateGeneratedTerrainV2(partial,a),partial);
+ const shape=terrainV2Geometry(a,partial);
+ assert.ok(shape.points.length>=2);
+ const corridorFlag=corridor();
+ assert.equal(validateGeneratedTerrainV2(corridorFlag,branch),corridorFlag);
+ assert.equal(terrainV2Geometry(branch,corridorFlag).points.length,3);
+ const disconnected=graph();disconnected.segments.pop();
+ assert.throws(()=>validateGeneratedTerrainV2(corridorFlag,disconnected),/Terrain:/);
+});
+test("H27 Grid cells require no Road when anchored to an existing Map Marker node",()=>{
+ const a=graph(),flag=area({roadId:null});
+ assert.equal(validateGeneratedTerrainV2(flag,a),flag);
+ const grid={getOffset:()=>({i:0,j:0}),getAdjacentOffsets:()=>[]};
+ assert.equal(terrainV2Geometry(a,flag,{grid}).shapes[0].offsets.length,1);
 });

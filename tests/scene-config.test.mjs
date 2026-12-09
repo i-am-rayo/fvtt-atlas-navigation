@@ -696,70 +696,42 @@ test("Region generator submits the displayed corridor half-width without a stale
     await click(buttons(body).find(b=>b.title==="Locate Deep sea"));
     assert.equal(located.at(-1),"end");
     body=await generator._renderHTML();
-    const slider=visit(body,e=>e.tag==="input"&&e.type==="range"&&
-      e.attributes?.get("aria-label")?.includes("Reach each side"));
-    assert.ok(slider,"corridor half-width slider is rendered");
-    slider.value="0.75";
-    slider.listeners.get("input")();
-    const preview=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
-    assert.ok(preview&&!preview.disabled,"Region preview is available");
-    await preview.listeners.get("click")({preventDefault(){}});
-    assert.deepEqual(errors,[],"no JavaScript reference error is shown");
-    assert.equal(submissions.length,1,"the draft is passed to the existing preview handler");
-    assert.equal(submissions[0].widthCells,.75,"the submitted value matches the visible slider");
-    assert.equal(submissions[0].kind,"corridor");
-    assert.equal(submissions[0].checkpointId,"start");
-    assert.equal(submissions[0].endCheckpointId,"end");
-    // The same slider controls a single-checkpoint radius and must not
-    // regress when the GM switches back from a corridor.
-    const areaShape=visit(body,e=>e.tag==="select"&&e.children?.some(option=>
-      option.value==="checkpoint"));
-    areaShape.value="checkpoint";
-    areaShape.listeners.get("change")();
+    let save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
+    assert.ok(save?.disabled,"new Along road v2 Save stays disabled");
+    assert.match(textContents(body),/Saving is enabled in the next build/);
+    const areaChoice=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="checkpoint"));
+    areaChoice.value="checkpoint";areaChoice.listeners.get("change")();
     body=await generator._renderHTML();
-    const radius=visit(body,e=>e.tag==="input"&&e.type==="range"&&
-      e.attributes?.get("aria-label")?.includes("Radius (grid cells)"));
-    assert.ok(radius);
-    radius.value="0.5";
-    radius.listeners.get("input")();
-    await visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")
-      .listeners.get("click")({preventDefault(){}});
-    assert.deepEqual(errors,[]);
-    assert.equal(submissions.length,2);
-    assert.equal(submissions[1].kind,"checkpoint");
-    assert.equal(submissions[1].widthCells,.5);
-    assert.equal(submissions[1].endCheckpointId,null);
-    assert.equal(Object.hasOwn(scene,"setFlag"),false,"the preview does not write Scene data");
-    // H26 B3: four new Map Marker shapes and node anchors are preview-only.
-    const areaChoices=()=>visit(body,e=>e.tag==="select"&&
-      e.children?.some(c=>c.value==="square")&&e.children?.some(c=>c.value==="linear"));
-    for(const choice of ["square","diamond","grid","linear"]){
-      const picker=areaChoices();
-      assert.ok(picker,"shape chooser offers all new kinds");
-      picker.value=choice;picker.listeners.get("change")();
-      body=await generator._renderHTML();
-      const save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
-      assert.ok(save?.disabled,choice+" v2 Save must remain disabled");
-      assert.match(textContents(body),/Saving is enabled in the next build/);
-      if(choice==="grid")assert.match(textContents(body),/Grid-cell rings/);
-      if(choice==="linear")assert.match(textContents(body),/Length each way/);
-    }
+    const areaShape=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="grid")&&e.children?.some(c=>c.value==="linear"));
+    assert.ok(areaShape,"Grid cells and Linear are the only new area choices");
+    assert.equal(areaShape.children.length,2);
+    const ring=visit(body,e=>e.tag==="input"&&e.type==="range"&&
+      e.attributes?.get("aria-label")?.includes("Rings around the center cell"));
+    assert.ok(ring,"Grid cells uses shared slider/number control");
+    assert.equal(ring.min,"0");assert.equal(ring.max,"8");
+    ring.value="3";ring.listeners.get("input")();
+    assert.match(textContents(body),/across/);
+    save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
+    assert.ok(save?.disabled);
+    areaShape.value="linear";areaShape.listeners.get("change")();
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/Length/);
+    assert.match(textContents(body),/Reach each side/);
+    assert.doesNotMatch(textContents(body),/Diamond|Square/);
     const markerMode=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
-    assert.ok(markerMode,"marker/node selector must be available");
+    assert.ok(markerMode);
     markerMode.value="node";markerMode.listeners.get("change")();
     body=await generator._renderHTML();
     assert.match(textContents(body),/Center node/);
-    assert.ok(buttons(body).some(b=>b.title?.startsWith("Locate Start of road")));
     const kindChoice=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
     kindChoice.value="corridor";kindChoice.listeners.get("change")();
     body=await generator._renderHTML();
     assert.match(textContents(body),/Start node/);
     assert.match(textContents(body),/End node/);
-    assert.match(textContents(body),/Deep Sea|Deep sea/);
-    assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
-    assert.equal(submissions.length,2,"new v2 controls cannot save during B3");
+    assert.equal(submissions.length,0,"B4 is locked and no new v2 Region was written");
     // The directory also shows markers incident to another road's segments.
     // That does not make them authored anchors of the other road.
     atlas.roads.push({id:"other",name:"Other Road"});
@@ -773,7 +745,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/No Map Markers are directly assigned to Other Road/);
     assert.match(textContents(body),/Start node|Center node/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
-    assert.equal(submissions.length,2,"unapproved v2 previews cannot save a Region");
+    assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
     // Regression from PO's v14 runtime log: an absent Scene grid distance
     // must not crash render or later reopen, and km wins over D&D 5e's miles.
     const initialGrid=scene.grid;

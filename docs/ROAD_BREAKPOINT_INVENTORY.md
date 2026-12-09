@@ -222,3 +222,13 @@ Inspect all public mutation paths and adapters, not just UI buttons. On stale fl
 | B4 | Only after explicit PO acceptance: v2 Save/regeneration, edit shape switching, confirmed Add break point | Separate version/commit/CI/live verification; no merge/release without PO approval |
 
 **Open validation risk, not a prerequisite decision for B1–B3:** precise native cost effects for thin Regions and large Tokens remain an experiment, not a guessed rule. **B4 cannot be accepted before the PO reviews the result.** There is no other unresolved policy choice in this B0 scope: branches/loops refuse, overlaps allowed, Road-stretch schema deferred.
+
+## Handoff 27 approval delta — Grid cells and Linear only
+
+The PO's 2026-12-09 decisions supersede the earlier Circle/Square/Diamond proposal for **new v2 Terrain**. The only allowed new area types are `grid` and `linear`; Circle remains exclusively supported by the existing v1 Region reader/editor and is not exposed as a v2 Save option. Existing v1 native Regions, shapes and Behaviors remain unchanged.
+
+- Grid cells has an integer rings slider 0–8, where zero means only the centre native grid cell. The native Scene grid determines hex or square cell adjacency/vertices. This area type does not require a Road; when a Road is absent, v2 `roadId:null` may represent a standalone node or Map Marker anchor.
+- Linear is an exact distance along the selected Road, centred on its Map Marker/node anchor. The form shows total `Length` and `Reach each side` in Atlas/Scene units; `lengthEachWayCells` in the additive v2 flag remains the half length in grid distances, including fractions of a cell. No quarter-cell rounding is permitted for Linear.
+- A branched Road's nodes are listed by shortest on-Road distance from a stable start terminal, not segment-array order. A corridor selects the deterministic shortest path between explicitly chosen nodes via the existing shortest-path solver. Alternatives are reported for GM review; disconnected endpoints are refused. The existing 100-section / 100 geometry edge safety ceilings still apply.
+- Native Region movement cost for a 0.1-cell bridge or thin Linear strip remains a **live empirical unknown**. Atlas Journey distance slices use exact road/Region intersection geometry and do not authorize silent rerouting or recomputation of previously approved Journeys.
+- All v2 writer operations and staged junction writes remain **disabled** until a separate PO approval of B4. No native Region or Road flag is changed by a preview.

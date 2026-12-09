@@ -1,6 +1,6 @@
 /** Handoff 26 B1: pure, read-only graph/geometry contracts for v2 Terrain.
  * No Foundry objects, canvas, storage, native Regions or scene writes here. */
-import {validateGeneratedRegionFlag} from "./generated-region-model.js";
+import {validateGeneratedRegionFlag,chainBetween} from "./generated-region-model.js";
 import {ATLAS_MEASURING_UNITS_SETTING,atlasDisplayDistance,atlasSceneDistanceFromDisplay}
   from "./navigation-measure-units.js";
 
@@ -9,7 +9,7 @@ export const MAX_TERRAIN_GRID_OFFSETS=400;
 const KEYS=["schemaVersion","kind","roadId","checkpointIds","nodeIds",
   "pathSegmentIds","widthCells","gridSize","shapeSignature","areaShape",
   "rotationDeg","gridRings","lengthEachWayCells"];
-const SHAPES=new Set(["circle","square","diamond","grid","linear"]);
+const SHAPES=new Set(["grid","linear"]);
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const identity=s=>typeof s==="string"&&s.length>0&&s.length<=128&&s.trim()===s;
 const quarter=n=>finite(n)&&Math.abs(n*4-Math.round(n*4))<1e-7;
@@ -42,41 +42,50 @@ export function orderedTerrainRoadNodes(atlas,roadId){
       links.get(a).push({to:b,id:s.id,segment:s});
     }
   }
-  if([...links.values()].some(edges=>edges.length>2))
-    fail("this Road branches; choose a simple open Road");
   const ends=[...links].filter(([,edges])=>edges.length===1).map(([id])=>id).sort();
-  if(ends.length!==2)fail("this Road forms a loop or is disconnected; choose a simple open Road");
-  const nodeIds=[ends[0]],pathSegmentIds=[],visited=new Set();
-  let previous=null,current=ends[0];
+  const start=ends[0]??[...links.keys()].sort()[0];
+  const lengths=new Map(segments.map(seg=>{
+    const line=[nodes.get(seg.from),...(seg.via??[]),nodes.get(seg.to)];
+    return [seg.id,line.slice(1).reduce((sum,p,k)=>sum+dist(line[k],p),0)];
+  }));
+  const distances=new Map([[start,0]]),visited=new Set();
   while(true){
-    const edges=links.get(current)??[];
-    const next=edges.find(e=>e.to!==previous);
-    if(!next)break;
-    if(visited.has(next.id))fail("this Road contains a loop or repeated segment");
-    visited.add(next.id);pathSegmentIds.push(next.id);nodeIds.push(next.to);
-    previous=current;current=next.to;
-    if(nodeIds.length>segments.length+1)fail("this Road contains a loop");
+    const current=[...distances.keys()].filter(id=>!visited.has(id))
+      .sort((a,b)=>distances.get(a)-distances.get(b)||a.localeCompare(b))[0];
+    if(!current)break;
+    visited.add(current);
+    for(const edge of links.get(current)??[]){
+      const candidate=distances.get(current)+lengths.get(edge.id);
+      if(candidate<(distances.get(edge.to)??Infinity)-1e-8)
+        distances.set(edge.to,candidate);
+    }
   }
-  if(current!==ends[1]||visited.size!==segments.length||
-    nodeIds.length!==links.size)fail("this Road is disconnected or contains ambiguous links");
+  const nodeIds=[...links.keys()].sort((a,b)=>
+    (distances.get(a)??Infinity)-(distances.get(b)??Infinity)||a.localeCompare(b));
   const markers=atlas.checkpoints??[];
-  return {
-    roadId,nodeIds,pathSegmentIds,
-    nodes:nodeIds.map((id,i)=>{
-      const node=nodes.get(id);
-      const attached=markers.filter(cp=>cp.nodeId===id).map(cp=>({id:cp.id,name:cp.name}));
-      const role=i===0?"Start of road":i===nodeIds.length-1?
-        "End of road":"Point "+i;
-      return {id,x:node.x,y:node.y,index:i,role,markers:attached,
+  const branched=[...links.values()].some(edges=>edges.length>2);
+  const simple=!branched&&ends.length===2&&nodeIds.length===segments.length+1;
+  const pathSegmentIds=simple?nodeIds.slice(1).map((id,i)=>
+    links.get(nodeIds[i])?.find(edge=>edge.to===id)?.id):[];
+  return {roadId,nodeIds,pathSegmentIds,branched,
+    nodes:nodeIds.map((id,k)=>{
+      const n=nodes.get(id),attached=markers.filter(cp=>cp.nodeId===id)
+        .map(cp=>({id:cp.id,name:cp.name}));
+      const role=k===0?"Start of road":k===nodeIds.length-1?"End of road":"Point "+k;
+      return {id,x:n.x,y:n.y,index:k,role,markers:attached,
+        distancePixels:distances.get(id)??null,
         label:role+(attached.length?" — "+attached.map(cp=>cp.name).join(", "):"")};
-    })
-  };
+    })};
 }
-function chosenPath(sequence,a,b){
-  const i=sequence.nodeIds.indexOf(a),j=sequence.nodeIds.indexOf(b);
-  if(i<0||j<0||i===j)fail("choose two different nodes on this Road");
-  return i<j?sequence.pathSegmentIds.slice(i,j):
-    sequence.pathSegmentIds.slice(j,i).reverse();
+function chosenPath(atlas,roadId,from,to){
+  if(from===to)fail("choose two distinct Terrain nodes");
+  try{
+    const route=chainBetween(atlas,roadId,from,to);
+    if(route.steps.length>100)fail("Terrain exceeds 100 sections");
+    return {nodeIds:[from,...route.steps.map(step=>step.to)],
+      pathSegmentIds:route.steps.map(step=>step.segment.id),
+      alternatives:route.alternatives};
+  }catch(error){fail(error.message??String(error));}
 }
 export function validateGeneratedTerrainV2(flag,atlas=null){
   if(!flag||typeof flag!=="object"||Array.isArray(flag)||
@@ -84,7 +93,8 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
      Object.keys(flag).some(k=>!KEYS.includes(k))||
      flag.schemaVersion!==GENERATED_TERRAIN_V2||
      !["checkpoint","corridor"].includes(flag.kind)||
-     !identity(flag.roadId)||!Array.isArray(flag.checkpointIds)||
+     !(identity(flag.roadId)||(flag.kind==="checkpoint"&&flag.areaShape==="grid"&&flag.roadId===null))||
+      !Array.isArray(flag.checkpointIds)||
      !Array.isArray(flag.nodeIds)||!Array.isArray(flag.pathSegmentIds)||
      flag.nodeIds.some(id=>!identity(id))||
      flag.checkpointIds.some(id=>!identity(id))||
@@ -113,19 +123,20 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
         flag.gridRings<0||flag.gridRings>8||flag.lengthEachWayCells!==null)
         fail("grid area requires an integer ring count");
     }else{
-      if(!quarter(flag.widthCells)||flag.widthCells<.25||flag.widthCells>3||
+      if(!finite(flag.widthCells)||flag.widthCells<=0||flag.widthCells>3||
         flag.gridRings!==null)fail("invalid area radius/reach");
       if(flag.areaShape==="linear"){
-        if(!quarter(flag.lengthEachWayCells)||
-          flag.lengthEachWayCells<.25||flag.lengthEachWayCells>20)
+        if(!finite(flag.lengthEachWayCells)||
+          flag.lengthEachWayCells<=0||flag.lengthEachWayCells>20)
           fail("invalid linear length each way");
       }else if(flag.lengthEachWayCells!==null)
         fail("nonlinear areas cannot store a linear length");
     }
   }
   if(atlas){
-    const sequence=orderedTerrainRoadNodes(atlas,flag.roadId);
-    if(flag.nodeIds.some(id=>!sequence.nodeIds.includes(id)))
+    const sequence=flag.roadId===null?null:orderedTerrainRoadNodes(atlas,flag.roadId);
+    if(flag.nodeIds.some(id=>!(flag.areaShape==="grid"&&flag.roadId===null?
+      atlas.nodes?.some(n=>n.id===id):sequence?.nodeIds.includes(id))))
       fail("a Terrain node is no longer on the selected Road");
     if(flag.checkpointIds.length){
       const marker=atlas.checkpoints?.find(cp=>cp.id===flag.checkpointIds[0]);
@@ -133,8 +144,8 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
         fail("the selected Map Marker changed its node; Terrain is stale");
     }
     if(corridor){
-      const path=chosenPath(sequence,...flag.nodeIds);
-      if(path.join("|")!==flag.pathSegmentIds.join("|"))
+      const path=chosenPath(atlas,flag.roadId,...flag.nodeIds);
+      if(path.pathSegmentIds.join("|")!==flag.pathSegmentIds.join("|"))
         fail("the approved Terrain path changed; regenerate only after explicit review");
     }
   }
@@ -163,7 +174,7 @@ export function readGeneratedTerrainEvidence(raw,atlas){
       fail("legacy corridor anchors now share one node");
     let pathSegmentIds=null;
     if(flag.kind==="corridor"){
-      try{pathSegmentIds=chosenPath(orderedTerrainRoadNodes(atlas,flag.roadId),...anchors);}
+      try{pathSegmentIds=chosenPath(atlas,flag.roadId,...anchors).pathSegmentIds;}
       catch{/* Older branched native Region remains visible; regeneration is ambiguous. */}
     }
     return {metadata:flag,invalid:false,stale:flag.kind==="corridor"&&!pathSegmentIds,
@@ -260,30 +271,17 @@ function section(poly,start,end){
 /** Returns preview-only native-shape descriptions; no persistence or canvas use. */
 export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
   validateGeneratedTerrainV2(flag,atlas);
-  const sequence=orderedTerrainRoadNodes(atlas,flag.roadId);
+  const sequence=flag.roadId===null?null:orderedTerrainRoadNodes(atlas,flag.roadId);
   const nodeMap=new Map(atlas.nodes.map(n=>[n.id,n]));
   const marker=withOrigin(nodeMap.get(flag.nodeIds[0]),origin);
   let shapes,points=[marker],clipped=false;
   const r=(flag.widthCells??0)*flag.gridSize;
   if(flag.kind==="corridor"){
-    const poly=roadPolyline(atlas,sequence,origin);
-    const a=sequence.nodeIds.indexOf(flag.nodeIds[0]);
-    const b=sequence.nodeIds.indexOf(flag.nodeIds[1]);
-    const lo=Math.min(a,b),hi=Math.max(a,b);
-    points=section(poly,poly.nodeDistance[lo],poly.nodeDistance[hi]);
-    if(a>b)points.reverse();
+    const route=chosenPath(atlas,flag.roadId,...flag.nodeIds);
+    const poly=roadPolyline(atlas,route,origin);
+    points=poly.points;
     if(points.length<2)fail("Terrain corridor is empty");
-    shapes=bufferPath(points,r);
-  }else if(flag.areaShape==="circle"){
-    shapes=[cap(marker,r)];
-  }else if(flag.areaShape==="square"){
-    shapes=[{type:"rectangle",x:marker.x-r,y:marker.y-r,
-      width:2*r,height:2*r,rotation:0,hole:false}];
-  }else if(flag.areaShape==="diamond"){
-    shapes=[{type:"polygon",origin:{...marker},hole:false,points:[
-      marker.x,marker.y-r,marker.x+r,marker.y,
-      marker.x,marker.y+r,marker.x-r,marker.y]}];
-  }else if(flag.areaShape==="grid"){
+    shapes=bufferPath(points,r);  }else if(flag.areaShape==="grid"){
     if(!grid?.getOffset||!grid?.getAdjacentOffsets)
       fail("Grid cells require the active Scene grid adapter");
     const start=grid.getOffset(marker);
@@ -304,8 +302,19 @@ export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
     }
     shapes=[{type:"grid",offsets:[...seen.values()].sort((a,b)=>a.i-b.i||a.j-b.j),hole:false}];
   }else{
-    const poly=roadPolyline(atlas,sequence,origin);
-    const index=sequence.nodeIds.indexOf(flag.nodeIds[0]);
+    const anchor=flag.nodeIds[0];
+    const terminals=(sequence?.nodes??[]).filter(n=>
+      n.role==="Start of road"||n.role==="End of road").map(n=>n.id);
+    if(!terminals.length)fail("Linear requires reachable Road endpoints");
+    const from=terminals[0],to=terminals.at(-1);
+    const first=from===anchor?null:chosenPath(atlas,flag.roadId,from,anchor);
+    const last=to===anchor?null:chosenPath(atlas,flag.roadId,anchor,to);
+    const ids=[...(first?.pathSegmentIds??[]),...(last?.pathSegmentIds??[])];
+    if(new Set(ids).size!==ids.length)
+      fail("Linear spans overlapping branches; choose another path");
+    const nids=[...(first?.nodeIds??[anchor]),...(last?.nodeIds??[anchor]).slice(1)];
+    const poly=roadPolyline(atlas,{nodeIds:nids,pathSegmentIds:ids},origin);
+    const index=nids.indexOf(anchor);
     const at=poly.nodeDistance[index],half=flag.lengthEachWayCells*flag.gridSize;
     const start=Math.max(0,at-half),end=Math.min(poly.length,at+half);
     clipped=start>at-half||end<at+half;
@@ -341,7 +350,7 @@ export function terrainDisplaySizeFromCells(cells,sceneGrid,settings,systemId){
   return atlasDisplayDistance(cells*sceneGrid.distance,sceneGrid.units,
     settings,terrainMeasurementSystemId(settings,systemId));
 }
-export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId){
+export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId,{fractional=false}={}){
   if(!finite(value)||!finite(sceneGrid?.distance)||sceneGrid.distance<=0)
     fail("invalid Terrain size or Scene grid");
   const context=terrainMeasurementSystemId(settings,systemId);
@@ -349,6 +358,7 @@ export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId){
   const sceneUnits=display.unit===sceneGrid.units||display.unit==="Scene units"?
     value:atlasSceneDistanceFromDisplay(value,sceneGrid.units,settings,context);
   const cells=sceneUnits/sceneGrid.distance;
+  if(fractional)return cells;
   if(!quarter(cells))fail("size must be a quarter-cell increment");
   return Math.round(cells*4)/4;
 }

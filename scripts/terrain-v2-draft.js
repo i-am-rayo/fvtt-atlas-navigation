@@ -2,32 +2,38 @@
  * unsavable v2 preview. No Scene, Region or Journey writes. */
 import {orderedTerrainRoadNodes,terrainV2Geometry}
   from "./generated-region-v2-model.js";
+import {chainBetween} from "./generated-region-model.js";
 
 export function terrainV2IsDraft(selected){
-  return selected?.anchorMode==="node"||
-    selected?.kind==="checkpoint"&&
-    (selected?.areaShape??"circle")!=="circle";
+  return !selected?.legacyEdit;
 }
 export function terrainV2DraftFlag(atlas,selected,gridSize){
   if(!terrainV2IsDraft(selected))return null;
-  const sequence=orderedTerrainRoadNodes(atlas,selected.roadId);
+  const shape=selected.areaShape??"grid";
+  const sequence=selected.roadId?orderedTerrainRoadNodes(atlas,selected.roadId):null;
   const markers=atlas.checkpoints??[];
   const marker=markers.find(m=>m.id===selected.first);
   const nodeStart=selected.anchorMode==="node"?
     (selected.kind==="corridor"?selected.v2Start: selected.v2Center):
     marker?.nodeId;
-  const nodeEnd=selected.v2End;
+  const nodeEnd=selected.anchorMode==="node"?selected.v2End:
+    markers.find(m=>m.id===selected.last)?.nodeId;
   const corridor=selected.kind==="corridor";
-  const from=sequence.nodeIds.indexOf(nodeStart);
-  const to=sequence.nodeIds.indexOf(nodeEnd);
-  if(from<0||corridor&&(to<0||from===to))
-    throw Error("Choose distinct Start and End nodes on this simple open Road.");
-  const pathSegmentIds=corridor?(from<to?
-    sequence.pathSegmentIds.slice(from,to):
-    sequence.pathSegmentIds.slice(to,from).reverse()):[];
-  const shape=selected.areaShape??"circle";
+  if(!atlas.nodes?.some(n=>n.id===nodeStart))
+    throw Error("Choose an existing Road node or Map Marker.");
+  if(shape==="linear"&&(!sequence||!sequence.nodeIds.includes(nodeStart)))
+    throw Error("Linear needs an anchor on the selected Road.");
+  let pathSegmentIds=[];
+  if(corridor){
+    if(!sequence||!sequence.nodeIds.includes(nodeStart)||
+       !sequence.nodeIds.includes(nodeEnd)||nodeStart===nodeEnd)
+      throw Error("Choose connected distinct Start and End nodes on this Road.");
+    const route=chainBetween(atlas,selected.roadId,nodeStart,nodeEnd);
+    pathSegmentIds=route.steps.map(step=>step.segment.id);
+  }
   return {
-    schemaVersion:2,kind:selected.kind,roadId:selected.roadId,
+    schemaVersion:2,kind:selected.kind,
+    roadId:shape==="grid"&&!sequence?.nodeIds.includes(nodeStart)?null:selected.roadId??null,
     checkpointIds:!corridor&&selected.anchorMode!=="node"?[marker.id]:[],
     nodeIds:corridor?[nodeStart,nodeEnd]:[nodeStart],pathSegmentIds,
     widthCells:!corridor&&shape==="grid"?null:Number(selected.v2WidthCells??selected.widthCells??.5),
@@ -36,7 +42,7 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
     rotationDeg:corridor?null:0,
     gridRings:!corridor&&shape==="grid"?Number(selected.gridRings??1):null,
     lengthEachWayCells:!corridor&&shape==="linear"?
-      Number(selected.linearLengthCells??1):null
+      Number(selected.linearLengthCells??2)/2:null
   };
 }
 export function terrainV2DraftPlan(atlas,selected,gridSize,options){

@@ -24,7 +24,7 @@ function roadAndCheckpoint(atlas, roadId, checkpointId) {
   return checkpoint;
 }
 
-function chainBetween(atlas, roadId, fromId, toId) {
+export function chainBetween(atlas, roadId, fromId, toId) {
   if (fromId === toId) throw new Error("Select two different checkpoints.");
   const nodes = new Map(atlas.nodes.map(node => [node.id, node]));
   const adjacency = new Map();

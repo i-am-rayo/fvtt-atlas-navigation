@@ -363,3 +363,19 @@
   flex:0 0 auto;
   white-space:nowrap;
 }
+
+/* H27: native Terrain selectors take the remaining field width. */
+.application.atlas-cartography .atlas-terrain-anchor-control > select,
+.application.atlas-cartography .atlas-terrain-anchor-control > .atlas-settings-select {
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.application.atlas-cartography .atlas-terrain-field-row > .atlas-number-range {
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-generator-scroll .atlas-select-toggle {
+  width:100%;
+}
