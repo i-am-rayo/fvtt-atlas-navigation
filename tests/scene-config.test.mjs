@@ -820,7 +820,16 @@ test("Region generator submits the displayed corridor half-width without a stale
       ns==="fvtt-atlas-navigation"&&key==="measuringUnits"?"system":
       ns==="dnd5e"&&key==="metricLengthUnits"?false:null;
     body=await generator._renderHTML();
-    assert.match(textContents(body),/km/,"Scene km is not replaced with miles");
+    const mode=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="checkpoint")&&
+      e.children?.some(c=>c.value==="corridor"));
+    mode.value="checkpoint";mode.listeners.get("change")();
+    body=await generator._renderHTML();
+    const linear=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="linear")&&e.children?.some(c=>c.value==="grid"));
+    linear.value="linear";linear.listeners.get("change")();
+    body=await generator._renderHTML();
+    assert.match(textContents(body),/km/,"Linear Length honors native Scene km instead of D&D miles");
     scene.dimensions={distance:0,units:"km"};
     body=await generator._renderHTML();
     assert.match(textContents(body),/no positive grid distance/);
