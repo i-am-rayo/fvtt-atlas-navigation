@@ -191,3 +191,31 @@ test("H27 Grid cells require no Road when anchored to an existing Map Marker nod
  const grid={getOffset:()=>({i:0,j:0}),getAdjacentOffsets:()=>[]};
  assert.equal(terrainV2Geometry(a,flag,{grid}).shapes[0].offsets.length,1);
 });
+
+test("H28 cross-Road v2 corridor follows shared nodes but never mere crossings",()=>{
+ const a=graph(),before=structuredClone(a);
+ a.nodes.push({id:"d",x:300,y:0});
+ a.segments.push({id:"cross",roadId:"other",from:"c",to:"d",via:[]});
+ const flag=corridor({nodeIds:["a","d"],pathSegmentIds:["s1","s2","cross"]});
+ assert.equal(validateGeneratedTerrainV2(flag,a),flag);
+ assert.deepEqual(terrainV2Geometry(a,flag).points.map(p=>p.x),[0,100,200,300]);
+ assert.equal(sameTerrainV2Coverage(flag,{...flag,roadId:"other"}),true);
+ assert.equal(sameTerrainV2Coverage(flag,{...flag,widthCells:1}),false);
+ const disconnected=structuredClone(a);disconnected.segments.pop();
+ assert.throws(()=>validateGeneratedTerrainV2(flag,disconnected),/Terrain:/);
+ const apparent=graph();apparent.nodes.push({id:"d",x:200,y:0});
+ apparent.segments.push({id:"cross",roadId:"other",from:"d",to:"z",via:[]});
+ assert.throws(()=>validateGeneratedTerrainV2(flag,apparent),/Terrain:/);
+ assert.deepEqual(before.segments,graph().segments);
+});
+test("H28 cross-Road alternatives warn and stored path identity is immutable",async()=>{
+ const a=graph();
+ a.segments.push({id:"shortAlt",roadId:"other",from:"b",to:"z",via:[]},
+  {id:"returnAlt",roadId:"other",from:"z",to:"c",via:[]});
+ const {terrainConnectedRoadPath}=await import("../scripts/generated-region-v2-model.js");
+ const path=terrainConnectedRoadPath(a,"a","c");
+ assert.equal(path.alternatives,true);
+ assert.deepEqual(path.pathSegmentIds,["s1","s2"]);
+ assert.throws(()=>validateGeneratedTerrainV2(corridor({pathSegmentIds:["s1","shortAlt","returnAlt"]}),a),
+  /Terrain:/);
+});

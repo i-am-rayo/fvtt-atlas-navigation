@@ -24,11 +24,11 @@ function roadAndCheckpoint(atlas, roadId, checkpointId) {
   return checkpoint;
 }
 
-export function chainBetween(atlas, roadId, fromId, toId) {
+export function chainBetween(atlas, roadId, fromId, toId, {allRoads=false}={}) {
   if (fromId === toId) throw new Error("Select two different checkpoints.");
   const nodes = new Map(atlas.nodes.map(node => [node.id, node]));
   const adjacency = new Map();
-  for (const segment of atlas.segments.filter(s => s.roadId === roadId)) {
+  for (const segment of atlas.segments.filter(s => allRoads || s.roadId === roadId)) {
     const points = [nodes.get(segment.from), ...segment.via, nodes.get(segment.to)];
     const length = points.slice(1).reduce((sum, p, i) =>
       sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0);

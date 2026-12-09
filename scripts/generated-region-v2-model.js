@@ -77,13 +77,21 @@ export function orderedTerrainRoadNodes(atlas,roadId){
         label:role+(attached.length?" — "+attached.map(cp=>cp.name).join(", "):"")};
     })};
 }
-function chosenPath(atlas,roadId,from,to){
+/** Pure shortest-path traversal through stable shared junctions, never crossings. */
+export function terrainConnectedRoadPath(atlas,from,to){
+  if(!identity(from)||!identity(to)||!atlas?.nodes?.some(n=>n.id===from)||
+     !atlas.nodes.some(n=>n.id===to))fail("choose two existing Road nodes");
+  return chosenPath(atlas,null,from,to,{allRoads:true});
+}
+function chosenPath(atlas,roadId,from,to,{allRoads=false}={}){
   if(from===to)fail("choose two distinct Terrain nodes");
   try{
-    const route=chainBetween(atlas,roadId,from,to);
-    if(route.steps.length>100)fail("Terrain exceeds 100 sections");
+    const route=chainBetween(atlas,roadId,from,to,{allRoads});
+    if(route.steps.reduce((count,step)=>count+1+(step.segment.via?.length??0),0)>100)
+      fail("Terrain exceeds 100 geometry edges");
     return {nodeIds:[from,...route.steps.map(step=>step.to)],
       pathSegmentIds:route.steps.map(step=>step.segment.id),
+      coveredRoadIds:[...new Set(route.steps.map(step=>step.segment.roadId))],
       alternatives:route.alternatives};
   }catch(error){fail(error.message??String(error));}
 }
@@ -135,7 +143,7 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
   }
   if(atlas){
     const sequence=flag.roadId===null?null:orderedTerrainRoadNodes(atlas,flag.roadId);
-    if(flag.nodeIds.some(id=>!(flag.areaShape==="grid"&&flag.roadId===null?
+    if(flag.nodeIds.some(id=>!(corridor||flag.areaShape==="grid"&&flag.roadId===null?
       atlas.nodes?.some(n=>n.id===id):sequence?.nodeIds.includes(id))))
       fail("a Terrain node is no longer on the selected Road");
     if(flag.checkpointIds.length){
@@ -144,7 +152,7 @@ export function validateGeneratedTerrainV2(flag,atlas=null){
         fail("the selected Map Marker changed its node; Terrain is stale");
     }
     if(corridor){
-      const path=chosenPath(atlas,flag.roadId,...flag.nodeIds);
+      const path=chosenPath(atlas,flag.roadId,...flag.nodeIds,{allRoads:true});
       if(path.pathSegmentIds.join("|")!==flag.pathSegmentIds.join("|"))
         fail("the approved Terrain path changed; regenerate only after explicit review");
     }
@@ -277,7 +285,7 @@ export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
   let shapes,points=[marker],clipped=false;
   const r=(flag.widthCells??0)*flag.gridSize;
   if(flag.kind==="corridor"){
-    const route=chosenPath(atlas,flag.roadId,...flag.nodeIds);
+    const route=chosenPath(atlas,flag.roadId,...flag.nodeIds,{allRoads:true});
     const poly=roadPolyline(atlas,route,origin);
     points=poly.points;
     if(points.length<2)fail("Terrain corridor is empty");
@@ -364,7 +372,8 @@ export function terrainCellsFromDisplaySize(value,sceneGrid,settings,systemId,{f
 }
 export function sameTerrainV2Coverage(a,b){
   validateGeneratedTerrainV2(a);validateGeneratedTerrainV2(b);
-  if(a.kind!==b.kind||a.roadId!==b.roadId||a.widthCells!==b.widthCells||
+  if(a.kind!==b.kind||(a.kind!=="corridor"&&a.roadId!==b.roadId)||
+     a.widthCells!==b.widthCells||
      a.gridSize!==b.gridSize||a.areaShape!==b.areaShape||
      a.rotationDeg!==b.rotationDeg||a.gridRings!==b.gridRings||
      a.lengthEachWayCells!==b.lengthEachWayCells||

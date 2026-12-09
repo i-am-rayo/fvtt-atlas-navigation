@@ -1,6 +1,6 @@
 /** Handoff 26 B3: convert transient Terrain form state into an explicitly
  * unsavable v2 preview. No Scene, Region or Journey writes. */
-import {orderedTerrainRoadNodes,terrainV2Geometry}
+import {orderedTerrainRoadNodes,terrainConnectedRoadPath,terrainV2Geometry}
   from "./generated-region-v2-model.js";
 import {chainBetween} from "./generated-region-model.js";
 
@@ -25,11 +25,10 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
     throw Error("Linear needs an anchor on the selected Road.");
   let pathSegmentIds=[];
   if(corridor){
-    if(!sequence||!sequence.nodeIds.includes(nodeStart)||
-       !sequence.nodeIds.includes(nodeEnd)||nodeStart===nodeEnd)
-      throw Error("Choose connected distinct Start and End nodes on this Road.");
-    const route=chainBetween(atlas,selected.roadId,nodeStart,nodeEnd);
-    pathSegmentIds=route.steps.map(step=>step.segment.id);
+    if(!selected.roadId||!atlas.roads?.some(r=>r.id===selected.roadId)||
+       !atlas.nodes?.some(n=>n.id===nodeEnd)||nodeStart===nodeEnd)
+      throw Error("Choose connected distinct Start and End nodes on the Road network.");
+    pathSegmentIds=terrainConnectedRoadPath(atlas,nodeStart,nodeEnd).pathSegmentIds;
   }
   return {
     schemaVersion:2,kind:selected.kind,
@@ -49,10 +48,12 @@ export function terrainV2DraftPlan(atlas,selected,gridSize,options){
   const flag=terrainV2DraftFlag(atlas,selected,gridSize);
   if(!flag)return null;
   const geometry=terrainV2Geometry(atlas,flag,options);
+  const path=flag.kind==="corridor"?terrainConnectedRoadPath(atlas,...flag.nodeIds):null;
   const highlight=selected.highlightNodeId&&
     atlas.nodes?.find(n=>n.id===selected.highlightNodeId);
   const origin=options.origin;
   return {...geometry,terrainV2:true,radius:(flag.widthCells??.5)*gridSize,
+    alternatives:path?.alternatives??false,coveredRoadIds:path?.coveredRoadIds??[],
     highlightPoint:highlight?{x:highlight.x+origin.x,y:highlight.y+origin.y}:null,
     selectedFlag:{...flag,shapeSignature:geometry.shapeSignature}};
 }
