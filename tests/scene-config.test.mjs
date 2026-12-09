@@ -720,6 +720,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/Length/);
     assert.match(textContents(body),/Reach each side/);
     assert.doesNotMatch(textContents(body),/Diamond|Square/);
+    assert.doesNotMatch(textContents(body),/Show road nodes|Map overlay/);
     const markerMode=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="marker")&&e.children?.some(c=>c.value==="node"));
     assert.ok(markerMode);
