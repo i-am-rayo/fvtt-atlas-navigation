@@ -64,11 +64,11 @@ test("H30 marker canvas hit test accepts independent Map Markers and rejects bar
 test("H30 choosing a Map Marker node for Along road keeps node identity",()=>{
  const a=network();
  const chosenNode=a.segments[0].to;
- a.checkpoints=[{id:"harbor",roadId:a.roads[0].id,nodeId:chosenNode,name:"Harbor"}];
+ const marker={id:"harbor",roadId:a.roads[0].id,nodeId:chosenNode,name:"Harbor"};
  const hit=terrainCanvasPick(a,{x:100,y:0});
  const draft=terrainApplyMapPick({roadId:a.roads[0].id,
    kind:"corridor",anchorMode:"marker",v2Start:a.segments[0].from},
-   "to",hit,a);
+   "to",hit,{...a,checkpoints:[marker]});
  assert.equal(draft.v2End,chosenNode);
  assert.equal(draft.anchorMode,"node");
  assert.equal(draft.last,undefined,"marker identity is not substituted for a corridor endpoint");
