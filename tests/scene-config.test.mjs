@@ -718,6 +718,18 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.match(textContents(body),/Length/);
     assert.doesNotMatch(textContents(body),/Width: 0.5 cells each side/);
+    assert.doesNotMatch(textContents(body),
+      /Overlapping native Terrain effects|Unsupported native movement actions|All costs are ×1/);
+    const allVisible=(root,predicate)=>{
+      const seen=new Set(),found=[];
+      const walk=item=>{
+        if(seen.has(item))return;seen.add(item);
+        if(predicate(item))found.push(item);
+        for(const child of item.children??[])walk(child);
+      };walk(root);return found;
+    };
+    assert.equal(allVisible(body,e=>e.textContent==="Saving is enabled in the next build").length,1,
+      "B4 explanation is present once and only once");
     const lengthRange=visit(body,e=>e.tag==="input"&&e.type==="range"&&
       e.attributes?.get("aria-label")==="Length slider");
     const lengthNumber=visit(body,e=>e.tag==="input"&&e.type==="number"&&
@@ -946,6 +958,28 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
     e.children?.some(c=>c.value==="start")&&e.children?.some(c=>c.value===""));
   assert.ok(markerChoice);
   markerChoice.value="";markerChoice.listeners.get("change")();
+  const invalid=await app._renderHTML();
+  const unique=new Set(),messages=[];
+  const visitUnique=element=>{
+    if(unique.has(element))return;unique.add(element);
+    if(element.tag==="p"&&
+       element.textContent==="Enter a Terrain name of 1–120 characters.")
+      messages.push(element);
+    for(const child of element.children??[])visitUnique(child);
+  };
+  visitUnique(invalid);
+  assert.equal(messages.length,1,"one Name validation message per invalid field");
+  const label=seek(invalid,e=>String(e.className??"").includes("atlas-terrain-field-row")&&
+    e.children?.[0]?.textContent==="Name");
+  assert.ok(label);
+  assert.equal(label.children.length,2,"Name row remains two-column");
+  assert.ok(label.children[1].children.includes(messages[0]),
+    "Name message is directly under its input in the control column");
+  assert.equal(messages[0].hidden,false);
+  const bottom={textContent:"",hidden:true};
+  app.element={querySelector:()=>bottom,querySelectorAll:()=>[messages[0],bottom]};
+  app._showPreviewError("Enter a Terrain name of 1–120 characters.");
+  assert.equal(bottom.hidden,true,"field error never repeats in bottom preview line");
   app._pickMode={field:"marker",sceneId:scene.id,revision:atlas.revision};
   app._refreshLivePreview();
   assert.equal(app._pickMode.field,"marker","incomplete area cannot cancel marker pick");
