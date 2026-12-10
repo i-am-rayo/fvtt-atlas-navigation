@@ -450,7 +450,7 @@ export class RoadPointEditor {
           throw Error("Invalid Checkpoint connection selection.");
         checkpointIds=selected;
       }
-      this.saving=true;
+      this.saving=true;s.confirming=true;
       this.#notifyChange(s.onChange);
       await savePointEdits(s.scene,{
         roadId:s.roadId,operations:s.operations,checkpointIds,
@@ -458,7 +458,7 @@ export class RoadPointEditor {
       });
       this.#detach();
       this.session=null;
-      this.saving=false;
+      this.saving=false;s.confirming=false;
       this.#notifyChange(s.onChange);
       this.notify()?.info?.("Atlas road points saved.");
       return true;

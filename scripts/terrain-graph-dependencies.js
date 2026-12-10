@@ -88,8 +88,13 @@ export function terrainGraphReview(scene,previous,next){
    const markerAffected=markers.some(id=>markerChanged(previous,next,id));
    if(!markerAffected&&![...roads].some(id=>changed.has(id)))continue;
    const roadDeleted=owner&&!next.roads?.some(r=>r.id===owner);
+   const detachedAnchor=anchors.some(id=>{
+     const prior=roadIdsForNode(previous,id);
+     const current=roadIdsForNode(next,id);
+     return [...prior].some(road=>roads.has(road)&&!current.has(road));
+   });
    const anchorDeleted=anchors.some(id=>!next.nodes?.some(n=>n.id===id))||
-     markerAffected;
+     markerAffected||detachedAnchor;
    const anchorMoved=anchors.some(id=>referencedNodeChanged(previous,next,id));
    const pathChanged=segments.some(id=>{
      if(referencedSegmentChanged(previous,next,id))return true;

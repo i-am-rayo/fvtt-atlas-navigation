@@ -198,3 +198,13 @@ test("H31 adding a Road segment and pass-through split never prompt",()=>{
  added.segments.push({id:"extra-segment",roadId:"r",from:"c",to:"extra",via:[],bidirectional:true});
  assert.deepEqual(terrainGraphReview(s.scene,base,added),[]);
 });
+
+test("H31 detaching the owning Road from a stable Terrain anchor requires confirmation",()=>{
+ const s=setup(v2),next=clone(s.original);
+ next.nodes.push({id:"detached",x:0,y:0});
+ next.segments[0].from="detached";
+ const review=terrainGraphReview(s.scene,s.original,next);
+ assert.deepEqual(review.map(item=>item.kind),["delete-anchor"]);
+ assert.equal(s.writes,0);
+ assert.equal(s.regionWrites,0);
+});
