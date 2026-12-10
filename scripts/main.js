@@ -1,3 +1,4 @@
+import {runTerrainRoadReview} from "./terrain-road-review-workflow.js";
 import {terrainLocateNode} from "./terrain-pending-junction.js";
 import {setTerrainRoadReviewHandler} from "./road-storage.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
@@ -3102,69 +3103,56 @@ function atlasGridChangeNotice(scene, change, options) {
 }
 
 /** Road writer invokes these dialogs at Save, never while dragging. */
-async function reviewRoadTerrainChange({phase,scene,changes,next}){
+async function reviewRoadTerrainChange(context){
  const DialogV2=foundry.applications.api.DialogV2;
- const content=(intro,entries)=>{
-   const root=document.createElement("div");
-   const description=document.createElement("p");
-   description.textContent=intro;root.appendChild(description);
+ const confirm=async(phase,changes)=>{
+   const deletingRoad=changes.some(item=>item.kind==="delete-road");
+   const content=document.createElement("div");
+   const note=document.createElement("p");
+   note.textContent=phase==="after"?"Update the attached Terrain too?":
+     deletingRoad?
+       "Deleting this Road will not delete its native Terrain Regions. They will be marked out of date.":
+       "Deleting or detaching this anchor stops the attached Terrain from following the Road. It will be marked out of date.";
+   content.appendChild(note);
    const list=document.createElement("ul");
-   for(const item of entries){
+   for(const item of changes){
      const li=document.createElement("li");li.textContent=item.name;
      list.appendChild(li);
    }
-   root.appendChild(list);return root;
+   content.appendChild(list);
+   return await DialogV2.confirm({classes:["atlas-cartography"],
+     window:{title:phase==="after"?"Review attached Terrain":
+       deletingRoad?"Delete Road with Terrain?":"Delete Terrain anchor?"},
+     content,
+     yes:{label:phase==="after"?"Update Terrain":
+       deletingRoad?"Delete Road":"Confirm"},
+     no:{label:phase==="after"?"Leave Terrain":"Cancel"},
+     rejectClose:false,modal:true});
  };
- if(phase==="before"){
-   const deletingRoad=changes.some(item=>item.kind==="delete-road");
-   return (await DialogV2.confirm({classes:["atlas-cartography"],
-     window:{title:deletingRoad?"Delete Road with Terrain?":"Delete Terrain anchor?"},
-     content:content(deletingRoad?
-       "This Road has attached Terrain. Deleting the Road will not delete its native Terrain Regions; they will be out of date.":
-       "This node is a Terrain start or end anchor. Disconnecting or deleting it means the attached Terrain will no longer follow the Road and will be marked out of date.",
-       changes),
-     yes:{label:deletingRoad?"Delete Road":"Confirm"},
-     no:{label:"Cancel"},rejectClose:false,modal:true}))===true;
- }
- if(phase!=="after"||!changes.length)return;
- const update=await DialogV2.confirm({classes:["atlas-cartography"],
-   window:{title:"Review attached Terrain"},
-   content:content("Update the attached Terrain too?",changes),
-   yes:{label:"Update Terrain"},no:{label:"Leave Terrain"},
-   rejectClose:false,modal:true});
- if(update!==true){
-   ui.notifications.info("Road saved. Terrain left out of date: "+
-     changes.map(item=>item.name).join(", "));
-   return;
- }
- const updated=[],skipped=[];
- for(const impact of changes){
-   try{
-     // An unrelated Road edit after the confirmation invalidates this review.
-     if(readAtlas(scene).revision!==next.revision)
-       throw Error("Road revision changed since review");
-     if(impact.schemaVersion!==1)
-       throw Error("v2 Terrain regeneration is locked until B4");
-     const entry=listGeneratedRegions(scene).find(item=>item.id===impact.regionId);
-     if(!entry||entry.invalid||!entry.metadata)
-       throw Error("unresolved generated Terrain metadata");
-     if(entry.modified)
-       throw Error("native Terrain shapes were hand edited");
-     const meta=entry.metadata;
-     const plan=planSceneGeneratedRegion(scene,{
-       kind:meta.kind,roadId:meta.roadId,
-       checkpointId:meta.checkpointIds[0],
-       endCheckpointId:meta.kind==="corridor"?meta.checkpointIds[1]:null,
-       widthCells:meta.widthCells
-     });
-     await saveGeneratedNativeRegion(scene,plan,{regenerate:true});
-     updated.push(impact.name);
-   }catch(error){
-     skipped.push(impact.name+" ("+(error.message??String(error))+")");
-   }
- }
- ui.notifications.info("Terrain review — Updated: "+
-   (updated.join(", ")||"none")+"; Skipped: "+(skipped.join(", ")||"none"));
+ const regenerate=async(scene,impact)=>{
+   const entry=listGeneratedRegions(scene).find(item=>item.id===impact.regionId);
+   if(!entry||entry.invalid||!entry.metadata)
+     throw Error("unresolved generated Terrain metadata");
+   if(entry.modified)throw Error("native Terrain shapes were hand edited");
+   const meta=entry.metadata;
+   if(meta.schemaVersion!==1)throw Error("v2 Regenerate is locked until B4");
+   const plan=planSceneGeneratedRegion(scene,{
+     kind:meta.kind,roadId:meta.roadId,
+     checkpointId:meta.checkpointIds[0],
+     endCheckpointId:meta.kind==="corridor"?meta.checkpointIds[1]:null,
+     widthCells:meta.widthCells
+   });
+   await saveGeneratedNativeRegion(scene,plan,{regenerate:true});
+ };
+ return runTerrainRoadReview(context,{confirm,regenerate,
+   readRevision:scene=>readAtlas(scene).revision,
+   notify:({updated,skipped,left})=>{
+     if(left.length)ui.notifications.info("Road saved. Terrain left out of date: "+
+       left.join(", "));
+     else ui.notifications.info("Terrain review — Updated: "+
+       (updated.join(", ")||"none")+"; Skipped: "+
+       (skipped.join(", ")||"none"));
+   }});
 }
 
 Hooks.once("init", () => {
