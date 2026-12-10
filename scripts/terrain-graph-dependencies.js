@@ -74,7 +74,9 @@ export function terrainGraphReview(scene,previous,next){
  for(const region of scene?.regions?.values?.()??[]){
    const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
    if(!raw)continue;
-   const before=readGeneratedTerrainEvidence(raw,previous);
+   let before=null;
+   try{before=readGeneratedTerrainEvidence(raw,previous);}
+   catch{/* Malformed native provenance cannot prevent a Road Save. */}
    const owner=typeof raw.roadId==="string"?raw.roadId:null;
    const anchors=before?.nodeIds??[];
    const segments=before?.pathSegmentIds??raw.pathSegmentIds??[];
