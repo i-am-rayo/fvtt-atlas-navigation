@@ -1,3 +1,7 @@
+import {readAtlas} from "./atlas-storage.js";
+import {readGeneratedTerrainEvidence,validateGeneratedTerrainV2} from "./generated-region-v2-model.js";
+import {buildGeneratedRegionPlan} from "./generated-region-model.js";
+import {sceneImageOrigin} from "./road-coordinates.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 /**
  * Foundry v14 native Region read adapter for Atlas generated-Region listings
@@ -15,10 +19,34 @@ import { routingPriority, REGION_ROUTING_PRIORITY_FLAG,
 import { projectRoadSurfaceRegions } from "./region-surface-model.js";
 
 export function listGeneratedRegions(scene) {
+  let atlas=null;
+  try{atlas=readAtlas(scene);}catch{/* Unavailable graph is not a write. */}
   return Array.from(scene?.regions?.values?.() ?? [], region => {
-    let metadata = null, invalid = false;
-    try { metadata = validateGeneratedRegionFlag(region.getFlag(MODULE_ID, GENERATED_REGION_FLAG)); }
-    catch { invalid = true; }
+    const raw=region.getFlag(MODULE_ID,GENERATED_REGION_FLAG);
+    let metadata=null,invalid=false,outOfDate=false;
+    try{
+      metadata=raw?.schemaVersion===2?
+        validateGeneratedTerrainV2(raw):validateGeneratedRegionFlag(raw);
+    }catch{invalid=true;}
+    if(metadata&&atlas){
+      try{
+        const evidence=readGeneratedTerrainEvidence(raw,atlas);
+        outOfDate=!!(evidence?.stale||evidence?.invalid);
+        const view=globalThis.canvas;
+        if(!outOfDate&&raw.schemaVersion===1&&
+           view?.ready&&view.scene?.id===scene.id&&
+           Number.isFinite(scene.grid?.size)&&scene.grid.size>0){
+          const current=buildGeneratedRegionPlan(atlas,{
+            kind:raw.kind,roadId:raw.roadId,
+            checkpointId:raw.checkpointIds[0],
+            endCheckpointId:raw.kind==="corridor"?raw.checkpointIds[1]:null,
+            widthCells:raw.widthCells,gridSize:scene.grid.size,
+            origin:sceneImageOrigin(view)
+          });
+          outOfDate=current.generatedRegion.shapeSignature!==raw.shapeSignature;
+        }
+      }catch{outOfDate=true;}
+    }
     let presetId = null, invalidPreset = false;
     try {
       presetId = validateRegionTravelFlag(
@@ -26,7 +54,7 @@ export function listGeneratedRegions(scene) {
     } catch { invalidPreset = true; }
     return {
       id: region.id, name: region.name, color: nativeRegionColorHex(region.color),
-      metadata, invalid, presetId, invalidPreset,
+      metadata, invalid, outOfDate, presetId, invalidPreset,
       priority: routingPriority(region.getFlag(MODULE_ID, REGION_ROUTING_PRIORITY_FLAG)),
       nativeCost: nativeCostSummary(region),
       modified: !!metadata && shapeSignature(region.shapes ?? []) !== metadata.shapeSignature
