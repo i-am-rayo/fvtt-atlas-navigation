@@ -855,7 +855,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.doesNotMatch(textContents(body),/→ Road node/);
     assert.match(textContents(body),/Change…/);
     assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
-    assert.match(textContents(body),/A road node will be added when you save/);
+    assert.doesNotMatch(textContents(body),/A road node will be added when you save/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,0,"staged junction and Terrain do not write");
     await generator.close();
@@ -959,6 +959,10 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   assert.ok(markerChoice);
   markerChoice.value="";markerChoice.listeners.get("change")();
   const invalid=await app._renderHTML();
+  const nameInput=seek(invalid,e=>e.tag==="input"&&
+    e.attributes?.get("aria-label")==="Terrain name");
+  assert.ok(nameInput);
+  nameInput.value="";nameInput.listeners.get("input")();
   const unique=new Set(),messages=[];
   const visitUnique=element=>{
     if(unique.has(element))return;unique.add(element);
