@@ -61,6 +61,7 @@ function referencedSegmentChanged(previous,next,id){
 function markerChanged(previous,next,id){
   const a=previous.checkpoints?.find(cp=>cp.id===id);
   const b=next.checkpoints?.find(cp=>cp.id===id);
+  if(!a&&!b)return false;
   return !a||!b||a.nodeId!==b.nodeId||a.roadId!==b.roadId;
 }
 /** Classify Road edits without blocking them. This is a read-only snapshot of

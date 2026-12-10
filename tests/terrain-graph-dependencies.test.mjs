@@ -208,3 +208,11 @@ test("H31 detaching the owning Road from a stable Terrain anchor requires confir
  assert.equal(s.writes,0);
  assert.equal(s.regionWrites,0);
 });
+
+test("H31 an unrelated Region referencing a marker absent both before/after never prompts",()=>{
+ const original=atlas(),changed=clone(original);
+ changed.segments[2].via=[{x:50,y:340}];
+ const s=setup({...v1,roadId:"nonexistent-road",checkpointIds:["missing"]});
+ assert.deepEqual(terrainGraphReview(s.scene,original,changed),[]);
+ assert.equal(s.regionWrites,0);
+});
