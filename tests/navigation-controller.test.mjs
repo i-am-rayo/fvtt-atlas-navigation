@@ -1800,7 +1800,7 @@ test("a blocked hired ship recovery keeps the approved method and explains why i
       setAttribute(){}})};
     const scene={id:"ship-scene",name:"Paedor",grid:{size:49,distance:7.5,units:"km"},
       canUserModify:()=>true,getFlag:()=>null};
-    const atlas={revision:8,roads:[{id:"water",name:"Sea Route",travelPresetId:"water-sea"}],
+    const atlas={revision:8,roads:[{id:"water",name:"Sea Route",travelPresetId:"water-calm"}],
       nodes:[],segments:[],checkpoints:[]};
     const route={status:"ok",start:point(0,0),end:point(100,0),distance:10,
       cost:10,terrainAware:false,legs:[{kind:"road",roadId:"water",segmentId:"s",
@@ -2870,7 +2870,7 @@ test("multi-surface guided travel stops at the first actual port and checkpoints
     const atlas={revision:7,
       nodes:[{id:"a",...point(100,100)},{id:"dock",...cp},{id:"other",...point(300,100)}],
       roads:[{id:"land",name:"Port Road"},
-        {id:"sea",name:"Strait",travelPresetId:"water-sea"}],
+        {id:"sea",name:"Strait",travelPresetId:"water-calm"}],
       segments:[{id:"s1",roadId:"land",from:"a",to:"dock",via:[]},
         {id:"s2",roadId:"sea",from:"dock",to:"other",via:[]}],
       checkpoints:[{id:"port",name:"Port Barthos",nodeId:"dock",roadId:"land"}]};
@@ -2975,7 +2975,7 @@ test("mixed land planner uses only the first checkpoint leg and commits the assi
     const atlas={revision:7,
       nodes:[{id:"a",...point(100,100)},{id:"dock",...cp},{id:"other",...point(300,100)}],
       roads:[{id:"land",name:"Port Road"},
-        {id:"sea",name:"Strait",travelPresetId:"water-sea"}],
+        {id:"sea",name:"Strait",travelPresetId:"water-calm"}],
       segments:[{id:"s1",roadId:"land",from:"a",to:"dock",via:[]},
         {id:"s2",roadId:"sea",from:"dock",to:"other",via:[]}],
       checkpoints:[{id:"port",name:"Port Barthos",nodeId:"dock",roadId:"land"}]};
@@ -3123,7 +3123,7 @@ test("guided boarding refuses a repeated arrival at the just-reached dock",async
     }}}};
     const at=point(100,100),end=point(110,100),onward=point(200,100);
     const scene={id:"scene",grid:{size:100,units:"mi"},canUserModify:()=>true};
-    const atlas={revision:7,roads:[{id:"sea",name:"Sea Route",travelPresetId:"water-sea"},
+    const atlas={revision:7,roads:[{id:"sea",name:"Sea Route",travelPresetId:"water-calm"},
       {id:"land",name:"Coastal Road"}],
       nodes:[{id:"a",...at},{id:"b",...end},{id:"c",...onward}],segments:[]};
     const token={id:"party",canUserModify:()=>true,move:async()=>{moved++;}};
@@ -3273,7 +3273,7 @@ test("saved B to C all-water route uses current-leg tiles rather than the old me
       settings:{get:()=>undefined}};
     const port={x:100,y:100},dock={x:300,y:100};
     const atlas={revision:12,nodes:[{id:"p",...port},{id:"d",...dock}],
-      roads:[{id:"sea",name:"Dirwest-Hearth's Heart",travelPresetId:"water-sea"}],
+      roads:[{id:"sea",name:"Dirwest-Hearth's Heart",travelPresetId:"water-calm"}],
       segments:[{id:"s",roadId:"sea",from:"p",to:"d",via:[]}],
       checkpoints:[{id:"port",name:"Port Barthos",nodeId:"p",roadId:"sea"},
         {id:"dock",name:"Hearth's Heart Dock",nodeId:"d",roadId:"sea"}]};
@@ -3985,7 +3985,7 @@ test("current water-leg per-person estimate follows selected Group IDs without b
     ]}};
     const token={id:"group-token",actor};
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-sea"}],
+      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-calm"}],
       segments:[{id:"segment",roadId:"sea",from:"start",to:"end",via:[]}],
       checkpoints:[{id:"dock",name:"Dock",nodeId:"start",roadId:"sea"},
         {id:"port",name:"Port",nodeId:"end",roadId:"sea"}]};
@@ -4038,7 +4038,7 @@ test("water-to-land handoff preserves the partial embarked mount inventory as an
     const token={id:"group-token",actor};
     const from=point(0,0),to=point(300,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-sea"}],
+      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-calm"}],
       segments:[{id:"segment",roadId:"sea",from:"start",to:"end",via:[]}],
       checkpoints:[{id:"dock",name:"Dock",nodeId:"start",roadId:"sea"},
         {id:"port",name:"Port",nodeId:"end",roadId:"sea"}]};
@@ -4113,7 +4113,7 @@ test("water-to-land handoff preserves the partial embarked mount inventory as an
       "the preview must not invent a zero boarding decision");
     assert.match(nav.assessTravelMethod().reason,/Decide Embark or Stay behind/,
       "a missing mount decision blocks the next leg before approval");
-    atlas.roads[0].travelPresetId="land-dirt";
+    atlas.roads[0].travelPresetId="land-plains-trail";
     nav.transferSelections[0]="owned|riding-horse";
     const missing=nav.transportationTransitionPlan().legs[0];
     assert.ok(missing.errors.some(error=>/Decide Embark or Stay behind/.test(error)),
@@ -4259,7 +4259,7 @@ test("checkpoint Journey explicitly selected hired tier drives schedule and quot
     globalThis.game={user:{id:"gm",isGM:true},system:{id:"dnd5e"},settings:{get:()=>undefined}};
     const from=point(0,0),to=point(300,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-sea"}],
+      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-calm"}],
       segments:[{id:"segment",roadId:"sea",from:"start",to:"end",via:[]}],
       checkpoints:[{id:"dock",name:"Dock",nodeId:"start",roadId:"sea"},
         {id:"port",name:"Port",nodeId:"end",roadId:"sea"}]};
@@ -4322,7 +4322,7 @@ test("hired checkpoint review and preview show one exact mount subtotal at inher
         {actor:{id:"horse",name:"Warhorse",type:"npc"}}]}}};
     const from=point(0,0),port=point(300,0),end=point(400,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"port",...port},{id:"end",...end}],
-      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-sea"},{id:"land",name:"Onward road"}],
+      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-calm"},{id:"land",name:"Onward road"}],
       segments:[{id:"sea-segment",roadId:"sea",from:"start",to:"port",via:[]},
         {id:"land-segment",roadId:"land",from:"port",to:"end",via:[]}],
       checkpoints:[{id:"dock",name:"Dock",nodeId:"start",roadId:"sea"},
@@ -4662,7 +4662,7 @@ test("owned checkpoint unit selection is a scoped draft with selected capacity, 
       set:(...args)=>writes.push(args)}};
     const from=point(0,0),to=point(300,0),end=point(400,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to},{id:"final",...end}],
-      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-sea"},{id:"land",name:"Onward road"}],
+      roads:[{id:"sea",name:"Sea passage",travelPresetId:"water-calm"},{id:"land",name:"Onward road"}],
       segments:[{id:"segment",roadId:"sea",from:"start",to:"end",via:[]},{id:"onward",roadId:"land",from:"end",to:"final",via:[]}],
       checkpoints:[{id:"dock",name:"Dock",nodeId:"start",roadId:"sea"},
         {id:"port",name:"Port",nodeId:"end",roadId:"sea"}]};
@@ -4808,8 +4808,8 @@ test("owned checkpoint unit selection is a scoped draft with selected capacity, 
     delete nav.transferLegOverrides[0];
     const shipSettings=owned.groups.group1.members.ship;
     const priorScope=nav.checkpointOwnedDraft;
-    atlas.roads[0].travelPresetId="land-stone";
-    atlas.roads[1].travelPresetId="water-sea";
+    atlas.roads[0].travelPresetId="land-plains-paved-road";
+    atlas.roads[1].travelPresetId="water-calm";
     shipSettings.profileId="cart";shipSettings.surface="land";
     nav.transferSelections[0]="owned|cart";
     delete nav.transferLegOverrides[0];nav.transferLegOperations[0]="normal";
@@ -4821,7 +4821,7 @@ test("owned checkpoint unit selection is a scoped draft with selected capacity, 
       n.children.some(c=>c.name==="atlas-navigation-travel-method"&&c.value==="owned|cart"&&c.checked));
     assert.ok(cartTile,"current land leg uses a real selected method card");
     assert.match(labels(cartTile).join(" "),/1 operated unit.*1\/2 passenger seats/);
-    atlas.roads[0].travelPresetId="water-sea";delete atlas.roads[1].travelPresetId;
+    atlas.roads[0].travelPresetId="water-calm";delete atlas.roads[1].travelPresetId;
     shipSettings.profileId="warship";shipSettings.surface="water";
     nav.transferSelections[0]="owned|warship";nav.checkpointOwnedDraft=priorScope;
 
@@ -5022,7 +5022,7 @@ test("ordinary owned Cart selects exact units, reviews staffing and retains its 
       set:(...args)=>writes.push(args)}};
     const from=point(0,0),to=point(300,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-stone"}],
+      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-plains-paved-road"}],
       segments:[{id:"segment",roadId:"land",from:"start",to:"end",via:[]}],checkpoints:[]};
     const token={id:"party",x:-50,y:-50,width:1,height:1,moves:0,canUserModify:()=>true,
       move:async()=>{token.moves++;throw Error("Unexpected native movement");},
@@ -5276,7 +5276,7 @@ test("mixed owned Cart draft, confirmation, Journal and recovery share exact ope
       set:(...args)=>writes.push(args)}};
     const from=point(0,0),to=point(300,0);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-stone"}],
+      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-plains-paved-road"}],
       segments:[{id:"segment",roadId:"land",from:"start",to:"end",via:[]}],checkpoints:[]};
     const token={id:"party",x:-50,y:-50,width:1,height:1,moves:0,canUserModify:()=>true,
       move:async()=>{token.moves++;throw Error("Unexpected native movement");},
@@ -5448,7 +5448,7 @@ test("staffed mixed land convoy completes only its approved checkpoint leg with 
     const atlas={revision:7,
       nodes:[{id:"a",...point(100,100)},{id:"dock",...cp},{id:"other",...point(300,100)}],
       roads:[{id:"land",name:"Port Road"},
-        {id:"sea",name:"Strait",travelPresetId:"water-sea"}],
+        {id:"sea",name:"Strait",travelPresetId:"water-calm"}],
       segments:[{id:"s1",roadId:"land",from:"a",to:"dock",via:[]},
         {id:"s2",roadId:"sea",from:"dock",to:"other",via:[]}],
       checkpoints:[{id:"port",name:"Port Barthos",nodeId:"dock",roadId:"land"}]};
@@ -5594,7 +5594,7 @@ for(const scenario of ["mixed","mixed-final","continuous","overtime"])test(
         key==="guidedTravelSecondsPerHour"?2:undefined,set:(...args)=>writes.push(args)}};
     const from=point(100,100),to=point(400,100);
     const atlas={revision:1,nodes:[{id:"start",...from},{id:"end",...to}],
-      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-stone"}],
+      roads:[{id:"land",name:"Trade Road",travelPresetId:"land-plains-paved-road"}],
       segments:[{id:"segment",roadId:"land",from:"start",to:"end",via:[]}],checkpoints:[]};
     const token={id:"party",x:50,y:50,width:1,height:1,canUserModify:()=>true,
       getCompleteMovementPath:path=>path,stopMovement:()=>true,

@@ -8,14 +8,14 @@ import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 
 test("Road Settings stages a real dropdown change independently of dialog form data",()=>{
   const stage=createRoadPresetStage(null,"road-dialog-123");
-  const target={name:"atlasRoadPresetId",value:"land-stone",
+  const target={name:"atlasRoadPresetId",value:"land-plains-paved-road",
     closest:selector=>selector==='[data-atlas-road-live="road-dialog-123"]'?{}:null};
   assert.equal(stage.value,null);
   assert.equal(stage.handle({target}),true);
-  assert.equal(stage.value,"land-stone");
-  target.value="land-gravel";
+  assert.equal(stage.value,"land-plains-paved-road");
+  target.value="land-plains-road";
   stage.handle({target}); // The browser can emit input and change for one selection.
-  assert.equal(stage.value,"land-gravel");
+  assert.equal(stage.value,"land-plains-road");
   target.value="";
   stage.handle({target});
   assert.equal(stage.value,null,"explicit None selection is staged as null");
@@ -35,19 +35,19 @@ test("Road Settings saves presentation and travel preset in one Scene revision",
     async setFlag(_scope,_key,next){state=next;writes++;}};
   try{
     const saved=await saveRoadSettings(scene,{roadId:"r",name:"Trade Road",
-      appearance:null,playerVisible:false,presetId:"land-stone",expectedRevision:6});
+      appearance:null,playerVisible:false,presetId:"land-plains-paved-road",expectedRevision:6});
     assert.equal(writes,1,"all Road Settings changes must use one write");
-    assert.equal(saved.roads[0].travelPresetId,"land-stone");
-    assert.equal(readAtlas(scene).roads[0].travelPresetId,"land-stone",
+    assert.equal(saved.roads[0].travelPresetId,"land-plains-paved-road");
+    assert.equal(readAtlas(scene).roads[0].travelPresetId,"land-plains-paved-road",
       "reopening Road Settings must read the persisted value");
     assert.deepEqual(saved.segments,initial.segments,"road geometry is untouched");
     const updated=await saveRoadSettings(scene,{roadId:"r",name:"Updated Road",
-      appearance:null,playerVisible:true,presetId:"land-gravel",
+      appearance:null,playerVisible:true,presetId:"land-plains-road",
       expectedRevision:saved.revision});
     assert.equal(writes,2);
     assert.equal(updated.roads[0].name,"Updated Road");
     assert.equal(updated.roads[0].playerVisible,true);
-    assert.equal(readAtlas(scene).roads[0].travelPresetId,"land-gravel");
+    assert.equal(readAtlas(scene).roads[0].travelPresetId,"land-plains-road");
   }finally{globalThis.game=oldGame;}
 });
 
@@ -74,7 +74,7 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
       set:()=>{writes++;}}};
     globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
     const {createRoadTravelPresetRow}=await import("../scripts/road-settings-preset-view.js");
-    const current=presets.find(item=>item.id==="land-stone");
+    const current=presets.find(item=>item.id==="land-plains-paved-road");
     assert.ok(current);
     const {row,hint,select,change}=createRoadTravelPresetRow(current.id);
     assert.equal(row.tag,"div","button never nests inside a label");
@@ -101,11 +101,11 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
     assert.equal(change.hidden,true);
     assert.equal(select.focused,true,"Change opens and focuses the original picker");
     const stage=createRoadPresetStage(current.id,"road-dialog-test");
-    select.value="land-gravel";
+    select.value="land-plains-road";
     select.fire("change");
     assert.equal(stage.handle({target:select}),true);
-    assert.equal(stage.value,"land-gravel");
-    assert.equal(name.textContent,presets.find(p=>p.id==="land-gravel").name);
+    assert.equal(stage.value,"land-plains-road");
+    assert.equal(name.textContent,presets.find(p=>p.id==="land-plains-road").name);
     assert.equal(change.hidden,false,"Change remains available through the hamburger menu");
     assert.equal(select.hidden,true);
     assert.equal(writes,0,"selecting a Road preset edits no World/Scene/Region");
@@ -131,7 +131,7 @@ test("Road travel preset controls match Map Marker stage/select workflow with no
 test("Road Settings groups name and Road type in Details; distance is identity metadata only",()=>{
   const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
   assert.match(main,
-    /identityCard\.append\(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow\);/,
+    /identityCard\.append\(identityLegend,nameRow,roadTypePicker.categoryRow,\s*roadTypePicker.environmentRow,unknownTypeNotice,visibilityRow\);/,
     "the native form groups editable name and preset, not duplicate distance");
   assert.match(main,/explanation\.textContent=settingsRecordSubtitle\([^\n]*refreshRoadDistance\(\)\)/);
   const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
@@ -142,4 +142,25 @@ test("Road Settings groups name and Road type in Details; distance is identity m
     "the name and Change preset control form one right-aligned group");
   assert.ok(css.includes("flex:0 1 auto;min-width:0;overflow-wrap:anywhere;"),
     "preset name may not reserve an entire line before the Change button");
+});
+
+test("Stage 2 Road picker delegates only to its single stored preset select",()=>{
+ const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+ const picker=readFileSync(new URL("../scripts/road-type-details.js",import.meta.url),"utf8");
+ assert.match(main,/typeChoice\.append\(roadTypePicker\.taxonomyRow\)/);
+ assert.match(picker,/name:"atlasRoadPresetId"/);
+ assert.match(picker,/environment\.dataset\.atlasIgnoreDirty=""/);
+ assert.match(picker,/condition\.dataset\.atlasIgnoreDirty=""/);
+ assert.match(picker,/select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+});
+
+test("Road taxonomy edits do not prompt or save a type-specific appearance",()=>{
+ const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+ assert.doesNotMatch(main,/Keep my custom look|Save as Road type…|initialLook/);
+ assert.match(main,/appearance: appearanceEdited\?\(inherits\?null:selected\):\(actual.appearance\?\?null\)/);
+ assert.match(main,/editRoadType\.addEventListener\("click"/);
+ assert.doesNotMatch(main,/editTypes|Edit .*for all Roads/);
+ assert.match(main,/menu\.append\(editRoadType,resetLookMenu\)/);
+ assert.match(main,/resetLookMenu\.hidden=!game\.user\?\.isGM/);
+ assert.match(main,/resetLookMenu\.disabled=!game\.user\?\.isGM\|\|!actual\.appearance/);
 });

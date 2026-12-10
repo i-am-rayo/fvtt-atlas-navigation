@@ -333,7 +333,7 @@ export class RoadPointEditor {
     s.onKeydown = event => {
       if (s.confirming) return;
       if (event.key === "Escape") {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         if(s.extending){s.extending=null;s.selectedHandle=null;this.refresh();}
         else this.cancel();
       } else if ((event.ctrlKey||event.metaKey) &&
@@ -362,7 +362,7 @@ export class RoadPointEditor {
     element.addEventListener("pointermove", s.onMove, true);
     element.addEventListener("pointerup", s.onUp, true);
     element.addEventListener("pointercancel", s.onUp, true);
-    this.doc()?.addEventListener?.("keydown", s.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", s.onKeydown, true);
     this.#notifyChange(onChange);
   }
 
@@ -374,7 +374,7 @@ export class RoadPointEditor {
     s.element.removeEventListener("pointermove", s.onMove, true);
     s.element.removeEventListener("pointerup", s.onUp, true);
     s.element.removeEventListener("pointercancel", s.onUp, true);
-    this.doc()?.removeEventListener?.("keydown", s.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.removeEventListener?.("keydown", s.onKeydown, true);
   }
 
   undo() {
@@ -450,7 +450,7 @@ export class RoadPointEditor {
           throw Error("Invalid Checkpoint connection selection.");
         checkpointIds=selected;
       }
-      this.saving=true;
+      this.saving=true;s.confirming=true;
       this.#notifyChange(s.onChange);
       await savePointEdits(s.scene,{
         roadId:s.roadId,operations:s.operations,checkpointIds,
@@ -458,7 +458,7 @@ export class RoadPointEditor {
       });
       this.#detach();
       this.session=null;
-      this.saving=false;
+      this.saving=false;s.confirming=false;
       this.#notifyChange(s.onChange);
       this.notify()?.info?.("Atlas road points saved.");
       return true;

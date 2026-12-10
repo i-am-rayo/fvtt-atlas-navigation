@@ -230,7 +230,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       let knownState=state==="unknown"?"visited":state;
       updateVisibility=()=>{
         const shown=discovery.value!=="unknown";
-        headerIcons.setVisibility(shown,shown?(discovery.value==="lore"?"Shown: Known through Lore":"Shown: Seen / Visited"):"Hidden from players: Undiscovered");
+        headerIcons.setVisibility(shown,shown?"Visible to players":"Hidden from players",
+          game.user?.isGM?()=>visibility.click():null);
         visibility.title=shown?"Hide Map Marker":"Show Map Marker";
         visibility.setAttribute("aria-label",visibility.title);
         visibility.setAttribute("aria-pressed",String(shown));
@@ -267,7 +268,8 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       visibilityAction=row;
       updateVisibility=()=>{
         const shown=playerVisibility.checked;
-        headerIcons.setVisibility(shown,shown?"Shown to players":"Hidden from players");
+        headerIcons.setVisibility(shown,shown?"Visible to players":"Hidden from players",
+          game.user?.isGM?()=>visibility.click():null);
         visibility.title=shown?"Hide Map Marker":"Show Map Marker";
         visibility.setAttribute("aria-label",visibility.title);
         visibility.setAttribute("aria-pressed",String(shown));

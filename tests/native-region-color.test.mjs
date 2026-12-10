@@ -4,17 +4,17 @@ import {nativeRegionColorHex,nativeRegionColorNumber}
   from "../scripts/native-region-color.js";
 
 test("Atlas uses a Region's exact native green without substituting amber",()=>{
-  assert.equal(nativeRegionColorHex("#4d972b"),"#4d972b");
+  assert.equal(nativeRegionColorHex("#4d972b"),"#4D972B");
   assert.equal(nativeRegionColorNumber("#4d972b"),0x4d972b);
   assert.equal(nativeRegionColorNumber(new Number(0x4d972b)),0x4d972b);
   assert.equal(nativeRegionColorNumber({toHTML:()=>"#4d972b"}),0x4d972b);
   assert.equal(nativeRegionColorNumber({valueOf:()=>0x4d972b}),0x4d972b);
-  assert.equal(nativeRegionColorHex("#4d9"),"#44dd99");
-  assert.equal(nativeRegionColorHex("0x4D972B"),"#4d972b");
-  assert.equal(nativeRegionColorHex("rgb(77, 151, 43)"),"#4d972b");
-  assert.equal(nativeRegionColorHex("rgb(77 151 43)"),"#4d972b");
+  assert.equal(nativeRegionColorHex("#4d9"),"#44DD99");
+  assert.equal(nativeRegionColorHex("0x4D972B"),"#4D972B");
+  assert.equal(nativeRegionColorHex("rgb(77, 151, 43)"),"#4D972B");
+  assert.equal(nativeRegionColorHex("rgb(77 151 43)"),"#4D972B");
   assert.equal(nativeRegionColorHex(0),"#000000");
-  assert.equal(nativeRegionColorHex(0xffffff),"#ffffff");
+  assert.equal(nativeRegionColorHex(0xffffff),"#FFFFFF");
 });
 
 test("unknown Region colors fail closed instead of misrepresenting native Appearance",()=>{

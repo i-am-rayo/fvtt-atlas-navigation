@@ -4,6 +4,7 @@
  */
 import {NAVIGATION_ARROWS} from "./navigation-instructions.js";
 import {compactNavigationDirectionRows} from "./navigation-direction-summary.js";
+import {formatBasePlusExtras} from "./navigation-cost-breakdown.js";
 
 const el=(tag,text)=>{
   const node=document.createElement(tag);
@@ -19,13 +20,20 @@ export function renderNavigationDirections({
   const condensed=compactNavigationDirectionRows(rows,{markers,formatDistance,formatHours});
   const directionCount=condensed.filter(r=>r.kind==="direction").length;
   const eventCount=condensed.filter(r=>r.kind==="route-marker").length;
+  const totalHours=condensed.reduce((sum,row)=>sum+(row.kind==="direction"&&
+    Number.isFinite(row.hoursValue)?row.hoursValue:0),0);
+  const deltaMinutes=condensed.reduce((sum,row)=>sum+(row.kind==="direction"&&
+    Number.isFinite(row.costDeltaMinutes)?row.costDeltaMinutes:0),0);
+  const costSuffix=formatHours&&totalHours>0&&deltaMinutes!==0?
+    " · "+formatHours(totalHours)+" ("+(deltaMinutes<0?"−":"+")+
+      formatHours(Math.abs(deltaMinutes)/60)+" from terrain costs)":"";
   const root=el("section");
   root.className="atlas-navigation-directions atlas-navigation-card";
   root.style.cssText="display:grid;gap:.7rem;min-width:0;";
   const headline=el("h3",
     (transfer?"Directions to next decision":"Directions")+" · "+
     directionCount+" step(s)"+
-    (eventCount?" · "+eventCount+" landmark(s)":""));
+    (eventCount?" · "+eventCount+" landmark(s)":"")+costSuffix);
   headline.style.cssText="margin:0;font-size:1.05em;font-weight:700;";
   root.appendChild(headline);
   const progress=validProgress(progressPercent)?progressPercent:null;
@@ -96,6 +104,15 @@ export function renderNavigationDirections({
       const fine=el("div",info);
       fine.style.cssText="font-size:.8em;opacity:.73;margin-top:.2rem;";
       content.appendChild(fine);
+    }
+    if(row.kind==="direction"&&row.costParts?.length&&formatHours){
+      const line=formatBasePlusExtras({baseMinutes:row.costBaseMinutes,parts:row.costParts},formatHours);
+      if(line){const detail=el("div",line);
+        detail.className="atlas-navigation-cost-breakdown";content.appendChild(detail);}
+    }else if(row.kind==="direction"&&row.costLines?.length){
+      const list=el("ul");list.className="atlas-navigation-cost-effects";
+      for(const line of row.costLines)list.appendChild(el("li",line));
+      content.appendChild(list);
     }
     if(row.kind==="direction"&&row.segments?.length>1){
       const nested=el("details");

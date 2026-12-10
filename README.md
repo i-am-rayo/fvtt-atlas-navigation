@@ -4,6 +4,8 @@
 
 Turn a Scene map into a network of named roads, recognizable locations, geographic territories, and planned journeys. **Atlas helps the Game Master (GM) organize a world map, describe routes, and guide party travel**, while Foundry remains responsible for its native Scenes, Regions, Tokens, Journals, and permissions.
 
+**Road Types (Stage 2 / Phase B).** In Atlas Workspace, open **Road Types** and choose Land, Water or Air. **Appearance** edits the category-default line and road-name style, with its Map preview at the top. **Terrain view** contains only Road types with terrain colour dots, movement-cost summaries, Edit, Delete and Add; it has no Map preview or colour strip. Road Settings choose Category, Environment (Land) and Road type. Road types carry travel costs and terrain colour, never shared Road line looks. Type changes do not reset a Road's map appearance. Existing native Region shapes, colours, Levels and Behaviors remain independent. Older World catalog schema versions 1–3 are no longer accepted; use a supported schema-v4 backup. Unknown historical preset IDs remain visible as unknown references and are not rewritten on read.
+
 **Foundry compatibility:** v14 · See the installed module manifest for its version.
 
 ## What can Atlas do?

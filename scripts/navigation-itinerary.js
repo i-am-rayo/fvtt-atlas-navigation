@@ -1,3 +1,4 @@
+import {stepBasePlusExtras,publicCostBreakdown} from "./navigation-cost-breakdown.js";
 import { buildNavigationSteps } from "./navigation-instructions.js";
 import { navigationHours } from "./navigation-time.js";
 
@@ -48,15 +49,20 @@ export function createNavigationItinerary({
       }))
     };
   });
+  const speed=Number.isFinite(travel?.speed)&&travel.speed>0?travel.speed:null;
   const directions=buildNavigationSteps(route.legs,directionRoadName,
     {preferRoadName}).map((step,index)=>({
     order:index,kind:step.kind,roadId:nullableText(step.roadId),
     instruction:String(step.instruction),direction:String(step.direction??""),
     distance:step.distance,cost:step.cost,
     terrain:String(step.terrain),regionId:nullableText(step.regionId),
-    regionName:nullableText(step.regionName)
+    regionName:nullableText(step.regionName),
+    ...(speed&&route.terrainAware&&step.costComponents?.length?
+      (()=>{const effect=stepBasePlusExtras(step,speed);
+        return effect?.parts.length?{costBreakdown:publicCostBreakdown(effect.parts),
+          costBaseMinutes:effect.baseMinutes,costTotalMinutes:effect.totalMinutes}:{};
+      })():{})
   }));
-  const speed=Number.isFinite(travel?.speed)&&travel.speed>0?travel.speed:null;
   const weightedDistance=route.terrainAware?route.cost:route.distance;
   return {
     schemaVersion:NAVIGATION_ITINERARY_SCHEMA,

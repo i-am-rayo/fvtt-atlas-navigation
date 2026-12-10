@@ -1,3 +1,4 @@
+import {stepBasePlusExtras} from "./navigation-cost-breakdown.js";
 import {checkpointDestinationControl} from "./navigation-checkpoint-destination.js";
 import {createNavigationMapPickPrompt} from "./navigation-map-pick-prompt.js";
 import { MODULE_ID,readAtlas } from "./atlas-storage.js";
@@ -5544,7 +5545,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           leg?.terrainAware?step.cost:step.distance,speed)*3600)),
       surface:[step.terrain==="Unspecified terrain"?null:step.terrain,
         step.regionName&&step.regionName!==step.terrain?step.regionName:null]
-        .filter(Boolean).join(" · ")});
+        .filter(Boolean).join(" · "),
+      ...(()=>{const impact=stepBasePlusExtras(step,speed,
+        {terrainAware:Boolean(leg?.terrainAware)});
+        return {costDeltaMinutes:impact?.deltaMinutes??0,
+          costBaseMinutes:impact?.baseMinutes??null,
+          costParts:impact?.parts??[]};
+      })()
+    });
     const destinationLabel=naming.preferRoadName?
       naming.directionRoadName(routeLegs.find(l=>l.kind==="road")?.roadId):null;
     directionsTab.append(...renderNavigationDirections({
@@ -6620,12 +6628,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           "Travel time is an estimate and never changes native Token movement.":
           "No compatible terrain cost was available, so travel time uses physical distance."));
       const naming=this.roadNaming(this.atlasProvider(this.scene),this.result);
+      // Preview-only projection keeps provenance from the current route;
+      // immutable itinerary snapshots deliberately omit GM-private sources.
       const baseSteps=transferPlan?.hasTransitions?
         buildNavigationSteps(this.result.legs.slice(0,
           (transferPlan.legs[0]?.lastRouteLeg??0)+1),
           naming.directionRoadName,naming):
-        this.itinerary?.directions??buildNavigationSteps(this.result.legs,
-          naming.directionRoadName,naming);
+        buildNavigationSteps(this.result.legs,naming.directionRoadName,naming);
       const guidedTimeline=this.travelSession?.transportLeg;
       const journeyHours=blockedEstimate?null:guidedTimeline?
         this.travelSession.schedule.travelHours:
@@ -6662,7 +6671,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
                 this.result.terrainAware?step.cost:step.distance,speed)*3600))),
           surface:[step.terrain==="Unspecified terrain"?null:step.terrain,
             step.regionName&&step.regionName!==step.terrain?step.regionName:null]
-            .filter(Boolean).join(" · ")};
+            .filter(Boolean).join(" · "),
+          ...(()=>{const impact=blockedEstimate?null:
+            stepBasePlusExtras(step,speed,
+              {terrainAware:Boolean(this.result.terrainAware)});
+            return {costDeltaMinutes:impact?.deltaMinutes??0,
+              costBaseMinutes:impact?.baseMinutes??null,
+              costParts:impact?.parts??[]};
+          })()};
       });
       const routeLegs=this.result.legs;
       const destinationLabel=naming.preferRoadName?

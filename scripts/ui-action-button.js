@@ -27,3 +27,10 @@ export function createAtlasIconButton({icon,label,onClick=null,size="compact",da
   if(onClick)button.addEventListener("click",onClick);
   return button;
 }
+
+/** One action-specific, compact icon-only Add button for settings lists. */
+export function createAtlasAddButton(label,onClick=null){
+  if(typeof label!=="string"||!label.startsWith("Add "))
+    throw Error("An Atlas add button needs an Add action label.");
+  return createAtlasIconButton({icon:"plus",label,onClick,size:"compact"});
+}

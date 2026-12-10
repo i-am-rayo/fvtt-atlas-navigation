@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionPresetColor } from "../scripts/generated-region.js";
-import { defaultTravelPresets } from "../scripts/travel-preset-model.js";
+import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
 
 function atlas() {
@@ -63,6 +63,16 @@ test("GM can create one native Region, no Behaviors added, duplicate rejected",a
  assert.equal(records[0].items[0].flags[MODULE_ID].atlas.linked,true);
  assert.equal(existing.size,1);
  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan),/already exists/);
+});
+test("explicit Terrain names are stored as native Region names, with validated bounds",async()=>{
+ const {scene,records}=setup();
+ const plan=planSceneGeneratedRegion(scene,settings);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regionName:"   "}),/name must/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regionName:"x".repeat(121)}),/name must/);
+ assert.equal(records.length,0,"invalid names cannot write Regions");
+ const saved=await saveGeneratedNativeRegion(scene,plan,{regionName:"  Muddy road  "});
+ assert.equal(saved.created,true);
+ assert.equal(records[0].items[0].name,"Muddy road");
 });
 test("regeneration keeps native Behaviors, name, and blocks manual shape edits",async()=>{
  const {scene,existing}=setup();
@@ -127,7 +137,7 @@ test("corridor travel preset references stay separate from native Behaviors and 
 
 test("new corridors take preset color without native cost; regeneration preserves GM color",async()=>{
  const {scene,records,existing}=setup();
- const preset=defaultTravelPresets().presets.find(p=>p.id==="land-stone");
+ const preset=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road");
  const plan=planSceneGeneratedRegion(scene,settings);
  await saveGeneratedNativeRegion(scene,plan,{presetId:preset.id,
    expectedColor:preset.color});
@@ -141,32 +151,33 @@ test("new corridors take preset color without native cost; regeneration preserve
 });
 
 test("recoloring existing corridor requires current GM confirmation and protects native data",async()=>{
+ const presetColor=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road").color;
  const {scene,existing}=setup();
  const plan=planSceneGeneratedRegion(scene,settings);
- await saveGeneratedNativeRegion(scene,plan,{presetId:"land-stone"});
+ await saveGeneratedNativeRegion(scene,plan,{presetId:"land-plains-paved-road"});
  const region=existing.get("new1");
  region.color="#102030";
  const originalBehaviors=structuredClone(region.behaviors);
  const signature=region.getFlag(MODULE_ID,"generatedRegion").shapeSignature;
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-stone",expectedColor:"#9CA3AF",
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
    expectedCurrentColor:"#FFFFFF"
  }),/manually changed/);
  assert.equal(await applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-stone",expectedColor:"#9CA3AF",
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
    expectedCurrentColor:"#102030"
  }),true);
- assert.equal(region.color,"#9CA3AF");
+ assert.equal(region.color,presetColor);
  assert.deepEqual(region.behaviors,originalBehaviors);
  assert.equal(region.getFlag(MODULE_ID,"generatedRegion").shapeSignature,signature);
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-stone",expectedColor:"#AA0000",
-   expectedCurrentColor:"#9CA3AF"
+   expectedPresetId:"land-plains-paved-road",expectedColor:"#AA0000",
+   expectedCurrentColor:presetColor
  }),/preset color changed/);
  globalThis.game.user.isGM=false;
  await assert.rejects(()=>applyGeneratedRegionPresetColor(scene,"new1",{
-   expectedPresetId:"land-stone",expectedColor:"#9CA3AF",
-   expectedCurrentColor:"#9CA3AF"
+   expectedPresetId:"land-plains-paved-road",expectedColor:presetColor,
+   expectedCurrentColor:presetColor
  }),/Only a GM/);
 });
 
@@ -174,7 +185,7 @@ test("color confirmation rejects changed world preset before creating a Region",
  const {scene,records}=setup();
  const plan=planSceneGeneratedRegion(scene,settings);
  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{
-   presetId:"land-stone",expectedColor:"#BADA55"
+   presetId:"land-plains-paved-road",expectedColor:"#BADA55"
  }),/color changed since confirmation/);
  assert.equal(records.length,0);
 });

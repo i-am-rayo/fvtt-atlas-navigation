@@ -16,6 +16,7 @@ export const TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION = 7;
 export const CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION = 8;
 export const PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION = 9;
 export const INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION = 10;
+export const ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION = 11;
 export const IMAGE_ATLAS_SCHEMA_VERSION = 2;
 export const LEGACY_ATLAS_SCHEMA_VERSION = 1;
 const MAX_NODES = 10000;
@@ -56,6 +57,22 @@ function point(value, label) {
   return { x: p.x, y: p.y };
 }
 
+/** Strict sparse Road-specific differences; unknown system actions survive validation. */
+export function validateRoadMovementCostOverrides(value){
+  if(!value||typeof value!=="object"||Array.isArray(value)||
+     Object.getPrototypeOf(value)!==Object.prototype||
+     Object.keys(value).length>24)
+    fail("Road movementCostOverrides must be a plain map of at most 24 actions");
+  const result={};
+  for(const [key,cost] of Object.entries(value)){
+    if(!/^[A-Za-z0-9_.-]{1,128}$/.test(key)||
+       !Number.isFinite(cost)||cost<0.1||cost>10)
+      fail("Road cost overrides require valid action IDs and values from ×0.10 to ×10.00");
+    Object.defineProperty(result,key,{value:cost,enumerable:true,writable:true,configurable:true});
+  }
+  return result;
+}
+
 export function createEmptyAtlas() {
   return {
     schemaVersion: ATLAS_SCHEMA_VERSION,
@@ -87,7 +104,9 @@ export function validateAtlas(value) {
   const data = record(value, "root");
   const legacy = data.schemaVersion === LEGACY_ATLAS_SCHEMA_VERSION;
   const imageV2 = data.schemaVersion === IMAGE_ATLAS_SCHEMA_VERSION;
-  const independentCheckpoints = data.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION;
+  const withRoadCostOverrides=data.schemaVersion===ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION;
+  const independentCheckpoints = data.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+    withRoadCostOverrides;
   const withPlayerVisibility = data.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION || independentCheckpoints;
   const withCheckpointAppearance = data.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
     withPlayerVisibility;
@@ -135,7 +154,8 @@ export function validateAtlas(value) {
     }
     for (const [index, value] of data.roads.entries()) {
       const r = record(value, "roads[" + index + "]");
-      fields(r, withPlayerVisibility ? ["id", "name", "travelPresetId", "appearance", "playerVisible"] :
+      fields(r, withRoadCostOverrides ? ["id", "name", "travelPresetId", "appearance", "playerVisible",
+        "movementCostOverrides"] : withPlayerVisibility ? ["id", "name", "travelPresetId", "appearance", "playerVisible"] :
         withAppearance ? ["id", "name", "travelPresetId", "appearance"] :
         withTravel ? ["id", "name", "travelPresetId"] : ["id", "name"], "road");
       const roadId = id(r.id, "road ID");
@@ -156,13 +176,16 @@ export function validateAtlas(value) {
       if (withPlayerVisibility && typeof r.playerVisible !== "boolean") {
         fail("road " + roadId + " must explicitly set playerVisible");
       }
+      const overrides=withRoadCostOverrides?
+        validateRoadMovementCostOverrides(r.movementCostOverrides):null;
       const appearance = withAppearance && r.appearance !== null
         ? (withTextAppearance ? validateRoadAppearance(r.appearance) :
           validateLegacyRoadAppearance(r.appearance)) : null;
       roads.push({ id: roadId, name: r.name.trim(),
         ...(withTravel ? { travelPresetId } : {}),
         ...(withAppearance ? { appearance } : {}),
-        ...(withPlayerVisibility ? { playerVisible: r.playerVisible } : {}) });
+        ...(withPlayerVisibility ? { playerVisible: r.playerVisible } : {}),
+        ...(withRoadCostOverrides ? {movementCostOverrides:overrides}:{}) });
     }
   }
 
@@ -336,7 +359,8 @@ export function upgradeAtlasCheckpoints(atlas) {
       old.schemaVersion === TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return old;
+      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return old;
   if (old.schemaVersion !== ATLAS_SCHEMA_VERSION) {
     throw new Error("Organize named roads before adding checkpoints.");
   }
@@ -355,7 +379,8 @@ export function upgradeAtlasTravelPresets(atlas) {
       old.schemaVersion === TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return old;
+      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return old;
   const withCheckpoints = old.schemaVersion === ATLAS_SCHEMA_VERSION
     ? upgradeAtlasCheckpoints(old) : old;
   if (withCheckpoints.schemaVersion !== CHECKPOINT_ATLAS_SCHEMA_VERSION) {
@@ -375,7 +400,8 @@ export function upgradeAtlasRoadAppearance(atlas) {
       old.schemaVersion === TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       old.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return old;
+      old.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      old.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return old;
   const current = upgradeAtlasTravelPresets(old);
   return validateAtlas({
     ...current,
@@ -390,7 +416,8 @@ export function upgradeAtlasRoadTextAppearance(atlas) {
   if (current.schemaVersion === TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({ ...current, schemaVersion: TEXT_APPEARANCE_ATLAS_SCHEMA_VERSION,
     roads: current.roads.map(road => ({ ...road,
       appearance: road.appearance
@@ -403,7 +430,8 @@ export function upgradeAtlasCheckpointAppearance(atlas) {
   const current = upgradeAtlasRoadTextAppearance(atlas);
   if (current.schemaVersion === CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION ||
       current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({
     ...current, schemaVersion: CHECKPOINT_APPEARANCE_ATLAS_SCHEMA_VERSION,
     checkpoints: current.checkpoints.map(checkpoint => ({ ...checkpoint, appearance: null }))
@@ -414,7 +442,8 @@ export function upgradeAtlasCheckpointAppearance(atlas) {
 export function upgradeAtlasPlayerVisibility(atlas) {
   const current = upgradeAtlasCheckpointAppearance(atlas);
   if (current.schemaVersion === PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION ||
-      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return current;
+      current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   return validateAtlas({
     ...current, schemaVersion: PLAYER_VISIBILITY_ATLAS_SCHEMA_VERSION,
     roads: current.roads.map(road => ({ ...road, playerVisible: false })),
@@ -425,7 +454,8 @@ export function upgradeAtlasPlayerVisibility(atlas) {
 /** Explicit GM-authorized migration. A read of a legacy Scene never writes v10. */
 export function upgradeAtlasIndependentCheckpoints(atlas) {
   const current = upgradeAtlasPlayerVisibility(atlas);
-  if (current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION) return current;
+  if (current.schemaVersion === INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION ||
+      current.schemaVersion === ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION) return current;
   // v9 allowed multiple Checkpoints at a shared junction, one per Road. Such a
   // Scene must be reconciled deliberately instead of collapsing stable IDs.
   const locations = new Set();
@@ -436,4 +466,16 @@ export function upgradeAtlasIndependentCheckpoints(atlas) {
     locations.add(checkpoint.nodeId);
   }
   return validateAtlas({ ...current, schemaVersion: INDEPENDENT_CHECKPOINT_ATLAS_SCHEMA_VERSION });
+}
+
+/** Explicit GM Save only. Reconcile any legacy v9 shared-node checkpoint identities
+ * before converting; reading v1–v10 never changes the Scene document. */
+export function upgradeAtlasRoadCostOverrides(atlas){
+  const old=validateAtlas(atlas);
+  if(old.schemaVersion===ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION)return old;
+  const current=upgradeAtlasIndependentCheckpoints(old);
+  return validateAtlas({
+    ...current,schemaVersion:ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION,
+    roads:current.roads.map(road=>({...road,movementCostOverrides:{}}))
+  });
 }

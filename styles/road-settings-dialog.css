@@ -213,6 +213,22 @@
 .application:has([data-atlas-road-live]) .atlas-road-linked-section [aria-live="polite"] {
   min-width:0;overflow-wrap:anywhere;
 }
+.application:has([data-atlas-road-live]) .atlas-road-linked-section > legend {
+  margin-bottom:var(--atlas-linked-legend-gap);
+}
+.application:has([data-atlas-road-live]) .atlas-road-linked-section > :not(legend) {
+  margin-top:0;
+}
+.atlas-road-linked-hint {
+  color:var(--atlas-marker-muted);
+  line-height:var(--atlas-line-height);
+  margin:0 0 var(--atlas-gap-field);
+}
+.atlas-road-linked-name {
+  flex:1 1 auto;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
 
 /* Match the Paint Territory editor's readable hierarchy without replacing
    Foundry's native ApplicationV2 window, actions or theme colors. */
@@ -265,10 +281,6 @@
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-map-preview > svg {
   background:var(--atlas-map-sample-bg);
 }
-.application.atlas-cartography:has([data-atlas-road-live]) .form-footer button.atlas-editor-primary {
-  background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);
-}
-
 /* Compact Road record shell, reusing the accepted Cartography tokens. */
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-heading {
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;
@@ -340,3 +352,9 @@
 }
 
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll {container-type:inline-size;}
+
+/* Generated Terrain: native colour dot and a readable inherited Road type. */
+.application.atlas-cartography .atlas-road-terrain-dot {display:inline-block;flex:0 0 10px;width:10px;height:10px;border-radius:50%;border:1px solid currentColor;}
+.application.atlas-cartography .atlas-road-terrain-identity {display:flex;flex-direction:column;gap:var(--atlas-label-gap);min-width:0;}
+.atlas-road-terrain-identity > small {color:var(--atlas-marker-muted);font-size:var(--atlas-font-size-body);}
+.application.atlas-cartography .atlas-terrain-list-identity {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}

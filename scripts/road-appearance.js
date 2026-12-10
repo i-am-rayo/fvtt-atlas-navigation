@@ -219,14 +219,17 @@ export function roadCurveNeighbors(atlas) {
 }
 
 export function resolveRoadAppearance(road,
-  worldDefaults = DEFAULT_WORLD_ROAD_APPEARANCE, mode = "land") {
+  worldDefaults = DEFAULT_WORLD_ROAD_APPEARANCE, mode = "land", presets = []) {
   const catalog = validateWorldRoadAppearance(worldDefaults);
-  const appearance = road?.appearance ?? catalog.profiles[mode];
+  // Road type changes affect travel/terrain only, never line appearance.
+  // Only this Road's override or its World category default controls its look.
+  const inherited=catalog.profiles[mode];
+  const appearance = road?.appearance ?? inherited;
   // Existing Scene schema v6 road overrides have no textColor. They inherit
   // the World profile's label color until the GM explicitly saves an update.
   if (appearance && !Object.hasOwn(appearance, "textColor")) {
     return validateRoadAppearance({ ...validateLegacyRoadAppearance(appearance),
-      textColor: catalog.profiles[mode].textColor });
+      textColor: inherited.textColor });
   }
   return validateRoadAppearance(appearance);
 }

@@ -168,6 +168,44 @@
   font-weight: var(--atlas-tab-weight-selected);
 }
 
+/* A single primary Save treatment for all Atlas-owned record and Terrain footers.
+ * Formerly Road-only :has([data-atlas-road-live]) left Terrain unstyled. */
+.application.atlas-cartography .form-footer button.atlas-editor-primary {
+  box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:var(--atlas-gap-field);
+  min-height:var(--atlas-control-height);height:var(--atlas-control-height);
+  font:inherit;
+  background:var(--atlas-marker-save);
+  border-color:var(--atlas-marker-save);
+  color:var(--atlas-marker-ink);
+}
+
+/* Directions: additive time effects from Road type and sampled Terrain. */
+.application.atlas-cartography .atlas-navigation-cost-breakdown {
+  margin-top:var(--atlas-label-gap);color:var(--atlas-marker-muted);
+  font-size:var(--atlas-font-size-body);line-height:var(--atlas-line-height);
+  overflow-wrap:anywhere;
+}
+.application.atlas-cartography .atlas-navigation-cost-effects {
+  display:grid;gap:var(--atlas-label-gap);
+  padding-inline-start:var(--atlas-gap-page);margin:var(--atlas-label-gap) 0 0;
+  color:var(--atlas-marker-muted);font-size:var(--atlas-font-size-body);
+}
+
+/* Shared confirmation layout uses Atlas spacing and native text controls. */
+.application.atlas-cartography .atlas-confirmation-content {
+ display:grid;gap:var(--atlas-gap-section);font:inherit;
+}
+.application.atlas-cartography .atlas-confirmation-section {
+ display:grid;gap:var(--atlas-label-gap);
+}
+.application.atlas-cartography .atlas-confirmation-section > :is(h3,p) {margin:0;}
+.application.atlas-cartography .atlas-confirmation-section > ul {
+ margin:0;padding-inline-start:var(--atlas-gap-page);
+}
+.application.atlas-cartography .atlas-confirmation-identity {margin:0;font-weight:700;}
+
 /* Footers: one padding and gap. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
   .window-content :is(.atlas-checkpoint-form-actions,.form-footer,.atlas-territory-settings-footer,.atlas-navigation-footer,.atlas-layers-footer) {
@@ -223,4 +261,218 @@
   .window-content .atlas-checkpoint-icon-trigger {
   width:var(--atlas-icon-button-size);
   height:var(--atlas-icon-button-size);
+}
+
+/* H24: Foundry form-group widths require an inline-size query at the
+   actual cost section, not at the browser viewport. No layout inline styles. */
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost) {
+  container-type:inline-size;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-grid {
+  display:grid;width:100%;min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--atlas-gap-field);
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-cell {width:100%;min-width:0;box-sizing:border-box;}
+@container (max-width:480px) {
+  :is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+    .atlas-movement-cost-grid {grid-template-columns:minmax(0,1fr);}
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-range {
+  display:flex;width:100%;flex-wrap:nowrap;min-width:0;
+  gap:var(--atlas-gap-field);align-items:center;
+}
+:is(.atlas-road-type-editor,.atlas-terrain-generator-costs,.atlas-road-movement-cost)
+  .atlas-movement-cost-range > input[type="range"] {
+  flex:1 1 0;min-width:0;width:auto;max-width:none;
+}
+
+/* The standalone Terrain generator uses the same record-window dimensions,
+ * the shared form footer and one scrolling content region. */
+.application.atlas-cartography .atlas-terrain-generator-shell {
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  width:100%;
+  height:100%;
+  min-height:0;
+}
+.application.atlas-cartography .atlas-terrain-generator-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  padding:var(--atlas-gap-section);
+}
+.application.atlas-cartography .atlas-terrain-generator-footer {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding:var(--atlas-footer-padding);
+  gap:var(--atlas-footer-gap);
+  border-top:1px solid var(--atlas-marker-edge);
+}
+.application.atlas-cartography .atlas-terrain-generator-footer .atlas-editor-primary {
+  flex:0 1 auto;
+  width:auto;
+  min-width:0;
+  max-width:100%;
+}
+.application.atlas-cartography .atlas-settings-toggle-field {
+  display:grid;
+  gap:var(--atlas-label-gap);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-settings-toggle-field > select[hidden] {
+  display:none;
+}
+
+/* H26 A: terrain forms keep caption and value in aligned columns. */
+.application.atlas-cartography .atlas-terrain-field-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
+  align-items:center;gap:var(--atlas-gap-field);
+}
+.application.atlas-cartography .atlas-terrain-field-row > :last-child {min-width:0;}
+.application.atlas-cartography .atlas-terrain-anchor-control {
+  display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-anchor-control > :first-child {
+  flex:1 1 auto;min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-anchor-control > .atlas-ui-icon-button {
+  flex:0 0 var(--atlas-icon-button-size);
+  width:var(--atlas-icon-button-size);height:var(--atlas-icon-button-size);
+}
+
+/* H26 B3: unit controls wrap as one accessible draft field. */
+.application.atlas-cartography .atlas-terrain-unit-control {
+  display:flex;
+  gap:var(--atlas-gap-field);
+  align-items:center;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-unit-control > input {
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-unit-control > .hint {
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+
+/* H27: native Terrain selectors take the remaining field width. */
+.application.atlas-cartography .atlas-terrain-anchor-control > select,
+.application.atlas-cartography .atlas-terrain-anchor-control > .atlas-settings-select {
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.application.atlas-cartography .atlas-terrain-field-row > .atlas-number-range {
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-generator-scroll .atlas-select-toggle {
+  width:100%;
+}
+
+/* H28 pick mode only changes pointer appearance, never canvas layout. */
+canvas.atlas-terrain-pick-active {cursor:crosshair;}
+.application.atlas-cartography .atlas-terrain-pick-hint {
+  color:var(--atlas-ink-muted, var(--color-text-light-3));
+  font-size:var(--atlas-font-size-hint);
+}
+
+/* H29 Road-node text actions: a single readable row, native 32px control height. */
+.application.atlas-cartography .atlas-terrain-choose-node {
+  min-height:var(--atlas-control-height);
+  min-width:0;
+  padding-inline:var(--atlas-gap-field);
+  max-width:100%;
+  white-space:normal;
+}
+.application.atlas-cartography .atlas-terrain-node-selected {
+  display:flex;
+  align-items:center;
+  gap:var(--atlas-gap-field);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-selected-node {
+  flex:1 1 0;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.application.atlas-cartography .atlas-terrain-node-selected > .atlas-ui-icon-button {
+  flex:0 0 var(--atlas-icon-button-size);
+  width:var(--atlas-icon-button-size);
+  height:var(--atlas-icon-button-size);
+}
+
+/* H29 one-row Terrain fields bypass Foundry .form-group's stacked layout.
+ * This applies to create and edit alike; no native global CSS overrides. */
+.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
+  grid-template-rows:minmax(var(--atlas-control-height),auto);
+  align-items:center;
+  column-gap:var(--atlas-gap-field);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row > .atlas-settings-caption {
+  grid-column:1;
+  grid-row:1;
+  align-self:center;
+  display:block;
+  min-width:0;
+  margin:0;
+}
+.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row > :nth-child(2) {
+  grid-column:2;
+  grid-row:1;
+  align-self:center;
+  min-width:0;
+  margin:0;
+}
+.application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-choose-node {
+  flex:0 0 auto;
+}
+
+/* Handoff 30: Linear uses one shared slider/number/unit/cell-equivalent line. */
+.application.atlas-cartography .atlas-terrain-linear-length {
+  flex-wrap:nowrap;
+  gap:var(--atlas-gap-field);
+}
+.application.atlas-cartography .atlas-terrain-linear-length > .hint {
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+
+/* Handoff 31: field-level message under its own control, not as a third row. */
+.application.atlas-cartography .atlas-terrain-name-control {
+  display:grid;
+  gap:var(--atlas-label-gap);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-name-control > input {
+  width:100%;
+  min-width:0;
+}
+
+/* H31 selected Road node: caption in column one, all controls in column two. */
+.application.atlas-cartography
+  .atlas-settings-field-grid.atlas-terrain-field-row > .atlas-terrain-node-selected {
+  grid-column:2;
+  grid-row:1;
+  display:flex;
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-selected-node {
+  flex:1 1 0;
 }
