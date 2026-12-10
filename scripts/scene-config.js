@@ -1283,16 +1283,14 @@ function atlasPanel(scene, atlas, actions, refresh,
       nameWarning.hidden=validName();
       if(submitButton)submitButton.disabled=v2Requested||baseBlocked||!validName();
     });
-    addField("Name",terrainName);
-    const nameRow=terrainName.parentNode;
+    const nameControl=node("div",undefined,"atlas-terrain-name-control");
+    nameControl.append(terrainName,nameWarning);
+    addField("Name",nameControl);
+    const nameRow=nameControl.parentNode;
     const firstRow=[...generatedSection.children].find(item=>item!==nameRow&&
       String(item.className??"").split(/\s+/).includes("atlas-terrain-field-row"));
     if(firstRow)generatedSection.insertBefore(nameRow,firstRow);
-    generatedSection.appendChild(nameWarning);
-    if(!v2Requested&&selected.kind==="corridor"){
-      generatedSection.appendChild(node("p",
-        "Width: "+selected.widthCells+" cells each side (existing Terrain; unchanged)","hint"));
-    }else if(!v2Requested){
+    if(!v2Requested&&selected.kind!=="corridor"){
       const widthControl=createCheckpointRegionWidth(selected.widthCells??.5,{
         label:"Radius (grid cells)",
         onChange:value=>{selected.widthCells=value;onPreviewChange?.();},
@@ -1344,23 +1342,16 @@ function atlasPanel(scene, atlas, actions, refresh,
       selected.nativeCostPreview=allNeutral?{ok:true,neutral:true}:
         previewNativeMovementCost(selectedPreset.id,null,globalThis.CONFIG,selected.costDraft);
       if(!selected.nativeCostPreview.ok)
-        generatedSection.appendChild(node("p",selected.nativeCostPreview.message,"hint"));
-      if(allNeutral)generatedSection.appendChild(node("p",
-        "All costs are ×1.00: no native movement-cost Behavior will be created.",
-        "hint"));
-      generatedSection.appendChild(node("p",
-        "Overlapping native Terrain effects are combined by the active game system, not Atlas routing priority.",
-        "hint"));
-      const unavailable=unavailableMovementActions();
-      if(unavailable.length)generatedSection.appendChild(node("p",
-        "Unsupported native movement actions are not shown: "+
-        unavailable.map(action=>game.i18n?.localize?.(action.label)??action.label).join(", ")+".",
-        "hint"));
+        costsSection.appendChild(node("p",selected.nativeCostPreview.message,
+          "atlas-inline-validation"));
+
+
     }else{
       selected.nativeCostPreview={ok:false,message:selectedPreset?
         "This game system exposes no editable native movement actions.":
         "Choose a Road type before generating Terrain."};
-      generatedSection.appendChild(node("p",selected.nativeCostPreview.message,"hint"));
+      typeChoice.appendChild(node("p",selected.nativeCostPreview.message,
+        "atlas-inline-validation"));
     }
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()

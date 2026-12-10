@@ -24,9 +24,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
   if(topologyError&&(selected.kind==="corridor"||selected.areaShape==="linear"))
     section.appendChild(node("p","The selected Road cannot provide a path: "+
       topologyError,"atlas-inline-validation"));
-  if(selected.pendingNodes?.length)section.appendChild(node("p",
-    "A road node will be added when you save. Saving is enabled in the next build.",
-    "hint"));
+
   if(selected.pendingStageError)section.appendChild(node("p",
     selected.pendingStageError,"atlas-inline-validation"));
   const nodeMode=selected.kind==="corridor",v2Requested=true;
@@ -172,6 +170,6 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     addField("Rings around the center cell",rings.element);
   }else if(selected.kind==="checkpoint"&&selected.areaShape==="linear"){
     numeric("Length","linearLengthCells",2,40,{fractional:true});
-  }else section.appendChild(node("p","Width: 0.5 cells each side","hint"));
+  }
   return {v2Requested,nodeMode,sequence,topologyError};
 }

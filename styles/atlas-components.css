@@ -452,3 +452,14 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   flex:0 0 auto;
   white-space:nowrap;
 }
+
+/* Handoff 31: field-level message under its own control, not as a third row. */
+.application.atlas-cartography .atlas-terrain-name-control {
+  display:grid;
+  gap:var(--atlas-label-gap);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-name-control > input {
+  width:100%;
+  min-width:0;
+}
