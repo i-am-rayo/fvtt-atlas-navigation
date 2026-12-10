@@ -305,3 +305,25 @@ cells** (20 each direction). Both limits are converted into configured
 measurement units by the existing unit adapter. The form does not expose a
 width hint or a Reach mutation control. Historical v1 widths and Regions are
 unmodified; B4 remains locked.
+
+## Handoff 31 — superseding Road edit policy (PO, 2026-12-10)
+
+The restrictive protection/refusal table in section 2 and the historical
+Handoff 29 "Block" entries are superseded for Road editor operations.
+Native Regions remain unchanged unless the GM explicitly updates them via the
+existing v1 Regenerate path, after the separate Road write. Read-only evidence
+detects out-of-date Terrain; it never repairs provenance on read.
+
+| Road edit | Terrain review at Save | Native Region effect |
+| --- | --- | --- |
+| Add Road node, pass-through split/merge, unrelated edit | None | None |
+| Move anchor node, move/insert/remove bend, extend or reshape covered segment | Ask Update Terrain / Leave Terrain **after Road Save** | Only successful explicitly chosen v1 Regenerate updates shapes + Atlas generated flag |
+| Demote, detach, connect or remove a saved Terrain start/end anchor | Confirm / Cancel **before Road Save** | Leave native Region intact; mark out of date on read |
+| Delete a Road with attached Terrain | Confirm / Cancel **before Road Save** | Leave native Regions intact and out of date |
+| Failed v1 regeneration, modified native shapes, unresolved anchors | Report Terrain name and reason; skip | Never overwrite native edits or Behaviors |
+| Attached v2 Terrain | Name it in prompts; report update unavailable until B4 | No v2 save or regenerate |
+
+The Road graph remains independently revision-checked. Cancelling a destructive
+confirmation writes nothing. B4 remains LOCKED and the new v2 Save remains
+disabled with "Saving is enabled in the next build". The pre-existing approved
+Journey never changes.

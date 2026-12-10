@@ -63,68 +63,56 @@ function markerChanged(previous,next,id){
   const b=next.checkpoints?.find(cp=>cp.id===id);
   return !a||!b||a.nodeId!==b.nodeId||a.roadId!==b.roadId;
 }
-function refuse(region,reason,previous,changed){
-  const roads=[...changed].map(id=>
-    previous.roads?.find(r=>r.id===id)?.name??id).join(", ");
-  throw Error("Terrain \""+String(region?.name??region?.id??"unknown")+
-    "\" blocks this change to Road \""+(roads||"unknown")+
-    "\" ("+reason+"). It would alter saved Terrain anchors or path geometry. "+
-    "Review the Terrain and Road in their editors, then explicitly update or "+
-    "remove the dependency; no Road or native Region was changed.");
+/** Classify Road edits without blocking them. This is a read-only snapshot of
+ * attached native Terrain, used by the authorized Road writer only. */
+export function terrainGraphReview(scene,previous,next){
+ const changed=changedTerrainGraphRoadIds(previous,next);
+ if(!changed.size)return [];
+ const split=losslessTerrainRoadSplit(previous,next)||
+   losslessTerrainRoadSplit(next,previous);
+ const review=[];
+ for(const region of scene?.regions?.values?.()??[]){
+   const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
+   if(!raw)continue;
+   const before=readGeneratedTerrainEvidence(raw,previous);
+   const owner=typeof raw.roadId==="string"?raw.roadId:null;
+   const anchors=before?.nodeIds??[];
+   const segments=before?.pathSegmentIds??raw.pathSegmentIds??[];
+   const markers=Array.isArray(raw.checkpointIds)?raw.checkpointIds:[];
+   const roads=new Set([owner]);
+   for(const id of segments){
+     const segment=previous.segments?.find(s=>s.id===id);
+     if(segment)roads.add(segment.roadId);
+   }
+   for(const id of anchors)for(const r of roadIdsForNode(previous,id))roads.add(r);
+   const markerAffected=markers.some(id=>markerChanged(previous,next,id));
+   if(!markerAffected&&![...roads].some(id=>changed.has(id)))continue;
+   const roadDeleted=owner&&!next.roads?.some(r=>r.id===owner);
+   const anchorDeleted=anchors.some(id=>!next.nodes?.some(n=>n.id===id))||
+     markerAffected;
+   const anchorMoved=anchors.some(id=>referencedNodeChanged(previous,next,id));
+   const pathChanged=segments.some(id=>{
+     if(referencedSegmentChanged(previous,next,id))return true;
+     const segment=previous.segments.find(s=>s.id===id);
+     return segment&&[segment.from,segment.to].some(id=>
+       referencedNodeChanged(previous,next,id));
+   });
+   // A proven pass-through split/merge cannot change the native shape.
+   // Do not prompt merely because its segment identities were restructured.
+   if(split&&!roadDeleted&&!anchorDeleted&&!anchorMoved)continue;
+   if(!roadDeleted&&!anchorDeleted&&!anchorMoved&&!pathChanged&&
+      before&&!before.invalid&&!before.stale)continue;
+   const kind=roadDeleted?"delete-road":anchorDeleted?"delete-anchor":"update";
+   review.push({regionId:region.id,name:String(region.name??region.id),
+     kind,roadId:owner,schemaVersion:raw.schemaVersion,
+     reason:!before||before.invalid||before.stale?
+       "saved Terrain anchors are unresolved":
+       roadDeleted?"Road was deleted":anchorDeleted?"Terrain anchor was detached or deleted":
+       "Road geometry changed"});
+ }
+ return review;
 }
-/** Called by every revision-checked Road/Map Marker Scene writer.
- * Native RegionDocument values() is the real Foundry collection API. */
-export function assertTerrainGraphDependencies(scene,previous,next){
-  const changed=changedTerrainGraphRoadIds(previous,next);
-  if(!changed.size)return;
-  const safeSplit=losslessTerrainRoadSplit(previous,next);
-  const block=(region,reason)=>refuse(region,reason,previous,changed);
-  for(const region of scene?.regions?.values?.()??[]){
-    const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
-    if(raw==null)continue;
-    // Unsupported, unversioned or malformed provenance must never be silently
-    // edited or "repaired" while graph topology changes.
-    const roadId=typeof raw?.roadId==="string"?raw.roadId:null;
-    const before=readGeneratedTerrainEvidence(raw,previous);
-    const after=readGeneratedTerrainEvidence(raw,next);
-    const markers=Array.isArray(raw?.checkpointIds)?raw.checkpointIds:[];
-    const boundMarker=markers.some(id=>
-      previous.checkpoints?.some(cp=>cp.id===id)&&markerChanged(previous,next,id));
-    const coveredRoadIds=new Set([roadId]);
-    for(const id of before?.pathSegmentIds??[]){
-      const segment=previous.segments?.find(s=>s.id===id);
-      if(segment)coveredRoadIds.add(segment.roadId);
-    }
-    for(const id of before?.nodeIds??[])
-      for(const linkedRoad of roadIdsForNode(previous,id))
-        coveredRoadIds.add(linkedRoad);
-    if(![...coveredRoadIds].some(id=>changed.has(id))&&!boundMarker){
-      if(roadId)continue;
-      block(region,"unidentified generated-Region metadata");
-    }
-    if(!before||before.invalid||before.stale)
-      block(region,"unresolved saved anchors or legacy path");
-    if(!after||after.invalid||after.stale)
-      block(region,"changed or ambiguous anchors/path");
-    if(roadId&&!next.roads?.some(r=>r.id===roadId))
-      block(region,"Road deletion or merge");
-    if(boundMarker)block(region,"Map Marker relocation, detachment or deletion");
-    if(safeSplit&&same(before.nodeIds,after.nodeIds))continue;
-    for(const id of before.nodeIds)
-      if(referencedNodeChanged(previous,next,id))
-        block(region,"Terrain node moved or was removed");
-    for(const id of before.pathSegmentIds??[]){
-      if(referencedSegmentChanged(previous,next,id))
-        block(region,"Terrain path segment was split, moved or reshaped");
-      const segment=previous.segments?.find(item=>item.id===id);
-      if(segment&&[segment.from,segment.to].some(nodeId=>
-        referencedNodeChanged(previous,next,nodeId)))
-        block(region,"a node on the Terrain path moved or was removed");
-    }
-    if(!same(before.nodeIds,after.nodeIds)||
-       !same(before.pathSegmentIds,after.pathSegmentIds))
-      block(region,"the saved Terrain path changed");
-    // v2 validation above also refuses new branches, loops and alternative
-    // paths even when no existing segment ID was directly modified.
-  }
-}
+
+/** Historical callers still use this name. No Terrain-related Road edit is
+ * blocked; callers obtain review data and the Road writer owns confirmation. */
+export const assertTerrainGraphDependencies=terrainGraphReview;
