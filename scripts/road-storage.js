@@ -9,7 +9,7 @@ import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
 import { validateRoadAppearance } from "./road-appearance.js";
 import { TRAVEL_PRESET_SETTING, validateTravelPresets, validateTravelPresetId } from "./travel-preset-model.js";
 import { ATLAS_FLAG, MODULE_ID, readAtlas } from "./atlas-storage.js";
-import {assertTerrainGraphDependencies} from "./terrain-graph-dependencies.js";
+import {terrainGraphReview} from "./terrain-graph-dependencies.js";
 import { setRoadPlayerVisibility, setCheckpointPlayerVisibility }
   from "./player-visibility.js";
 import {assertNoDeletedTerritoryCheckpoints} from "./territory-checkpoint-link.js";
@@ -21,7 +21,14 @@ import { attachIndependentCheckpointToRoadEndpoint,
  * Scene flag writes are revision-checked, but not atomic compare-and-swap.
  * Only one GM editing a given Scene at a time is supported at this stage.
  */
-async function saveChange(scene, expectedRevision, update) {
+let terrainReviewHandler=null;
+/** GM UI supplies native dialogs and an explicit v1 regenerate workflow. */
+export function setTerrainRoadReviewHandler(handler){
+ if(handler!==null&&typeof handler!=="function")
+   throw Error("Terrain Road review handler must be a function.");
+ terrainReviewHandler=handler;
+}
+async function saveChange(scene, expectedRevision, update,{reviewTerrain=false}={}) {
   if (!globalThis.game?.user?.isGM || !scene?.canUserModify?.(game.user, "update")) {
     throw new Error("Only a GM with Scene update permission may edit roads.");
   }
@@ -35,8 +42,27 @@ async function saveChange(scene, expectedRevision, update) {
   const updated = update(previous);
   const next = validateAtlas({ ...updated, revision: previous.revision + 1 });
   assertNoDeletedTerritoryCheckpoints(scene,previous,next);
-  assertTerrainGraphDependencies(scene,previous,next);
+  const changes=reviewTerrain?terrainGraphReview(scene,previous,next):[];
+  const dangerous=changes.filter(item=>item.kind!=="update");
+  if(dangerous.length){
+    if(!terrainReviewHandler)
+      throw Error("Terrain review is unavailable; Road was not changed.");
+    const confirmed=await terrainReviewHandler({phase:"before",scene,changes:dangerous,
+      previous,next});
+    if(confirmed!==true)throw Error("Road edit cancelled; nothing was changed.");
+    if(readAtlas(scene).revision!==expectedRevision)
+      throw Error("The atlas changed during Terrain review. Reopen the Road editor.");
+  }
   await scene.setFlag(MODULE_ID, ATLAS_FLAG, next);
+  const updates=changes.filter(item=>item.kind==="update");
+  if(updates.length&&terrainReviewHandler){
+    try{await terrainReviewHandler({phase:"after",scene,changes:updates,
+      previous,next});}
+    catch(error){
+      globalThis.ui?.notifications?.warn?.(
+        "Road saved, but the Terrain review failed: "+(error.message??String(error)));
+    }
+  }
   return next;
 }
 
@@ -76,7 +102,7 @@ export function saveNewRoad(scene, { points, name, expectedRevision, idFactory, 
 
 export function saveReshapedRoad(scene, { segmentId, via, expectedRevision }) {
   return saveChange(scene, expectedRevision, previous =>
-    reshapeRoad(previous, { segmentId, via }));
+    reshapeRoad(previous, { segmentId, via }),{reviewTerrain:true});
 }
 
 export function saveRenamedRoad(scene, { roadId, segmentId, name, expectedRevision }) {
@@ -87,7 +113,7 @@ export function saveRenamedRoad(scene, { roadId, segmentId, name, expectedRevisi
 export function saveRemovedRoad(scene, { roadId, segmentId, expectedRevision,
   removeCheckpoints = false }) {
   return saveChange(scene, expectedRevision, previous =>
-    removeRoad(previous, { roadId, segmentId, removeCheckpoints }));
+    removeRoad(previous, { roadId, segmentId, removeCheckpoints }),{reviewTerrain:true});
 }
 
 /**
@@ -106,7 +132,7 @@ export function saveOrganizedRoads(scene, { expectedRevision }) {
 
 export function saveMergedRoads(scene, { keepRoadId, mergeRoadId, expectedRevision }) {
   return saveChange(scene, expectedRevision, previous =>
-    mergeRoadGroups(previous, { keepRoadId, mergeRoadId }));
+    mergeRoadGroups(previous, { keepRoadId, mergeRoadId }),{reviewTerrain:true});
 }
 
 /** Apply only a reviewed sequence of geometry operations to one road. */
@@ -122,7 +148,7 @@ export function savePointEdits(scene, {
     return checkpointIds.length
       ? attachIndependentCheckpointsToRoad(edited,{roadId,checkpointIds,idFactory})
       : edited;
-  });
+  },{reviewTerrain:true});
 }
 
 /** One atomic versioned Scene flag write can add a checkpoint AND split an edge. */
