@@ -1802,7 +1802,12 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
   }
   _showPreviewError(message){
     const notice=this.element?.querySelector?.("[data-atlas-generator-preview-error]");
-    if(notice){notice.textContent=message;notice.hidden=!message;}
+    // Errors already displayed by their field must not reappear at the foot.
+    const duplicates=[...(this.element?.querySelectorAll?.(".atlas-inline-validation")??[])]
+      .some(item=>item!==notice&&!item.hidden&&
+        item.textContent?.trim()===String(message??"").trim());
+    const visible=duplicates?"":message;
+    if(notice){notice.textContent=visible;notice.hidden=!visible;}
   }
   _refreshLivePreview(){
     if(this._closed||this._previewSuspended||activeTerrainGenerator!==this||
