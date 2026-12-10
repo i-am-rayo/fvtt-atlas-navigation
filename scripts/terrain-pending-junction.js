@@ -121,3 +121,13 @@ export function terrainPendingLabel(atlas,item,grid,settings,systemId){
   }catch{/* Leave missing native measurement unstated. */}
   return "New point on "+String(road?.name??item.roadId)+suffix;
 }
+
+/** Resolve a pending node's image coordinates without a graph write. */
+export function terrainLocateNode(atlas,nodeId,pending=[]){
+ const saved=atlas.nodes?.find(node=>node.id===nodeId);
+ if(saved)return {x:saved.x,y:saved.y};
+ const staged=pending.find(item=>item.pendingId===nodeId);
+ if(staged&&Number.isFinite(staged.x)&&Number.isFinite(staged.y))
+   return {x:staged.x,y:staged.y};
+ throw Error("The selected Road node no longer exists.");
+}

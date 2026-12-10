@@ -77,7 +77,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       selectedNode.setAttribute("role","status");
       const locate=iconAction("location-dot","Locate "+entry,()=>{
         selected.highlightNodeId=id;onPreviewChange?.();
-        return actions.selectTerrainNode?.(scene,id);
+        return actions.selectTerrainNode?.(scene,id,selected.pendingNodes??[]);
       });
       const clear=iconAction("x","Clear "+caption+" node",()=>{
         selected[key]=null;selected.highlightNodeId=null;

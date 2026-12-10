@@ -3,7 +3,7 @@ import test from "node:test";
 import {createEmptyAtlas} from "../scripts/atlas-model.js";
 import {addRoad} from "../scripts/road-model.js";
 import {terrainCanvasPick} from "../scripts/terrain-map-pick.js";
-import {terrainStageMapPick,terrainPendingJunctionPlan,terrainPendingLabel}
+import {terrainStageMapPick,terrainPendingJunctionPlan,terrainPendingLabel,terrainLocateNode}
  from "../scripts/terrain-pending-junction.js";
 const build=()=>{let n=0;return addRoad(createEmptyAtlas(),{name:"River Road",
  points:[{x:0,y:0},{x:100,y:0},{x:200,y:0}],idFactory:()=>"id"+ ++n});};
@@ -45,4 +45,19 @@ test("H28-3 stale revision and protected sections fail closed",()=>{
    terrainCanvasPick(atlas,{x:0,y:0}),atlas);
  assert.deepEqual(cancelled.pendingNodes,[]);
  assert.equal(cancelled.pendingBaseRevision,null);
+});
+
+test("H31 Locate resolves pending node not present in saved graph",()=>{
+ const atlas=build(),hit=terrainCanvasPick(atlas,{x:45,y:0});
+ const selected=terrainStageMapPick({roadId:atlas.roads[0].id,
+   kind:"corridor",v2Start:atlas.segments[0].from},"to",hit,atlas);
+ const pending=selected.pendingNodes[0];
+ assert.equal(atlas.nodes.some(n=>n.id===pending.pendingId),false);
+ assert.deepEqual(terrainLocateNode(atlas,pending.pendingId,selected.pendingNodes),
+   {x:45,y:0});
+ assert.deepEqual(terrainLocateNode(atlas,atlas.segments[0].from,selected.pendingNodes),
+   {x:0,y:0});
+ assert.throws(()=>terrainLocateNode(atlas,"missing",selected.pendingNodes),
+   /no longer exists/);
+ assert.equal(atlas.nodes.some(n=>n.id===pending.pendingId),false);
 });

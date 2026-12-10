@@ -1,3 +1,4 @@
+import {terrainLocateNode} from "./terrain-pending-junction.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasConfirmationContent} from "./settings-confirmation-content.js";
 import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
@@ -1833,13 +1834,12 @@ function actions() {
     selectCheckpoint: async (scene, checkpointId) => {
       await centerAtlasOn(scene,null,checkpointId);
     },
-    selectTerrainNode: async (scene,nodeId) => {
+    selectTerrainNode: async (scene,nodeId,pendingNodes=[]) => {
       if(!game.user?.isGM)throw Error("Only a GM can Locate Terrain nodes.");
       const view=globalThis.canvas;
       if(!view?.ready||view.scene?.id!==scene.id)
         throw Error("Open this Scene on the canvas to Locate the Road node.");
-      const point=readAtlas(scene).nodes?.find(n=>n.id===nodeId);
-      if(!point)throw Error("The selected Road node no longer exists.");
+      const point=terrainLocateNode(readAtlas(scene),nodeId,pendingNodes);
       const origin=sceneImageOrigin(view);
       await view.animatePan({x:point.x+origin.x,y:point.y+origin.y,
         scale:Math.max(2.2,view.stage?.scale?.x??1),duration:450});
