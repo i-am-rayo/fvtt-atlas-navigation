@@ -73,6 +73,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       }
       const selectedNode=node("span",entry,"atlas-terrain-selected-node");
       selectedNode.setAttribute("role","status");
+      selectedNode.setAttribute("title",entry);
       const locate=iconAction("location-dot","Locate "+entry,()=>{
         selected.highlightNodeId=id;onPreviewChange?.();
         return actions.selectTerrainNode?.(scene,id,selected.pendingNodes??[]);
@@ -86,7 +87,8 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
         }
         onClearNode?.();
       });
-      const controls=createSettingsControlPair(selectedNode,locate,action("Change…",true),clear);
+      const change=iconAction("crosshairs","Change node",()=>onPickOnMap?.(field));
+      const controls=createSettingsControlPair(selectedNode,locate,change,clear);
       controls.classList.add("atlas-terrain-node-selected");
       addField(title,controls);
     };

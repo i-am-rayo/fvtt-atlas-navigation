@@ -463,3 +463,16 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   width:100%;
   min-width:0;
 }
+
+/* H31 selected Road node: caption in column one, all controls in column two. */
+.application.atlas-cartography
+  .atlas-settings-field-grid.atlas-terrain-field-row > .atlas-terrain-node-selected {
+  grid-column:2;
+  grid-row:1;
+  display:flex;
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-selected-node {
+  flex:1 1 0;
+}

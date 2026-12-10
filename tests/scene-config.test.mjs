@@ -809,7 +809,8 @@ test("Region generator submits the displayed corridor half-width without a stale
       assert.equal(capture,true);
       if(keyListeners.get(name)===handler)keyListeners.delete(name);
     };
-    const pick=buttons(body).find(b=>/Choose (start|center) node/.test(b.textContent));
+    const pick=buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
+      /Choose (start|center) node/.test(b.textContent));
     assert.ok(pick,"Road-node anchors offer a legible Choose node button");
     await pick.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
@@ -826,11 +827,35 @@ test("Region generator submits the displayed corridor half-width without a stale
       e.attributes?.get("aria-label")==="Terrain name");
     assert.equal(oneNodeName?.value??"","",
       "choosing only one endpoint must not generate a placeholder name");
+    const selectedRow=(()=> {
+      const visitRow=root=>{
+        if(String(root.className??"").includes("atlas-terrain-field-row")&&
+           root.children?.[0]?.textContent==="Start node")return root;
+        for(const child of root.children??[]){
+          const match=visitRow(child);if(match)return match;
+        }
+        return null;
+      };
+      return visitRow(body);
+    })();
+    assert.ok(selectedRow,"Start node row exists");
+    assert.equal(selectedRow.children.length,2,"caption and control columns only");
+    assert.equal(selectedRow.children[0].textContent,"Start node");
+    const control=selectedRow.children[1];
+    assert.equal(control.children.length,4,"node text plus three actions");
+    const [chosen,locate,change,clear]=control.children;
+    assert.ok(chosen.className.includes("atlas-terrain-selected-node"));
+    assert.equal(chosen.attributes.get("title"),chosen.textContent,
+      "long label is available as full text tooltip");
+    assert.match(locate.attributes.get("aria-label")??locate.title??"",/Locate/);
+    assert.equal(change.attributes.get("aria-label")??change.title,"Change node");
+    assert.match(clear.attributes.get("aria-label")??clear.title??"",/Clear start node/);
     assert.equal(canvasListeners.has("pointerdown"),false,"one pick ends the mode");
     assert.equal(classes.size,0,"crosshair is restored");
     assert.equal(submissions.length,0,"Pick must not create a Region");
     body=await generator._renderHTML();
-    await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
+    await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
+      /Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
     let escapeStopped=false,escapePrevented=false;
@@ -842,7 +867,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
     // H28-3: picking a Road interior stages an unsaved node in the list.
     body=await generator._renderHTML();
-    await buttons(body).find(b=>/Change…|Choose (start|center) node/.test(b.textContent))
+    await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
+      /Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     canvasListeners.get("pointerdown")({button:0,clientX:25,clientY:50,
       preventDefault(){},stopImmediatePropagation(){}});
@@ -853,7 +879,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
     assert.doesNotMatch(textContents(body),/→ Road node/);
-    assert.match(textContents(body),/Change…/);
+    assert.ok(buttons(body).some(b=>
+      b.attributes?.get("aria-label")==="Change node"||b.title==="Change node"));
     assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
     assert.doesNotMatch(textContents(body),/A road node will be added when you save/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
@@ -990,7 +1017,7 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   const nodeOnly=calls.at(-1);
   assert.equal(nodeOnly.kind,"show");
   assert.equal(nodeOnly.plan.shapes.length,1,
-    "the default saved Map Marker retains a valid preview even while Name is invalid");
+    "default saved marker still previews a valid grid with invalid Name");
   assert.equal(nodeOnly.plan.nodeOverlay.length,2);
   globalThis.canvas={ready:false,scene:{id:"other-scene"}};
   app._refreshLivePreview();
