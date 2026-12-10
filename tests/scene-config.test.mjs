@@ -989,7 +989,8 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   assert.equal(app._pickMode.field,"marker","incomplete area cannot cancel marker pick");
   const nodeOnly=calls.at(-1);
   assert.equal(nodeOnly.kind,"show");
-  assert.equal(nodeOnly.plan.shapes.length,0);
+  assert.equal(nodeOnly.plan.shapes.length,1,
+    "the default saved Map Marker retains a valid preview even while Name is invalid");
   assert.equal(nodeOnly.plan.nodeOverlay.length,2);
   globalThis.canvas={ready:false,scene:{id:"other-scene"}};
   app._refreshLivePreview();
