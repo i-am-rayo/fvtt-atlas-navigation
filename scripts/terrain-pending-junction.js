@@ -74,13 +74,13 @@ export function terrainStageMapPick(selected,field,hit,atlas){
   return next;
 }
 export function terrainPendingJunctionPlan(atlas,pending,{
-  expectedRevision=atlas.revision,protectedSegments=[]}={}){
+  expectedRevision=atlas.revision}={}){
   if(expectedRevision!==atlas.revision)
     throw Error("Roads changed since this Terrain node was picked. Reopen Terrain.");
   if(!Array.isArray(pending)||pending.length>20)
     throw Error("A Terrain draft supports at most 20 proposed nodes.");
   let working=atlas;
-  const operations=[],protectedIds=new Set(protectedSegments);
+  const operations=[];
   for(const item of pending){
     if(!item||!Number.isFinite(item.x)||!Number.isFinite(item.y)||
        typeof item.roadId!=="string"||typeof item.field!=="string")
@@ -91,8 +91,6 @@ export function terrainPendingJunctionPlan(atlas,pending,{
     });
     if(!snap||snap.kind!=="edge")
       throw Error("The picked Road interior is no longer eligible for a new junction.");
-    if(protectedIds.has(snap.segmentId)||protectedIds.has(item.segmentId))
-      throw Error("A generated Terrain protects this Road section from splitting.");
     const operation={kind:"create-junction",segmentId:snap.segmentId,
       edgeIndex:snap.edgeIndex,atVertex:snap.atVertex===true,
       x:snap.x,y:snap.y,newNodeId:item.pendingId,

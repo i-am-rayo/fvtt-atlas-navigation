@@ -38,8 +38,9 @@ test("H28-3 stale revision and protected sections fail closed",()=>{
    anchorMode:"node",v2Center:atlas.segments[0].from},"center",hit,atlas);
  assert.throws(()=>terrainPendingJunctionPlan(atlas,draft.pendingNodes,
    {expectedRevision:atlas.revision+1}),/Roads changed/);
- assert.throws(()=>terrainPendingJunctionPlan(atlas,draft.pendingNodes,
-   {protectedSegments:[hit.segmentId]}),/protects/);
+ assert.equal(terrainPendingJunctionPlan(atlas,draft.pendingNodes,
+   {protectedSegments:[hit.segmentId]}).executionEnabled,false,
+   "Terrain dependency cannot block transient lossless splits");
  assert.equal(atlas.nodes.some(n=>n.id===draft.v2Center),false);
  const cancelled=terrainStageMapPick(draft,"center",
    terrainCanvasPick(atlas,{x:0,y:0}),atlas);

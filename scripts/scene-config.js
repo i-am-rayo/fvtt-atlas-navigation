@@ -10,7 +10,6 @@ import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
 import {terrainCanvasPick,terrainCanvasMarkerPick} from "./terrain-map-pick.js";
 import {terrainStageMapPick,terrainPendingJunctionPlan}
   from "./terrain-pending-junction.js";
-import {assertTerrainGraphDependencies} from "./terrain-graph-dependencies.js";
 import {acquireAtlasCanvasEditorFocus} from "./atlas-canvas-editor-focus.js";
 import { readPartyExploration, savePartyExplorationConfig } from "./party-exploration-storage.js";
 import { readManualFog } from "./atlas-manual-fog-storage.js";
@@ -1153,6 +1152,7 @@ function atlasPanel(scene, atlas, actions, refresh,
   generatedSection.appendChild(node("legend", generatorOnly
     ? "Generate Terrain" : surfacesOnly ? "Create Terrain" : "Terrain"));
   if (generatorOnly) generatedSection.appendChild(node("p",editEntry?
+    (editEntry.outOfDate?"Out of date — review or Regenerate Terrain. ":"")+
     "Edit this native Terrain's name, size, Road type and costs. Coverage and anchors stay fixed.":
     "Choose coverage and costs, then Save Terrain. The canvas preview is not saved.", "hint"));
   else if (surfacesOnly) generatedSection.appendChild(node("p","Choose a Road and Map Markers to preview Terrain.","hint"));
@@ -1493,6 +1493,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     detail.appendChild(node("div", region.invalid ?
       label("FVTTATLAS.Generated.Invalid") :
       region.modified ? label("FVTTATLAS.Generated.Modified") :
+      region.outOfDate ? "Out of date — review or Regenerate Terrain" :
       label("FVTTATLAS.Generated.Managed"), "hint"));
     if(publicById.get(region.id)?.label){
       detail.appendChild(node("div","Public Journey name: "+
@@ -1523,7 +1524,8 @@ function atlasPanel(scene, atlas, actions, refresh,
       }
       const regenerate = button("↻", label("FVTTATLAS.Generated.Regenerate"),
         () => actions.regenerateRegion(scene, region, refresh));
-      regenerate.disabled = !!draft || region.modified;
+      regenerate.disabled = !!draft || region.modified ||
+        region.metadata?.schemaVersion!==1;
       controls.appendChild(regenerate);
     }
     row.appendChild(controls);
@@ -1825,7 +1827,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       const staged=selected.pendingNodes?.length?terrainPendingJunctionPlan(
         savedAtlas,selected.pendingNodes,
         {expectedRevision:selected.pendingBaseRevision}):null;
-      if(staged)assertTerrainGraphDependencies(this.scene,savedAtlas,staged.previewAtlas);
       const previewAtlas=staged?.previewAtlas??savedAtlas;
       const plan=terrainV2IsDraft(selected)?
         terrainV2DraftPlan(previewAtlas,selected,this.scene.grid.size,{
@@ -1976,7 +1977,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       const stored=readAtlas(this.scene);
       const stage=terrainPendingJunctionPlan(stored,draft.pendingNodes,
         {expectedRevision:draft.pendingBaseRevision});
-      assertTerrainGraphDependencies(this.scene,stored,stage.previewAtlas);
       stagedAtlas=stage.previewAtlas;draft.pendingStageError=null;
     }catch(error){draft.pendingStageError=error.message??String(error);}
     const scopedActions={...this.actions,generateRegion:async(...args)=>{
