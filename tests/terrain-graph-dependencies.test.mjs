@@ -3,10 +3,10 @@ import {applyRoadGeometryEdit} from "../scripts/road-model.js";
 import {readGeneratedTerrainEvidence} from "../scripts/generated-region-v2-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {assertTerrainGraphDependencies,changedTerrainGraphRoadIds}
+import {assertTerrainGraphDependencies,changedTerrainGraphRoadIds,terrainGraphReview}
   from "../scripts/terrain-graph-dependencies.js";
 import {saveReshapedRoad,saveRemovedRoad,saveRenamedRoad,savePointEdits,
-  saveRemovedCheckpoint} from "../scripts/road-storage.js";
+  saveRemovedCheckpoint,setTerrainRoadReviewHandler} from "../scripts/road-storage.js";
 const clone=x=>structuredClone(x);
 function atlas(){
  return {schemaVersion:4,coordinateSpace:"image",revision:4,enabled:true,calibration:null,
@@ -49,57 +49,69 @@ test("B2 graph diff detects topology, node moves, marker changes but not Road na
  const moved=clone(before);moved.nodes[1].x+=10;
  assert.ok(changedTerrainGraphRoadIds(before,moved).has("r"));
 });
-test("B2 v1 and v2 Terrain guard refuses destructive graph edits without native writes",()=>{
+test("H31 v1/v2 Terrain classify covered reshape, anchor deletion and Road removal",()=>{
  for(const flag of [v1,v2]){
-  const s=setup(flag);
-  const changed=clone(s.original);changed.segments[0].via=[{x:50,y:30}];
-  assert.throws(()=>assertTerrainGraphDependencies(s.scene,s.original,changed),
-    /Protected Terrain.*(path|node|segment|anchors)/);
+  const s=setup(flag),changed=clone(s.original);
+  changed.segments[0].via=[{x:50,y:30}];
+  const impact=terrainGraphReview(s.scene,s.original,changed);
+  assert.deepEqual(impact.map(item=>[item.name,item.kind]),
+    [["Protected Terrain","update"]]);
+  const moved=clone(s.original);moved.nodes[0].x+=5;
+  assert.equal(terrainGraphReview(s.scene,s.original,moved)[0].kind,"update");
+  const removed=clone(s.original);removed.roads.shift();
+  removed.segments=removed.segments.filter(seg=>seg.roadId!=="r");
+  assert.equal(terrainGraphReview(s.scene,s.original,removed)[0].kind,"delete-road");
   assert.equal(s.writes,0);assert.equal(s.regionWrites,0);
   assert.deepEqual(s.stored,s.original);
-  const moved=clone(s.original);moved.nodes[0].x+=5;
-  assert.throws(()=>assertTerrainGraphDependencies(s.scene,s.original,moved),/Terrain/);
-  const deleted=clone(s.original);deleted.roads.shift();
-  deleted.segments=deleted.segments.filter(seg=>seg.roadId!=="r");
-  assert.throws(()=>assertTerrainGraphDependencies(s.scene,s.original,deleted),/Terrain/);
  }
 });
-test("B2 malformed Region provenance blocks destructive changes but not view/names",()=>{
- const s=setup({...v1,unsupported:true});
- const changed=clone(s.original);changed.segments[0].via=[{x:40,y:15}];
- assert.throws(()=>assertTerrainGraphDependencies(s.scene,s.original,changed),/Terrain/);
+test("H31 malformed Terrain provenance reports update without graph refusal",()=>{
+ const s=setup({...v1,unsupported:true}),changed=clone(s.original);
+ changed.segments[0].via=[{x:40,y:15}];
+ assert.equal(terrainGraphReview(s.scene,s.original,changed)[0].kind,"update");
  const renamed=clone(s.original);renamed.roads[0].name="New name";
- assert.doesNotThrow(()=>assertTerrainGraphDependencies(s.scene,s.original,renamed));
+ assert.deepEqual(terrainGraphReview(s.scene,s.original,renamed),[]);
 });
 test("B2 unrelated Road topology may still be edited",()=>{
  const s=setup(v1);const changed=clone(s.original);
  changed.segments[2].via=[{x:50,y:320}];
  assert.doesNotThrow(()=>assertTerrainGraphDependencies(s.scene,s.original,changed));
 });
-test("B2 all Road storage writes preflight Region dependencies, with revision unchanged on refusal",async()=>{
+test("H31 Road writer reviews changes at Save and cancelled delete writes nothing",async()=>{
  const previous=globalThis.game;globalThis.game={user:{isGM:true},settings:{get:()=>null}};
+ const phases=[];
+ setTerrainRoadReviewHandler(async review=>{
+  phases.push([review.phase,review.changes.map(item=>item.kind)]);
+  return review.phase!=="before";
+ });
  try{
   const s=setup(v1);
-  await assert.rejects(saveReshapedRoad(s.scene,{segmentId:"s1",
-    via:[{x:50,y:40}],expectedRevision:4}),/Terrain/);
-  await assert.rejects(saveRemovedRoad(s.scene,{roadId:"r",
-    expectedRevision:4,removeCheckpoints:true}),/Terrain/);
-  await assert.rejects(savePointEdits(s.scene,{roadId:"r",expectedRevision:4,
-    operations:[{kind:"move-node",nodeId:"b",x:110,y:15}]}),/Terrain/);
-  await assert.rejects(saveRemovedCheckpoint(s.scene,{
-    checkpointId:"gate",expectedRevision:4}),/Terrain/);
-  assert.equal(s.writes,0);assert.equal(s.regionWrites,0);
-  assert.equal(s.stored.revision,4);
-  await saveRenamedRoad(s.scene,{roadId:"r",name:"Renamed Road",
-    expectedRevision:4});
+  await saveReshapedRoad(s.scene,{segmentId:"s1",
+    via:[{x:50,y:40}],expectedRevision:4});
   assert.equal(s.writes,1);
-  assert.equal(s.stored.roads[0].name,"Renamed Road");
- }finally{globalThis.game=previous;}
+  assert.deepEqual(phases,[["after",["update"]]]);
+  await assert.rejects(saveRemovedRoad(s.scene,{roadId:"r",
+    expectedRevision:5,removeCheckpoints:true}),/cancelled/);
+  assert.equal(s.writes,1,"Cancel cannot commit Road deletion");
+  assert.deepEqual(phases.at(-1),["before",["delete-road"]]);
+  assert.equal(s.regionWrites,0);
+ }finally{setTerrainRoadReviewHandler(null);globalThis.game=previous;}
+});
+test("H31 explicit confirmed deletion leaves native Terrain untouched",async()=>{
+ const previous=globalThis.game;globalThis.game={user:{isGM:true},settings:{get:()=>null}};
+ setTerrainRoadReviewHandler(async({phase})=>phase==="before");
+ try{
+  const s=setup(v1);
+  await saveRemovedRoad(s.scene,{roadId:"r",expectedRevision:4,removeCheckpoints:true});
+  assert.equal(s.writes,1);
+  assert.equal(s.regionWrites,0);
+  assert.equal(s.stored.roads.some(road=>road.id==="r"),false);
+ }finally{setTerrainRoadReviewHandler(null);globalThis.game=previous;}
 });
 test("B2 collection and Color objects stay untouched by pure dependency reads",()=>{
  const s=setup(v2);const color=s.region.color,shape=s.region.shapes,behaviors=s.region.behaviors;
  const changed=clone(s.original);changed.segments[0].via=[{x:50,y:20}];
- assert.throws(()=>assertTerrainGraphDependencies(s.scene,s.original,changed),/Terrain/);
+ assert.equal(terrainGraphReview(s.scene,s.original,changed)[0].kind,"update");
  assert.equal(s.region.color,color);
  assert.equal(s.region.shapes,shape);
  assert.equal(s.region.behaviors,behaviors);
@@ -112,11 +124,11 @@ test("H28-4 v2 owner Region protects covered segment on another Road",()=>{
  const flag={...v2,nodeIds:["a","f"],pathSegmentIds:["s1","s2","cross"]};
  const scene=setup(flag).scene,copy=clone(a);
  const changed=clone(a);changed.segments.find(s=>s.id==="cross").via=[{x:250,y:10}];
- assert.throws(()=>assertTerrainGraphDependencies(scene,a,changed),/Terrain/);
+ assert.equal(terrainGraphReview(scene,a,changed)[0].kind,"update");
  const changedNode=clone(a);changedNode.nodes.find(n=>n.id==="f").x+=10;
- assert.throws(()=>assertTerrainGraphDependencies(scene,a,changedNode),/Terrain/);
+ assert.equal(terrainGraphReview(scene,a,changedNode)[0].kind,"update");
  const other=clone(a);other.segments.find(s=>s.id==="ss").via=[{x:50,y:300}];
- assert.doesNotThrow(()=>assertTerrainGraphDependencies(scene,a,other));
+ assert.deepEqual(terrainGraphReview(scene,a,other),[]);
  assert.deepEqual(a,copy);
 });
 
@@ -141,8 +153,8 @@ test("H29 covered Road split is allowed, provenance resolves both pieces without
    kind:"create-junction",segmentId:"s1",edgeIndex:0,x:50,y:0,
    newNodeId:"junction_1",newSegmentId:"split_1"
   }});
-  assert.doesNotThrow(()=>assertTerrainGraphDependencies(ss.scene,before,after),
-    "a lossless pass-through must not block native Region coverage");
+  assert.deepEqual(terrainGraphReview(ss.scene,before,after),[],
+    "lossless pass-through must not prompt or block native Region coverage");
   const resolved=readGeneratedTerrainEvidence(flag,after);
   assert.equal(resolved.invalid,false);
   assert.equal(resolved.stale,false);
@@ -154,21 +166,35 @@ test("H29 covered Road split is allowed, provenance resolves both pieces without
     flag.schemaVersion===2?["s1","s2"]:["exit","gate"],
     "saved metadata remains untouched");
   const reshaped=clone(after);reshaped.nodes.find(n=>n.id==="junction_1").y=10;
-  assert.throws(()=>assertTerrainGraphDependencies(ss.scene,before,reshaped),
-    /Terrain.*Road.*segment|Terrain.*Road.*path/);
+  assert.equal(terrainGraphReview(ss.scene,before,reshaped)[0].kind,"update");
  }
 });
-test("H29 moving, deleting, reshaping protected graph yields actionable Road-specific error",()=>{
- const ss=setup(v2),base=ss.original;
- for(const changed of [
-  (()=>{const x=clone(base);x.nodes.find(n=>n.id==="a").x=4;return x;})(),
-  (()=>{const x=clone(base);x.segments[0].via=[{x:50,y:4}];return x;})(),
-  (()=>{const x=clone(base);x.roads=x.roads.filter(r=>r.id!=="r");
-    x.segments=x.segments.filter(s=>s.roadId!=="r");return x;})()
- ]){
-  assert.throws(()=>assertTerrainGraphDependencies(ss.scene,base,changed),
-    error=>/Protected Terrain/.test(error.message)&&/Road "North Road"/.test(error.message)&&
-      /no Road or native Region was changed/.test(error.message));
+test("H31 changed anchors/sections review by Terrain name; unrelated edits never prompt",()=>{
+ const s=setup(v2),base=s.original;
+ const cases=[
+  [(()=>{const x=clone(base);x.nodes.find(n=>n.id==="a").x=4;return x;})(),"update"],
+  [(()=>{const x=clone(base);x.segments[0].via=[{x:50,y:4}];return x;})(),"update"],
+  [(()=>{const x=clone(base);x.roads=x.roads.filter(r=>r.id!=="r");
+    x.segments=x.segments.filter(s=>s.roadId!=="r");return x;})(),"delete-road"]
+ ];
+ for(const [changed,kind] of cases){
+  const result=terrainGraphReview(s.scene,base,changed);
+  assert.equal(result.length,1);
+  assert.equal(result[0].name,"Protected Terrain");
+  assert.equal(result[0].kind,kind);
  }
- assert.equal(ss.writes,0);assert.equal(ss.regionWrites,0);
+ const unrelated=clone(base);unrelated.segments[2].via=[{x:50,y:320}];
+ assert.deepEqual(terrainGraphReview(s.scene,base,unrelated),[]);
+ assert.equal(s.writes,0);assert.equal(s.regionWrites,0);
+});
+test("H31 adding a Road segment and pass-through split never prompt",()=>{
+ const s=setup(v1),base=s.original;
+ const after=applyRoadGeometryEdit(base,{roadId:"r",operation:{
+   kind:"create-junction",segmentId:"s1",edgeIndex:0,x:50,y:0,
+   newNodeId:"junction_2",newSegmentId:"split_2"}});
+ assert.deepEqual(terrainGraphReview(s.scene,base,after),[]);
+ const added=clone(base);
+ added.nodes.push({id:"extra",x:300,y:0});
+ added.segments.push({id:"extra-segment",roadId:"r",from:"c",to:"extra",via:[],bidirectional:true});
+ assert.deepEqual(terrainGraphReview(s.scene,base,added),[]);
 });
