@@ -18,26 +18,36 @@ Source: `docs/UI_POLISH_REVIEW_21_HANDOFF.md`; reviewed after Handoff 20 group C
 
 **Current compatibility hazard:** v10 independent Map Markers can have `roadId:null` while their Node is attached to a Road. The v1 generator's `roadAndCheckpoint` requires literal `checkpoint.roadId===roadId`. A node-based implementation must resolve membership by actual incident Road segments rather than silently assuming a legacy Road hint, and test this explicitly.
 
-## 2. Road graph edits and protection of referenced break points
+## 2. Road graph edits and attached Terrain review (Handoff 31)
 
-**Rule recommended for first implementation:** build a read-only dependency index over both native Region flags (v1 resolved through the saved Map Marker ID and its Node) and v2 Node anchors/path segments. Check it **before** any GM-authorized graph write at application/adapter boundary. Never let the pure graph domain read Foundry documents. Reject destructive/ambiguous edits with a clear dependency list; do not automatically repoint a Region flag, teleport nodes or regenerate shapes. A single Scene flag revision write cannot atomically rewrite separate native Region documents.
+**Current policy (2026-12-10):** Terrain dependencies never refuse an
+otherwise valid Road or graph edit. Atlas independently validates graph
+geometry, author permissions and revision. At **Save**, it inspects affected
+native Terrain, confirms destructive operations *before* the Road write and
+offers Update/Leave *after* a successful geometry write. Native Regions,
+Behaviors, Levels, colour, visibility and approved Journeys never change
+without the existing separately authorized v1 Regenerate path.
 
-| Existing operation / source | Effect on node/path | Current Map Marker handling | Required break-point handling |
-|---|---|---|---|
-| `create-junction` in `applyRoadGeometryEdit` | Converts a selected bend/interior point into a new stable Node; splits segment and creates a new segment ID without changing geometric path. | Does not create a Map Marker or automatically change an existing one. | Explicit preview/confirmation; revalidate segment, edge index, position and revision; record new anchor ID in draft only after successful graph Save. Existing v2 `pathSegmentIds` referencing a split segment become stale: block or require explicit re-approval, **never** silently replace with inferred route. |
-| `demote-junction` | Removes a two-section pass-through Node and one segment ID, restores the point as bend; rejects shared/loop nodes. | Explicitly refuses nodes with a named Checkpoint / Map Marker. | Also refuse if any v2 Region endpoint/path or pending terrain draft references the Node/segment; no implicit cascade, even if geometry is identical. |
-| `connect-node` (to existing Node) | Deletes source Node ID, redirects incident segments to target. | Repoints Checkpoints' `nodeId` to target in the same Scene Atlas update. | Refuse if source/target is terrain-bound unless GM first explicitly resolves the Terrain; automatic Checkpoint repoint is **not** permission to rewrite a native Region flag. |
-| `connect-node` (to edge) | Moves source Node to snapped point, splits destination segment, adds new segment ID. | Keeps Map Marker identity associated with source node. | If any Region uses moved source position or split segment, require new geometry/path confirmation first; preserve native Region until separately regenerated. |
-| `detach-node` | Duplicates shared Node; one Road's edges move to new initially coincident Node. | Road-scoped Checkpoints using source Node are explicitly repointed; others stay. | Refuse ambiguous terrain ownership. v2 anchor must remain on a connected section of its `roadId` or be explicitly remapped through separate approved work. |
-| `detach-branch` | Duplicates a branch Node for one selected arm, preserving same coordinates. | Map Markers stay bound to original Node (no inferred new identity). | If a v2 interval uses the selected arm or its anchor, refuse until path/endpoint choice is explicitly resolved; other arms remain untouched. |
-| `move-node`, `extend-endpoint` | Stable Node ID but coordinates and attached route geometry change. | Moving a free terminal with a Checkpoint is refused by `extend-endpoint`; shared node moves affect all connected Roads. | Retain anchor ID but mark generated geometry stale; first implementation should refuse editing referenced anchors until GM approves an explicit separate regeneration. Never write native shapes during a road drag. |
-| `append-road-section` | Adds a terminal Node and segment, retains old endpoint ID. | No new Map Marker. | Existing Terrain anchor unchanged; new part has no implicit type/interval, requires explicit GM assignment later. |
-| `reshapeRoad`, `move-bend`, `remove-bend`, `insert-bend` | Change segment `via` coordinates, not anchored Node IDs. | No Map Marker ID changes. | Existing native Region remains untouched; surface shape can become stale against graph. Regeneration must show newly computed signature/path and obtain GM confirmation, never silently update Regions or rewrite approved Journey. |
-| `mergeRoadGroups` | Renames one Road's segments to kept `roadId`; keeps Node and segment IDs; removes merged Road ID. | Reassigns the merged Road's Checkpoint Road hint to kept ID. | Refuse if native Terrain references disappearing Road ID or if two interval definitions would overlap ambiguously. No silent cross-Region rewrite. |
-| `removeRoad` | Deletes Road and its segments, retains shared/orphan Nodes. | May refuse connected Checkpoints, or v10 unlinks their Road hint without deleting the Checkpoint. | Refuse while v1/v2 generated Terrain still references Road or its segments; require deliberate Terrain disposition before deleting Road. |
-| `checkpoint-model.js` `relocateIndependentCheckpoint`, `detachCheckpointFromRoads`, `disconnectIndependentCheckpoint`, `removeRoadCheckpoint` | Can move a Map Marker Node or alter/remove its graph association. | v10 has specific protections for shared/connected nodes and explicit detachment. | v1 flag keyed by Map Marker ID can survive yet resolve to a different Node/geometry. Treat as stale or blocked; never follow relocated marker and silently move native Region. |
+| Road operation / source | Dependency classification | GM interaction at Save |
+| --- | --- | --- |
+| `create-junction` / pass-through split | Same original polyline and length, new unsaved node identity | **None**; neither prompt nor block |
+| `demote-junction` | If a Terrain start/end anchor is removed, destructive; unrelated pass-through has no attachment | Confirm anchor removal / Cancel, otherwise none |
+| `connect-node`, `detach-node`, `detach-branch` | An anchor deleted or detached from its covered Road requires confirmation | Confirm/Cancel before commit; otherwise Update/Leave if covered geometry changed |
+| `move-node`, `extend-endpoint` | Existing anchor/path geometry changes | Update Terrain / Leave Terrain after successful Road write |
+| `append-road-section` | Existing covered path and anchors unchanged | **None** |
+| `reshapeRoad`, `move-bend`, `remove-bend`, `insert-bend` | If an attached section changes shape | Update Terrain / Leave Terrain after successful Road write; otherwise none |
+| `mergeRoadGroups` | Owner Road deletion or changes to covered path | Confirm before commit for disappearing Terrain-owning Road; otherwise Update/Leave if covered geometry changes |
+| `removeRoad` | Entire Road with attached Terrain is deleted | Confirm/Cancel before commit; native Terrain Regions remain |
+| Road preview / pending Terrain node | Transient graph, no Save authority | Never prompt, block, or write |
+| Map Marker editing | Existing Map Marker/native permissions and revision remain authoritative | No added Road-editor prompt; explicit native Terrain regeneration remains separate |
 
-**Failure mode:** one graph write succeeds but native Region flags/shapes are not transactionally updated. First version should prefer fail-closed dependency guards, plus user-led individual Terrain deletion/re-authoring, over cross-document pseudo-atomic rewrites.
+**Saved-out-of-date state:** Read-only graph/path provenance and native
+geometry comparison mark affected Terrain as **Out of date** in the list and
+Edit Terrain. No auto-migration, automatic shape rewrite or write-on-read.
+Update Terrain uses only existing v1 Regenerate checks after the Road write;
+hand-edited Regions, unresolved anchors, changed revisions and v2 flags
+remain untouched and are listed as skipped with reasons. **Leave Terrain**
+leaves native shapes/flags unchanged. B4 remains locked.
 
 ## 3. Ordering Road nodes for user-friendly Start / End selectors
 
