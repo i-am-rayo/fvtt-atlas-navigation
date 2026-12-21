@@ -354,3 +354,30 @@ three-quarter track, short Pick on map button in the one-quarter track.
 Empty Start/End nodes reserve the same tracks for placeholder + Choose;
 selected nodes place name + Locate left, Change + Clear icon actions right.
 Truncate long names; no inline layout or extra hints.
+
+### Handoff 32 item 3 — visible glyph selection and modeless pick help
+
+**Reproduced source cause:** a non-dot Map Marker glyph is drawn above the
+saved Node by its icon half-height plus 14 screen pixels, but H31's
+`terrainCanvasMarkerPick` only measured from the underlying Road Node with a
+14-screen-pixel radius. Clicks directly on the visible marker glyph could
+therefore miss. H32 uses the same `checkpointMarkerPosition`,
+`checkpointCanvasSize` and `resolveCheckpointAppearance` as the native
+Road overlay, tests both glyph and node-anchor positions and preserves marker
+identity. Marker-only preview highlights glyph centers and renders every
+listed Map Marker name, including independent markers.
+
+The native Road dock's shortcut list is now a shared UI component. The
+Terrain window owns a disposable modeless pick panel, with title
+**Pick Map Marker** (shortcuts Click, Esc), **Pick start node** and
+**Pick end node** (Click, Double-click, Esc). A visible Cancel button and
+Escape cancel only the picker. Panel, overlay, transient hover ghost and
+capture listeners are cleaned up on success, Cancel, Escape, error, Scene
+teardown and Terrain window close. Never render click instructions below the
+Terrain form. Existing native Editor focus helper is reused and restored.
+
+A Change action on a pending Start/End node discards that draft-only node;
+Clear discards it likewise. There are no Road graph writes or new v2 Terrain
+saves (B4 remains locked). The short Pick on map button remains pressed when
+the corresponding marker pick session is active. No screenshot capture was
+authorized in this handoff.

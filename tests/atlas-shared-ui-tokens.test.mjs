@@ -72,3 +72,11 @@ test("all record windows use summarized collapsible bars and the one-row icon/si
   assert.doesNotMatch(source("territory-icon-controls.js"),/Show icon to players/,
     "custom Territory icons expose explicit publication");
 });
+
+test("H32 Canvas pick panel sizes use shared tokens rather than inline pixels",()=>{
+ const css=readFileSync(new URL("../styles/atlas-tokens.css",import.meta.url),"utf8");
+ for(const token of ["--atlas-canvas-pick-panel-width",
+  "--atlas-canvas-pick-panel-margin","--atlas-canvas-pick-panel-top",
+  "--atlas-canvas-pick-panel-z"])
+   assert.match(css,new RegExp(token+":"));
+});
