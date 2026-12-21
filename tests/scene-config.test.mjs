@@ -795,13 +795,16 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
     // H28 Pick on map owns the canvas click and never touches Token/Region/Scene.
     const canvasListeners=new Map(),keyListeners=new Map(),classes=new Set();
+    const activePointerBindings=new Set();
     const actualCanvasTarget=new EventTarget();
     const canvasEl={
       addEventListener:(name,handler,capture)=>{
+        if(name==="pointerdown")activePointerBindings.add(handler);
         canvasListeners.set(name,handler);
         actualCanvasTarget.addEventListener(name,handler,capture);
       },
       removeEventListener:(name,handler,capture)=>{
+        if(name==="pointerdown")activePointerBindings.delete(handler);
         if(canvasListeners.get(name)===handler)canvasListeners.delete(name);
         actualCanvasTarget.removeEventListener(name,handler,capture);
       },
@@ -917,6 +920,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     dispatchPointer(26,50,1180);
     assert.equal(canvasListeners.has("pointerdown"),false,
       "two real pointer-down events stage a node without a dblclick event");
+    assert.equal(activePointerBindings.size,0,
+      "successful selection detaches every historical canvas capture listener");
     assert.equal(pickPanels().length,0,"successful node pick removes the panel");
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
@@ -1021,6 +1026,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     await cancel.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.equal(pickPanels().length,0,"Cancel removes panel and capture listener");
     assert.equal(canvasListeners.has("pointerdown"),false);
+    assert.equal(activePointerBindings.size,0,
+      "Escape, Change, Cancel and marker selection leave no canvas listeners");
     assert.equal(submissions.length,0,"marker selection and cancel stay read-only");
     await generator.close();
 

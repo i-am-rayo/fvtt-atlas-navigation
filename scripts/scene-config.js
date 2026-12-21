@@ -1616,6 +1616,9 @@ export function createAtlasTopologyPanel(scene, refresh) {
 
 /** Only one Terrain authoring window owns the transient canvas preview. */
 let activeTerrainGenerator=null;
+/** One owner per canvas element. Replaced pickers cannot leave capture
+ * listeners or floating panels behind across application instances. */
+const terrainPickCanvasOwners=new WeakMap();
 /** Standalone native Region generator; never changes graph or Region Behaviors implicitly. */
 class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -1639,7 +1642,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;this._pickListener=null;
     this._pickKeydown=null;this._pickDocument=null;this._pickDoubleClick=null;
-    this._pickPanel=null;this._pickStatus=null;
+    this._pickPanel=null;this._pickStatus=null;this._pickBindings=[];
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1745,12 +1748,15 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const selected=generatorState.get(this.scene.id);
     if(selected){selected.hoverGhostPoint=null;selected.hoverNodeId=null;}
     const element=this._pickCanvas;
-    if(element){
-      element.removeEventListener?.("pointerdown",this._pickListener,true);
-      element.removeEventListener?.("dblclick",this._pickDoubleClick,true);
-      element.classList?.remove?.("atlas-terrain-pick-active");
+    for(const binding of this._pickBindings){
+      binding.element.removeEventListener?.("pointerdown",binding.pointer,true);
+      binding.element.removeEventListener?.("dblclick",binding.doubleClick,true);
+      binding.win?.removeEventListener?.("keydown",binding.keydown,true);
     }
-    this._pickDocument?.removeEventListener?.("keydown",this._pickKeydown,true);
+    this._pickBindings=[];
+    if(element&&terrainPickCanvasOwners.get(element)===this)
+      terrainPickCanvasOwners.delete(element);
+    element?.classList?.remove?.("atlas-terrain-pick-active");
     const release=this._pickRelease;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;
     this._pickListener=null;this._pickDoubleClick=null;
@@ -1770,6 +1776,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     if(!element?.addEventListener||typeof view.canvasCoordinatesFromClient!=="function")
       throw Error("The native Foundry canvas cannot accept Terrain node picks.");
     if(!["from","to","marker"].includes(field))throw Error("Invalid Terrain picker.");
+    terrainPickCanvasOwners.get(element)?._endTerrainPick();
     this._endTerrainPick();
     // Change discards the previous draft-only node for the chosen field.
     // No graph write occurs, even when the GM later presses Escape.
@@ -1853,6 +1860,10 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointerdown",this._pickListener,true);
     element.addEventListener("dblclick",this._pickDoubleClick,true);
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
+    this._pickBindings.push({element,pointer:this._pickListener,
+      doubleClick:this._pickDoubleClick,win:this._pickDocument,
+      keydown:this._pickKeydown});
+    terrainPickCanvasOwners.set(element,this);
     this._showTerrainPickHint("");
     void this.render(true);
     this._scheduleLivePreview();
