@@ -996,6 +996,11 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.deepEqual(shortcutKeys(pickPanels()[0]),["Click","Esc"]);
     assert.equal(canvasListeners.has("pointerdown"),true,
       "marker pick attaches real capture-phase canvas pointer listener");
+    const {terrainCanvasMarkerPick}=await import("../scripts/terrain-map-pick.js");
+    const {sceneImageOrigin}=await import("../scripts/road-coordinates.js");
+    assert.equal(terrainCanvasMarkerPick(atlas,{x:100,y:0},{
+      origin:sceneImageOrigin(globalThis.canvas),zoom:1})?.markerId,"end",
+      "the visible Map Marker target should resolve end at its saved position");
     const markerPointer=dispatchPointer(100,0,3500);
     assert.equal(markerPointer.defaultPrevented,true);
     assert.equal(pickPanels().length,0,"marker pick disposes the panel");
@@ -1004,6 +1009,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     const chosenMarker=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="end")&&e.children?.some(c=>c.value==="start"));
     assert.equal(chosenMarker?.value,"end","Map Marker click updates Terrain selection");
+    assert.equal(errors.length,0,"Map Marker selection must not throw a preview error");
     await buttons(body).find(b=>b.textContent==="Pick on map")
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     const cancel=visit(pickPanels()[0],e=>e.tag==="button"&&e.textContent==="Cancel");
