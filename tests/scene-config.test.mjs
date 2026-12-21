@@ -928,10 +928,60 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
     assert.equal(submissions.length,0,"staged junction and Terrain do not write");
     await generator.close();
-    openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
+    const pendingLocated=[];
+    openAtlasRegionGenerator(scene,"other",{
+      draft:()=>null,
+      selectTerrainNode:(_scene,id,pending)=>pendingLocated.push({id,pending})
+    },()=>{});
     body=await generator._renderHTML();
     assert.doesNotMatch(textContents(body),/New point on Other Road/,
       "a closed window discards its pending junction");
+    // H32: Bend picking uses real captured events; no Road graph write.
+    const savedNodes=atlas.nodes.length;
+    atlas.segments.find(item=>item.id==="other1").via=[{x:25,y:50}];
+    for(const [zoom,x,when] of [[1,25,2100],[2,27,2500]]){
+      globalThis.canvas.stage.scale.x=zoom;
+      body=await generator._renderHTML();
+      const chooseBend=buttons(body).find(b=>
+        b.attributes?.get("aria-label")==="Choose start node on map");
+      assert.ok(chooseBend);
+      await chooseBend.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+      assert.equal(pickPanels()[0].attributes.get("aria-label"),"Pick start node");
+      const bendPress=dispatchPointer(x,50,when);
+      assert.equal(bendPress.defaultPrevented,true);
+      assert.equal(canvasListeners.has("pointerdown"),false,
+        "one bend press should select immediately at zoom "+zoom);
+      body=await generator._renderHTML();
+      assert.match(textContents(body),/New point on Other Road/);
+      assert.equal(atlas.nodes.length,savedNodes,"bend selection never writes graph");
+      if(zoom===1){
+        const locatePending=buttons(body).find(b=>
+          String(b.title??"").startsWith("Locate New point on Other Road"));
+        assert.ok(locatePending,"pending node has a Locate action");
+        await locatePending.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+        assert.equal(pendingLocated.length,1);
+        assert.equal(pendingLocated[0].pending[0].x,25);
+        assert.equal(pendingLocated[0].pending[0].y,50);
+        const clearPending=buttons(body).find(b=>
+          /Clear start node/.test(b.title??""));
+        await clearPending.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+        body=await generator._renderHTML();
+        assert.doesNotMatch(textContents(body),/New point on Other Road/,
+          "Clear disposes the pending node");
+      }else{
+        const changePending=buttons(body).find(b=>
+          b.attributes?.get("aria-label")==="Change node");
+        await changePending.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+        body=await generator._renderHTML();
+        assert.doesNotMatch(textContents(body),/New point on Other Road/,
+          "Change disposes the prior pending node");
+        assert.ok(canvasListeners.has("pointerdown"),"Change opens picker");
+        keyListeners.get("keydown")({key:"Escape",
+          preventDefault(){},stopImmediatePropagation(){}});
+        assert.equal(canvasListeners.has("pointerdown"),false);
+      }
+    }
+    globalThis.canvas.stage.scale.x=1;
     const markerCoverage=visit(body,e=>e.tag==="select"&&
       e.children?.some(c=>c.value==="checkpoint")&&e.children?.some(c=>c.value==="corridor"));
     markerCoverage.value="checkpoint";
