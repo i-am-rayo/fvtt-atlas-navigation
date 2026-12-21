@@ -339,6 +339,9 @@
   gap:var(--atlas-label-gap);
   min-width:0;
 }
+.application.atlas-cartography .atlas-terrain-field-row + .atlas-terrain-field-row {
+  margin-block-start:var(--atlas-gap-section);
+}
 .application.atlas-cartography .atlas-terrain-field-row > .atlas-settings-caption {
   display:block;
   align-self:stretch;
@@ -388,6 +391,7 @@
   width:100%;
   min-width:0;
   max-width:100%;
+  text-overflow:ellipsis;
 }
 .application.atlas-cartography .atlas-terrain-field-row > .atlas-number-range {
   width:100%;
@@ -452,15 +456,6 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   min-width:0;
 }
 
-/* H32: selected node fills the full control line below its caption. */
-.application.atlas-cartography .atlas-terrain-field-row > .atlas-terrain-node-selected {
-  display:flex;
-  width:100%;
-  min-width:0;
-}
-.application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-selected-node {
-  flex:1 1 0;
-}
 
 /* H32: fixed 3fr/1fr tracks, shared gap excluded from available width. */
 .application.atlas-cartography .atlas-terrain-pick-split {
@@ -476,7 +471,7 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .application.atlas-cartography .atlas-terrain-node-actions {
-  display:flex;justify-content:flex-end;gap:var(--atlas-gap-field);min-width:0;
+  display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:var(--atlas-gap-field);min-width:0;
 }
 .application.atlas-cartography .atlas-terrain-pick-split .atlas-terrain-selected-node {
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;

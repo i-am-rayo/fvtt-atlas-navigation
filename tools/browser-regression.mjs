@@ -96,12 +96,18 @@ try{
     returnByValue:true});
   if(metrics.exceptionDetails||!metrics.result?.value)throw Error("Missing Handoff 23 measured browser geometry.");
   console.log("H23 rendered geometry and computed colours:",metrics.result.value);
-  const {mkdir,writeFile}=await import("node:fs/promises");
+  const h33=await command("Runtime.evaluate",{expression:"JSON.stringify(measureH33Terrain())",returnByValue:true});
+  if(h33.exceptionDetails||!h33.result?.value)throw Error(h33.exceptionDetails?.exception?.description??"Missing H33 geometry");
+  console.log("H33 Terrain rendered geometry:",h33.result.value);
+  const {mkdir,writeFile:writeCaptureFile}=await import("node:fs/promises");
+  const captureEnabled=process.env.ATLAS_CAPTURE_SCREENSHOTS==="1";
+  const captureScreenshot=params=>captureEnabled?command("Page.captureScreenshot",params):Promise.resolve(null);
+  const writeFile=(path,data)=>captureEnabled?writeCaptureFile(path,data):Promise.resolve();
   const output=resolve(process.env.ATLAS_SCREENSHOT_DIR??"artifacts/appearance");
-  await mkdir(output,{recursive:true});
-  const comparison=await command("Page.captureScreenshot",{format:"png",
+  if(captureEnabled)await mkdir(output,{recursive:true});
+  const comparison=await captureScreenshot({format:"png",
     clip:{x:0,y:0,width:1276,height:720,scale:1}});
-  await writeFile(resolve(output,"include-in-banner-comparison.png"),Buffer.from(comparison.data,"base64"));
+  await writeFile(resolve(output,"include-in-banner-comparison.png"),comparison?Buffer.from(comparison.data,"base64"):null);
   for(const state of ["open","collapsed","menu"]){
     if(state==="collapsed"){
       const result=await command("Runtime.evaluate",{expression:"collapseAppearanceFixture()"});
@@ -113,9 +119,9 @@ try{
         const opened=await command("Runtime.evaluate",{expression:`openAppearanceMenu(${index})`});
         if(opened.exceptionDetails)throw Error("Appearance menu failed for "+name+": "+(opened.exceptionDetails.exception?.description??opened.exceptionDetails.text));
       }
-      const capture=await command("Page.captureScreenshot",{format:"png",
+      const capture=await captureScreenshot({format:"png",
         clip:{x:index*646,y:0,width:630,height:720,scale:1}});
-      await writeFile(resolve(output,name+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+      await writeFile(resolve(output,name+"-"+state+".png"),capture?Buffer.from(capture.data,"base64"):null);
       if(state==="menu"){
         await command("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
         await command("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
@@ -126,9 +132,9 @@ try{
     const result=await command("Runtime.evaluate",{expression:`showRecordFixture(${JSON.stringify(tab)},${JSON.stringify(state)})`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
     for(const [index,name] of ["territory","map-marker","road"].entries()){
-      const capture=await command("Page.captureScreenshot",{format:"png",
+      const capture=await captureScreenshot({format:"png",
         clip:{x:index*646,y:0,width:630,height:720,scale:1}});
-      await writeFile(resolve(output,name+"-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+      await writeFile(resolve(output,name+"-"+tab+"-"+state+".png"),capture?Buffer.from(capture.data,"base64"):null);
     }
   }
   await delay(3100);
@@ -137,28 +143,28 @@ try{
   const icons=await command("Runtime.evaluate",{expression:"showHeaderIconsFixture()",awaitPromise:true});
   if(icons.exceptionDetails)throw Error(icons.exceptionDetails.exception?.description??icons.exceptionDetails.text);
   for(const [index,name] of ["territory","map-marker","road"].entries()){
-    const capture=await command("Page.captureScreenshot",{format:"png",
+    const capture=await captureScreenshot({format:"png",
       clip:{x:index*646,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,name+"-header-icons.png"),Buffer.from(capture.data,"base64"));
+    await writeFile(resolve(output,name+"-header-icons.png"),capture?Buffer.from(capture.data,"base64"):null);
   }
   for(const visible of [true,false]){
     const state=await command("Runtime.evaluate",{
       expression:`showReview20RoadHeaderEye(${visible})`,returnByValue:true});
     if(state.exceptionDetails||state.result?.value!==true)
       throw Error("Road header eye did not render "+visible);
-    const eyeShot=await command("Page.captureScreenshot",{
+    const eyeShot=await captureScreenshot({
       format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-settings-header-eye-"+(visible?"shown":"hidden")+".png"),
-      Buffer.from(eyeShot.data,"base64"));
+      eyeShot?Buffer.from(eyeShot.data,"base64"):null);
   }
   for(const state of ["land","water","air","none","custom"]){
     const result=await command("Runtime.evaluate",{expression:`showReview14("${state}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
-    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"road-identity-"+state+".png"),Buffer.from(capture.data,"base64"));
+    const capture=await captureScreenshot({format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-identity-"+state+".png"),capture?Buffer.from(capture.data,"base64"):null);
     if(state==="custom"){
       await writeFile(resolve(output,"road-details-custom-costs.png"),
-        Buffer.from(capture.data,"base64"));
+        capture?Buffer.from(capture.data,"base64"):null);
       const reset=await command("Runtime.evaluate",{expression:
         '(function(){const section=document.querySelector(".atlas-road-movement-cost");'+
         'const button=section.querySelector("button.atlas-road-reset-cost");'+
@@ -166,10 +172,10 @@ try{
         returnByValue:true});
       if(reset.exceptionDetails||reset.result?.value!=="Inherited from Road type")
         throw Error("Road Reset to type did not restore inherited draft");
-      const resetShot=await command("Page.captureScreenshot",{
+      const resetShot=await captureScreenshot({
         format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
       await writeFile(resolve(output,"road-details-cost-reset.png"),
-        Buffer.from(resetShot.data,"base64"));
+        resetShot?Buffer.from(resetShot.data,"base64"):null);
     }
   }
   const detailsCheck=await command("Runtime.evaluate",{expression:
@@ -177,46 +183,46 @@ try{
     'return body.querySelector(".atlas-road-type-edit")===null;})()',returnByValue:true});
   if(detailsCheck.result?.value!==true)
     throw Error("Removed Road Details type Edit button is still rendered");
-  const detailsScreen=await command("Page.captureScreenshot",{format:"png",
+  const detailsScreen=await captureScreenshot({format:"png",
     clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"road-details-without-type-edit.png"),
-    Buffer.from(detailsScreen.data,"base64"));
+    detailsScreen?Buffer.from(detailsScreen.data,"base64"):null);
   const narrow=await command("Runtime.evaluate",{expression:
     '(function(){const article=document.querySelectorAll("article")[2];article.style.width="420px";'+
     'const grid=article.querySelector(".atlas-road-cost-grid");'+
     'return getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length;})()',returnByValue:true});
   if(narrow.result?.value!==1)throw Error("Road Movement cost does not stack below 480px");
-  const narrowShot=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"road-review15-cost-grid-narrow.png"),Buffer.from(narrowShot.data,"base64"));
+  const narrowShot=await captureScreenshot({format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-cost-grid-narrow.png"),narrowShot?Buffer.from(narrowShot.data,"base64"):null);
   await command("Runtime.evaluate",{expression:'document.querySelectorAll("article")[2].style.width=""'});
   const sortedSelect=await command("Runtime.evaluate",{expression:"showReview15Sorted()"});
   if(sortedSelect.exceptionDetails)throw Error(sortedSelect.exceptionDetails.exception?.description??sortedSelect.exceptionDetails.text);
-  const sortedCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"road-review15-sorted-groups.png"),Buffer.from(sortedCapture.data,"base64"));
+  const sortedCapture=await captureScreenshot({format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"road-review15-sorted-groups.png"),sortedCapture?Buffer.from(sortedCapture.data,"base64"):null);
   const clean=await command("Runtime.evaluate",{expression:"verifyReview15Clean()"});
   if(clean.exceptionDetails)throw Error(clean.exceptionDetails.exception?.description??clean.exceptionDetails.text);
   const marker=await command("Runtime.evaluate",{expression:"showReview14Marker()"});
   if(marker.exceptionDetails)throw Error(marker.exceptionDetails.exception?.description??marker.exceptionDetails.text);
-  const markerCapture=await command("Page.captureScreenshot",{format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
-  await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),Buffer.from(markerCapture.data,"base64"));
+  const markerCapture=await captureScreenshot({format:"png",clip:{x:646,y:0,width:630,height:720,scale:1}});
+  await writeFile(resolve(output,"marker-identity-and-land-glyphs.png"),markerCapture?Buffer.from(markerCapture.data,"base64"):null);
   for(const [state,tab] of [["inherited","details"],["custom","details"],["inherited","appearance"],["custom","appearance"]]){
     const result=await command("Runtime.evaluate",{expression:`showRoadLookFixture("${state}","${tab}")`});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
-    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"road-type-"+tab+"-"+state+".png"),Buffer.from(capture.data,"base64"));
+    const capture=await captureScreenshot({format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-type-"+tab+"-"+state+".png"),capture?Buffer.from(capture.data,"base64"):null);
   }
   for(const mode of ["land","water","air"]){
     const result=await command("Runtime.evaluate",{expression:`showRoadTypesFixture(${JSON.stringify(mode)})`,awaitPromise:true});
     if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
-    const capture=await command("Page.captureScreenshot",{format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"road-types-"+mode+".png"),Buffer.from(capture.data,"base64"));
+    const capture=await captureScreenshot({format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
+    await writeFile(resolve(output,"road-types-"+mode+".png"),capture?Buffer.from(capture.data,"base64"):null);
     const listPrep=await command("Runtime.evaluate",{
       expression:"showReview15RoadTypesList()",returnByValue:true});
     if(listPrep.exceptionDetails||!listPrep.result?.value)
       throw Error("Road Types list screenshot fixture failed");
-    const list=await command("Page.captureScreenshot",{format:"png",
+    const list=await captureScreenshot({format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"road-types-"+mode+"-list.png"),Buffer.from(list.data,"base64"));
+    await writeFile(resolve(output,"road-types-"+mode+"-list.png"),list?Buffer.from(list.data,"base64"):null);
   }
   // Stage 2 Phase A: actual shared picker and World editor render fixtures.
   for(const id of ["land-desert-open-terrain","land-forest-trail",
@@ -225,18 +231,18 @@ try{
       expression:`showStage2Road(${JSON.stringify(id)})`,returnByValue:true});
     if(view.exceptionDetails)throw Error("Stage 2 Road picker: "+
       (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
-    const screen=await command("Page.captureScreenshot",{format:"png",
+    const screen=await captureScreenshot({format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
-    await writeFile(resolve(output,"stage2-road-"+id+".png"),Buffer.from(screen.data,"base64"));
+    await writeFile(resolve(output,"stage2-road-"+id+".png"),screen?Buffer.from(screen.data,"base64"):null);
   }
   const menuState=await command("Runtime.evaluate",{
     expression:"showStage2RoadMenu()",returnByValue:true});
   if(menuState.exceptionDetails||menuState.result?.value!==true)
     throw Error("Road type Edit menu did not open with shared controls");
-  const menuScreen=await command("Page.captureScreenshot",{format:"png",
+  const menuScreen=await captureScreenshot({format:"png",
     clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"road-menu-type-edit.png"),
-    Buffer.from(menuScreen.data,"base64"));
+    menuScreen?Buffer.from(menuScreen.data,"base64"):null);
   for(const mode of ["land","water","air"]){
     for(const selectedView of ["terrain","appearance"]){
       const view=await command("Runtime.evaluate",{
@@ -244,10 +250,10 @@ try{
         returnByValue:true,awaitPromise:true});
       if(view.exceptionDetails)throw Error("Stage 2 World Road Types: "+
         (view.exceptionDetails.exception?.description??view.exceptionDetails.text));
-      const image=await command("Page.captureScreenshot",{format:"png",
+      const image=await captureScreenshot({format:"png",
         clip:{x:1292,y:0,width:630,height:720,scale:1}});
       await writeFile(resolve(output,"stage2-road-types-"+mode+"-"+selectedView+".png"),
-        Buffer.from(image.data,"base64"));
+        image?Buffer.from(image.data,"base64"):null);
     }
   }
   for(const mode of ["land","water","air"]){
@@ -256,10 +262,10 @@ try{
       returnByValue:true,awaitPromise:true});
     if(editor.exceptionDetails)throw Error("Road type "+mode+" editor: "+
       (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
-    const image=await command("Page.captureScreenshot",{format:"png",
+    const image=await captureScreenshot({format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-type-editor-"+mode+".png"),
-      Buffer.from(image.data,"base64"));
+      image?Buffer.from(image.data,"base64"):null);
   }
   for(const custom of ["environment","variant","both"]){
     const editor=await command("Runtime.evaluate",{
@@ -267,10 +273,10 @@ try{
       returnByValue:true,awaitPromise:true});
     if(editor.exceptionDetails)throw Error("Road type Custom... "+custom+": "+
       (editor.exceptionDetails.exception?.description??editor.exceptionDetails.text));
-    const image=await command("Page.captureScreenshot",{format:"png",
+    const image=await captureScreenshot({format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"road-type-add-custom-"+custom+".png"),
-      Buffer.from(image.data,"base64"));
+      image?Buffer.from(image.data,"base64"):null);
   }
   // Capture the actual editor at a narrow container width, then restore the
   // wide Chromium baseline. Layout is governed by CSS, never inline styles.
@@ -294,10 +300,10 @@ try{
   const overflow=narrowOverflow.result?.value;
   if(!overflow||overflow.content>1||overflow.grid>1)
     throw Error("Narrow Road type editor has horizontal overflow: "+JSON.stringify(overflow));
-  const narrowImage=await command("Page.captureScreenshot",{format:"png",
+  const narrowImage=await captureScreenshot({format:"png",
     clip:{x:1292,y:0,width:460,height:720,scale:1}});
   await writeFile(resolve(output,"road-type-editor-narrow.png"),
-    Buffer.from(narrowImage.data,"base64"));
+    narrowImage?Buffer.from(narrowImage.data,"base64"):null);
   await command("Runtime.evaluate",{expression:
     'document.querySelectorAll("article")[2].style.removeProperty("width")'});
   const finalMetrics=await command("Runtime.evaluate",{
@@ -311,10 +317,10 @@ try{
   if(h24.exceptionDetails||!h24.result?.value)
     throw Error("H24 cost breakdown screenshot fixture failed.");
   console.log("H24 Directions cost breakdown:",h24.result.value);
-  const h24Shot=await command("Page.captureScreenshot",{
+  const h24Shot=await captureScreenshot({
     format:"png",clip:{x:1292,y:0,width:630,height:720,scale:1}});
   await writeFile(resolve(output,"handoff24-directions-cost-breakdown.png"),
-    Buffer.from(h24Shot.data,"base64"));
+    h24Shot?Buffer.from(h24Shot.data,"base64"):null);
   for(const state of ["edit","create-corridor","node-lists","node-chosen","node-ghost",
     "cross-road","row-layout","grid-0","grid","grid-3",
     "grid-hex-0","grid-hex","grid-hex-3","linear-1","linear-15"]){
@@ -337,10 +343,10 @@ try{
        !data.chooseButtons?.every(button=>button.text==="Change…"))
       throw Error("H29 Change controls missing");
     console.log("H26 measured Terrain "+state+":",metrics.result.value);
-    const image=await command("Page.captureScreenshot",{format:"png",
+    const image=await captureScreenshot({format:"png",
       clip:{x:1292,y:0,width:630,height:720,scale:1}});
     await writeFile(resolve(output,"handoff26-terrain-"+state+".png"),
-      Buffer.from(image.data,"base64"));
+      image?Buffer.from(image.data,"base64"):null);
   }
   console.log(appearanceResult);
 

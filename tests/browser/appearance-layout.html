@@ -55,6 +55,8 @@ import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
 import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
 import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
+import {addTerrainV2Controls} from "/scripts/terrain-v2-form.js";
+import {createSettingsSelect} from "/scripts/settings-select.js";
 import {createSettingsFieldRow} from "/scripts/settings-layout.js";
 import {createAtlasIconButton} from "/scripts/ui-action-button.js";
 import {terrainV2DraftPlan} from "/scripts/terrain-v2-draft.js";
@@ -1028,6 +1030,58 @@ try{
    return {state,rows:geometry,locateButtons:buttons,chooseButtons,
      polygonCount:outlines.length,disabledSave:save.disabled,
      fixedWidth:plan.selectedFlag?.widthCells??null};
+ };
+ // H33: exercise the shipped form under the native window-content ancestor.
+ globalThis.measureH33Terrain=()=>{
+   const host=el("article");host.className="application atlas-cartography";
+   const content=el("section");content.className="window-content";
+   const section=el("fieldset");content.append(section);host.append(content);
+   document.body.append(host);
+   const longName="Longest Map Marker display name ".repeat(8);
+   const atlas={roads:[{id:"r",name:"East Road"}],nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
+     segments:[{id:"s",roadId:"r",from:"a",to:"b",via:[]}],
+     checkpoints:[{id:"long",nodeId:"a",roadId:"r",name:longName}]};
+   const result=[];
+   try{
+     for(const selected of [{kind:"checkpoint",first:"long",areaShape:"grid"},
+       {kind:"corridor"},{kind:"corridor",v2Start:"a",v2End:"b"}]){
+       section.replaceChildren();
+       addTerrainV2Controls({atlas,scene:{grid:{size:100,distance:1,units:"km"}},
+         selected:{roadId:"r",...selected},section,
+         addField:(title,control)=>{const row=createSettingsFieldRow(title,control,{variant:"native-div"});
+           row.classList.add("atlas-terrain-field-row");section.append(row);},
+         makeSelect:(choices,current)=>createSettingsSelect(choices,{selectedId:current}),
+         iconAction:(icon,label,onClick)=>createAtlasIconButton({icon,label,onClick}),
+         actions:{},node:(tag,text,cls)=>{const item=el(tag,text);if(cls)item.className=cls;return item;}});
+       const fields=[...section.querySelectorAll(".atlas-terrain-field-row")];
+       for(const row of fields){
+         const split=row.querySelector(".atlas-terrain-pick-split");
+         if(!split)continue;
+         const [left,right]=split.children;
+         const rect=e=>{const b=e.getBoundingClientRect();return {width:b.width,height:b.height,left:b.left,right:b.right,top:b.top,bottom:b.bottom};};
+         const outer=rect(split),a=rect(left),b=rect(right);
+         const locate=left.querySelector("button"),value=left.querySelector("select,span")??left;
+         const v=rect(value),pin=locate?rect(locate):null;
+         const gap=parseFloat(getComputedStyle(split).columnGap);
+         const i=fields.indexOf(row),next=fields[i+1];
+         const fieldGap=next?rect(next).top-rect(row).bottom:null;
+         const m={field:row.firstChild.textContent,state:selected.kind,outer:outer.width,
+           left:a.width,right:b.width,value:v.width,valueHeight:v.height,
+           locate:pin&&[pin.width,pin.height],pickHeight:b.height,fieldGap,
+           track:getComputedStyle(split).gridTemplateColumns,inner:getComputedStyle(left).display,
+           style:split.getAttribute("style")};
+         if(Math.abs(a.width-(outer.width-gap)*.75)>2||
+            Math.abs(b.width-(outer.width-gap)*.25)>2||
+            b.right>outer.right+1||a.right>b.left+1||
+            pin&&(Math.abs(pin.width-32)>1||Math.abs(pin.height-32)>1||
+              pin.right>a.right+1||pin.left<v.right-1||pin.top<a.top-1||pin.bottom>a.bottom+1)||
+            fieldGap!==null&&fieldGap<8||split.scrollWidth>split.clientWidth+1)
+           throw Error("H33 rendered geometry: "+JSON.stringify(m));
+         result.push(m);
+       }
+     }
+     return result;
+   }finally{host.remove();}
  };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}
