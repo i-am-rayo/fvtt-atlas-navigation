@@ -790,12 +790,27 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
     // H28 Pick on map owns the canvas click and never touches Token/Region/Scene.
     const canvasListeners=new Map(),keyListeners=new Map(),classes=new Set();
+    const actualCanvasTarget=new EventTarget();
     const canvasEl={
-      addEventListener:(name,handler)=>canvasListeners.set(name,handler),
-      removeEventListener:(name,handler)=>{
-        if(canvasListeners.get(name)===handler)canvasListeners.delete(name);
+      addEventListener:(name,handler,capture)=>{
+        canvasListeners.set(name,handler);
+        actualCanvasTarget.addEventListener(name,handler,capture);
       },
+      removeEventListener:(name,handler,capture)=>{
+        if(canvasListeners.get(name)===handler)canvasListeners.delete(name);
+        actualCanvasTarget.removeEventListener(name,handler,capture);
+      },
+      dispatchEvent:event=>actualCanvasTarget.dispatchEvent(event),
       classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}
+    };
+    const dispatchPointer=(x,y,when)=>{
+      const event=new Event("pointerdown",{cancelable:true,bubbles:true});
+      Object.defineProperties(event,{
+        button:{value:0},clientX:{value:x},clientY:{value:y},
+        timeStamp:{value:when}
+      });
+      canvasEl.dispatchEvent(event);
+      return event;
     };
     scene.canUserModify=()=>true;
     globalThis.canvas={ready:true,scene,stage:{scale:{x:1}},
@@ -870,12 +885,14 @@ test("Region generator submits the displayed corridor half-width without a stale
     await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
       /Choose (start|center) node/.test(b.textContent))
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
-    canvasListeners.get("pointerdown")({button:0,clientX:25,clientY:50,
-      preventDefault(){},stopImmediatePropagation(){}});
+    const firstDown=dispatchPointer(25,50,1000);
+    assert.ok(firstDown.defaultPrevented,
+      "real pointer event must be consumed before Foundry Token handlers");
     assert.ok(canvasListeners.has("pointerdown"),
       "single-click on a plain road must remain in pick mode");
-    canvasListeners.get("dblclick")({button:0,clientX:25,clientY:50,
-      preventDefault(){},stopImmediatePropagation(){}});
+    dispatchPointer(26,50,1180);
+    assert.equal(canvasListeners.has("pointerdown"),false,
+      "two real pointer-down events stage a node without a dblclick event");
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
     assert.doesNotMatch(textContents(body),/→ Road node/);
