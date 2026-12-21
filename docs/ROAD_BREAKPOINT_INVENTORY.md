@@ -345,3 +345,12 @@ Every Terrain create/edit field is `form-group atlas-terrain-field-row` with a
 caption on the first line and full-width control on the next, using shared
 spacing and control heights. Read-only edit fields follow the same order.
 Pending nodes, Locate and picker behavior remain transient; B4 remains locked.
+
+### Handoff 32 item 2 — picker proportions
+
+Each stacked Map Marker field splits its control line into 3fr/1fr
+(75% / 25% of free track space): selector + 32px Locate in the
+three-quarter track, short Pick on map button in the one-quarter track.
+Empty Start/End nodes reserve the same tracks for placeholder + Choose;
+selected nodes place name + Locate left, Change + Clear icon actions right.
+Truncate long names; no inline layout or extra hints.

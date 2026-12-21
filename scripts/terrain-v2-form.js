@@ -57,18 +57,16 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     const picker=(title,key,field,caption)=>{
       const id=selected[key],entry=allNodes.get(id);
       const active=activePickField===field;
-      const action=(text,change=false)=>{
-        const button=node("button",active?
-          "Click a node on the map… (Esc to cancel)":text);
-        button.type="button";
-        button.className="atlas-terrain-choose-node";
-        button.setAttribute("aria-label",active?
-          "Click a node on the map, Escape to cancel":text);
-        button.addEventListener("click",()=>onPickOnMap?.(field));
-        return button;
-      };
+      const choose=node("button","Choose");
+      choose.type="button";choose.className="atlas-terrain-choose-node";
+      choose.setAttribute("aria-label","Choose "+caption+" node on map");
+      choose.setAttribute("aria-pressed",String(active));
+      choose.addEventListener("click",()=>onPickOnMap?.(field));
       if(!entry){
-        addField(title,action("Choose "+caption+" node…"));
+        const empty=node("span","No node selected","atlas-terrain-selected-node");
+        const controls=createSettingsControlPair(empty,choose);
+        controls.classList.add("atlas-terrain-pick-split");
+        addField(title,controls);
         return;
       }
       const selectedNode=node("span",entry,"atlas-terrain-selected-node");
@@ -88,8 +86,12 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
         onClearNode?.();
       });
       const change=iconAction("crosshairs","Change node",()=>onPickOnMap?.(field));
-      const controls=createSettingsControlPair(selectedNode,locate,change,clear);
-      controls.classList.add("atlas-terrain-node-selected");
+      const identity=createSettingsControlPair(selectedNode,locate);
+      identity.classList.add("atlas-terrain-anchor-control");
+      const buttons=createSettingsControlPair(change,clear);
+      buttons.classList.add("atlas-terrain-node-actions");
+      const controls=createSettingsControlPair(identity,buttons);
+      controls.classList.add("atlas-terrain-node-selected","atlas-terrain-pick-split");
       addField(title,controls);
     };
     picker("Start node","v2Start","from","start");
@@ -104,13 +106,16 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       ()=>chosen&&actions.selectCheckpoint?.(scene,chosen.id));
     locate.disabled=!chosen;
     const active=activePickField==="marker";
-    const choose=node("button",active?
-      "Click a Map Marker on the map… (Esc to cancel)":"Choose on map…");
+    const choose=node("button","Pick on map");
     choose.type="button";choose.className="atlas-terrain-choose-node";
-    choose.setAttribute("aria-label",active?
-      "Click a Map Marker on the map; Escape to cancel":"Choose Map Marker on map");
+    choose.setAttribute("aria-label","Pick Map Marker on map");
+    choose.setAttribute("aria-pressed",String(active));
     choose.addEventListener("click",()=>onPickOnMap?.("marker"));
-    addField("Map Marker",createSettingsControlPair(selector,locate,choose));
+    const markerChoice=createSettingsControlPair(selector,locate);
+    markerChoice.classList.add("atlas-terrain-anchor-control");
+    const row=createSettingsControlPair(markerChoice,choose);
+    row.classList.add("atlas-terrain-pick-split");
+    addField("Map Marker",row);
     const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
       selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
     addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));

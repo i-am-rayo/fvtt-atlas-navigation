@@ -693,8 +693,10 @@ test("Region generator submits the displayed corridor half-width without a stale
     shape.value="corridor";
     shape.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.match(textContents(body),/Choose start node/);
-    assert.match(textContents(body),/Choose end node/);
+    assert.match(textContents(body),/Start node/);
+    assert.ok(buttons(body).some(b=>b.attributes?.get("aria-label")==="Choose start node on map"));
+    assert.match(textContents(body),/End node/);
+    assert.ok(buttons(body).some(b=>b.attributes?.get("aria-label")==="Choose end node on map"));
     assert.doesNotMatch(textContents(body),/From Map Marker|To Map Marker|Terrain anchor/);
     let save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
     assert.ok(save?.disabled,"new Along road v2 Save stays disabled");
@@ -755,7 +757,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.doesNotMatch(textContents(body),/Show road nodes|Map overlay/);
     assert.doesNotMatch(textContents(body),/Terrain anchor|Center node/);
     assert.match(textContents(body),/Map Marker/);
-    assert.ok(buttons(body).some(b=>b.textContent==="Choose on map…"));
+    assert.ok(buttons(body).some(b=>b.textContent==="Pick on map"));
     assert.equal(visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="a")),
       null,"Road-node IDs never appear in a selector");
     const rows=body.children?.flatMap(section=>section.children??[])??[];
@@ -764,8 +766,10 @@ test("Region generator submits the displayed corridor half-width without a stale
       e.children?.some(c=>c.value==="corridor")&&e.children?.some(c=>c.value==="checkpoint"));
     kindChoice.value="corridor";kindChoice.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.match(textContents(body),/Choose start node/);
-    assert.match(textContents(body),/Choose end node/);
+    assert.match(textContents(body),/Start node/);
+    assert.ok(buttons(body).some(b=>b.attributes?.get("aria-label")==="Choose start node on map"));
+    assert.match(textContents(body),/End node/);
+    assert.ok(buttons(body).some(b=>b.attributes?.get("aria-label")==="Choose end node on map"));
     const unchosenName=visit(body,e=>e.tag==="input"&&
       e.attributes?.get("aria-label")==="Terrain name");
     assert.equal(unchosenName?.value??"","",
@@ -825,7 +829,7 @@ test("Region generator submits the displayed corridor half-width without a stale
       if(keyListeners.get(name)===handler)keyListeners.delete(name);
     };
     const pick=buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
-      /Choose (start|center) node/.test(b.textContent));
+      b.attributes?.get("aria-label")==="Choose start node on map");
     assert.ok(pick,"Road-node anchors offer a legible Choose node button");
     await pick.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
@@ -861,8 +865,13 @@ test("Region generator submits the displayed corridor half-width without a stale
       "Terrain no longer creates the caption-left 1fr/1.5fr grid");
     assert.equal(selectedRow.children[0].textContent,"Start node");
     const control=selectedRow.children[1];
-    assert.equal(control.children.length,4,"node text plus three actions");
-    const [chosen,locate,change,clear]=control.children;
+    assert.equal(control.children.length,2,"identity 3/4 and action icons 1/4");
+    assert.ok(control.className.includes("atlas-terrain-pick-split"));
+    const [identity,actions]=control.children;
+    assert.equal(identity.children.length,2);
+    assert.equal(actions.children.length,2);
+    const [chosen,locate]=identity.children;
+    const [change,clear]=actions.children;
     assert.ok(chosen.className.includes("atlas-terrain-selected-node"));
     assert.equal(chosen.attributes.get("title"),chosen.textContent,
       "long label is available as full text tooltip");
@@ -874,7 +883,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(submissions.length,0,"Pick must not create a Region");
     body=await generator._renderHTML();
     await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
-      /Choose (start|center) node/.test(b.textContent))
+      b.attributes?.get("aria-label")==="Choose start node on map")
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.ok(canvasListeners.has("pointerdown"));
     let escapeStopped=false,escapePrevented=false;
@@ -887,7 +896,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     // H28-3: picking a Road interior stages an unsaved node in the list.
     body=await generator._renderHTML();
     await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
-      /Choose (start|center) node/.test(b.textContent))
+      b.attributes?.get("aria-label")==="Choose start node on map")
       .listeners.get("click")({preventDefault(){},stopPropagation(){}});
     const firstDown=dispatchPointer(25,50,1000);
     assert.ok(firstDown.defaultPrevented,
@@ -1674,4 +1683,13 @@ test("H30 selecting a Map Marker from another Road keeps its identity across ren
  assert.deepEqual(flag.nodeIds,["b"]);
  assert.deepEqual(flag.checkpointIds,["independent"]);
  assert.equal(flag.kind,"checkpoint");
+});
+
+test("H32 Terrain pick tracks have 75/25 proportions",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync(new URL("../styles/atlas-components.css",import.meta.url),"utf8");
+ const rule=css.match(/\.atlas-terrain-pick-split\s*\{([^}]+)\}/)?.[1]??"";
+ assert.match(rule,/grid-template-columns:minmax\(0,3fr\) minmax\(0,1fr\)/);
+ assert.equal(3/4,.75);
+ assert.equal(1/4,.25);
 });

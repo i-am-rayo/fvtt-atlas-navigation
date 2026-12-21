@@ -461,3 +461,23 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
 .application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-selected-node {
   flex:1 1 0;
 }
+
+/* H32: fixed 3fr/1fr tracks, shared gap excluded from available width. */
+.application.atlas-cartography .atlas-terrain-pick-split {
+  display:grid;
+  grid-template-columns:minmax(0,3fr) minmax(0,1fr);
+  align-items:center;
+  gap:var(--atlas-gap-field);
+  width:100%;
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-pick-split > :first-child {min-width:0;}
+.application.atlas-cartography .atlas-terrain-pick-split > .atlas-terrain-choose-node {
+  width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.application.atlas-cartography .atlas-terrain-node-actions {
+  display:flex;justify-content:flex-end;gap:var(--atlas-gap-field);min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-pick-split .atlas-terrain-selected-node {
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
