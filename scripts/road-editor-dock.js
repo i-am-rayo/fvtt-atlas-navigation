@@ -1,3 +1,4 @@
+import {createAtlasEditorShortcuts} from "./atlas-editor-shortcuts.js";
 import { readWorldTravelPresets } from "./travel-preset-settings.js";
 import {toCanvasPoint} from "./road-coordinates.js";
 import {measureAuthoredRoadDistance} from "./road-measured-distance.js";
@@ -206,21 +207,10 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
         [["Click","Choose the first Road, then the second Road"],
          ["Confirm","Review the connection before approving"],
          ["Esc","Cancel without saving"]];
-    const shortcuts=element("aside");
-    shortcuts.className="atlas-road-editor-shortcuts";
-    shortcuts.setAttribute?.("aria-label","Canvas editor shortcuts");
-    shortcuts.appendChild(element("strong","Shortcuts"));
-    const gestureList=element("div");
-    gestureList.className="atlas-road-editor-gestures";
-    for(const [key,description] of [...gestures,
+    root.appendChild(createAtlasEditorShortcuts([...gestures,
       ["Scroll","Zoom map (Foundry default)"],
-      ["Arrow keys on title","Move editor without editing the map"]]){
-      const item=element("div");
-      item.append(element("kbd",key),element("span",description));
-      gestureList.appendChild(item);
-    }
-    shortcuts.appendChild(gestureList);
-    root.appendChild(shortcuts);
+      ["Arrow keys on title","Move editor without editing the map"]
+    ],{element}));
     if (draft.mode === "new") {
       const options = this.controller.getNewRoadOptions(this.scene);
       if(this.window?.title)
