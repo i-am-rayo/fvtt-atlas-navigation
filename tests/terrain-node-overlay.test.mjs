@@ -1,3 +1,4 @@
+import {resolveCheckpointAppearance,checkpointMarkerPosition} from "../scripts/checkpoint-appearance.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {terrainNodeOverlay,terrainNodePaint,terrainHoverNode,
@@ -69,4 +70,18 @@ test("H28 node cap and selected priority are deterministic",()=>{
  assert.equal(items.length,MAX_TERRAIN_OVERLAY_NODES);
  assert.ok(items.some(n=>n.id==="a"));
  assert.ok(items.some(n=>n.id==="c"));
+});
+
+test("H32 highlighted marker overlay labels anchor at the actual visible glyph",()=>{
+ const data=atlas();
+ data.checkpoints[0].appearance={type:"fa",icon:"location-dot",image:"",
+  size:24,color:"#9c7bf0",borderColor:"#000000",borderEnabled:true,
+  labelMode:"off",showRoadName:false,textColor:"#ffffff",labelFontSize:16};
+ const node=data.nodes.find(item=>item.id===data.checkpoints[0].nodeId);
+ const view=terrainNodeOverlay(data,"selected",{markersOnly:true,zoom:2});
+ const chosen=view.find(item=>item.id===node.id);
+ const visual=checkpointMarkerPosition(node,
+   resolveCheckpointAppearance(data.checkpoints[0].appearance),2);
+ assert.deepEqual({x:chosen.x,y:chosen.y},visual);
+ assert.ok(chosen.markerNames.includes(data.checkpoints[0].name));
 });

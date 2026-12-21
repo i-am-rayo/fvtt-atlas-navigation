@@ -1,3 +1,4 @@
+import {resolveCheckpointAppearance,checkpointMarkerPosition} from "./checkpoint-appearance.js";
 /** Handoff 28: bounded, transient GM node overlay for the Terrain editor.
  * Stable graph identities; no Scene/Region/Token writes. */
 import {roadBendHandles} from "./road-hit.js";
@@ -17,7 +18,8 @@ export function terrainNodePaint(node,zoom=1){
  * Shared nodes are full style even when they also belong to other Roads. */
 export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
   show=true,grid=null,settings=null,systemId=null,origin={x:0,y:0},
-  hoverId=null,pendingNodes=[],markersOnly=false,limit=MAX_TERRAIN_OVERLAY_NODES}={}){
+  hoverId=null,pendingNodes=[],markersOnly=false,zoom=1,
+  limit=MAX_TERRAIN_OVERLAY_NODES}={}){
   if(!show)return [];
   if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))
     throw Error("Terrain node overlay requires a valid Scene image origin.");
@@ -29,7 +31,10 @@ export function terrainNodeOverlay(atlas,roadId,{selectedIds=[],
       if(!point)continue;
       const existing=markers.get(point.id);
       if(existing){existing.markerNames.push(marker.name);continue;}
-      markers.set(point.id,{id:point.id,x:point.x+origin.x,y:point.y+origin.y,
+      const visual=checkpointMarkerPosition({
+        x:point.x+origin.x,y:point.y+origin.y},
+        resolveCheckpointAppearance(marker.appearance),zoom);
+      markers.set(point.id,{id:point.id,x:visual.x,y:visual.y,
         primary:marker.roadId===roadId,chosen:selected.has(point.id),
         hovered:point.id===hoverId,label:marker.name,
         markerNames:[marker.name]});

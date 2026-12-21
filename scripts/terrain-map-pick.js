@@ -1,3 +1,4 @@
+import {resolveCheckpointAppearance,checkpointMarkerPosition,checkpointCanvasSize} from "./checkpoint-appearance.js";
 /** Handoff 28: read-only, screen-pixel-bounded Terrain canvas picking.
  * The exact same Road snap engine used by the native Road point editor owns
  * edge and node snap semantics. This module never creates graph objects. */
@@ -72,8 +73,19 @@ export function terrainCanvasMarkerPick(atlas,point,{origin={x:0,y:0},zoom=1}={}
   const nodes=new Map((atlas.nodes??[]).map(n=>[n.id,n]));
   const matches=(atlas.checkpoints??[]).map(marker=>{
     const node=nodes.get(marker.nodeId);
-    return node?{marker,node,distance:Math.hypot(node.x-local.x,node.y-local.y)}:null;
-  }).filter(candidate=>candidate&&candidate.distance<=terrainPickSnapDistance(zoom))
+    if(!node)return null;
+    // The visible Map Marker glyph is offset above its saved Road anchor.
+    // Hit-test both centers using the same native icon geometry as RoadCanvas.
+    const appearance=resolveCheckpointAppearance(marker.appearance);
+    const glyph=checkpointMarkerPosition(node,appearance,zoom);
+    const anchorDistance=Math.hypot(node.x-local.x,node.y-local.y);
+    const glyphDistance=Math.hypot(glyph.x-local.x,glyph.y-local.y);
+    const glyphRadius=Math.max(terrainPickSnapDistance(zoom),
+      checkpointCanvasSize(appearance.size,zoom)/2+5/(zoom>0?zoom:1));
+    const eligible=anchorDistance<=terrainPickSnapDistance(zoom)||
+      glyphDistance<=glyphRadius;
+    return eligible?{marker,node,distance:Math.min(anchorDistance,glyphDistance)}:null;
+  }).filter(Boolean)
     .sort((a,b)=>a.distance-b.distance||a.marker.id.localeCompare(b.marker.id));
   const chosen=matches[0];
   return chosen?{kind:"marker",markerId:chosen.marker.id,

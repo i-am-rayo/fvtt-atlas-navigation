@@ -2447,15 +2447,19 @@ export class RoadCanvasController {
     const overlay=this.regionPreview?.sceneId===canvas.scene.id&&
       this.regionPreview?.terrainV2?this.regionPreview.plan?.nodeOverlay:null;
     if(Array.isArray(overlay)){
+      const labelAllMarkers=this.regionPreview?.plan?.markerPickActive===true;
       for(const item of overlay){
         const paint=terrainNodePaint(item,zoom);
         if(typeof g.circle==="function"&&typeof g.fill==="function"){
           g.circle(item.x,item.y,paint.radius)
             .fill({color:paint.color,alpha:paint.alpha});
         }else drawDot(g,item,paint.color,paint.radius);
+        if(labelAllMarkers&&item.markerNames?.length)
+          this.#addQuickInfo(g,item.markerNames.join(", "),item,zoom,
+            {xOffset:14,yOffset:-18});
       }
       const hovered=overlay.find(n=>n.hovered);
-      if(hovered)this.#addQuickInfo(g,
+      if(hovered&&!labelAllMarkers)this.#addQuickInfo(g,
         hovered.label+(hovered.markerNames.length?
           "\nMap Marker: "+hovered.markerNames.join(", "):""),
         hovered,zoom,{xOffset:14,yOffset:-18});

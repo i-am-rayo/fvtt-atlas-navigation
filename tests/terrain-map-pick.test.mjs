@@ -1,3 +1,4 @@
+import {resolveCheckpointAppearance,checkpointMarkerPosition} from "../scripts/checkpoint-appearance.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmptyAtlas} from "../scripts/atlas-model.js";
@@ -112,4 +113,23 @@ test("H32 a double pointer-down can stage a pending node without native dblclick
  assert.equal(state.double,false,"more than 6 screen pixels is a new click");
  assert.equal(terrainPickSnapDistance(1),14);
  assert.equal(terrainPickSnapDistance(2),7);
+});
+
+test("H32 marker glyph hit uses the actual offset visual icon center",()=>{
+ const a=network(),node={id:"icon-anchor",x:300,y:300};
+ a.nodes.push(node);
+ a.checkpoints=[{id:"city",nodeId:node.id,name:"Visible City",
+   appearance:{type:"fa",icon:"location-dot",image:"",size:24,
+     color:"#9c7bf0",borderColor:"#000000",borderEnabled:true,
+     labelMode:"off",showRoadName:false,textColor:"#ffffff",labelFontSize:16}}];
+ const origin={x:20,y:30},before=structuredClone(a);
+ for(const zoom of [1,2]){
+   const appearance=resolveCheckpointAppearance(a.checkpoints[0].appearance);
+   const visual=checkpointMarkerPosition(node,appearance,zoom);
+   const point={x:visual.x+origin.x,y:visual.y+origin.y};
+   const hit=terrainCanvasMarkerPick(a,point,{origin,zoom});
+   assert.equal(hit?.markerId,"city","visual glyph center must be selectable");
+ }
+ assert.equal(terrainCanvasMarkerPick(a,{x:500,y:500}),null);
+ assert.deepEqual(a,before,"map picker never writes or changes marker appearance");
 });
