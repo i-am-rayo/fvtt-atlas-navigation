@@ -659,6 +659,7 @@ test("Region generator submits the displayed corridor half-width without a stale
   try{
     base.render=function(){generator=this;return this;};
     globalThis.document={createElement:tag=>new Element(tag)};
+    globalThis.document.body=new Element("body");
     globalThis.window={innerWidth:1280,innerHeight:900};
     globalThis.game={user:{isGM:true},users:[],
       settings:{get:()=>null},i18n:{localize:key=>key,lang:"en"}};
@@ -835,6 +836,15 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(canvasListeners.has("pointerdown"));
     assert.ok(canvasListeners.has("dblclick"));
     assert.ok(classes.has("atlas-terrain-pick-active"));
+    const pickPanels=()=>globalThis.document.body.children.filter(e=>
+      String(e.className??"").includes("atlas-terrain-pick-panel"));
+    const shortcutKeys=panel=>{
+      const list=visit(panel,e=>String(e.className??"").includes("atlas-road-editor-gestures"));
+      return list.children.map(row=>row.children[0].textContent);
+    };
+    assert.equal(pickPanels().length,1);
+    assert.equal(pickPanels()[0].attributes.get("aria-label"),"Pick start node");
+    assert.deepEqual(shortcutKeys(pickPanels()[0]),["Click","Double-click","Esc"]);
     let interrupted=false;
     canvasListeners.get("pointerdown")({
       button:0,clientX:50,clientY:100,preventDefault(){},
@@ -891,6 +901,7 @@ test("Region generator submits the displayed corridor half-width without a stale
       stopImmediatePropagation(){escapeStopped=true;}});
     assert.ok(escapeStopped&&escapePrevented,"Escape is consumed before native close-windows");
     assert.equal(canvasListeners.has("pointerdown"),false,"Escape detaches listener");
+    assert.equal(pickPanels().length,0,"Escape also removes the floating shortcuts");
     assert.equal(keyListeners.has("keydown"),false,"Escape restores key handling");
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
     // H28-3: picking a Road interior stages an unsaved node in the list.
@@ -906,6 +917,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     dispatchPointer(26,50,1180);
     assert.equal(canvasListeners.has("pointerdown"),false,
       "two real pointer-down events stage a node without a dblclick event");
+    assert.equal(pickPanels().length,0,"successful node pick removes the panel");
     body=await generator._renderHTML();
     assert.match(textContents(body),/New point on Other Road/);
     assert.doesNotMatch(textContents(body),/→ Road node/);
@@ -920,6 +932,36 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.doesNotMatch(textContents(body),/New point on Other Road/,
       "a closed window discards its pending junction");
+    const markerCoverage=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="checkpoint")&&e.children?.some(c=>c.value==="corridor"));
+    markerCoverage.value="checkpoint";
+    markerCoverage.listeners.get("change")();
+    body=await generator._renderHTML();
+    const markerButton=buttons(body).find(b=>b.textContent==="Pick on map");
+    assert.ok(markerButton,"Map Marker picker has short visible button text");
+    assert.equal(markerButton.attributes.get("aria-pressed"),"false");
+    await markerButton.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    assert.equal(pickPanels().length,1,"Map Marker button starts a visible picker");
+    assert.equal(pickPanels()[0].attributes.get("aria-label"),"Pick Map Marker");
+    assert.deepEqual(shortcutKeys(pickPanels()[0]),["Click","Esc"]);
+    assert.equal(canvasListeners.has("pointerdown"),true,
+      "marker pick attaches real capture-phase canvas pointer listener");
+    const markerPointer=dispatchPointer(100,0,3500);
+    assert.equal(markerPointer.defaultPrevented,true);
+    assert.equal(pickPanels().length,0,"marker pick disposes the panel");
+    assert.equal(canvasListeners.has("pointerdown"),false);
+    body=await generator._renderHTML();
+    const chosenMarker=visit(body,e=>e.tag==="select"&&
+      e.children?.some(c=>c.value==="end")&&e.children?.some(c=>c.value==="start"));
+    assert.equal(chosenMarker?.value,"end","Map Marker click updates Terrain selection");
+    await buttons(body).find(b=>b.textContent==="Pick on map")
+      .listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    const cancel=visit(pickPanels()[0],e=>e.tag==="button"&&e.textContent==="Cancel");
+    assert.ok(cancel);
+    await cancel.listeners.get("click")({preventDefault(){},stopPropagation(){}});
+    assert.equal(pickPanels().length,0,"Cancel removes panel and capture listener");
+    assert.equal(canvasListeners.has("pointerdown"),false);
+    assert.equal(submissions.length,0,"marker selection and cancel stay read-only");
     await generator.close();
 
     // Regression from PO's v14 runtime log: an absent Scene grid distance
