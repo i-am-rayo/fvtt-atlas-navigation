@@ -1,3 +1,4 @@
+import {createAtlasEditorShortcuts} from "./atlas-editor-shortcuts.js";
 import { readAtlas } from "./atlas-storage.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {sameTerrainCoverage,terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
@@ -1638,6 +1639,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;this._pickListener=null;
     this._pickKeydown=null;this._pickDocument=null;this._pickDoubleClick=null;
+    this._pickPanel=null;this._pickStatus=null;
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1701,10 +1703,47 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointerleave",this._terrainHoverLeave,true);
   }
   _showTerrainPickHint(message=""){
-    const hint=this.element?.querySelector?.("[data-atlas-terrain-pick-hint]");
-    if(hint){hint.textContent=message;hint.hidden=!message;}
+    if(this._pickStatus){
+      this._pickStatus.textContent=message;
+      this._pickStatus.hidden=!message;
+    }
+  }
+  _openTerrainPickPanel(field){
+    this._pickPanel?.remove?.();
+    const titles={marker:"Pick Map Marker",from:"Pick start node",to:"Pick end node"};
+    const gestures=field==="marker"?
+      [["Click","Select a highlighted Map Marker"],
+       ["Esc","Cancel picking"]]:
+      [["Click","Select a Road node or bend"],
+       ["Double-click","Stage a new node on the Road"],
+       ["Esc","Cancel picking"]];
+    const panel=node("aside",undefined,"atlas-road-editor-dock atlas-terrain-pick-panel");
+    panel.setAttribute("role","dialog");
+    panel.setAttribute("aria-modal","false");
+    panel.setAttribute("aria-label",titles[field]);
+    panel.setAttribute("data-atlas-terrain-pick-panel","");
+    const rect=this.element?.getBoundingClientRect?.();
+    const width=globalThis.window?.innerWidth??1280;
+    panel.dataset.atlasSide=rect&&width-rect.right<340&&rect.left>=340?
+      "left":"right";
+    panel.appendChild(node("h3",titles[field],"atlas-terrain-pick-title"));
+    panel.appendChild(createAtlasEditorShortcuts(gestures,{element:node}));
+    const status=node("p","","atlas-terrain-pick-status");
+    status.setAttribute("role","status");status.hidden=true;
+    panel.appendChild(status);
+    const cancel=button("Cancel","Cancel Terrain map picking",()=>{
+      this._endTerrainPick();void this.render(true);
+    });
+    cancel.classList.add("atlas-terrain-pick-cancel");
+    panel.appendChild(cancel);
+    globalThis.document?.body?.appendChild(panel);
+    this._pickPanel=panel;
+    this._pickStatus=status;
   }
   _endTerrainPick(){
+    this._pickPanel?.remove?.();this._pickPanel=null;this._pickStatus=null;
+    const selected=generatorState.get(this.scene.id);
+    if(selected){selected.hoverGhostPoint=null;selected.hoverNodeId=null;}
     const element=this._pickCanvas;
     if(element){
       element.removeEventListener?.("pointerdown",this._pickListener,true);
@@ -1732,9 +1771,22 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       throw Error("The native Foundry canvas cannot accept Terrain node picks.");
     if(!["from","to","marker"].includes(field))throw Error("Invalid Terrain picker.");
     this._endTerrainPick();
+    // Change discards the previous draft-only node for the chosen field.
+    // No graph write occurs, even when the GM later presses Escape.
+    const chosen=generatorState.get(this.scene.id);
+    const nodeKey=field==="from"?"v2Start":field==="to"?"v2End":null;
+    if(nodeKey&&chosen?.pendingNodes?.some(item=>item.field===field)){
+      chosen.pendingNodes=chosen.pendingNodes.filter(item=>item.field!==field);
+      chosen[nodeKey]=null;chosen.highlightNodeId=null;
+      if(!chosen.pendingNodes.length){
+        chosen.pendingBaseRevision=null;chosen.ghostPoint=null;
+        chosen.ghostTarget=null;
+      }
+    }
     const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
     this._pickRelease=release;this._pickCanvas=element;
     this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
+    this._openTerrainPickPanel(field);
     let previousPress=null;
     const choose= (event,doubleClick=false)=>{
       if(event.button!==0||this._closed)return;
@@ -1754,7 +1806,8 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           terrainCanvasPick(latest,point,{
             origin:sceneImageOrigin(view),zoom:view.stage?.scale?.x??1});
         if(!hit){
-          this._showTerrainPickHint("No Road or node within the snap distance. Click closer or press Esc.");
+          this._showTerrainPickHint(field==="marker"?
+            "Click a highlighted Map Marker.":"Click closer to a Road node, bend or Road line.");
           return;
         }
         if(hit.kind==="edge"&&!hit.atVertex&&!doubleClick){
@@ -1797,9 +1850,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointerdown",this._pickListener,true);
     element.addEventListener("dblclick",this._pickDoubleClick,true);
     this._pickDocument?.addEventListener?.("keydown",this._pickKeydown,true);
-    this._showTerrainPickHint(field==="marker"?
-      "Click a Map Marker (Esc to cancel).":
-      "Click a node or bend. Double-click a road line to add a node (Esc to cancel).");
+    this._showTerrainPickHint("");
     void this.render(true);
     this._scheduleLivePreview();
   }
@@ -1852,6 +1903,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         plan.nodeOverlay=terrainNodeOverlay(atlas,selected.roadId,{
           selectedIds:[selected.v2Start,selected.v2End,...markerIds],
           markersOnly:this._pickMode?.field==="marker",
+          zoom:globalThis.canvas.stage?.scale?.x??1,
           show:true,hoverId:selected.hoverNodeId,
           pendingNodes:selected.pendingNodes??[],
           grid:this.scene.grid,
@@ -1859,6 +1911,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           origin:sceneImageOrigin(globalThis.canvas)
         });
       }
+      if(this._pickMode?.field==="marker")plan.markerPickActive=true;
       if(terrainV2IsDraft(selected)&&(selected.hoverGhostPoint||selected.ghostPoint)){
         const point=selected.hoverGhostPoint??selected.ghostPoint;
         const origin=sceneImageOrigin(globalThis.canvas);
@@ -1885,11 +1938,13 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
               selectedIds:[selected.v2Start,selected.v2End,
                 atlas.checkpoints?.find(cp=>cp.id===selected.first)?.nodeId],
               markersOnly:this._pickMode.field==="marker",
+              zoom:globalThis.canvas.stage?.scale?.x??1,
               show:true,pendingNodes:selected.pendingNodes??[],
               grid:this.scene.grid,settings:game.settings,
               systemId:game.system?.id,
               origin:sceneImageOrigin(globalThis.canvas)
             })};
+          if(this._pickMode.field==="marker")plan.markerPickActive=true;
           this.actions.showTerrainPreview?.(this.scene,plan,"#f0bf6c",this._previewOwner);
           this._shownPlan=plan;this._bindTerrainHover();
           this._showTerrainAlternatives(false);
@@ -2019,14 +2074,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     scroll.className="atlas-terrain-generator-scroll";
     scroll.dataset.atlasGeneratorScroll="";
     scroll.appendChild(body);
-    const pickHint=node("p","","atlas-terrain-pick-hint hint");
-    pickHint.dataset.atlasTerrainPickHint="";
-    pickHint.setAttribute("role","status");
-    pickHint.textContent=this._pickMode?.field==="marker"?
-      "Click a Map Marker (Esc to cancel)":this._pickMode?
-      "Click a node or bend. Double-click a road line to add a node (Esc to cancel).":"";
-    pickHint.hidden=!this._pickMode;
-    scroll.appendChild(pickHint);
     const alternatives=node("p","","hint atlas-terrain-alternatives");
     alternatives.dataset.atlasTerrainAlternatives="";
     alternatives.setAttribute("role","status");alternatives.hidden=true;
