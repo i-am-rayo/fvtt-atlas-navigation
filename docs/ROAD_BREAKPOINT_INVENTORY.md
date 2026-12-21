@@ -381,3 +381,16 @@ Clear discards it likewise. There are no Road graph writes or new v2 Terrain
 saves (B4 remains locked). The short Pick on map button remains pressed when
 the corresponding marker pick session is active. No screenshot capture was
 authorized in this handoff.
+
+### Handoff 32 — stale input ownership regression (item 3)
+
+The actual pointer-event regression exposed **two overlapping capture listeners**:
+a previous Start-node picker callback still received a subsequent Map Marker
+click, consumed it with `stopImmediatePropagation`, and ended the current
+picker without changing the Map Marker. The Map Marker hit itself correctly
+resolved the requested ID; merely widening the hit area did not fix that
+source rule. Every pick callback now carries its unique transient session
+object and refuses to intercept a pointer unless that exact session remains
+the current picker. This also protects against late `dblclick` after Change,
+Escape, redraw and re-open. EventTarget test asserts the later marker click
+selects the correct marker and cleans the panel without writes.

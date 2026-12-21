@@ -1246,7 +1246,6 @@ function atlasPanel(scene, atlas, actions, refresh,
       atlas.checkpoints:checkpoints;
     const first = markerCandidates.some(c => c.id === selected.first)
       ? selected.first : markerCandidates[0]?.id??null;
-    if(scene.id==="width-regression")console.log("H32 DEBUG rendered",selected.kind,selected.roadId,selected.first,first,markerCandidates.map(c=>c.id));
     selected.first = first;
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
@@ -1787,15 +1786,15 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
     this._pickRelease=release;this._pickCanvas=element;
     this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
+    const pickSession=this._pickMode;
     this._openTerrainPickPanel(field);
     let previousPress=null;
     const choose= (event,doubleClick=false)=>{
-      if(event.button!==0||this._closed)return;
+      // Stale listeners from a previous pick or recycled canvas must not
+      // consume the active editor's pointer event.
+      if(event.button!==0||this._closed||this._pickMode!==pickSession)return;
       // Canvas token handlers cannot receive a Terrain authoring click.
       event.preventDefault?.();event.stopImmediatePropagation?.();
-      if(this.scene.id==="width-regression")
-        console.log("H32 DEBUG event",field,globalThis.canvas===view,
-          view.scene?.id,this.scene.id,this._pickMode?.field);
       if(globalThis.canvas!==view||view.scene?.id!==this.scene.id){
         this._endTerrainPick();return;
       }
@@ -1822,7 +1821,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         if(!selected)throw Error("Terrain draft is no longer available.");
         if(field==="marker"){
           selected.first=hit.markerId;selected.highlightNodeId=hit.nodeId;
-          if(this.scene.id==="width-regression")console.log("H32 DEBUG picked",field,hit.markerId,selected.first,selected.kind,selected.roadId);
           selected.hoverGhostPoint=null;
         }else Object.assign(selected,terrainStageMapPick(selected,field,hit,latest));
         this._endTerrainPick();
@@ -1833,7 +1831,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       }
     };
     this._pickListener=event=>{
-      if(event.button!==0)return;
+      if(event.button!==0||this._pickMode!==pickSession)return;
       if(field==="marker"){choose(event);return;}
       const result=terrainPointerDoublePress(previousPress,event);
       previousPress=result.previous;
@@ -1842,7 +1840,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     // Native browser dblclick may not fire after capture-phase pointer
     // prevention. Keep this fallback for environments which still deliver it.
     this._pickDoubleClick=event=>{
-      if(this._pickMode&&field!=="marker")choose(event,true);
+      if(this._pickMode===pickSession&&field!=="marker")choose(event,true);
     };
     this._pickKeydown=event=>{
       if(event.key!=="Escape")return;
