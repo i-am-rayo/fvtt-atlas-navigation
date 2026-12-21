@@ -330,10 +330,27 @@
   display:none;
 }
 
-/* H26 A: terrain forms keep caption and value in aligned columns. */
+/* H32: native Road Settings field order, caption above full-width control.
+ * Scope to Terrain only; shared form-group remains untouched elsewhere. */
 .application.atlas-cartography .atlas-terrain-field-row {
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
-  align-items:center;gap:var(--atlas-gap-field);
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:var(--atlas-label-gap);
+  min-width:0;
+}
+.application.atlas-cartography .atlas-terrain-field-row > .atlas-settings-caption {
+  display:block;
+  align-self:stretch;
+  width:100%;
+  min-width:0;
+  margin:0;
+}
+.application.atlas-cartography .atlas-terrain-field-row > :nth-child(2) {
+  align-self:stretch;
+  width:100%;
+  min-width:0;
+  margin:0;
 }
 .application.atlas-cartography .atlas-terrain-field-row > :last-child {min-width:0;}
 .application.atlas-cartography .atlas-terrain-anchor-control {
@@ -414,35 +431,6 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   height:var(--atlas-icon-button-size);
 }
 
-/* H29 one-row Terrain fields bypass Foundry .form-group's stacked layout.
- * This applies to create and edit alike; no native global CSS overrides. */
-.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);
-  grid-template-rows:minmax(var(--atlas-control-height),auto);
-  align-items:center;
-  column-gap:var(--atlas-gap-field);
-  min-width:0;
-}
-.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row > .atlas-settings-caption {
-  grid-column:1;
-  grid-row:1;
-  align-self:center;
-  display:block;
-  min-width:0;
-  margin:0;
-}
-.application.atlas-cartography .atlas-settings-field-grid.atlas-terrain-field-row > :nth-child(2) {
-  grid-column:2;
-  grid-row:1;
-  align-self:center;
-  min-width:0;
-  margin:0;
-}
-.application.atlas-cartography .atlas-terrain-node-selected > .atlas-terrain-choose-node {
-  flex:0 0 auto;
-}
-
 /* Handoff 30: Linear uses one shared slider/number/unit/cell-equivalent line. */
 .application.atlas-cartography .atlas-terrain-linear-length {
   flex-wrap:nowrap;
@@ -464,11 +452,8 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
   min-width:0;
 }
 
-/* H31 selected Road node: caption in column one, all controls in column two. */
-.application.atlas-cartography
-  .atlas-settings-field-grid.atlas-terrain-field-row > .atlas-terrain-node-selected {
-  grid-column:2;
-  grid-row:1;
+/* H32: selected node fills the full control line below its caption. */
+.application.atlas-cartography .atlas-terrain-field-row > .atlas-terrain-node-selected {
   display:flex;
   width:100%;
   min-width:0;

@@ -854,7 +854,11 @@ test("Region generator submits the displayed corridor half-width without a stale
       return visitRow(body);
     })();
     assert.ok(selectedRow,"Start node row exists");
-    assert.equal(selectedRow.children.length,2,"caption and control columns only");
+    assert.equal(selectedRow.children.length,2,"caption above the full-width controls");
+    assert.ok(selectedRow.className.includes("form-group"),
+      "Terrain selected node uses the same native stacked field as Road Settings");
+    assert.ok(!selectedRow.className.includes("atlas-settings-field-grid"),
+      "Terrain no longer creates the caption-left 1fr/1.5fr grid");
     assert.equal(selectedRow.children[0].textContent,"Start node");
     const control=selectedRow.children[1];
     assert.equal(control.children.length,4,"node text plus three actions");
@@ -1020,7 +1024,9 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   const label=seek(invalid,e=>String(e.className??"").includes("atlas-terrain-field-row")&&
     e.children?.[0]?.textContent==="Name");
   assert.ok(label);
-  assert.equal(label.children.length,2,"Name row remains two-column");
+  assert.equal(label.children.length,2,"Name keeps caption and control in stacked order");
+  assert.ok(label.className.includes("form-group"));
+  assert.ok(!label.className.includes("atlas-settings-field-grid"));
   assert.ok(label.children[1].children.includes(messages[0]),
     "Name message is directly under its input in the control column");
   assert.equal(messages[0].hidden,false);

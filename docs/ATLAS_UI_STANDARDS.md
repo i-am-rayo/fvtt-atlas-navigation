@@ -294,3 +294,14 @@ The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-st
 Named lists and selects use `sortAtlasByLabel`, `compareAtlasLabels`, or `alphabetizeSettingsOptions` from `scripts/settings-select.js`. The shared collator reads the current Foundry language, ignores case/accents and orders numbers naturally (Road 2 before Road 10). Sort visible names only; leave stored IDs, arrays and serialized values untouched. Neutral options such as None, Unclassified and Automatic / none remain first. Group headings and entries sort separately.
 
 Preserve **meaningful order** for category and state toggles, tabs, Walk/Fly/Swim/Burrow, Journey legs, approved travel/route path sequence, ranked Regions, drag-reordered maps, and any GM-requested Z–A directory order. The icon picker's curated original quick picks retain their original order, while the searchable catalog is A–Z. Legacy water Road Types remain grouped by water body until the separately gated Stage 2 migration.
+
+## Handoff 32 — Terrain field presentation (PO 2026-12-21)
+
+Terrain **create and edit** use the shared native `createSettingsFieldRow`
+form-group treatment, with **caption above the full-width control**, matching
+Road Settings. This supersedes the Handoff 29 caption-left Terrain exception.
+Name, coverage, Road type, Map Marker, Start/End node, shape, rings, Length
+and read-only edit rows all follow the same stacked form. The paired
+slider/number/unit/cell equivalence stays on one control line; invalid field
+messages remain below their own input, not in the footer. All other record
+editor layouts are unchanged.

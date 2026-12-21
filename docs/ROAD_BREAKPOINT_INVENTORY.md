@@ -337,3 +337,11 @@ The Road graph remains independently revision-checked. Cancelling a destructive
 confirmation writes nothing. B4 remains LOCKED and the new v2 Save remains
 disabled with "Saving is enabled in the next build". The pre-existing approved
 Journey never changes.
+
+## Handoff 32 — Terrain UI source of truth (2026-12-21)
+
+Supersedes the historical Handoff 26/29 two-column Terrain form prescription.
+Every Terrain create/edit field is `form-group atlas-terrain-field-row` with a
+caption on the first line and full-width control on the next, using shared
+spacing and control heights. Read-only edit fields follow the same order.
+Pending nodes, Locate and picker behavior remain transient; B4 remains locked.
