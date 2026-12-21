@@ -1246,6 +1246,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       atlas.checkpoints:checkpoints;
     const first = markerCandidates.some(c => c.id === selected.first)
       ? selected.first : markerCandidates[0]?.id??null;
+    if(scene.id==="width-regression")console.log("H32 DEBUG rendered",selected.kind,selected.roadId,selected.first,first,markerCandidates.map(c=>c.id));
     selected.first = first;
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
@@ -1818,6 +1819,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         if(!selected)throw Error("Terrain draft is no longer available.");
         if(field==="marker"){
           selected.first=hit.markerId;selected.highlightNodeId=hit.nodeId;
+          if(this.scene.id==="width-regression")console.log("H32 DEBUG picked",field,hit.markerId,selected.first,selected.kind,selected.roadId);
           selected.hoverGhostPoint=null;
         }else Object.assign(selected,terrainStageMapPick(selected,field,hit,latest));
         this._endTerrainPick();
