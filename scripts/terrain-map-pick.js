@@ -15,10 +15,9 @@ export function terrainCanvasPick(atlas,point,{
   const local={x:point.x-origin.x,y:point.y-origin.y};
   const tolerance=terrainPickSnapDistance(zoom);
   let hit=findRoadSnap(atlas,local,tolerance);
-  if(!hit)return null;
-  // The Road editor's bend handle is larger than findRoadSnap's 1px vertex
-  // classification. Picking within the visible hover dot must stage the bend.
-  if(hit.kind==="edge"&&!hit.atVertex){
+  // Bend handles win within the 6px visual target. Otherwise the 14px
+  // endpoint snap may steal a bend click on a short Road section.
+  {
     const scale=Number.isFinite(zoom)&&zoom>0?zoom:1;
     const closest=roadBendHandles(atlas.segments??[])
       .map(bend=>({bend,distance:Math.hypot(local.x-bend.x,local.y-bend.y)}))
@@ -26,10 +25,13 @@ export function terrainCanvasPick(atlas,point,{
       .sort((a,b)=>a.distance-b.distance||
         a.bend.segmentId.localeCompare(b.bend.segmentId)||a.bend.viaIndex-b.bend.viaIndex)[0];
     if(closest){
-      const exact=findRoadSnap(atlas,closest.bend,tolerance);
-      if(exact?.kind==="edge"&&exact.atVertex)hit=exact;
+      const segment=atlas.segments?.find(s=>s.id===closest.bend.segmentId);
+      if(segment)hit={kind:"edge",segmentId:segment.id,
+        edgeIndex:closest.bend.viaIndex+1,atVertex:true,
+        x:closest.bend.x,y:closest.bend.y};
     }
   }
+  if(!hit)return null;
   const roadIds=hit.kind==="node"?
     [...new Set((atlas.segments??[]).filter(s=>
       s.from===hit.nodeId||s.to===hit.nodeId).map(s=>s.roadId))].sort():
@@ -76,4 +78,16 @@ export function terrainCanvasMarkerPick(atlas,point,{origin={x:0,y:0},zoom=1}={}
   const chosen=matches[0];
   return chosen?{kind:"marker",markerId:chosen.marker.id,
     nodeId:chosen.node.id,x:chosen.node.x,y:chosen.node.y}:null;
+}
+
+/** Browser dblclick is not reliable when pointerdown is consumed in capture
+ * to protect Foundry Token handlers. Match two physical presses instead. */
+export function terrainPointerDoublePress(previous,event,{
+  maxDelay=350,maxDistance=6}={}){
+  const current={x:event.clientX,y:event.clientY,
+    time:Number.isFinite(event.timeStamp)?event.timeStamp:0};
+  const double=!!previous&&current.time>=previous.time&&
+    current.time-previous.time<=maxDelay&&
+    Math.hypot(current.x-previous.x,current.y-previous.y)<=maxDistance;
+  return {double,previous:double?null:current};
 }

@@ -7,7 +7,7 @@ import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
 import {terrainDefaultName} from "./terrain-default-name.js";
 import {terrainNodeOverlay,terrainHoverNode} from "./terrain-node-overlay.js";
-import {terrainCanvasPick,terrainCanvasMarkerPick} from "./terrain-map-pick.js";
+import {terrainCanvasPick,terrainCanvasMarkerPick,terrainPointerDoublePress} from "./terrain-map-pick.js";
 import {terrainStageMapPick,terrainPendingJunctionPlan}
   from "./terrain-pending-junction.js";
 import {acquireAtlasCanvasEditorFocus} from "./atlas-canvas-editor-focus.js";
@@ -1735,6 +1735,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
     this._pickRelease=release;this._pickCanvas=element;
     this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
+    let previousPress=null;
     const choose= (event,doubleClick=false)=>{
       if(event.button!==0||this._closed)return;
       // Canvas token handlers cannot receive a Terrain authoring click.
@@ -1773,8 +1774,18 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         this._endTerrainPick();this._showPreviewError(error.message??String(error));
       }
     };
-    this._pickListener=event=>choose(event);
-    this._pickDoubleClick=event=>choose(event,true);
+    this._pickListener=event=>{
+      if(event.button!==0)return;
+      if(field==="marker"){choose(event);return;}
+      const result=terrainPointerDoublePress(previousPress,event);
+      previousPress=result.previous;
+      choose(event,result.double);
+    };
+    // Native browser dblclick may not fire after capture-phase pointer
+    // prevention. Keep this fallback for environments which still deliver it.
+    this._pickDoubleClick=event=>{
+      if(this._pickMode&&field!=="marker")choose(event,true);
+    };
     this._pickKeydown=event=>{
       if(event.key!=="Escape")return;
       event.preventDefault?.();event.stopImmediatePropagation?.();

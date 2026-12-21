@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmptyAtlas} from "../scripts/atlas-model.js";
 import {addRoad} from "../scripts/road-model.js";
-import {terrainCanvasPick,terrainCanvasMarkerPick,terrainPickSnapDistance,terrainApplyMapPick}
+import {terrainCanvasPick,terrainCanvasMarkerPick,terrainPickSnapDistance,terrainApplyMapPick,terrainPointerDoublePress}
   from "../scripts/terrain-map-pick.js";
 function network(){
  let n=0;const make=()=>"id"+(++n);
@@ -82,4 +82,34 @@ test("H30 clicking near a rendered bend selects it as an unsaved vertex",()=>{
  const outsideHover=terrainCanvasPick(a,{x:54,y:13},{zoom:2});
  assert.notEqual(outsideHover?.atVertex,true,
    "bend hover/select radius remains fixed in screen pixels");
+});
+
+test("H32 bend wins over endpoint magnetic snap within visual 6px at two zooms",()=>{
+ const a=network(),s=a.segments[0];s.via=[{x:8,y:0}];
+ for(const zoom of [1,2]){
+   const picked=terrainCanvasPick(a,{x:8,y:0},{zoom});
+   assert.deepEqual([picked?.kind,picked?.atVertex,picked?.edgeIndex],
+     ["edge",true,1]);
+   assert.equal(picked.x,8);
+ }
+ const near=terrainCanvasPick(a,{x:13,y:0},{zoom:1});
+ assert.equal(near.atVertex,true);
+ const far=terrainCanvasPick(a,{x:13,y:0},{zoom:2});
+ assert.notEqual(far?.atVertex,true);
+});
+test("H32 a double pointer-down can stage a pending node without native dblclick",()=>{
+ let previous=null;
+ const press=(x,y,t)=>terrainPointerDoublePress(previous,
+   {clientX:x,clientY:y,timeStamp:t});
+ let state=press(50,0,100);previous=state.previous;
+ assert.equal(state.double,false);
+ state=press(53,2,310);
+ assert.equal(state.double,true);
+ previous=state.previous;
+ state=press(50,0,900);previous=state.previous;
+ assert.equal(state.double,false);
+ state=press(58,0,1000);
+ assert.equal(state.double,false,"more than 6 screen pixels is a new click");
+ assert.equal(terrainPickSnapDistance(1),14);
+ assert.equal(terrainPickSnapDistance(2),7);
 });
