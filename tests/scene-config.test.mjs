@@ -1001,7 +1001,11 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(terrainCanvasMarkerPick(atlas,{x:100,y:0},{
       origin:sceneImageOrigin(globalThis.canvas),zoom:1})?.markerId,"end",
       "the visible Map Marker target should resolve end at its saved position");
+    // Capture the preview/error branch explicitly: the picker removes its
+    // panel on both success and error, so panel cleanup alone is insufficient.
+    generator._showPreviewError=message=>errors.push("picker: "+message);
     const markerPointer=dispatchPointer(100,0,3500);
+    assert.deepEqual(errors,[],"the marker pointer must not enter the catch branch");
     assert.equal(markerPointer.defaultPrevented,true);
     assert.equal(pickPanels().length,0,"marker pick disposes the panel");
     assert.equal(canvasListeners.has("pointerdown"),false);
