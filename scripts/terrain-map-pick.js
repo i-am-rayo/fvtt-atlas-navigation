@@ -80,8 +80,11 @@ export function terrainCanvasMarkerPick(atlas,point,{origin={x:0,y:0},zoom=1}={}
     const glyph=checkpointMarkerPosition(node,appearance,zoom);
     const anchorDistance=Math.hypot(node.x-local.x,node.y-local.y);
     const glyphDistance=Math.hypot(glyph.x-local.x,glyph.y-local.y);
-    const glyphRadius=Math.max(terrainPickSnapDistance(zoom),
-      checkpointCanvasSize(appearance.size,zoom)/2+5/(zoom>0?zoom:1));
+    // Dot markers are anchored at the saved point. Only offset icon glyphs
+    // receive their visible footprint: do not enlarge the dot's old hit area.
+    const glyphRadius=appearance.type==="dot"?terrainPickSnapDistance(zoom):
+      Math.max(terrainPickSnapDistance(zoom),
+        checkpointCanvasSize(appearance.size,zoom)/2+5/(zoom>0?zoom:1));
     const eligible=anchorDistance<=terrainPickSnapDistance(zoom)||
       glyphDistance<=glyphRadius;
     return eligible?{marker,node,distance:Math.min(anchorDistance,glyphDistance)}:null;
