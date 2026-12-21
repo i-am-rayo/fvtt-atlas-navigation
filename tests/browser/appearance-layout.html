@@ -868,7 +868,7 @@ try{
    fieldset.appendChild(el("legend",state==="edit"?"Edit Terrain":"Create Terrain"));
    const rows=[];
    const add=(title,control,readOnly=false)=>{
-     const row=createSettingsFieldRow(title,control,{variant:"atlas-grid"});
+     const row=createSettingsFieldRow(title,control,{variant:"native-div"});
      row.classList.add("atlas-terrain-field-row");
      if(readOnly)row.classList.add("atlas-terrain-readonly-row");
      fieldset.appendChild(row);rows.push(row);return row;
@@ -994,15 +994,19 @@ try{
    const geometry=rows.map(row=>{
      const a=row.children[0].getBoundingClientRect();
      const b=row.children[1].getBoundingClientRect();
-     const gap=b.left-a.right;
-     const topDelta=Math.round((a.top+a.height/2)-(b.top+b.height/2));
-     const count=getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length;
+     const topGap=b.top-a.bottom;
+     const leftDelta=b.left-a.left;
+     const mode=getComputedStyle(row).flexDirection;
      const children=row.children.length;
-     if(count!==2||gap<7.5||children!==2||Math.abs(topDelta)>2)
-       throw Error("H29 one-line row misaligned: "+
-         JSON.stringify({state,gap,count,children,topDelta}));
+     if(mode!=="column"||topGap<0||topGap>24||
+       Math.abs(leftDelta)>2||children!==2||
+       Math.abs(a.width-b.width)>2)
+       throw Error("H32 stacked Terrain row misaligned: "+
+         JSON.stringify({state,topGap,leftDelta,mode,children,
+           captionWidth:a.width,controlWidth:b.width}));
      return {caption:Math.round(a.width),value:Math.round(b.width),
-       gap:Math.round(gap*10)/10,topDelta,children};
+       topGap:Math.round(topGap*10)/10,
+       leftDelta:Math.round(leftDelta*10)/10,children};
    });
    const buttons=[...fieldset.querySelectorAll("button[aria-label^='Locate']")].map(btn=>{
      const rect=btn.getBoundingClientRect();
