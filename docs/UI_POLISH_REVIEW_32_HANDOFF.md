@@ -1,8 +1,25 @@
-# Road types, thirty-second review: stacked fields, Map Marker row, pick panel
+# Road types, thirty-second review: node picker fixes, stacked fields, Map Marker row, pick panel
 
-Source: PO live test of build 0.3.13-rc.3.240 on 2026-12-21 (3 annotations). Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, `docs/UI_POLISH_REVIEW_31_HANDOFF.md`, `docs/ROAD_BREAKPOINT_INVENTORY.md`, then this file; this file wins where they differ. Work on `feat/road-types-stage2` (draft PR #558). B4 (saving the new Terrain kinds and writing road junctions) stays LOCKED. Process rules from handoffs 30 and 31 hold: no screenshot capture, no new Chromium baselines, keep the existing Chromium jobs green, the PO verifies visuals live and the report says what only the PO can verify.
+Source: PO live test of build 0.3.13-rc.3.240 on 2026-12-21 (3 annotations plus a checklist answer). Read `styles/AGENTS.md`, `docs/ATLAS_UI_STANDARDS.md`, `docs/UI_POLISH_REVIEW_31_HANDOFF.md`, `docs/ROAD_BREAKPOINT_INVENTORY.md`, then this file; this file wins where they differ. Work on `feat/road-types-stage2` (draft PR #558). B4 (saving the new Terrain kinds and writing road junctions) stays LOCKED. Process rules from handoffs 30 and 31 hold: no screenshot capture, no new Chromium baselines, keep the existing Chromium jobs green, the PO verifies visuals live and the report says what only the PO can verify.
 
-Commit groups, small commits, CI between groups: (1) item 1 (stacked fields); (2) item 2 (Map Marker row); (3) item 3 (pick panel and the pick button).
+## PO live test status of build 0.3.13-rc.3.240
+
+| Behavior | PO result |
+|---|---|
+| Escape cancels only the pick, no window closes | Confirmed working |
+| Selecting a node in the node picker | Works |
+| Selecting a **bend** in the node picker | **Does not work** |
+| **Double click on the road** adds a pending node | **Does not work** |
+| Locate on a pending node | Cannot be tested, because no pending node can be created yet |
+| Linear length slider and number input | Confirmed working |
+| Road edit prompt: move a node asks Update or Leave | Update works |
+| Deleting an anchor node or a Road asks for confirmation | Not yet tested |
+| Selecting a Map Marker from the list | Works |
+| "Pick on map" for Map Markers | Does not work (item 3) |
+
+A **pending node** is a node the GM creates inside the Terrain window (from a bend or by double clicking the road) that is not yet in the saved Road. It is held in the window, used by the preview and listed as "New point on {Road}". It is written to the Road only when new Terrain saving is unlocked (B4). Until a pending node can be created, nothing about Locate, previews or staged saving can be verified live.
+
+Commit groups, small commits, CI between groups: (1) item 4 (node picker bend and double click); (2) item 1 (stacked fields); (3) item 2 (Map Marker row); (4) item 3 (pick panel and the Map Marker pick button).
 
 ## 1. Terrain fields follow the Road Settings standard (annotations 1 and 2, PO decision)
 
@@ -37,17 +54,27 @@ Then make picking feel like the Road editor:
 - The mode, the panel, the overlay and the hover ghost are all cleaned up on pick, Cancel, Escape, close of the Terrain window, Scene change and error. Escape still cancels only the pick and closes no windows. No write, no screenshot.
 - Do not move or restyle the Terrain window while picking; the panel floats over the canvas and does not cover the window.
 
+## 4. Node picker: bends and double click do not work (PO live test)
+
+In build .240 the PO can select an existing node, but cannot select a bend, and a double click on the road does not add a pending node. The handoff 30 behavior is the requirement and is unchanged: a click on a bend makes it a pending node and selects it; a double click on the road line adds a pending node at the closest point and selects it; a hover ghost shows where a double click would add it; a single click on plain road only shows the hint.
+
+Reproduce both with real pointer events on the canvas and report the cause of each before fixing it. Likely areas to check (not a diagnosis): the bend hit test and its threshold (6 screen px) against what is drawn; whether bends are hit-testable when they are only drawn as small dots near the cursor; whether the first click of a double click is consumed by a node or bend handler or by Foundry's canvas click handling, or ends the mode before the second click arrives; whether the browser double-click event is delivered at all on the canvas (Foundry may consume it), so that the double click may need to be detected from two pointer-down events within a short time and distance in the capture phase and the default prevented. Fix at the source.
+
+After the fix, a created pending node must work end to end in this build, with nothing written: it appears in the Start/End/Map Marker lists as "New point on {Road} (N km from start)", the preview uses it, its Locate button pans to it, it can be removed (Clear or Change), and closing or cancelling the Terrain window discards it. Test all of this with real pointer events and report the hit thresholds in screen pixels at two zoom levels.
+
 ## Process
 
-Give measured values from tests: field order and caption-over-control geometry, the 3/4 and 1/4 proportions, the shortcut list for each pick mode, and what the reproduction in item 3 showed. Say what only the PO can verify live. Update the inventory UI plan and the PR checklist.
+Give measured values from tests: field order and caption-over-control geometry, the 3/4 and 1/4 proportions, the shortcut list for each pick mode, the bend and double click thresholds, and what the reproductions in items 3 and 4 showed. Say what only the PO can verify live. Update the inventory UI plan and the PR checklist.
 
 No new `!important`, no inline layout styles; stored field names and shapes unchanged except the approved v2 additive flag; never change existing native Region shapes, colours, Levels or Behaviors except through the explicit regenerate or Save Terrain paths already defined; bump the version for each build; if CI fails, fix and rerun before reporting.
 
 ## Tests
 
+- Bend click makes a pending node; double click on the road adds a pending node at the closest point; single click on plain road shows only the hint; real pointer events, two zoom levels.
+- A pending node is listed, drives the preview, can be located, cleared or changed, and is discarded with the window; nothing is written.
 - Every Terrain field renders caption above control in create and edit mode, same left edge as Road Settings.
 - Map Marker row: select plus Locate in the 3/4 part, Pick on map in the 1/4 part, no overflow with long marker names; same for Start and End rows.
 - No hint text outside the form and none inside the buttons.
 - Pick panel opens for markers and for nodes with the right title and shortcut list, and is cleaned up on every exit.
 - Pick Map Marker: markers hit-testable and selectable on the canvas with real pointer events; the Terrain window updates and Locate follows.
-- Node pick behavior from handoff 30 still passes; Escape closes no windows.
+- Escape cancels only the pick and closes no windows.
