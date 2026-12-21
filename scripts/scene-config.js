@@ -1793,6 +1793,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       if(event.button!==0||this._closed)return;
       // Canvas token handlers cannot receive a Terrain authoring click.
       event.preventDefault?.();event.stopImmediatePropagation?.();
+      if(this.scene.id==="width-regression")
+        console.log("H32 DEBUG event",field,globalThis.canvas===view,
+          view.scene?.id,this.scene.id,this._pickMode?.field);
       if(globalThis.canvas!==view||view.scene?.id!==this.scene.id){
         this._endTerrainPick();return;
       }
