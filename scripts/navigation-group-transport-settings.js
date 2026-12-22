@@ -1,4 +1,4 @@
-import {approveSettingsClose,closeSettingsDraft,trackDraftChanges} from "./settings-close-guard.js";
+import {approveSettingsClose,closeSettingsDraft,trackDraftChanges,guardedSettingsInput} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM-only D&D5e Group sheet integration and Group-owned transportation editor.
@@ -134,7 +134,26 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     (previous?assigned:free).append(card);
   }
   content.append(body);
-  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  const persistDraft=response=>{
+  const hiredCount=response.hiredCrew;
+  if(hiredCount==null||String(hiredCount).trim()===""||
+      !Number.isInteger(Number(hiredCount))||Number(hiredCount)<0||Number(hiredCount)>1000)
+    throw Error("Hired hands must be a whole number between 0 and 1000.");
+  const named=[];
+  for(const member of people.values()){
+    if(![true,"on","true"].includes(response["crew-"+member.actorId]))continue;
+    if(!candidates.some(item=>item.actorId===member.actorId)||assignedElsewhere.has(member.actorId))
+      throw Error("Crew member is unavailable or assigned to another unit: "+member.actorName);
+    const duty=String(response["duty-"+member.actorId]??"").trim();
+    if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
+    named.push({actorId:member.actorId,...(duty?{duty}:{})});
+  }
+  if(capacity>0&&named.length+Number(hiredCount)>capacity)
+    throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
+      " crew positions. Increase Full crew in Crew policy or remove assignments.");
+  return {unitIndex,named,hired:Number(hiredCount)};
+  };
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window:{title:"Edit "+name+" crew"},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -215,25 +234,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
       }
       hired.addEventListener("input",update);
       update();
-    }});
-  if(!response)return null;
-  const hiredCount=response.hiredCrew;
-  if(hiredCount==null||String(hiredCount).trim()===""||
-      !Number.isInteger(Number(hiredCount))||Number(hiredCount)<0||Number(hiredCount)>1000)
-    throw Error("Hired hands must be a whole number between 0 and 1000.");
-  const named=[];
-  for(const member of people.values()){
-    if(![true,"on","true"].includes(response["crew-"+member.actorId]))continue;
-    if(!candidates.some(item=>item.actorId===member.actorId)||assignedElsewhere.has(member.actorId))
-      throw Error("Crew member is unavailable or assigned to another unit: "+member.actorName);
-    const duty=String(response["duty-"+member.actorId]??"").trim();
-    if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
-    named.push({actorId:member.actorId,...(duty?{duty}:{})});
-  }
-  if(capacity>0&&named.length+Number(hiredCount)>capacity)
-    throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
-      " crew positions. Increase Full crew in Crew policy or remove assignments.");
-  return {unitIndex,named,hired:Number(hiredCount)};
+    }},persistDraft,{cancelValue:null});
 }
 
 /** Override the existing World crew policy, independently of unit rosters. */
@@ -302,7 +303,25 @@ async function editCrewPolicy({name,resource,method}){
     for(const input of inputs)input.disabled=inherit;
   };
   update(mode,fields,[...controls,basis,paid,...(wages.element.querySelectorAll?.("input")??[])]);
-  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  const persistDraft=response=>{
+  if(!method.partyCustom&&response.policyMode==="inherit")return null;
+  if(!method.partyCustom&&response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
+  const readCount=key=>{
+    const raw=response[key];
+    if(raw==null||String(raw).trim()===""||!Number.isInteger(Number(raw)))
+      throw Error("Enter whole-number crew thresholds.");
+    return Number(raw);
+  };
+  const [minimum,optimal,excellent,full]=["Minimum","Optimal","Excellent","Full"]
+    .map(label=>readCount("policy"+label));
+  if(minimum>optimal||optimal>excellent||excellent>full)
+    throw Error("Crew thresholds must be ordered Minimum ≤ Optimal ≤ Excellent ≤ Full.");
+  return validateOwnedCrewPolicy({crewCount:full,
+    crewThresholds:{minimum,optimal,excellent},
+    crewWageCpPerDay:transportCurrencyAmount(response,"policyWage"),crewWageBasis:response.policyBasis,
+    includeCrewWages:[true,"on","true"].includes(response.policyPaid)});
+  };
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window:{title:"Crew policy — "+name},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -390,24 +409,7 @@ async function editCrewPolicy({name,resource,method}){
         source.addEventListener("change",sync);
         sync();
       }
-    }});
-  if(!response)return undefined;
-  if(!method.partyCustom&&response.policyMode==="inherit")return null;
-  if(!method.partyCustom&&response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
-  const readCount=key=>{
-    const raw=response[key];
-    if(raw==null||String(raw).trim()===""||!Number.isInteger(Number(raw)))
-      throw Error("Enter whole-number crew thresholds.");
-    return Number(raw);
-  };
-  const [minimum,optimal,excellent,full]=["Minimum","Optimal","Excellent","Full"]
-    .map(label=>readCount("policy"+label));
-  if(minimum>optimal||optimal>excellent||excellent>full)
-    throw Error("Crew thresholds must be ordered Minimum ≤ Optimal ≤ Excellent ≤ Full.");
-  return validateOwnedCrewPolicy({crewCount:full,
-    crewThresholds:{minimum,optimal,excellent},
-    crewWageCpPerDay:transportCurrencyAmount(response,"policyWage"),crewWageBasis:response.policyBasis,
-    includeCrewWages:[true,"on","true"].includes(response.policyPaid)});
+    }},persistDraft,{cancelValue:undefined});
 }
 
 const base=globalThis.foundry?.applications?.api?.ApplicationV2??class {};

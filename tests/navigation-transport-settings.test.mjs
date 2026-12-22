@@ -1,3 +1,4 @@
+import {nativeDialogInput} from "./helpers/native-dialog-input.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createTransportNumberSlider} from "../scripts/navigation-transport-form-controls.js";
@@ -93,10 +94,10 @@ test("rehydrated Transportation dialog tabs support Arrow/Home/End without savin
       selector==="[data-atlas-preset-panel]"?panels:[];
     rendered.querySelector=()=>null;
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async({render})=>{
+      input:nativeDialogInput(async({render})=>{
         render({element:rendered},rendered);
         return null;
-      }
+      })
     }}}};
     await new AtlasTransportationSettings()._edit(null,"water");
     assert.deepEqual(tabs.map(t=>t.tabIndex),[0,-1,-1]);
@@ -133,13 +134,13 @@ test("Add/Edit dialog gives Foundry v14 a plain outer content element",async()=>
   const original=globalThis.foundry;
   let seen=0;
   globalThis.foundry={applications:{api:{DialogV2:{
-    input:async ({content})=>{
+    input:nativeDialogInput(async ({content})=>{
       seen++;
       assert.equal(content.tagName,"DIV");
       assert.equal(content.attributes.size,0,"DialogV2 rejects any root attributes");
       assert.ok(content.children.length,"styles belong on a child");
       return null;
-    }
+    })
   }}}};
   try{
     const app=new AtlasTransportationSettings();
@@ -183,7 +184,7 @@ test("all transport methods show consistent capacity and native currency editor 
   const ctx=setup();
   const oldFoundry=globalThis.foundry;
   globalThis.foundry={applications:{api:{DialogV2:{
-    input:async ({content})=>{
+    input:nativeDialogInput(async ({content})=>{
       const nodes=flatten(content);
       const names=nodes.filter(n=>n.name).map(n=>n.name);
       for(const name of ["name","kind","capacity","crewCount",
@@ -215,7 +216,7 @@ test("all transport methods show consistent capacity and native currency editor 
       assert.equal(nodes.filter(n=>n.tagName==="TBODY").length,3,
         "services and ownership have dynamic quote and wage/upkeep preview tables");
       return null;
-    }
+    })
   }}}};
   try{
     const app=new AtlasTransportationSettings();
@@ -263,7 +264,7 @@ test("World transportation edits for different method IDs merge, stale same-meth
       hireBasis:"day",hireApplies:"unit",overtimeExtraHours:8,
       overtimeMultiplier:1.5
     });
-    globalThis.foundry={applications:{api:{DialogV2:{input}}}};
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(input)}}}};
     globalThis.ui={notifications:{info(){},error(message){throw Error(message);}}};
     const app=new AtlasTransportationSettings();app.render=async()=>{};
     active=a;await app._edit(a);
@@ -282,18 +283,19 @@ test("World transportation edits for different method IDs merge, stale same-meth
 test("Journey editor exposes explicit Save for this trip and Save to checkpoint controls",async()=>{
   const ctx=setup();
   const old=globalThis.foundry;
-  const seen=[];
+  const seen=[];let response=null;
   globalThis.foundry={applications:{api:{DialogV2:{
-    input:async config=>{
+    input:nativeDialogInput(async config=>{
       seen.push(config);
       assert.equal(config.ok.label,"Save for this trip");
       assert.ok(config.position.height<=680,"dialog stays within the viewport");
       assert.ok(config.content.children[0].style.cssText.includes("overflow-y:auto"),
         "edit contents scroll instead of hiding the save buttons");
-      assert.equal(config.buttons.length,1);
+      assert.equal(config.buttons.length,2);
+      assert.equal(config.buttons[1].action,"cancel");
       assert.equal(config.buttons[0].label,"Save to Port Barthos");
-      return null;
-    }
+      return response;
+    })
   }},ux:{FormDataExtended:class {
     constructor(form){assert.equal(form,"mock-form");this.object={hireBasis:"mile"};}
   }}}};
@@ -305,8 +307,13 @@ test("Journey editor exposes explicit Save for this trip and Save to checkpoint 
     await app._edit(method,"water",{scope:"journey",onSave:async()=>{},
       onSaveCheckpoint:async()=>{},checkpointName:"Port Barthos"});
     assert.equal(seen.length,1);
-    const result=seen[0].buttons[0].callback(null,{form:"mock-form"});
-    assert.deepEqual(result,{hireBasis:"mile",__atlasSaveScope:"checkpoint"});
+    let checkpointSaved;
+    response={__atlasSaveScope:"checkpoint",speedDisplay:2,capacity:8,crewCount:1,
+      costBasis:"none",costApplies:"unit",hireBasis:"mile",hireApplies:"passenger",
+      hireEnabled:true,hireUnlimited:true,hireQuantity:1,overtimeExtraHours:8,overtimeMultiplier:1.5};
+    await app._edit(method,"water",{scope:"journey",onSave:async()=>assert.fail("Wrong save scope"),
+      onSaveCheckpoint:async next=>{checkpointSaved=next;},checkpointName:"Port Barthos"});
+    assert.equal(checkpointSaved.hireBasis,"mile");
     assert.deepEqual(ctx.changes,[],"opening scoped editor makes no settings writes");
   }finally{globalThis.foundry=old;ctx.restore();}
 });
@@ -320,7 +327,7 @@ test("Group scope uses the actual General/Services/Ownership editor, with hired 
     purchaseGp:50,note:"World note"};
   try{
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async({content,ok,window})=>{
+      input:nativeDialogInput(async({content,ok,window})=>{
         assert.equal(content.tagName,"DIV");
         assert.equal(content.attributes.size,0,"DialogV2 requires plain outer shell");
         const elements=flatten(content);
@@ -355,7 +362,7 @@ test("Group scope uses the actual General/Services/Ownership editor, with hired 
           groupBasisCustom:"on",costBasis:"none",
           groupPurchaseCustom:"on",purchaseEnabled:false,
           groupNoteCustom:"on",note:"Group-only"};
-      }
+      })
     }}}};
     const result=await openTransportationMethodEditor({scope:"group",method,
       groupKind:"mount",groupActorName:"Hamilton",
@@ -376,12 +383,12 @@ test("Group scope uses the actual General/Services/Ownership editor, with hired 
     assert.equal(result.noteOverride,"Group-only");
     assert.deepEqual(applied,[result]);
     assert.deepEqual(ctx.changes,[],"child Apply never writes World settings");
-    globalThis.foundry.applications.api.DialogV2.input=async()=>({
-      groupProfileId:"camel",groupQuantity:"0",capacity:""});
+    globalThis.foundry.applications.api.DialogV2.input=nativeDialogInput(async()=>({
+      groupProfileId:"camel",groupQuantity:"0",capacity:""}));
     await assert.rejects(()=>openTransportationMethodEditor({scope:"group",
       method,groupKind:"mount",profiles:[method],
       groupAssignment:{quantity:1},onSave:()=>{}}),/Quantity Available/);
-    globalThis.foundry.applications.api.DialogV2.input=async()=>null;
+    globalThis.foundry.applications.api.DialogV2.input=nativeDialogInput(async()=>null);
     assert.equal(await openTransportationMethodEditor({scope:"group",
       method,groupKind:"mount",profiles:[method],
       groupAssignment:{quantity:1},onSave:()=>{}}),undefined);
@@ -396,7 +403,7 @@ test("Group editor records touched Map Marker fields as overrides without new vi
       speedMph:3,capacity:1,costCp:5,costBasis:"day",
       costApplies:"unit",purchaseGp:50,note:"World note"};
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async({content,render})=>{
+      input:nativeDialogInput(async({content,render})=>{
         const root=content.children[0];
         const elements=flatten(root);
         root.querySelectorAll=()=>[];
@@ -436,7 +443,7 @@ test("Group editor records touched Map Marker fields as overrides without new vi
         assert.equal(speedFlag.checked,false,"Reset restores World inheritance");
         assert.equal(upkeepFlag.checked,false);
         return null;
-      }
+      })
     }}}};
     await openTransportationMethodEditor({scope:"group",method,groupKind:"mount",
       groupActorName:"Hamilton",profiles:[method],groupAssignment:{
@@ -463,7 +470,7 @@ test("Party World profiles group Land/Water/Air alphabetically and quantity uses
   }));
   const saved=[];
   try{
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       const elements=flatten(content);
       const select=elements.find(e=>e.tagName==="SELECT"&&e.name==="groupProfileId");
       assert.ok(select);
@@ -485,7 +492,7 @@ test("Party World profiles group Land/Water/Air alphabetically and quantity uses
       range.value="7";range.listeners.get("input")();
       assert.equal(numeric.value,"7","slider synchronizes its numeric field");
       return {groupProfileId:"otter",groupQuantity:numeric.value};
-    }}}}};
+    })}}}};
     const result=await openTransportationMethodEditor({scope:"group",
       method:fullProfiles[2],profiles:fullProfiles,groupKind:"mount",groupActorName:"Riding Horse",
       groupAssignment:{profileId:"horse",quantity:3},onSave:next=>saved.push(next)});
@@ -504,13 +511,13 @@ test("shared Party Transportation General tab assigns eligible riders to persona
   const groupRiders=[{id:"pc1",name:"Cassian"},{id:"pc2",name:"Cassian"}];
   const saved=[];
   try{
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       const elements=flatten(content);
       const riders=elements.filter(e=>e.name?.startsWith("mount-rider-"));
       assert.deepEqual(riders.map(e=>e.name),["mount-rider-pc1","mount-rider-pc2"]);
       assert.deepEqual(riders.map(e=>e.checked),[true,false]);
       return {groupProfileId:"riding-horse",groupQuantity:"1","mount-rider-pc2":true};
-    }}}}};
+    })}}}};
     const result=await openTransportationMethodEditor({scope:"group",method:profile,
       groupKind:"mount",groupActorName:"Horse",profiles:[profile],groupRiders,
       groupAssignment:{profileId:profile.id,quantity:1,assignedTo:"pc1"},
@@ -519,17 +526,17 @@ test("shared Party Transportation General tab assigns eligible riders to persona
     assert.equal(result.quantity,1);
     assert.deepEqual(saved,[result]);
     assert.deepEqual(ctx.changes,[],"child Apply makes no authoritative writes");
-    globalThis.foundry.applications.api.DialogV2.input=async()=>({
+    globalThis.foundry.applications.api.DialogV2.input=nativeDialogInput(async()=>({
       groupProfileId:profile.id,groupQuantity:"2","mount-rider-pc1":true,"mount-rider-pc2":true
-    });
+    }));
     const pool=await openTransportationMethodEditor({scope:"group",
       method:profile,groupKind:"mount",profiles:[profile],groupRiders,
       groupAssignment:{quantity:2},onSave:()=>{}});
     assert.deepEqual(pool.preferredRiders,["pc1","pc2"]);
     assert.equal(pool.assignedTo,null);
-    globalThis.foundry.applications.api.DialogV2.input=async()=>({
+    globalThis.foundry.applications.api.DialogV2.input=nativeDialogInput(async()=>({
       groupProfileId:profile.id,groupQuantity:"1","mount-rider-pc1":true,"mount-rider-pc2":true
-    });
+    }));
     const standby=await openTransportationMethodEditor({scope:"group",
       method:profile,groupKind:"mount",profiles:[profile],groupRiders,
       groupAssignment:{quantity:1},onSave:()=>{}});
@@ -547,11 +554,11 @@ test("trip-only transportation edits cannot bypass a checkpoint's finite hire in
     hireUnlimited:false,hireQuantity:1};
   let calls=0;
   try{
-    globalThis.foundry={applications:{api:{DialogV2:{input:async()=>({
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async()=>({
       hireUnlimited:true,hireQuantity:99,hireEnabled:true,
       speedDisplay:4,capacity:2,hireBasis:"day",hireApplies:"unit",
       overtimeExtraHours:8,overtimeMultiplier:1.5
-    })}}}};
+    }))}}}};
     await assert.rejects(()=>openTransportationMethodEditor({method,scope:"journey",
       checkpointName:"Hearth's Heart",onSave:()=>{calls++;},
       onSaveCheckpoint:()=>{calls++;}}),/Checkpoint inventory must be saved/);
@@ -568,13 +575,13 @@ test("Journey Carriage continuous toggle determines operation without a second s
     hireApplies:"unit",hireCrewIncluded:true,continuousEnabled:false};
   let enabled=true;const saves=[];
   try{
-    globalThis.foundry={applications:{api:{DialogV2:{input:async()=>({
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async()=>({
       name:"Cart",kind:"vehicle",speedDisplay:3,capacity:6,
       hireEnabled:true,hireBasis:"day",hireApplies:"unit",
       hireCrewIncluded:true,costBasis:"none",costApplies:"unit",
       crewWageBasis:"day",overtimeExtraHours:8,overtimeMultiplier:1.5,
       continuousEnabled:enabled,atlasJourneyOperation:enabled?"normal":"continuous"
-    })}}}};
+    }))}}}};
     await openTransportationMethodEditor({method:base,scope:"journey",
       journeyOperation:"normal",onSave:(_edited,details)=>saves.push(details.operation)});
     enabled=false;
@@ -592,7 +599,7 @@ test("owned water vessel animal stalls remain editable even when hire is disable
   const ctx=setup(),previous=globalThis.foundry;
   try{
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async({content})=>{
+      input:nativeDialogInput(async({content})=>{
         const nodes=flatten(content);
         const stalls=nodes.find(node=>node.name==="livestockCapacity");
         const animalRate=nodes.find(node=>node.name==="livestockFareBasis");
@@ -605,7 +612,7 @@ test("owned water vessel animal stalls remain editable even when hire is disable
         assert.equal(flatten(hireOnly).includes(stalls),false,
           "animal accommodation must not inherit the disabled hire-only controls");
         return null;
-      }
+      })
     }}}};
     await new AtlasTransportationSettings()._edit({
       id:"sailing",name:"Sailing Ship",kind:"vehicle",surface:"water",
@@ -625,13 +632,13 @@ test("World-inherited mount fare is visible in preset and Map Marker editors wit
     globalThis.game.settings.get=(module,key)=>key==="guidedLivestockFarePercent"?50:
       get(module,key);
     let dialogs=0;
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       dialogs++;
       const label=flatten(content).map(node=>node.textContent??"").join(" ");
       assert.match(label,/Inherit World default \(50%\)/);
       assert.match(label,/without copying it to this preset or Map Marker/);
       return null;
-    }}}}};
+    })}}}};
     const editor=new AtlasTransportationSettings();
     await editor._edit(null,"water");
     await editor._edit(null,"air");
@@ -648,7 +655,7 @@ test("World crew thresholds expose editable inherited defaults, save explicit va
     const app=new AtlasTransportationSettings();app.render=async()=>{};
     globalThis.ui={notifications:{info(){}}};
     let response=null;
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       const nodes=flatten(content);
       for(const [name,expected] of [["crewMinimum","15"],["crewOptimal","30"],["crewExcellent","45"]]){
         const input=nodes.find(e=>e.name===name);
@@ -657,7 +664,7 @@ test("World crew thresholds expose editable inherited defaults, save explicit va
         assert.equal(input.value,"","blank inherits the reference threshold");
       }
       return response;
-    }}}}};
+    })}}}};
     await app._edit(ship,"water");
     assert.deepEqual(ctx.changes,[]);
     const base={name:ship.name,kind:ship.kind,speedDisplay:ship.speedMph,
@@ -690,7 +697,7 @@ test("hired service tier editor saves explicit World rates and Map Marker inheri
     const app=new AtlasTransportationSettings();app.render=async()=>{};
     globalThis.ui={notifications:{info(){}}};
     let response=null,expectedRate="",expectedSchedule="",expectedPlaceholder="250";
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       const nodes=flatten(content);
       const rate=nodes.find(e=>e.name==="hireLevelRate-optimal");
       const schedule=nodes.find(e=>e.name==="hireLevelOperation-optimal");
@@ -699,7 +706,7 @@ test("hired service tier editor saves explicit World rates and Map Marker inheri
       assert.equal(rate.placeholder,expectedPlaceholder);
       assert.equal(schedule.value,expectedSchedule);
       return response;
-    }}}}};
+    })}}}};
     await app._edit(ship,"water");
     assert.deepEqual(ctx.changes,[]);
     const base={name:ship.name,kind:ship.kind,speedDisplay:ship.speedMph,
@@ -738,7 +745,7 @@ test("Journey service terms use local inheritance and apply only to the trip dra
       hireServiceLevels:{optimal:{hireCostCp:27500,operation:"overtime"},full:{hireCostCp:40000}}};
     const effective={...base,hireServiceLevels:{...base.hireServiceLevels,optimal:{hireCostCp:0,operation:"overtime"}}};
     let result=null,response=null;
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content,ok})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content,ok})=>{
       const nodes=flatten(content);
       assert.equal(ok.label,"Save for this trip");
       const rate=nodes.find(e=>e.name==="hireLevelRate-optimal");
@@ -746,7 +753,7 @@ test("Journey service terms use local inheritance and apply only to the trip dra
       assert.equal(rate.value,"0");
       assert.equal(rate.placeholder,"275");
       return response;
-    }}}}};
+    })}}}};
     const open=()=>openTransportationMethodEditor({method:effective,scope:"journey",checkpointName:"Port",
       inheritedMethod:base,onSave:next=>{result=next;}});
     await open();
@@ -772,7 +779,7 @@ test("checkpoint Journey tier selector chooses the advertised schedule without p
     const method={...findTransportationPreset("warship",game.settings,"dnd5e"),
       hireEnabled:true,overtimeEnabled:true,continuousEnabled:true};
     let result=null,selection=null;
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       const select=flatten(content).find(e=>e.name==="atlasJourneyServiceLevel");
       assert.ok(select);assert.deepEqual(select.children.map(o=>o.value),["","minimum","optimal","excellent","full"]);
       return {name:method.name,kind:method.kind,speedDisplay:method.speedMph,
@@ -781,7 +788,7 @@ test("checkpoint Journey tier selector chooses the advertised schedule without p
         hireEnabled:true,hireUnlimited:true,hireQuantity:1,overtimeEnabled:true,
         overtimeExtraHours:8,overtimeMultiplier:1.5,continuousEnabled:true,
         atlasJourneyOperation:"continuous",atlasJourneyServiceLevel:"minimum"};
-    }}}}};
+    })}}}};
     await openTransportationMethodEditor({method,scope:"journey",checkpointName:"Port",
       inheritedMethod:method,journeyOperation:"continuous",journeyServiceLevel:"",
       onSave:(next,draft)=>{result=next;selection=draft;}});

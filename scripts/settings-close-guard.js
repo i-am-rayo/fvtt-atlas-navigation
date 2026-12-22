@@ -3,11 +3,11 @@ export function editableSettingsSnapshot(root, extra = () => null) {
   const controls = Array.from(root?.querySelectorAll?.("input, select, textarea") ?? [])
     .filter(control => control.type !== "search" && !control.disabled && !Object.hasOwn(control.dataset??{}, "atlasIgnoreDirty"))
     .map(control => ({
-      name: control.name || control.getAttribute("aria-label") || "",
-      type: control.type,
+      name: control.name || control.getAttribute?.("aria-label") || "",
+      type: control.type??"",
       value: control.type === "checkbox" || control.type === "radio"
         ? control.checked : control.value
-    }));
+    })).sort((a,b)=>a.name.localeCompare(b.name)||a.type.localeCompare(b.type));
   return JSON.stringify({ controls, extra: extra() });
 }
 
@@ -86,7 +86,7 @@ export function guardSettingsDialog(dialog,options){
   if(typeof dialog.close!=="function"||dialog._atlasDraftCloseWired)return;
   dialog._atlasDraftCloseWired=true;
   const nativeClose=dialog.close.bind(dialog);
-  dialog.close=(...args)=>options.saved?.()?nativeClose(...args):
+  dialog.close=(...args)=>options.saved?.()?nativeClose(...args):options.busy?.()?Promise.resolve(dialog):
     closeSettingsDraft(dialog,options,()=>nativeClose(...args));
   interceptDialogHeaderClose(dialog,options.isDirty);
   dialog.element?.addEventListener?.("click",event=>{
@@ -94,4 +94,43 @@ export function guardSettingsDialog(dialog,options){
     event.preventDefault();event.stopImmediatePropagation();
     void dialog.close();
   },true);
+}
+
+/** Native input editor: validate and persist before allowing Foundry to dismiss it.
+ * A successful close-prompt Save returns the very same value as the primary button.
+ */
+export async function guardedSettingsInput(config,persist,optionsArg={}){
+  let saved=false,saving=false,value=Object.hasOwn(optionsArg,"cancelValue")?optionsArg.cancelValue:null;
+  const {ok={},buttons=[],render,...options}=config;
+  const submit=async response=>{
+    if(saving)throw Error("A save is already in progress.");
+    saving=true;
+    try{
+      value=await persist(response);
+      saved=true;
+      return value;
+    }finally{saving=false;}
+  };
+  const read=button=>new foundry.applications.ux.FormDataExtended(button.form).object;
+  await foundry.applications.api.DialogV2.input({...options,
+    ok:{...ok,action:"ok",callback:async(_event,button)=>submit(read(button))},
+    buttons:[...buttons.map(button=>({...button,callback:async(...args)=>
+      submit(await button.callback(...args))})),{action:"cancel",label:"Cancel",callback:()=>null}],
+    render:(event,dialog)=>{
+      render?.(event,dialog,()=>{saved=true;});
+      const root=dialog?.element;
+      if(!root)return;
+      const isDirty=trackSettingsChanges(root);
+      const primary=()=>root.querySelector('button[data-action="ok"]');
+      const canSave=()=>!saving&&!!primary()?.form&&!primary().disabled&&primary().form.checkValidity?.()!==false;
+      guardSettingsDialog(dialog,{title:config.window?.title,isDirty,saved:()=>saved,busy:()=>saving,
+        canSave,save:async()=>{
+          const button=primary();
+          if(!canSave()||button.form.reportValidity?.()===false)return false;
+          await submit(read(button));
+          return true;
+        }});
+    }
+  });
+  return value;
 }

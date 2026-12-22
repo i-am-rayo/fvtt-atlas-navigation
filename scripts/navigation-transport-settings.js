@@ -1,3 +1,4 @@
+import {guardedSettingsInput} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM World transportation settings. Pure catalog logic lives in
@@ -988,45 +989,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
     }
     // DialogV2 requires a plain outer HTMLDivElement with no attributes.
     const shell=element("div");shell.appendChild(body);
-    const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-      window:{title:group?"Atlas — Edit "+(groupActorName||value.name)+" Transportation":
-        checkpoint?"Edit "+checkpointDraftTarget+" offer — "+value.name:
-        existing?"Edit "+preset.name:"Add "+names[surface]+" transportation"},
-      position:{width:Math.max(360,Math.min(860,(globalThis.window?.innerWidth??980)-60)),
-        height:Math.max(400,Math.min(680,(globalThis.window?.innerHeight??850)-110))},
-      content:shell,ok:{label:group?"Apply to Party draft":
-        checkpoint?"Apply to "+checkpointDraftTarget+" draft":
-        scope==="journey"?"Save for this trip":"Save preset"},
-      buttons:scope==="journey"&&onSaveCheckpoint?[{
-        action:"checkpoint",label:"Save to "+(checkpointName??"Map Marker"),
-        callback:(_event,button)=>({
-          ...new foundry.applications.ux.FormDataExtended(button.form).object,
-          __atlasSaveScope:"checkpoint"
-        })
-      }]:group&&groupKind==="vehicle"&&profiles.some(item=>item.partyCustom)?[{
-        action:"party-preset",label:"Save custom vehicle as World preset",
-        callback:(_event,button)=>({
-          ...new foundry.applications.ux.FormDataExtended(button.form).object,
-          __atlasSaveScope:"party-preset"
-        })
-      }]:[],rejectClose:false,modal:true,
-      render:(app,html)=>{
-        const root=html?.element??(html?.querySelector?html:app?.element);
-        wireSliders(root);wirePresetDialog(root);
-        if(group)wireGroupOwnedTransport(root,profiles);
-        const reset=root?.querySelector?.("[data-atlas-scope-reset]");
-        if(reset&&onReset&&!reset.dataset?.atlasResetWired){
-          if(reset.dataset)reset.dataset.atlasResetWired="true";
-          reset.addEventListener("click",async()=>{
-            reset.disabled=true;
-            try{await onReset();await app.close();}
-            catch(error){reset.disabled=false;
-              globalThis.ui?.notifications?.error?.(error.message??String(error));}
-          });
-        }
-      }
-    });
-    if(!response)return;
+    const persistDraft=async response=>{
     if(group){
       if(before!==snapshot())
         throw Error("World transportation presets changed. Reopen the Party editor.");
@@ -1291,6 +1254,46 @@ export class AtlasTransportationSettings extends ApplicationBase {
     await game.settings.set(MODULE_ID,TRANSPORT_CATALOG_SETTING,updated);
     ui.notifications.info("Transportation preset saved.");
     await this.render();
+    };
+    return guardedSettingsInput({classes:["atlas-cartography"],
+      window:{title:group?"Atlas — Edit "+(groupActorName||value.name)+" Transportation":
+        checkpoint?"Edit "+checkpointDraftTarget+" offer — "+value.name:
+        existing?"Edit "+preset.name:"Add "+names[surface]+" transportation"},
+      position:{width:Math.max(360,Math.min(860,(globalThis.window?.innerWidth??980)-60)),
+        height:Math.max(400,Math.min(680,(globalThis.window?.innerHeight??850)-110))},
+      content:shell,ok:{label:group?"Apply to Party draft":
+        checkpoint?"Apply to "+checkpointDraftTarget+" draft":
+        scope==="journey"?"Save for this trip":"Save preset"},
+      buttons:scope==="journey"&&onSaveCheckpoint?[{
+        action:"checkpoint",label:"Save to "+(checkpointName??"Map Marker"),
+        callback:(_event,button)=>({
+          ...new foundry.applications.ux.FormDataExtended(button.form).object,
+          __atlasSaveScope:"checkpoint"
+        })
+      }]:group&&groupKind==="vehicle"&&profiles.some(item=>item.partyCustom)?[{
+        action:"party-preset",label:"Save custom vehicle as World preset",
+        callback:(_event,button)=>({
+          ...new foundry.applications.ux.FormDataExtended(button.form).object,
+          __atlasSaveScope:"party-preset"
+        })
+      }]:[],rejectClose:false,modal:true,
+      render:(app,html,markSaved)=>{
+        const root=html?.element??(html?.querySelector?html:app?.element);
+        wireSliders(root);wirePresetDialog(root);
+        if(group)wireGroupOwnedTransport(root,profiles);
+        const reset=root?.querySelector?.("[data-atlas-scope-reset]");
+        if(reset&&onReset&&!reset.dataset?.atlasResetWired){
+          if(reset.dataset)reset.dataset.atlasResetWired="true";
+          reset.addEventListener("click",async()=>{
+            reset.disabled=true;
+            try{await onReset();markSaved();await html.close();}
+            catch(error){reset.disabled=false;
+              globalThis.ui?.notifications?.error?.(error.message??String(error));}
+          });
+        }
+      }
+    },persistDraft,{cancelValue:undefined});
+
   }
 
   async _reset(preset,profile){

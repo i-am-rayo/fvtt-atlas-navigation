@@ -127,3 +127,58 @@ test("H34 disabled Save is omitted, Keep editing and failed Save retain the draf
     response="discard";await closeSettingsDraft(app,options,close);assert.equal(closed,3);
   }finally{globalThis.foundry=previous;}
 });
+
+test("guarded native input never dismisses a failed save and returns the close-prompt save result",async()=>{
+  const {guardedSettingsInput}=await import("../scripts/settings-close-guard.js");
+  const oldFoundry=globalThis.foundry,oldUi=globalThis.ui;
+  let closed=0,prompts=0,writes=0,choice="continue",failed=true,enabled=true;
+  const notices=[];
+  const field={name:"draft",type:"text",value:"Initial"};
+  const root=new EventTarget(),header=new EventTarget();
+  const form={reportValidity:()=>true};
+  const primary={form,get disabled(){return !enabled;}};
+  root.querySelectorAll=()=>[field];
+  root.querySelector=selector=>selector.includes("window-header")?header:primary;
+  const dialog={element:root,close:async()=>{closed++;}};
+  globalThis.ui={notifications:{error:message=>notices.push(message)}};
+  globalThis.foundry={applications:{ux:{FormDataExtended:class{
+    constructor(){this.object={draft:field.value};}
+  }},api:{DialogV2:{
+    wait:async options=>{
+      prompts++;
+      assert.equal(options.buttons.some(button=>button.action==="save"),enabled);
+      return choice;
+    },
+    input:async options=>{
+      options.render(new Event("render"),dialog);
+      field.value="Edited";
+      await dialog.close();
+      assert.equal(closed,0);
+      field.value="Initial";
+      await dialog.close();
+      assert.equal(closed,1,"Reverted value closes without a prompt");
+      assert.equal(prompts,1);
+      field.value="Edited";
+      choice="save";enabled=false;
+      await dialog.close();
+      assert.equal(closed,1,"Disabled Save is unavailable");
+      enabled=true;
+      await dialog.close();
+      assert.equal(closed,1,"Failed save leaves dialog open");
+      assert.deepEqual(notices,["Rejected"]);
+      failed=false;await dialog.close();
+      assert.equal(closed,2);
+      return null;
+    }
+  }}}};
+  try{
+    const value=await guardedSettingsInput({window:{title:"Crew"}},response=>{
+      if(failed)throw Error("Rejected");
+      writes++;
+      return response.draft;
+    });
+    assert.equal(value,"Edited");
+    assert.equal(writes,1);
+    assert.equal(prompts,4);
+  }finally{globalThis.foundry=oldFoundry;globalThis.ui=oldUi;}
+});

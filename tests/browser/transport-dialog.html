@@ -45,9 +45,11 @@ globalThis.foundry={applications:{api:{ApplicationV2:class {},DialogV2:{input:as
   document.body.append(form);
   try{
     options.render?.(new Event("render"),{element:form});
-    return await exercise(form,options);
+    const response=await exercise(form,options);
+    if(response==null)return null;
+    return options.ok.callback(new Event("submit"),{form},null);
   }finally{form.remove();}
-}}}}};
+}}},ux:{FormDataExtended:class {constructor(form){this.object=Object.fromEntries(new FormData(form));}}}}};
 const name=(root,id)=>root.querySelector('[name="'+id+'"]');
 const change=(control,value)=>{
   control.value=String(value);
@@ -352,6 +354,48 @@ const click=async(root,label)=>{
   const active=renderNavigationJourneyTabs({journey:tabPanels(),directions:tabPanels()});
   equal([...active.querySelectorAll('[role="tab"]')].map(node=>node.textContent),["Journey","Directions"],"Journey tab order is stable");
   navWindow.remove();
+
+  // Native DOM controls exercise the modal close policy without image baselines.
+  const {guardedSettingsInput}=await import("../../scripts/settings-close-guard.js");
+  const api=foundry.applications.api.DialogV2,originalInput=api.input;
+  let choice="continue",prompts=0,closes=0,saves=0,failSave=false;
+  api.wait=async options=>{prompts++;equal(options.buttons.map(b=>b.label),
+    ["Save","Discard","Keep editing"],"Dirty modal offers the three native choices");return choice;};
+  api.input=async options=>{
+    const root=document.createElement("div");
+    root.innerHTML='<header class="window-header"><button data-action="close">X</button></header>'+
+      '<form><input name="draft" value="Initial"><button data-action="ok" type="button">Save</button>'+
+      '<button data-action="cancel" type="button">Cancel</button></form>';
+    document.body.append(root);
+    const field=root.querySelector("input");
+    let closed=false;
+    const dialog={element:root,close:async()=>{closed=true;closes++;}};
+    root.querySelector('[data-action="close"]').addEventListener("click",()=>dialog.close());
+    root.querySelector('[data-action="cancel"]').addEventListener("click",()=>dialog.close());
+    root.addEventListener("keydown",event=>{if(event.key==="Escape")void dialog.close();});
+    options.render(new Event("render"),dialog);
+    const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+    try{
+      field.value="Edited";field.dispatchEvent(new Event("input",{bubbles:true}));
+      root.querySelector('[data-action="close"]').dispatchEvent(new PointerEvent("click",{bubbles:true,cancelable:true}));
+      await tick();check(!closed,"Keep editing preserves dirty X close");
+      root.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+      await tick();check(!closed,"Keep editing preserves dirty Escape");
+      root.querySelector('[data-action="cancel"]').click();
+      await tick();check(!closed,"Keep editing preserves dirty Cancel");
+      choice="save";failSave=true;await dialog.close();
+      check(!closed,"Failed close-prompt Save preserves the draft");
+      equal(field.value,"Edited","Failed save retains the actual input");
+      failSave=false;await dialog.close();check(closed,"Successful Save closes through native close");
+      return null;
+    }finally{root.remove();}
+  };
+  const modalValue=await guardedSettingsInput({window:{title:"Transport draft"},content:""},
+    response=>{if(failSave)throw Error("Expected save failure");saves++;return response.draft;});
+  equal(modalValue,"Edited","Close-prompt Save returns the submitted draft");
+  equal([prompts,closes,saves],[5,1,1],"One write, one close, no extra prompt");
+  equal(errors.pop(),"Expected save failure","Failed Save reports the reason");
+  api.input=originalInput;delete api.wait;
   result.textContent="PASS: Atlas transport dialog browser regression";
 }catch(error){result.textContent="FAIL: "+error.stack;console.error(error);}
 </script></body></html>

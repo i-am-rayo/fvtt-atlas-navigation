@@ -1,3 +1,4 @@
+import {nativeDialogInput} from "./helpers/native-dialog-input.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {installNativeJourneyFixture} from "./support/native-journey-fixture.mjs";
@@ -2643,7 +2644,7 @@ test("mixed carriage pencil opens the shared journey and Map Marker editor witho
   try{
     globalThis.document={createElement:tag=>new Node(tag)};
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async data=>{dialogs.push(data);return response;}
+      input:nativeDialogInput(async data=>{dialogs.push(data);return response;})
     }}}};
     globalThis.game={system:{id:"dnd5e"},user:{id:"gm",isGM:true},
       settings:{get:()=>undefined,set:async()=>writes.push("world")}};
