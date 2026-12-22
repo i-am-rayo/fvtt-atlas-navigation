@@ -73,10 +73,9 @@ test("all record windows use summarized collapsible bars and the one-row icon/si
     "custom Territory icons expose explicit publication");
 });
 
-test("H32 Canvas pick panel sizes use shared tokens rather than inline pixels",()=>{
- const css=readFileSync(new URL("../styles/atlas-tokens.css",import.meta.url),"utf8");
- for(const token of ["--atlas-canvas-pick-panel-width",
-  "--atlas-canvas-pick-panel-margin","--atlas-canvas-pick-panel-top",
-  "--atlas-canvas-pick-panel-z"])
-   assert.match(css,new RegExp(token+":"));
+test("H33 Terrain pick reuses the native Road dock rather than independent CSS placement",()=>{
+ const css=readFileSync(new URL("../styles/road-settings-dialog.css",import.meta.url),"utf8");
+ assert.doesNotMatch(css,/data-atlas-side|atlas-canvas-pick-panel-/);
+ const source=readFileSync(new URL("../scripts/scene-config.js",import.meta.url),"utf8");
+ assert.match(source,/new AtlasRoadEditorDock/);
 });

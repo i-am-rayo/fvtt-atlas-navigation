@@ -52,9 +52,4 @@
   --atlas-gap-section: 8px;
   --atlas-linked-legend-gap: 4px;
   --atlas-gap-page: 16px;
-  /* Reversible modeless canvas pick panel, separate from the Terrain window. */
-  --atlas-canvas-pick-panel-width: 288px;
-  --atlas-canvas-pick-panel-margin: 24px;
-  --atlas-canvas-pick-panel-top: 90px;
-  --atlas-canvas-pick-panel-z: 2000;
 }

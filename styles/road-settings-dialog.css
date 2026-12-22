@@ -359,29 +359,6 @@
 .atlas-road-terrain-identity > small {color:var(--atlas-marker-muted);font-size:var(--atlas-font-size-body);}
 .application.atlas-cartography .atlas-terrain-list-identity {display:flex;align-items:center;gap:var(--atlas-gap-field);min-width:0;}
 
-/* H32: reuse Road editor's shortcut list without moving the Terrain window.
- * The pick panel is DOM-only, with native canvas events owned by the window. */
-.atlas-terrain-pick-panel.atlas-road-editor-dock {
-  position:fixed;
-  top:var(--atlas-canvas-pick-panel-top);
-  right:var(--atlas-canvas-pick-panel-margin);
-  width:var(--atlas-canvas-pick-panel-width);
-  max-width:calc(100vw - 2 * var(--atlas-canvas-pick-panel-margin));
-  max-height:calc(100vh - 2 * var(--atlas-canvas-pick-panel-top));
-  overflow-y:auto;
-  z-index:var(--atlas-canvas-pick-panel-z);
-}
-.atlas-terrain-pick-panel[data-atlas-side="left"] {
-  left:var(--atlas-canvas-pick-panel-margin);
-  right:auto;
-}
-.atlas-terrain-pick-title {
-  margin:0;font-size:var(--atlas-font-size-title);font-weight:700;
-}
-.atlas-terrain-pick-cancel {
-  align-self:flex-end;
-  min-height:var(--atlas-control-height);
-}
 .atlas-terrain-pick-status {
   margin:0;color:#f6d99e;font-size:var(--atlas-font-size-hint);
 }

@@ -1,4 +1,4 @@
-import {createAtlasEditorShortcuts} from "./atlas-editor-shortcuts.js";
+import {AtlasRoadEditorDock} from "./road-editor-dock.js";
 import { readAtlas } from "./atlas-storage.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {sameTerrainCoverage,terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
@@ -1642,7 +1642,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._terrainHoverElement=null;this._terrainHoverMove=null;this._terrainHoverLeave=null;
     this._pickMode=null;this._pickCanvas=null;this._pickRelease=null;this._pickListener=null;
     this._pickKeydown=null;this._pickDocument=null;this._pickDoubleClick=null;
-    this._pickPanel=null;this._pickStatus=null;this._pickBindings=[];
+    this._pickPanel=null;this._pickBindings=[];
     if(globalThis.Hooks?.on){
       for(const event of ["canvasTearDown","canvasReady"]){
         const id=globalThis.Hooks.on(event,()=>{
@@ -1706,13 +1706,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     element.addEventListener("pointerleave",this._terrainHoverLeave,true);
   }
   _showTerrainPickHint(message=""){
-    if(this._pickStatus){
-      this._pickStatus.textContent=message;
-      this._pickStatus.hidden=!message;
-    }
+    this._pickPanel?.setPickStatus(message);
   }
   _openTerrainPickPanel(field){
-    this._pickPanel?.remove?.();
     const titles={marker:"Pick Map Marker",from:"Pick start node",to:"Pick end node"};
     const gestures=field==="marker"?
       [["Click","Select a highlighted Map Marker"],
@@ -1720,31 +1716,21 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       [["Click","Select a Road node or bend"],
        ["Double-click","Stage a new node on the Road"],
        ["Esc","Cancel picking"]];
-    const panel=node("aside",undefined,"atlas-road-editor-dock atlas-terrain-pick-panel");
-    panel.setAttribute("role","dialog");
-    panel.setAttribute("aria-modal","false");
-    panel.setAttribute("aria-label",titles[field]);
-    panel.setAttribute("data-atlas-terrain-pick-panel","");
-    const rect=this.element?.getBoundingClientRect?.();
-    const width=globalThis.window?.innerWidth??1280;
-    panel.dataset.atlasSide=rect&&width-rect.right<340&&rect.left>=340?
-      "left":"right";
-    panel.appendChild(node("h3",titles[field],"atlas-terrain-pick-title"));
-    panel.appendChild(createAtlasEditorShortcuts(gestures,{element:node}));
-    const status=node("p","","atlas-terrain-pick-status");
-    status.setAttribute("role","status");status.hidden=true;
-    panel.appendChild(status);
-    const cancel=button("Cancel","Cancel Terrain map picking",()=>{
-      this._endTerrainPick();void this.render(true);
-    });
-    cancel.classList.add("atlas-terrain-pick-cancel");
-    panel.appendChild(cancel);
-    globalThis.document?.body?.appendChild(panel);
+    const cancel=()=>{if(this._pickPanel===panel)this._endTerrainPick();};
+    const panel=new AtlasRoadEditorDock({scene:this.scene,
+      terrainPick:{title:titles[field],gestures,cancel},onClosed:()=>{
+        if(this._pickPanel===panel){this._pickPanel=null;this._endTerrainPick();}
+      }});
     this._pickPanel=panel;
-    this._pickStatus=status;
+    return panel;
   }
   _endTerrainPick(){
-    this._pickPanel?.remove?.();this._pickPanel=null;this._pickStatus=null;
+    const panel=this._pickPanel;
+    this._pickPanel=null;
+    if(panel)try{
+      void Promise.resolve(panel.close()).catch(error=>
+        console.warn("[fvtt-atlas-navigation] Terrain pick dock close failed",error));
+    }catch(error){console.warn("[fvtt-atlas-navigation] Terrain pick dock close failed",error);}
     const selected=generatorState.get(this.scene.id);
     if(selected){selected.hoverGhostPoint=null;selected.hoverNodeId=null;}
     const element=this._pickCanvas;
@@ -1763,8 +1749,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     this._pickKeydown=null;this._pickDocument=null;
     this._showTerrainPickHint("");
     if(release&&!this._closed)this._scheduleLivePreview();
-    if(release)void Promise.resolve(release()).catch(error=>
-      console.warn("[fvtt-atlas-navigation] Terrain focus restore failed",error));
+    if(release)void Promise.resolve(release()).then(()=>{
+      if(!this._closed&&!this._pickMode&&!this.minimized)return this.render(true);
+    }).catch(error=>console.warn("[fvtt-atlas-navigation] Terrain focus restore failed",error));
   }
   _beginTerrainPick(field){
     const view=globalThis.canvas,atlas=readAtlas(this.scene);
@@ -1790,11 +1777,15 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         chosen.ghostTarget=null;
       }
     }
-    const release=acquireAtlasCanvasEditorFocus({exclude:[this]});
+    const panel=this._openTerrainPickPanel(field);
+    const release=acquireAtlasCanvasEditorFocus({exclude:[panel]});
     this._pickRelease=release;this._pickCanvas=element;
     this._pickMode={field,sceneId:this.scene.id,revision:atlas.revision};
     const pickSession=this._pickMode;
-    this._openTerrainPickPanel(field);
+    const pickLabel=field==="marker"?"Pick Map Marker on map":
+      field==="from"?"Choose start node on map":"Choose end node on map";
+    this.element?.querySelector?.(`button[aria-label="${pickLabel}"]`)
+      ?.setAttribute("aria-pressed","true");
     let previousPress=null;
     const choose= (event,doubleClick=false)=>{
       // Stale listeners from a previous pick or recycled canvas must not
@@ -1831,7 +1822,6 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
           selected.hoverGhostPoint=null;
         }else Object.assign(selected,terrainStageMapPick(selected,field,hit,latest));
         this._endTerrainPick();
-        void this.render(true);
         this._scheduleLivePreview();
       }catch(error){
         this._endTerrainPick();this._showPreviewError(error.message??String(error));
@@ -1850,9 +1840,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       if(this._pickMode===pickSession&&field!=="marker")choose(event,true);
     };
     this._pickKeydown=event=>{
-      if(event.key!=="Escape")return;
+      if(event.key!=="Escape"||this._pickMode!==pickSession)return;
       event.preventDefault?.();event.stopImmediatePropagation?.();
-      this._endTerrainPick();void this.render(true);
+      this._endTerrainPick();
     };
     // Window capture precedes document-level Foundry Escape keybindings.
     this._pickDocument=globalThis.window;
@@ -1865,8 +1855,12 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       keydown:this._pickKeydown});
     terrainPickCanvasOwners.set(element,this);
     this._showTerrainPickHint("");
-    void this.render(true);
     this._scheduleLivePreview();
+    return Promise.resolve().then(()=>this._pickPanel===panel?panel.render(true):null).then(()=>{
+      if(this._pickPanel!==panel)return panel.close();
+    }).catch(error=>{
+      if(this._pickPanel===panel){this._endTerrainPick();this._showPreviewError(error.message??String(error));}
+    });
   }
   _showTerrainAlternatives(visible){
     const label=this.element?.querySelector?.("[data-atlas-terrain-alternatives]");

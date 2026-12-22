@@ -394,3 +394,21 @@ object and refuses to intercept a pointer unless that exact session remains
 the current picker. This also protects against late `dblclick` after Change,
 Escape, redraw and re-open. EventTarget test asserts the later marker click
 selects the correct marker and cleans the panel without writes.
+
+## Handoff 33 — rendered picker proportions and shared canvas docking
+
+The checkbox/color pair rule under `.window-content` previously overrode both
+nested Terrain pairs with a fixed 96px first column. The actual H33 form
+fixture at a 558px line reproduced 96px / 446px and a 0px field gap. The
+corrected shared layout reserves 412.5px / 137.5px (75% / 25% of 550px free
+track space), 372.5px for the select, a 32px-square Locate, and 8px field
+spacing. The split has no inline style attribute. Chromium checks these real
+DOM boxes including selected and empty Start/End controls and long marker
+names; screenshots remain opt-in and were not captured.
+
+Terrain pick uses the native Road/Map Marker canvas editor dock with its
+24px left, 90px top, adaptive 360px width, draggable/keyboard-movable
+heading and native window position. The existing canvas focus lease now
+includes the Terrain owner, excludes the actual dock and restores only
+windows that it minimized. The Terrain preview is not suspended by native
+minimization. B4 remains locked; no marker-mode node creation.

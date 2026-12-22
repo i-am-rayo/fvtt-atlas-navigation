@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-globalThis.foundry = { applications: { api: { ApplicationV2: class { async close(){} } } } };
+globalThis.foundry = { applications: { api: { ApplicationV2: class { constructor(options={}){this.options={...options,window:{...options.window}};this.position=options.position;} async close(){} } } } };
 const { addAtlasRoadsToSceneConfig,
   filteredRoadIds, openAtlasRegionGenerator, createAtlasRoadsPanel,
   createAtlasTopologyPanel,createAtlasTerritoryPanel } =
@@ -634,8 +634,15 @@ test("Region generator submits the displayed corridor half-width without a stale
     CONFIG:globalThis.CONFIG,ui:globalThis.ui,window:globalThis.window,
     canvas:globalThis.canvas};
   const base=globalThis.foundry.applications.api.ApplicationV2.prototype;
-  const previousRender=base.render;
-  let generator=null;
+  const previousRender=base.render,previousClose=base.close;
+  const previousInstances=globalThis.foundry.applications.instances;
+  const apps=new Map();
+  const framed=(minimized=false)=>({rendered:true,hasFrame:true,minimized,
+    async minimize(){this.minimized=true;},async maximize(){this.minimized=false;}});
+  const other=framed(),preMinimized=framed(true);
+  apps.set("other",other);apps.set("pre",preMinimized);
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  let generator=null,pickDock=null;
   const errors=[];
   const submissions=[];
   const located=[];
@@ -657,7 +664,20 @@ test("Region generator submits the displayed corridor half-width without a stale
     return null;
   };
   try{
-    base.render=function(){generator=this;return this;};
+    base.render=function(){
+      if(this.terrainPick)return this._renderHTML().then(root=>{
+        pickDock=this;this.element=root;globalThis.document.body.append(root);return this;
+      });
+      generator=this;
+      if(!apps.has(this)){Object.assign(this,framed());apps.set(this,this);}
+      return this;
+    };
+    base.close=function(){
+      if(this.terrainPick){this.element?.remove();this._onClose();}
+      else this.rendered=false;
+      return Promise.resolve(this);
+    };
+    globalThis.foundry.applications.instances=apps;
     globalThis.document={createElement:tag=>new Element(tag)};
     globalThis.document.body=new Element("body");
     globalThis.window={innerWidth:1280,innerHeight:900};
@@ -801,12 +821,12 @@ test("Region generator submits the displayed corridor half-width without a stale
       addEventListener:(name,handler,capture)=>{
         if(name==="pointerdown")activePointerBindings.add(handler);
         canvasListeners.set(name,handler);
-        actualCanvasTarget.addEventListener(name,handler,capture);
+        actualCanvasTarget.addEventListener(name,handler,{capture});
       },
       removeEventListener:(name,handler,capture)=>{
         if(name==="pointerdown")activePointerBindings.delete(handler);
         if(canvasListeners.get(name)===handler)canvasListeners.delete(name);
-        actualCanvasTarget.removeEventListener(name,handler,capture);
+        actualCanvasTarget.removeEventListener(name,handler,{capture});
       },
       dispatchEvent:event=>actualCanvasTarget.dispatchEvent(event),
       classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}
@@ -846,6 +866,10 @@ test("Region generator submits the displayed corridor half-width without a stale
       return list.children.map(row=>row.children[0].textContent);
     };
     assert.equal(pickPanels().length,1);
+    assert.deepEqual(pickDock.position,{width:360,height:"auto",left:24,top:90});
+    assert.equal(generator.minimized,true,"Terrain owner is minimized, not closed");
+    assert.equal(other.minimized,true);
+    assert.equal(preMinimized.minimized,true);
     assert.equal(pickPanels()[0].attributes.get("aria-label"),"Pick start node");
     assert.deepEqual(shortcutKeys(pickPanels()[0]),["Click","Double-click","Esc"]);
     let interrupted=false;
@@ -893,6 +917,9 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(clear.attributes.get("aria-label")??clear.title??"",/Clear start node/);
     assert.equal(canvasListeners.has("pointerdown"),false,"one pick ends the mode");
     assert.equal(classes.size,0,"crosshair is restored");
+    await settle();
+    assert.equal(generator.minimized,false,"successful pick restores the same Terrain owner");
+    assert.equal(other.minimized,false);assert.equal(preMinimized.minimized,true);
     assert.equal(submissions.length,0,"Pick must not create a Region");
     body=await generator._renderHTML();
     await buttons(body).find(b=>b.attributes?.get("aria-label")==="Change node"||
@@ -905,6 +932,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(escapeStopped&&escapePrevented,"Escape is consumed before native close-windows");
     assert.equal(canvasListeners.has("pointerdown"),false,"Escape detaches listener");
     assert.equal(pickPanels().length,0,"Escape also removes the floating shortcuts");
+    await settle();assert.equal(generator.minimized,false);assert.equal(other.minimized,false);
+    assert.equal(preMinimized.minimized,true);
     assert.equal(keyListeners.has("keydown"),false,"Escape restores key handling");
     assert.equal(submissions.length,0,"neither pick nor cancel writes native data");
     // H28-3: picking a Road interior stages an unsaved node in the list.
@@ -1025,11 +1054,31 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(cancel);
     await cancel.listeners.get("click")({preventDefault(){},stopPropagation(){}});
     assert.equal(pickPanels().length,0,"Cancel removes panel and capture listener");
+    await settle();assert.equal(generator.minimized,false);assert.equal(other.minimized,false);
+    assert.equal(preMinimized.minimized,true);
     assert.equal(canvasListeners.has("pointerdown"),false);
     assert.equal(activePointerBindings.size,0,
       "Escape, Change, Cancel and marker selection leave no canvas listeners");
     assert.equal(submissions.length,0,"marker selection and cancel stay read-only");
-    await generator.close();
+    body=await generator._renderHTML();
+    await buttons(body).find(b=>b.textContent==="Pick on map").listeners.get("click")();
+    assert.equal(other.minimized,true);
+    atlas.revision++;
+    dispatchPointer(100,0,4000);
+    await settle();assert.equal(other.minimized,false);
+    assert.equal(generator.minimized,false);assert.equal(pickPanels().length,0);
+    assert.match(errors.at(-1),/Roads changed/);
+    body=await generator._renderHTML();
+    await buttons(body).find(b=>b.textContent==="Pick on map").listeners.get("click")();
+    assert.equal(other.minimized,true);
+    generator._clearLivePreview();
+    await settle();assert.equal(other.minimized,false);assert.equal(generator.minimized,false);
+    assert.equal(preMinimized.minimized,true);assert.equal(pickPanels().length,0);
+    body=await generator._renderHTML();
+    await buttons(body).find(b=>b.textContent==="Pick on map").listeners.get("click")();
+    await generator.close();await settle();
+    assert.equal(other.minimized,false);assert.equal(preMinimized.minimized,true);
+    assert.equal(pickPanels().length,0);
 
     // Regression from PO's v14 runtime log: an absent Scene grid distance
     // must not crash render or later reopen, and km wins over D&D 5e's miles.
@@ -1066,7 +1115,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     scene.grid=initialGrid;
     assert.equal(Object.hasOwn(scene,"setFlag"),false,"no Scene write during recovery");
   }finally{
-    base.render=previousRender;
+    base.render=previousRender;base.close=previousClose;
+    globalThis.foundry.applications.instances=previousInstances;
     for(const [key,value] of Object.entries(saved))globalThis[key]=value;
   }
 });
@@ -1115,6 +1165,9 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   assert.equal(preview.plan.shapes[0].type,"grid");
   assert.equal(preview.plan.selectedFlag.roadId,"terrain-road");
   assert.equal(preview.plan.selectedFlag.nodeIds[0],"a");
+  app.minimized=true;app._refreshLivePreview();
+  assert.equal(calls.at(-1).kind,"show","native minimize leaves the Terrain preview visible");
+  app.minimized=false;
   // A new node pick has no complete Terrain shape yet. Its preview error
   // must never tear down the picker or hide the selectable graph nodes.
   const body=await app._renderHTML();

@@ -9,7 +9,7 @@ function visibleWindows(excluded){
   if(typeof registry?.values!=="function")return [];
   return [...new Set(registry.values())].filter(app=>
     !excluded.has(app)&&app?.rendered===true&&app.hasFrame===true&&
-    app.minimized===false&&typeof app.minimize==="function"&&
+    app.minimized===false&&app.options?.window?.minimizable!==false&&typeof app.minimize==="function"&&
     typeof app.maximize==="function");
 }
 
@@ -18,8 +18,8 @@ function visibleWindows(excluded){
 export function acquireAtlasCanvasEditorFocus({exclude=[]}={}){
   const minimizeVisible=state=>Promise.allSettled(
     visibleWindows(new Set(exclude)).map(async app=>{
-      await app.minimize();
-      if(app.rendered&&app.minimized)state.changed.push(app);
+      try{await app.minimize();}
+      finally{if(app.rendered&&app.minimized)state.changed.push(app);}
     }));
   if(!activeFocus){
     const state={holders:0,changed:[],ready:null};

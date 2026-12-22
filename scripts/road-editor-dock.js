@@ -37,20 +37,22 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
   };
 
   constructor({ scene, controller, sceneSheet, onFinish, onCancel, onClosed,
-    onFocus=null }) {
-    const draft=controller.getDraft(scene);
+    onFocus=null,terrainPick=null }) {
+    const draft=controller?.getDraft(scene);
     const markerMode=draft?.mode==="checkpoint"||draft?.mode==="checkpoint-relocate";
     const roadName=draft?.mode==="new"?controller.getNewRoadOptions?.(scene)?.name:
       draft?.mode==="points"?draft.roadName:null;
-    const title=markerMode?"Atlas — Map Marker Editor":roadName?
+    const title=terrainPick?.title??(markerMode?"Atlas — Map Marker Editor":roadName?
       atlasSettingsTitle("Road",roadName).replace(/ Settings$/," Editor"):
-      "Atlas — Road Editor";
-    super({window:{title},position:{
+      "Atlas — Road Editor");
+    super({...(terrainPick?{id:"fvtt-atlas-terrain-pick-dock"}:{}),window:{title},position:{
       width: Math.min(360, Math.max(240, window.innerWidth - 48)),
       height: "auto", left: 24, top: 90
     } });
     this.scene = scene;
     this.controller = controller;
+    this.terrainPick=terrainPick;
+    this.pickStatus="";
     this.sceneSheet = sceneSheet;
     this.onFinish = onFinish;
     this.onCancel = onCancel;
@@ -91,24 +93,24 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
     if (!game.user?.isGM || !this.scene?.canUserModify?.(game.user, "update")) {
       throw new Error("Only a GM may use the Atlas road editor.");
     }
-    const draft = this.controller.getDraft(this.scene);
-    if (!draft) throw new Error("The road-editing session ended.");
-    if(draft.mode==="points"&&typeof draft.roadName==="string"&&this.window?.title)
+    const draft = this.controller?.getDraft(this.scene);
+    if (!draft&&!this.terrainPick) throw new Error("The road-editing session ended.");
+    if(draft?.mode==="points"&&typeof draft.roadName==="string"&&this.window?.title)
       this.window.title.textContent=atlasSettingsTitle("Road",draft.roadName)
         .replace(/ Settings$/," Editor");
-    const markerMode=draft.mode==="checkpoint"||draft.mode==="checkpoint-relocate";
-    const editorTitle=draft.mode==="points"?"Atlas · Edit Road":
+    const markerMode=draft?.mode==="checkpoint"||draft?.mode==="checkpoint-relocate";
+    const editorTitle=this.terrainPick?.title??(draft.mode==="points"?"Atlas · Edit Road":
       draft.mode==="new"?"Atlas · Draw Road":
       draft.mode==="checkpoint"?"Atlas · Place Map Marker":
       draft.mode==="checkpoint-relocate"?"Atlas · Move Map Marker":
-      "Atlas · Connect Roads";
+      "Atlas · Connect Roads");
     if(this.window?.title&&markerMode)
       this.window.title.textContent="Atlas — Map Marker Editor";
     const root = element("section");
-    root.className="atlas-road-editor-dock";
+    root.className="atlas-road-editor-dock"+(this.terrainPick?" atlas-terrain-pick-panel":"");
     root.setAttribute?.("role","region");
-    root.setAttribute?.("aria-label",markerMode?
-      "Atlas Map Marker canvas editor":"Atlas Road canvas editor");
+    root.setAttribute?.("aria-label",this.terrainPick?.title??(markerMode?
+      "Atlas Map Marker canvas editor":"Atlas Road canvas editor"));
     const head=element("h3",editorTitle);
     head.className="atlas-road-editor-heading";
     head.tabIndex=0;
@@ -136,6 +138,19 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
         (this.position?.top??90)+delta[1]);
     });
     root.appendChild(head);
+    if(this.terrainPick){
+      root.appendChild(createAtlasEditorShortcuts(this.terrainPick.gestures,{element}));
+      const status=element("p",this.pickStatus);
+      status.className="atlas-terrain-pick-status";
+      status.setAttribute("role","status");status.hidden=!this.pickStatus;
+      this.pickStatusElement=status;root.appendChild(status);
+      const footer=element("div");footer.className="atlas-road-editor-footer";
+      const cancel=element("button","Cancel");cancel.type="button";
+      cancel.addEventListener("click",()=>this.terrainPick.cancel());footer.appendChild(cancel);
+      const body=element("div");body.className="atlas-road-editor-body";
+      body.append(...root.children);root.replaceChildren(body,footer);
+      return root;
+    }
     const progress=element("small", draft.mode === "points"
       ? `${draft.points} points · ${draft.dirty ? "Unsaved" : "No changes"}`
       : draft.mode === "checkpoint" ? "Click the map to place a Map Marker."
@@ -281,6 +296,11 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
     return root;
   }
 
+  setPickStatus(message){
+    this.pickStatus=message;
+    if(this.pickStatusElement){this.pickStatusElement.textContent=message;this.pickStatusElement.hidden=!message;}
+  }
+
   _replaceHTML(result, content) {
     this._endDrag();
     content.replaceChildren(result);
@@ -289,7 +309,7 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
   _onClose(options) {
     this._endDrag();
     super._onClose?.(options);
-    if (!this.finished && this.controller.getDraft(this.scene)) this.onCancel();
+    if (!this.finished && this.controller?.getDraft(this.scene)) this.onCancel();
     this.onClosed?.();
   }
 }
