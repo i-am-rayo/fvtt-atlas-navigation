@@ -348,6 +348,9 @@ try{
   const h33=await command("Runtime.evaluate",{expression:"measureH33Terrain().then(JSON.stringify)",returnByValue:true,awaitPromise:true});
   if(h33.exceptionDetails||!h33.result?.value)throw Error(h33.exceptionDetails?.exception?.description??"Missing H33 geometry");
   console.log("H33 Terrain rendered geometry:",h33.result.value);
+  const h34=await command("Runtime.evaluate",{expression:"JSON.stringify(measureH34LinkedIdentity())",returnByValue:true});
+  if(h34.exceptionDetails||!h34.result?.value)throw Error(h34.exceptionDetails?.exception?.description??"Missing H34 linked geometry");
+  console.log("H34 linked identity geometry:",h34.result.value);
   console.log(appearanceResult);
 
 }catch(error){

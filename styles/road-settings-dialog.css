@@ -296,6 +296,14 @@
 .atlas-road-linked-actions {flex:0 1 auto;justify-content:flex-end;}
 .atlas-road-linked-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px;margin:6px 0;background:var(--atlas-marker-field);border-radius:5px;min-width:0;}
 .atlas-road-linked-identity {display:grid;gap:4px;flex:1 1 10rem;min-width:0;overflow-wrap:anywhere;}
+.atlas-road-linked-identity:has(> .atlas-road-terrain-dot) {
+  grid-template-columns:auto minmax(0,1fr);column-gap:var(--atlas-gap-field);
+  align-items:start;line-height:var(--atlas-line-height);
+}
+.atlas-road-linked-identity > .atlas-road-terrain-dot {
+  align-self:start;margin-block-start:.5lh;transform:translateY(-50%);
+}
+.atlas-road-linked-identity .atlas-road-linked-name {line-height:var(--atlas-line-height);}
 .atlas-road-linked-section h4 {margin:12px 0 6px;color:var(--atlas-marker-gold);}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-scroll [data-atlas-road-panel]:not([hidden]) {gap:16px;}
 .application.atlas-cartography:has([data-atlas-road-live]) .atlas-road-settings-tabs {gap:4px;}

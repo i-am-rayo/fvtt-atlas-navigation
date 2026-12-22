@@ -1100,6 +1100,31 @@ try{
      return result;
    }finally{host.remove();}
  };
+ // H34: dot aligns with the first text line, not the center of a wrapped name.
+ globalThis.measureH34LinkedIdentity=()=>{
+   const host=el("article");host.className="application atlas-cartography";
+   const content=el("section");content.className="window-content";host.append(content);
+   document.body.append(host);
+   try{
+     return ["South Gate","A long Terrain name with several words ".repeat(8)].map(name=>{
+       const identity=el("div");identity.className="atlas-road-linked-identity";
+       const dot=el("span");dot.className="atlas-road-terrain-dot";
+       const copy=el("span");copy.className="atlas-road-terrain-identity";
+       const title=el("span",name);title.className="atlas-road-linked-name";
+       copy.append(title,el("small","Road type"));identity.append(dot,copy);content.replaceChildren(identity);
+       const d=dot.getBoundingClientRect(),n=title.getBoundingClientRect();
+       const line=parseFloat(getComputedStyle(title).lineHeight);
+       const metric={dot:[d.width,d.height],dotX:d.left,dotY:d.top,
+         nameX:n.left,nameY:n.top,nameHeight:n.height,lineHeight:line,
+         gap:n.left-d.right,firstLineCenterDelta:d.top+d.height/2-(n.top+line/2)};
+       if(Math.abs(d.width-12)>1||Math.abs(d.height-12)>1||
+         Math.abs(metric.gap-8)>1||Math.abs(metric.firstLineCenterDelta)>1||
+         (name.length>100&&n.height<=line*2))
+         throw Error("H34 linked dot geometry: "+JSON.stringify(metric));
+       return metric;
+     });
+   }finally{host.remove();}
+ };
  document.querySelector("#result").textContent="PASS: Atlas appearance layout browser regression";
 }catch(error){document.querySelector("#result").textContent="FAIL: "+error.stack;}
 </script>
