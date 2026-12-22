@@ -53,7 +53,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
       this._checkingClose=true;
       try{
         const approved=await approveSettingsClose({isDirty:this._isDirty,
-          save:this._saveDraft,title:"Map Marker Preset"});
+          save:this._saveDraft,canSave:()=>this._canSave?.()!==false,title:"Map Marker Preset"});
         if(!approved||this._skipClosePrompt)return this;
       }finally{this._checkingClose=false;}
     }
@@ -349,6 +349,7 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
     };
     save.addEventListener("click",()=>void saveValue());
     footer.append(save);root.append(body,footer);showTab();
+    this._canSave=()=>!save.disabled;
     this._saveDraft=saveValue;
     this._isDirty=trackSettingsChanges(root,()=>({iconId,discoveryMethod:discoveryMethod.getValue(),transportation:transportEditor.getOffers()}));
     return root;

@@ -1,3 +1,4 @@
+import {closeSettingsDraft} from "./settings-close-guard.js";
 import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel} from "./settings-select.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
@@ -273,10 +274,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
       heading.textContent=name||"Unnamed Territory";syncDraft();
     };
-    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;this.journalDraft=undefined;this._saveError="";await this.render(true);});
-    save.addEventListener("click",async()=>{
-      if(!validateSettingsFields(root))return;
-      if(this.busy||!isDirty())return;
+    cancel.addEventListener("click",()=>this.close());
+    const saveDraft=async()=>{
+      if(!validateSettingsFields(root))return false;
+      if(this.busy||!isDirty()||!editable)return false;
       this.busy=true;root.inert=true;syncDraft();
       try{
         const current=this.scene.regions?.get?.(this.regionId);
@@ -384,9 +385,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             source:this.journalDraft,expected:prior.journalLinks});
         }
         this.identityDraft=null;this.journalDraft=undefined;this._saveError="";this._savedUntil=Date.now()+3000;this.externalRefresh?.();
-      }catch(error){this._saveError=error.message??String(error);}
+        return true;
+      }catch(error){this._saveError=error.message??String(error);return false;}
       finally{this.busy=false;root.inert=false;await this.render(true);}
-    });
+    };
+    this._saveDraft=saveDraft;this._canSave=()=>!save.disabled;
+    save.addEventListener("click",saveDraft);
     // Footer actions are assembled below; Paint must precede status and Save.
     const stageGeography=next=>{
       if(this.busy||!editable)return;
@@ -823,6 +827,19 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     return root;
   }
 
+  async close(options){
+    if(this.busy)return this;
+    return closeSettingsDraft(this,{title:"Territory Settings",isDirty:this._isDirty,
+      save:this._saveDraft,canSave:()=>this._canSave?.()===true},async()=>{
+      this.identityDraft=null;this.journalDraft=undefined;
+      this._unwatchMembership();
+      const result=await super.close(options);
+      const key=`${this.scene.id}:${this.regionId}`;
+      if(windows.get(key)===this)windows.delete(key);
+      return result;
+    });
+  }
+
   _replaceHTML(result,content){
     content.replaceChildren(result);
     const body=content.querySelector?.("[data-atlas-territory-settings-body]");
@@ -844,15 +861,6 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
   }
   const app=new AtlasTerritorySettings({scene,regionId,actions,refresh,onLocate});
   windows.set(key,app);
-  const originalClose=app.close.bind(app);
-  app.close=async options=>{
-    if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
-    if(app._isDirty?.()){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
-    app._unwatchMembership();
-    const result=await originalClose(options);
-    if(windows.get(key)===app)windows.delete(key);
-    return result;
-  };
   app._initialRecordRender=Promise.resolve(app.render(true)).catch(error=>{
     if(windows.get(key)===app)windows.delete(key);
     ui.notifications.error(error.message??String(error));

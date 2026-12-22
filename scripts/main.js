@@ -1155,7 +1155,7 @@ function actions() {
           roadClosePending=true;
           try{
             const approved=await approveSettingsClose({isDirty:roadDirty,title:"Road Settings",
-              save:()=>dialog.submitDraft({close:false})});
+              canSave: ()=>!roadSaveBlocked&&roadDirty(),save:()=>dialog.submitDraft({close:false})});
             if(!approved)return false;
             if(roadMayClose)return true;
             roadMayClose=true;
@@ -1207,7 +1207,7 @@ function actions() {
             :()=>api.configureRegion(scene,action.dataset.atlasRegionEdit);
           void Promise.resolve().then(async()=>{
             if(["edit","connection","delete"].includes(tool)&&roadDirty()){
-              const choice=await confirmUnsavedSettings("Road Settings");
+              const choice=await confirmUnsavedSettings("Road Settings",{canSave:!roadSaveBlocked});
               if(choice==="continue")return;
               if(choice==="save"){
                 if(!roadDialog)return;

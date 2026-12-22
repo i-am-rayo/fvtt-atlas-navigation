@@ -1,3 +1,4 @@
+import {closeSettingsDraft,trackDraftChanges} from "./settings-close-guard.js";
 import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {AtlasRoadEditorDock} from "./road-editor-dock.js";
 import { readAtlas } from "./atlas-storage.js";
@@ -700,7 +701,7 @@ function createAtlasNativeRegionLinks(scene,atlas,generated,actions,refresh,acti
 function atlasPanel(scene, atlas, actions, refresh,
   { generatorOnly = false, roadsOnly = false, surfacesOnly = false,
     surfaceExpansion, onPreviewChange = null, onPickOnMap = null,
-    onClearNode = null, activePickField = null, terrainDraftAtlas = null, editEntry = null } = {}) {
+    onClearNode = null, activePickField = null, terrainDraftAtlas = null, editEntry = null, onSaveReady = null } = {}) {
   const root = node("section");
   root.setAttribute("data-fvtt-atlas-setup", "");
   const travelPresets = readWorldTravelPresets().presets;
@@ -1367,9 +1368,7 @@ function atlasPanel(scene, atlas, actions, refresh,
         region.metadata.roadId===selected.roadId&&
         region.metadata.kind===selected.kind&&
         region.metadata.checkpointIds.join("|")===selectedCheckpointIds.join("|")));
-    const create = button("Save Terrain",
-      editEntry?"Save changes to this native Terrain Region":"Save this new native Terrain Region",
-      () => {
+    const saveDraft=() => {
         if(v2Requested)throw Error("Saving is enabled in the next build");
         if(!selected.costDraft||!Object.keys(selected.costDraft).length)
           throw Error("Enter valid movement costs before previewing Terrain.");
@@ -1384,7 +1383,8 @@ function atlasPanel(scene, atlas, actions, refresh,
           terrainName:selected.terrainName,
           movementAction:null
         },refresh);
-      });
+      };
+    const create=button("Save Terrain",editEntry?"Save changes to this native Terrain Region":"Save this new native Terrain Region",saveDraft);
     baseBlocked = !!draft || !selectedPreset ||
       selectedPreset.mode!==category || !supported.length ||
       (selected.kind === "corridor" && checkpoints.length < 2) ||
@@ -1414,6 +1414,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     create.classList.add("atlas-editor-primary");
     create.setAttribute("aria-label","Save Terrain");
     generatedSection.appendChild(create);
+    onSaveReady?.(saveDraft,()=>!create.disabled);
   }
   if (generatorOnly) return generatedSection;
   const visibleGenerated = generated.filter(region => !region.metadata ||
@@ -1621,6 +1622,20 @@ let activeTerrainGenerator=null;
  * listeners or floating panels behind across application instances. */
 const terrainPickCanvasOwners=new WeakMap();
 /** Standalone native Region generator; never changes graph or Region Behaviors implicitly. */
+export function terrainDraftSnapshot(d){
+  if(!d)return null;
+  const kind=d.kind,shape=d.areaShape??"grid";
+  return {roadId:d.roadId,kind,shape:kind==="checkpoint"&&!d.legacyEdit?shape:null,
+    first:kind==="checkpoint"||d.legacyEdit?d.first??null:null,
+    last:d.legacyEdit&&kind==="corridor"?d.last??null:null,
+    start:kind==="corridor"&&!d.legacyEdit?d.v2Start??null:null,
+    end:kind==="corridor"&&!d.legacyEdit?d.v2End??null:null,
+    width:d.legacyEdit?d.widthCells??.5:null,
+    rings:kind==="checkpoint"&&shape==="grid"&&!d.legacyEdit?d.gridRings??1:null,
+    length:kind==="checkpoint"&&shape==="linear"&&!d.legacyEdit?d.linearLengthCells??2:null,
+    name:d.terrainName??"",preset:d.presetId??null,costs:d.costDraft??null,
+    pending:d.pendingNodes??[]};
+}
 class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes:["atlas-cartography"],
@@ -1986,13 +2001,26 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     selected.ghostTarget=null;
   }
   async close(options){
+    if(this._saving&&!this._savedClose)return this;
+    if(this._savedClose)return this._closeTerrain(options);
+    return closeSettingsDraft(this,{title:this.editEntry?"Edit Terrain":"Generate Terrain",isDirty:this._isDirty,
+      canSave:()=>this._canSave?.()===true,save:async()=>{
+        const saved=await this._saveDraft?.();
+        return !!(saved?.created||saved?.updated);
+      }},()=>this._closeTerrain(options));
+  }
+  async _closeTerrain(options){
+    if(this._closed)return this;
     this._closed=true;this._discardPendingNodes();this._endTerrainPick();++this._previewSequence;
     if(this._previewTimer!==null)clearTimeout(this._previewTimer);
     this._previewTimer=null;
     try{return await super.close(options);}
     finally{
       this._clearLivePreview();
-      if(activeTerrainGenerator===this)activeTerrainGenerator=null;
+      if(activeTerrainGenerator===this){
+        activeTerrainGenerator=null;
+        if(!this.editEntry)generatorState.delete(this.scene.id);
+      }
       // Editing never pollutes the next new-Terrain draft in this Scene.
       if(this.editEntry&&this._editInitialized&&
          generatorState.get(this.scene.id)===this._editState){
@@ -2058,7 +2086,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         const saved=this.editEntry?
           await this.actions.saveEditedTerrain(this.scene,this.editEntry.id,args[1],this.editEntry,args[2]):
           await this.actions.generateRegion(...args);
-        if(saved?.created||saved?.updated)await this.close();
+        if(saved?.created||saved?.updated){
+          this._savedClose=true;await this.close();
+        }
         return saved;
       }catch(error){
         this._previewSuspended=true;
@@ -2076,7 +2106,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         onClearNode:()=>{this._previewSuspended=false;void this.render(true);
           this._scheduleLivePreview();},
         activePickField:this._pickMode?.field??null,
+        onSaveReady:(save,canSave)=>{this._saveDraft=save;this._canSave=canSave;},
         terrainDraftAtlas:stagedAtlas});
+    this._isDirty??=trackDraftChanges(()=>terrainDraftSnapshot(generatorState.get(this.scene.id)));
     const root=node("div");
     root.className="atlas-terrain-generator-shell";
     const scroll=node("div");
@@ -2097,7 +2129,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       scroll.appendChild(error);
     }
     root.appendChild(scroll);
-    arrangeAtlasPrimaryFooter(root,{actionSelector:"[data-atlas-terrain-preview]"});
+    const footer=arrangeAtlasPrimaryFooter(root,{actionSelector:"[data-atlas-terrain-preview]"});
+    const cancel=button("Cancel","Cancel Terrain editing",()=>this.close());
+    footer.prepend(cancel);
     return root;
   }
   _replaceHTML(result,content){
@@ -2125,7 +2159,7 @@ export async function closeActiveAtlasRegionGenerator(scene=null,roadId=null){
   const app=activeTerrainGenerator;
   if(!app||scene&&app.scene.id!==scene.id||roadId&&app.roadId!==roadId)return false;
   await app.close();
-  return true;
+  return app._closed;
 }
 export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null,editEntry=null) {
   if (!game.user?.isGM) throw Error("Only the GM can generate terrain Regions.");
@@ -2141,11 +2175,15 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
   }
   if(activeTerrainGenerator){
     const prior=activeTerrainGenerator;
-    prior._closed=true;++prior._previewSequence;
+    if(prior._isDirty?.()){
+      void prior.close().then(()=>{if(prior._closed)openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId,editEntry);});
+      return prior;
+    }
+    ++prior._previewSequence;
     if(prior._previewTimer!==null)clearTimeout(prior._previewTimer);
     prior._previewTimer=null;
     prior._clearLivePreview();prior._discardPendingNodes();
-    void prior.close().catch(error=>globalThis.ui?.notifications?.error?.(
+    void prior._closeTerrain().catch(error=>globalThis.ui?.notifications?.error?.(
       error.message??String(error)));
   }
   const key=checkpointId?generatorKey(scene,checkpointId):null;
@@ -2158,7 +2196,7 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
       const baseClose=app.close.bind(app);
       app.close=async options=>{
         const result=await baseClose(options);
-        if(checkpointGenerators.get(key)===app)checkpointGenerators.delete(key);
+        if(app._closed&&checkpointGenerators.get(key)===app)checkpointGenerators.delete(key);
         return result;
       };
     }

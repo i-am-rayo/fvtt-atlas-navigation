@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-globalThis.foundry = { applications: { api: { ApplicationV2: class { constructor(options={}){this.options={...options,window:{...options.window}};this.position=options.position;} async close(){} } } } };
+globalThis.foundry = { applications: { api: { DialogV2:{wait:async()=>"discard"}, ApplicationV2: class { constructor(options={}){this.options={...options,window:{...options.window}};this.position=options.position;} async close(){} } } } };
 const { addAtlasRoadsToSceneConfig,
   filteredRoadIds, openAtlasRegionGenerator, createAtlasRoadsPanel,
   createAtlasTopologyPanel,createAtlasTerritoryPanel } =
@@ -804,6 +804,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     atlas.segments.push(
       {id:"other1",roadId:"other",from:"a",to:"c",via:[],bidirectional:true},
       {id:"other2",roadId:"other",from:"c",to:"b",via:[],bidirectional:true});
+    await generator.close();
     openAtlasRegionGenerator(scene,"other",{draft:()=>null},()=>{});
     body=await generator._renderHTML();
     assert.doesNotMatch(textContents(body),/Terrain anchor|Center node/);
@@ -970,6 +971,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     body=await generator._renderHTML();
     assert.doesNotMatch(textContents(body),/New point on Other Road/,
       "a closed window discards its pending junction");
+    const reopenedCoverage=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor"));
+    reopenedCoverage.value="corridor";reopenedCoverage.listeners.get("change")();
     // H32: Bend picking uses real captured events; no Road graph write.
     const savedNodes=atlas.nodes.length;
     atlas.segments.find(item=>item.id==="other1").via=[{x:25,y:50}];
@@ -1114,6 +1117,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.match(textContents(body),/km/);
     scene.grid=initialGrid;
     assert.equal(Object.hasOwn(scene,"setFlag"),false,"no Scene write during recovery");
+    await generator.close();
   }finally{
     base.render=previousRender;base.close=previousClose;
     globalThis.foundry.applications.instances=previousInstances;
@@ -1218,6 +1222,7 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   assert.equal(calls.at(-1).kind,"clear","Scene change discards the transient preview");
   assert.equal(Object.hasOwn(scene,"setFlag"),false,"preview cannot write Scene data");
  }finally{
+  await app?.close();
   globalThis.foundry.applications.api.ApplicationV2.prototype.render=original;
   for(const [key,value] of Object.entries(saved))globalThis[key]=value;
  }
@@ -1774,6 +1779,7 @@ test("Edit Terrain generator prefills native values and shows the fixed coverage
   assert.ok(rows.every(row=>row.children.length===2&&row.children[0].className==="atlas-settings-caption"));
   assert.ok(buttons(body).some(b=>b.title==="Locate First"));
   assert.ok(buttons(body).some(b=>b.title==="Locate Last"));
+  await app.close();
  }finally{
   base.render=previousRender;
   if(previousOptions===undefined)delete base.options;else base.options=previousOptions;

@@ -1,3 +1,4 @@
+import {closeSettingsDraft,guardSettingsDialog,trackSettingsChanges} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {createAtlasConfirmationContent,roadTypeCostConfirmation} from "./settings-confirmation-content.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
@@ -123,6 +124,32 @@ function roadTypeUsage(id){
   return {count,custom,incomplete};
 }
 
+export function readRoadTypeDialogDraft(editor,{existing,inUse,supported}){
+  const select=name=>editor.querySelector('[name="'+name+'"]');
+  const selectedMode=existing&&inUse?existing.mode:select("presetMode").value;
+  const rawEnvironment=select("atlasPresetGroup").value===ROAD_TYPE_CUSTOM?
+    editor.querySelector('[aria-label="Custom Environment"]').value:
+    select("atlasPresetGroup").value;
+  const rawVariant=select("atlasPresetVariant").value===ROAD_TYPE_CUSTOM?
+    editor.querySelector('[aria-label="Custom Road type"]').value:
+    select("atlasPresetVariant").value;
+  const costs={...(existing?.movementCosts??{})};
+  for(const action of supported){
+    const input=select("atlasCost_"+action.id);
+    if(!input.value.trim()||!input.checkValidity())
+      throw Error("Enter a valid movement cost for "+action.id+".");
+    const cost=Number(input.value);
+    if(!Number.isFinite(cost)||cost<0.1||cost>10)
+      throw Error("Movement costs must be between ×0.10 and ×10.00.");
+    costs[action.id]=cost; // Explicit neutral 1.00 is not an omitted override.
+  }
+  const color=select("presetColor").value;
+  if(!/^#[0-9a-f]{6}$/i.test(color))
+    throw Error("Terrain colour needs a six-digit hex code (#RRGGBB).");
+  return {mode:selectedMode,environment:rawEnvironment,variant:rawVariant,
+    placeAfter:select("atlasPresetAfter").value,color:color.toUpperCase(),
+    movementCosts:costs};
+}
 const roadTypeWindows=createAtlasRecordWindows();
 export class AtlasTravelPresetSettings extends foundry.applications.api.ApplicationV2 {
   render(...args){
@@ -140,6 +167,11 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     window: { title: "Atlas — Road Types", resizable: true },
     position: { width: 690, height: 630 }
   };
+
+  async close(options){
+    return closeSettingsDraft(this,{title:"Road Types",isDirty:this._isDirty,
+      save:this._saveDraft,canSave:()=>this._canSave?.()===true},()=>super.close(options));
+  }
 
   async _renderHTML() {
     const presets = readWorldTravelPresets();
@@ -253,18 +285,21 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     this.appearanceSnapshot??=JSON.stringify(readProfiles());
     root.addEventListener("input",sync);root.addEventListener("change",sync);
     root.addEventListener("click",()=>queueMicrotask(sync));
-    save.addEventListener("click",async()=>{
-      if(saving||save.disabled)return;
+    const saveDraft=async()=>{
+      if(saving||save.disabled)return false;
       saving=true;save.disabled=true;
       try{
         const profiles=readProfiles();
         await saveWorldRoadAppearanceProfiles(this.appearanceBaseline,profiles);
         this.appearanceBaseline={...this.appearanceBaseline,profiles};
         this.appearanceSnapshot=JSON.stringify(profiles);
-        status.update(false,{savedUntil:Date.now()+3000});
-      }catch(error){status.update(true,{error:error.message});}
+        status.update(false,{savedUntil:Date.now()+3000});return true;
+      }catch(error){status.update(true,{error:error.message});return false;}
       finally{saving=false;}
-    });
+    };
+    this._isDirty=()=>{try{return JSON.stringify(readProfiles())!==this.appearanceSnapshot;}catch{return true;}};
+    this._canSave=()=>!saving&&!save.disabled;this._saveDraft=saveDraft;
+    save.addEventListener("click",saveDraft);
     footer.append(status.element,save);root.appendChild(footer);
     sync();
     return root;
@@ -366,6 +401,54 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     // The form is mounted by DialogV2. Wire the mounted controls in render,
     // not only the source nodes: native dialog content may be cloned.
     const wrapper=node("div");wrapper.appendChild(root);
+    let saved=false,saving=false;
+    const persistDraft=async draft=>{
+    // Re-check the baseline and permission at the actual World write boundary.
+    if(!game.user?.isGM)throw Error("Only a GM can save Road types.");
+    const latest=readWorldTravelPresets();
+    const saved=existing?latest.presets.find(type=>type.id===existing.id):null;
+    if(existing&&JSON.stringify(saved??null)!==JSON.stringify(existing))
+      throw Error("This Road type changed elsewhere. Reopen it before saving.");
+    if(existing&&inUse&&draft.mode!==existing.mode)
+      throw Error("The Category of an assigned Road type cannot change.");
+    const id=existing?.id??"custom-"+foundry.utils.randomID(16);
+    const prepared=prepareRoadTypeSave(latest,{id,...draft});
+    // A name/colour-only edit never presents a misleading cost-change prompt.
+    const changedCosts=existing&&(
+      JSON.stringify(existing.movementCosts)!==JSON.stringify(prepared.preset.movementCosts)||
+      existing.movementCostMultiplier!==prepared.preset.movementCostMultiplier);
+    if(changedCosts){
+      const usage=roadTypeUsage(id);
+      if(usage.count>0||usage.incomplete>0){
+        const accepted=await foundry.applications.api.DialogV2.confirm({
+          classes:["atlas-cartography"],modal:true,rejectClose:false,
+          window:{title:"Confirm Road type cost changes"},
+          content:roadTypeCostConfirmation({before:existing,after:prepared.preset,
+            usage,actions:availableMovementActions()}),
+          yes:{label:"Update Road type",default:false},
+          no:{label:"Cancel",default:true}
+        });
+        if(!accepted)return false;
+        if(JSON.stringify(readWorldTravelPresets())!==JSON.stringify(latest))
+          throw Error("The Road type catalog changed during confirmation. Reopen the editor.");
+      }
+    }
+    await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,prepared.catalog);
+    ui.notifications.info("Road type saved.");
+    await this.render();
+    return true;
+    };
+    const saveDialogDraft=async dialog=>{
+      if(saving)return false;
+      saving=true;
+      try{
+        const draft=readRoadTypeDialogDraft(dialog.element.querySelector(".atlas-road-type-editor"),
+          {existing,inUse,supported});
+        saved=await persistDraft(draft)===true;
+        if(!saved)throw Error("Road type save was cancelled. Keep editing.");
+        return true;
+      }finally{saving=false;}
+    };
     const draft=await foundry.applications.api.DialogV2.wait({
       classes:["atlas-cartography"],modal:true,rejectClose:false,
       window:{title:existing?"Edit Road type":"Add Road type"},
@@ -373,32 +456,8 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       content:wrapper,
       buttons:[
         {action:"cancel",label:"Cancel",callback:()=>null},
-        {action:"save",label:"Save Road type",default:true,callback:(_event,_button,dialog)=>{
-          const editor=dialog.element.querySelector(".atlas-road-type-editor");
-          const select=name=>editor.querySelector('[name="'+name+'"]');
-          const selectedMode=existing&&inUse?existing.mode:select("presetMode").value;
-          const rawEnvironment=select("atlasPresetGroup").value===ROAD_TYPE_CUSTOM?
-            editor.querySelector('[aria-label="Custom Environment"]').value:
-            select("atlasPresetGroup").value;
-          const rawVariant=select("atlasPresetVariant").value===ROAD_TYPE_CUSTOM?
-            editor.querySelector('[aria-label="Custom Road type"]').value:
-            select("atlasPresetVariant").value;
-          const costs={...(existing?.movementCosts??{})};
-          for(const action of supported){
-            const input=select("atlasCost_"+action.id);
-            if(!input.value.trim()||!input.checkValidity())
-              throw Error("Enter a valid movement cost for "+action.id+".");
-            const cost=Number(input.value);
-            if(!Number.isFinite(cost)||cost<0.1||cost>10)
-              throw Error("Movement costs must be between ×0.10 and ×10.00.");
-            costs[action.id]=cost; // Explicit neutral 1.00 is not an omitted override.
-          }
-          const color=select("presetColor").value;
-          if(!/^#[0-9a-f]{6}$/i.test(color))
-            throw Error("Terrain colour needs a six-digit hex code (#RRGGBB).");
-          return {mode:selectedMode,environment:rawEnvironment,variant:rawVariant,
-            placeAfter:select("atlasPresetAfter").value,color:color.toUpperCase(),
-            movementCosts:costs};
+        {action:"save",label:"Save Road type",default:true,callback:async(_event,_button,dialog)=>{
+          return saveDialogDraft(dialog);
         }}
       ],
       render:(_event,dialog)=>{
@@ -537,42 +596,15 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
         const selected=existing?.mode??initialMode;
         m.value=selected;
         fill(selected);
+        const isDirty=trackSettingsChanges(editor);
+        guardSettingsDialog(dialog,{title:"Road type",isDirty,saved:()=>saved,
+          canSave:()=>!saving&&!submit?.disabled,save:()=>saveDialogDraft(dialog)});
       }
     });
-    if(!draft)return;
-    // Re-check the baseline and permission at the actual World write boundary.
-    if(!game.user?.isGM)throw Error("Only a GM can save Road types.");
-    const latest=readWorldTravelPresets();
-    const saved=existing?latest.presets.find(type=>type.id===existing.id):null;
-    if(existing&&JSON.stringify(saved??null)!==JSON.stringify(existing))
-      throw Error("This Road type changed elsewhere. Reopen it before saving.");
-    if(existing&&inUse&&draft.mode!==existing.mode)
-      throw Error("The Category of an assigned Road type cannot change.");
-    const id=existing?.id??"custom-"+foundry.utils.randomID(16);
-    const prepared=prepareRoadTypeSave(latest,{id,...draft});
-    // A name/colour-only edit never presents a misleading cost-change prompt.
-    const changedCosts=existing&&(
-      JSON.stringify(existing.movementCosts)!==JSON.stringify(prepared.preset.movementCosts)||
-      existing.movementCostMultiplier!==prepared.preset.movementCostMultiplier);
-    if(changedCosts){
-      const usage=roadTypeUsage(id);
-      if(usage.count>0||usage.incomplete>0){
-        const accepted=await foundry.applications.api.DialogV2.confirm({
-          classes:["atlas-cartography"],modal:true,rejectClose:false,
-          window:{title:"Confirm Road type cost changes"},
-          content:roadTypeCostConfirmation({before:existing,after:prepared.preset,
-            usage,actions:availableMovementActions()}),
-          yes:{label:"Update Road type",default:false},
-          no:{label:"Cancel",default:true}
-        });
-        if(!accepted)return;
-        if(JSON.stringify(readWorldTravelPresets())!==JSON.stringify(latest))
-          throw Error("The Road type catalog changed during confirmation. Reopen the editor.");
-      }
-    }
-    await game.settings.set(MODULE_ID,TRAVEL_PRESET_SETTING,prepared.catalog);
-    ui.notifications.info("Road type saved.");
-    await this.render();
+    // DialogV2 resolves only after its callback, so no write follows a
+    // successful native submission. Some adapters supply the collected draft.
+    if(draft&&draft!==true)await persistDraft(draft);
+
   }
 
   async _deletePreset(preset) {

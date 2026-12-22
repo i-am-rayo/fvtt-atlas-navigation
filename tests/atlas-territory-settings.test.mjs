@@ -15,7 +15,7 @@ class MockApplicationV2{
   async maximize(){this.minimized=false;}
   async close(){this.rendered=false;return this;}
 }
-globalThis.foundry={applications:{api:{ApplicationV2:MockApplicationV2}}};
+globalThis.foundry={applications:{api:{ApplicationV2:MockApplicationV2,DialogV2:{wait:async()=>"discard"}}}};
 const {AtlasTerritorySettings,openAtlasTerritorySettings,territoryAlphabetGroups}=
   await import("../scripts/atlas-territory-settings.js");
 const {openAtlasRegionGenerator,closeCheckpointRegionGenerator}=
@@ -320,10 +320,10 @@ test("inline identity draft survives tabs, cancel is read-only and save rejects 
     assert.equal(all(app.result,n=>n.tag==="input"&&n.type==="text")[0].value,"New Hearth");
     assert.equal(f.calls.length,0);
     await click(action(app,"Cancel"));assert.equal(f.calls.length,0);
-    edit("New Hearth");f.region.name="External rename";
+    await app.render();edit("New Hearth");f.region.name="External rename";
     await click(action(app,"Save Territory"));assert.equal(f.calls.length,0);
     assert.match(all(app.result,n=>n.className==="atlas-record-save-status")[0]?.textContent,/changed/);assert.equal(app.identityDraft.name,"New Hearth");
-    await click(action(app,"Cancel"));edit("New Hearth");await click(action(app,"Save Territory"));
+    await click(action(app,"Cancel"));await app.render();edit("New Hearth");await click(action(app,"Save Territory"));
     assert.deepEqual(f.calls,[["update",{name:"New Hearth"}]]);
     assert.equal(app.identityDraft,null);
   }finally{f.restore();}

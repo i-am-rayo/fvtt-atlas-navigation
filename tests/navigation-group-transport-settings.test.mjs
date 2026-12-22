@@ -597,9 +597,10 @@ test("Cancel Party transportation preserves the draft when declined and never pe
   try{
     const app=new AtlasGroupTransportationSettings(ctx.group.id);
     let closed=0,allow=false;
-    app.close=async()=>{closed++;};
+    const base=Object.getPrototypeOf(AtlasGroupTransportationSettings.prototype);
+    const oldClose=base.close;base.close=async()=>{closed++;};
     globalThis.foundry={applications:{api:{DialogV2:{
-      confirm:async()=>allow
+      wait:async()=>allow?"discard":"continue"
     }}}};
     const nodes=flatten(await app._renderHTML());
     const role=nodes.find(e=>e.name==="role-camel1");
@@ -615,6 +616,7 @@ test("Cancel Party transportation preserves the draft when declined and never pe
     assert.equal(closed,1);
     assert.equal(ctx.changes.length,0);
     assert.equal(ctx.saved.groups.group1.members.camel1.role,"mount");
+    if(oldClose)base.close=oldClose;else delete base.close;
   }finally{globalThis.foundry=oldFoundry;ctx.restore();}
 });
 

@@ -37,26 +37,61 @@ export function interceptDialogHeaderClose(dialog, isDirty) {
 }
 
 /** Closing the prompt itself is the same as continuing to edit. */
-export async function confirmUnsavedSettings(title = "Settings") {
+export async function confirmUnsavedSettings(title = "Settings", {canSave=true}={}) {
   const choice = await foundry.applications.api.DialogV2.wait({classes:["atlas-cartography"],
     window: { title: "Unsaved " + title },
-    content: "<p>You have unsaved changes. What would you like to do?</p>",
+    content: "<p>You have unsaved changes. What would you like to do?</p>"+
+      (canSave?"":"<p>Save is unavailable. Keep editing to review the reason in the window.</p>"),
     buttons: [
-      { action: "save", label: "Save changes", icon: "fa-solid fa-floppy-disk" },
-      { action: "discard", label: "Discard changes", icon: "fa-solid fa-trash" },
-      { action: "continue", label: "Continue editing", default: true }
+      ...(canSave?[{ action: "save", label: "Save", icon: "fa-solid fa-floppy-disk" }]:[]),
+      { action: "discard", label: "Discard", icon: "fa-solid fa-trash" },
+      { action: "continue", label: "Keep editing", default: true }
     ],
     rejectClose: false,
     modal: true
   });
-  return ["save", "discard"].includes(choice) ? choice : "continue";
+  return choice==="discard"||choice==="save"&&canSave ? choice : "continue";
 }
 
 /** Return true only if it is safe to close. A failed Save keeps the form open. */
-export async function approveSettingsClose({ isDirty, save, title }) {
+export async function approveSettingsClose({ isDirty, save, title, canSave=()=>typeof save==="function" }) {
   if (!isDirty?.()) return true;
-  const choice = await confirmUnsavedSettings(title);
+  const choice = await confirmUnsavedSettings(title,{canSave:canSave()});
   if (choice === "continue") return false;
   if (choice === "discard") return true;
-  return await save() === true;
+  if(!canSave())return false;
+  try{return await save() === true;}
+  catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));return false;}
+}
+
+
+/** Compare actual draft fields against the baseline, not interaction flags. */
+export function trackDraftChanges(read){
+  const baseline=JSON.stringify(read());
+  return ()=>JSON.stringify(read())!==baseline;
+}
+
+/** Modeless close paths share one pending confirmation, without closing on failure. */
+export async function closeSettingsDraft(app,options,close){
+  if(app._settingsClosePending)return app;
+  app._settingsClosePending=true;
+  try{
+    if(await approveSettingsClose(options))return await close();
+    return app;
+  }finally{app._settingsClosePending=false;}
+}
+
+/** Attach the shared policy to a native modal draft, not to native prototypes. */
+export function guardSettingsDialog(dialog,options){
+  if(typeof dialog.close!=="function"||dialog._atlasDraftCloseWired)return;
+  dialog._atlasDraftCloseWired=true;
+  const nativeClose=dialog.close.bind(dialog);
+  dialog.close=(...args)=>options.saved?.()?nativeClose(...args):
+    closeSettingsDraft(dialog,options,()=>nativeClose(...args));
+  interceptDialogHeaderClose(dialog,options.isDirty);
+  dialog.element?.addEventListener?.("click",event=>{
+    if(!event.target?.closest?.('button[data-action="cancel"]')||!options.isDirty())return;
+    event.preventDefault();event.stopImmediatePropagation();
+    void dialog.close();
+  },true);
 }

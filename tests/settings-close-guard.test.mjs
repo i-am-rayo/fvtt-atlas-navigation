@@ -105,3 +105,25 @@ test("empty ignored marker and disabled range controls never dirty Road Settings
  state[0].value="Edited";assert.equal(isDirty(),true);
  state[0].value="Road";assert.equal(isDirty(),false);
 });
+
+test("H34 disabled Save is omitted, Keep editing and failed Save retain the draft",async()=>{
+  const previous=globalThis.foundry;let choices=[],response="save",closed=0;
+  const {closeSettingsDraft,trackDraftChanges}=await import("../scripts/settings-close-guard.js");
+  const draft={name:"Default",rings:1};const dirty=trackDraftChanges(()=>draft);
+  const app={};
+  globalThis.foundry={applications:{api:{DialogV2:{wait:async options=>{
+    choices=options.buttons.map(b=>b.label);return response;
+  }}}}};
+  try{
+    const close=()=>{closed++;};
+    const options={isDirty:dirty,canSave:()=>false,save:()=>{throw Error("must not save");}};
+    await closeSettingsDraft(app,options,close);assert.equal(closed,1);
+    draft.name="Edited";await closeSettingsDraft(app,options,close);
+    assert.deepEqual(choices,["Discard","Keep editing"]);assert.equal(closed,1);
+    draft.name="Default";await closeSettingsDraft(app,options,close);assert.equal(closed,2);
+    draft.rings=2;response="save";
+    await closeSettingsDraft(app,{...options,canSave:()=>true,save:async()=>false},close);
+    assert.equal(closed,2);
+    response="discard";await closeSettingsDraft(app,options,close);assert.equal(closed,3);
+  }finally{globalThis.foundry=previous;}
+});

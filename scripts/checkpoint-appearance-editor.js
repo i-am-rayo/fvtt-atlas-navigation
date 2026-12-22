@@ -109,7 +109,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       this._checkingClose = true;
       try {
         const approved = await approveSettingsClose({
-          isDirty: this._isDirty, save: this._saveDraft,
+          isDirty: this._isDirty, save: this._saveDraft, canSave:()=>this._canSave?.()!==false,
           title: "Map Marker Settings"
         });
         if (!approved || this._skipClosePrompt) return this;
@@ -985,7 +985,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     };
     save.addEventListener("click",()=>{if(validateSettingsFields(root))void saveValue(undefined);});
     const leaveForAction=async(action)=>{
-      const approved=await approveSettingsClose({isDirty:this._isDirty,save:this._saveDraft,title:"Map Marker Settings"});
+      const approved=await approveSettingsClose({isDirty:this._isDirty,save:this._saveDraft,canSave:()=>this._canSave?.()!==false,title:"Map Marker Settings"});
       if(!approved)return;
       if(!this._skipClosePrompt){this._skipClosePrompt=true;await this.close();}
       await action();
@@ -1036,6 +1036,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     rightActions.append(draftStatus.element,cancel,save);
     controls.append(leftActions,rightActions);
     root.append(controls);
+    this._canSave=()=>!save.disabled;
     this._saveDraft=()=>saveValue(undefined,{closeAfter:true});
     this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
       transportation:transportEditor.getOffers()}));

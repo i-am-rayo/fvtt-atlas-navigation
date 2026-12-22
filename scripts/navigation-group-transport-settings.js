@@ -1,3 +1,4 @@
+import {approveSettingsClose,closeSettingsDraft,trackDraftChanges} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM-only D&D5e Group sheet integration and Group-owned transportation editor.
@@ -477,6 +478,10 @@ export class AtlasGroupTransportationSettings extends base {
     super({id:"fvtt-atlas-group-transportation-"+groupId},...args);
     this.groupId=groupId;this.dirty=false;
   }
+  async close(options){
+    return closeSettingsDraft(this,{title:"Party Transportation",isDirty:this._isDirty,
+      save:this._saveDraft},()=>super.close(options));
+  }
   _replaceHTML(result,content){content.replaceChildren(result);}
   async _renderHTML(){
     if(!globalThis.game?.user?.isGM)
@@ -539,8 +544,8 @@ export class AtlasGroupTransportationSettings extends base {
     draftStatus.setAttribute("role","status");
     draftStatus.setAttribute("aria-live","polite");
     const markDirty=()=>{
-      this.dirty=true;
-      draftStatus.textContent="Unsaved changes — Save Party Transportation to keep your edits.";
+      this.dirty=this._isDirty?.()??true;
+      draftStatus.textContent=this.dirty?"Unsaved changes — Save Party Transportation to keep your edits.":"No unsaved changes.";
       refreshDraftPreview();
     };
     root.appendChild(draftStatus);
@@ -738,7 +743,7 @@ export class AtlasGroupTransportationSettings extends base {
       const toggle=action("Clear stored crew",()=>{
         if(!game.user?.isGM)throw Error("Only a GM may correct unavailable crew.");
         if(clearedCrew.has(id))clearedCrew.delete(id);else clearedCrew.add(id);
-        this.dirty=true;refresh();updateNeedSetup();
+        markDirty();refresh();updateNeedSetup();
       });
       const refresh=()=>{
         const cleared=clearedCrew.has(id);
@@ -1167,7 +1172,7 @@ export class AtlasGroupTransportationSettings extends base {
     const leftActions=node("div"),rightActions=node("div");
     leftActions.style.cssText="display:flex;align-items:center;gap:.35rem;";
     rightActions.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin-left:auto;";
-    const save=action("Save Party Transportation Assignments",async()=>{
+    const saveDraft=async()=>{
       if(!game.user?.isGM)throw new Error("Only a GM may assign transportation.");
       const currentAssignments=readGroupTransportation(game.settings);
       if(JSON.stringify(currentAssignments.groups[this.groupId]??null)!==
@@ -1201,20 +1206,18 @@ export class AtlasGroupTransportationSettings extends base {
       this.dirty=false;
       draftStatus.textContent="Party transportation assignments saved.";
       globalThis.ui?.notifications?.info?.("Party transportation assignments saved.");
-      await this.render();
-    },{icon:"floppy-disk",size:"footer"});
+      await this.render();return true;
+    };
+    this._saveDraft=saveDraft;
+    const save=action("Save Party Transportation Assignments",saveDraft,{icon:"floppy-disk",size:"footer"});
     save.className+=" atlas-group-transport-save";
     save.appendChild(node("span","Save Party Transportation"));
-    const confirmDiscard=()=>!this.dirty||foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Discard Party transportation changes?"},
-      content:"<p>Your unsaved Party transportation draft will be discarded.</p>",
-      rejectClose:false,modal:true
-    });
-    rightActions.appendChild(action("Cancel",async()=>{
-      if(!await confirmDiscard())return;
-      await this.close();
-      this.dirty=false;
-    }));
+    const draftSnapshot=()=>{
+      try{return {changes:readDraftChanges(),cleared:[...clearedCrew].sort()};}
+      catch{return {invalid:true};}
+    };
+    this._isDirty=trackDraftChanges(draftSnapshot);
+    rightActions.appendChild(action("Cancel",()=>this.close()));
     rightActions.appendChild(save);
     leftActions.appendChild(action("Transportation Presets",()=>{
       if(!game.user?.isGM)throw new Error("Only a GM may edit profiles.");
@@ -1223,7 +1226,7 @@ export class AtlasGroupTransportationSettings extends base {
       return editor.render({force:true});
     }));
     leftActions.appendChild(action("Refresh Party Transportation",async()=>{
-      if(!await confirmDiscard())return;
+      if(!await approveSettingsClose({title:"Party Transportation",isDirty:this._isDirty,save:this._saveDraft}))return;
       this.dirty=false;
       await this.render();
     },{icon:"rotate"}));

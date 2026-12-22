@@ -313,3 +313,7 @@ All Atlas modeless record entry points must reuse their existing Scene/record or
 ### Handoff 34 entry-point audit
 
 Canvas Shift-right-click delegates to the Road/Map Marker shared actions (including promise/error propagation); Road directory, Map Marker directory, linked Territory/Marker settings, Road-linked Terrain Add/Edit, Workspace and World preset menus delegate to the same owning entry points. H33 registry tests cover same/different records, opening/minimized instances and close/reopen; H34 checks both canvas routes and the shared list/menu routes. Native taskbar interaction and focus are PO live checks.
+
+### Unsaved-close policy (handoff 34)
+
+Use `settings-close-guard.js` for the shared Save, Discard, Keep editing confirmation. Capture an effective field/draft snapshot after defaults are filled; selecting a tab, previewing or reverting a value is not an edit. A clean close does not prompt. A disabled Save is not offered; failed saves keep the editor open. Native record close, Cancel and modal dismissal route through the same guard. Explicit native gameplay/geometry confirmations are not unsaved-draft prompts.
