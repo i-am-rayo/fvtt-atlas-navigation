@@ -412,3 +412,31 @@ heading and native window position. The existing canvas focus lease now
 includes the Terrain owner, excludes the actual dock and restores only
 windows that it minimized. The Terrain preview is not suspended by native
 minimization. B4 remains locked; no marker-mode node creation.
+
+### Handoff 33 item 3 — modeless record-window audit
+
+The Road action previously allocated a random dialog token before every render;
+the Map Marker action constructed a fresh ApplicationV2 despite assigning the
+same native ID. Both now claim a Scene/record key before rendering, and all
+callers of the shared actions reopen by native maximize/bringToFront, without
+rendering or rebuilding a draft. Closing (not merely requesting close) releases
+the key. Different Roads/Markers can be open independently.
+
+| Window | Before | After |
+| --- | --- | --- |
+| Road Settings | Duplicate per Road, random ID | Deterministic Scene/Road ID; pending/open/minimized instance reused |
+| Map Marker Settings | Duplicate construction, deterministic native ID alone insufficient | Scene/Marker registry, same instance through all shared action routes |
+| Scene Workspace | Existing per-Scene map; repeat open could rerender | Reuse without rerender, including pending first render |
+| Territory Settings | Existing per-Region map; repeat open rerendered, did not restore minimized | Focus/maximize only |
+| Road Types | Workspace cache only; native Settings menu could instantiate again | Native render boundary and Atlas shortcut share one World instance; existing tab/draft wins over requested navigation |
+| Generate Terrain for Road/Marker | Replaced the previous preview owner even for the same record | Same Scene/Road/Marker create key reused; different key still replaces the sole preview owner |
+| Edit Terrain | Replaced previous preview owner for same Region | Same Scene/Region edit key reused; different key still replaces the sole preview owner |
+| World Marker/Territory/Transportation catalogs | Native menu bypassed Workspace cache | Native render boundary shares one instance per catalog |
+| Map Marker Preset and Group Actor Transportation | Fresh instances for existing record | Native render boundary keyed by preset/Group ID |
+
+New unsaved entities are not existing records. Native modal confirmations and
+modal per-type/method dialogs remain modal; the single Terrain canvas preview
+owner remains intentional, not a second simultaneously editable Terrain draft.
+The obsolete Road Appearance application has no current launcher. Native Scene
+and Region sheets are Foundry-owned. Atlas Layers and canvas/Navigation tools
+already use a controller-owned instance or single active draft.

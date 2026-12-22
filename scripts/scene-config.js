@@ -1,3 +1,4 @@
+import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {AtlasRoadEditorDock} from "./road-editor-dock.js";
 import { readAtlas } from "./atlas-storage.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
@@ -2120,14 +2121,24 @@ export async function closeCheckpointRegionGenerator(scene,checkpointId){
   return true;
 }
 
-export async function closeActiveAtlasRegionGenerator(scene=null){
+export async function closeActiveAtlasRegionGenerator(scene=null,roadId=null){
   const app=activeTerrainGenerator;
-  if(!app||scene&&app.scene.id!==scene.id)return false;
+  if(!app||scene&&app.scene.id!==scene.id||roadId&&app.roadId!==roadId)return false;
   await app.close();
   return true;
 }
 export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null,editEntry=null) {
   if (!game.user?.isGM) throw Error("Only the GM can generate terrain Regions.");
+  const keyFor=(scene,roadId,checkpointId,editEntry)=>JSON.stringify(
+    [scene.id,editEntry?"edit":"create",editEntry?.id??roadId,editEntry?null:checkpointId]);
+  const recordKey=keyFor(scene,roadId,checkpointId,editEntry);
+  if(activeTerrainGenerator&&!activeTerrainGenerator._closed&&activeTerrainGenerator.recordKey===recordKey){
+    const existing=activeTerrainGenerator;
+    void Promise.resolve(existing._initialRecordRender).then(()=>{
+      if(!existing._closed)return focusAtlasRecordWindow(existing);
+    }).catch(error=>globalThis.ui?.notifications?.error?.(error.message??String(error)));
+    return existing;
+  }
   if(activeTerrainGenerator){
     const prior=activeTerrainGenerator;
     prior._closed=true;++prior._previewSequence;
@@ -2138,7 +2149,7 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
       error.message??String(error)));
   }
   const key=checkpointId?generatorKey(scene,checkpointId):null;
-  // A replacement must never reuse the old owner, even for the same marker.
+  // A different record replaces the single native Terrain preview owner.
   let app=null;
   if(!app){
     app=new AtlasRegionGeneratorWindow({scene,roadId,checkpointId,actions,refresh,editEntry});
@@ -2153,8 +2164,11 @@ export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpoint
     }
   }
   activeTerrainGenerator=app;
-  app._closed=false;
-  void app.render(true);
+  app._closed=false;app.recordKey=recordKey;
+  app._initialRecordRender=Promise.resolve(app.render(true)).catch(async error=>{
+    try{await app.close();}
+    finally{globalThis.ui?.notifications?.error?.(error.message??String(error));}
+  });
   return app;
 }
 

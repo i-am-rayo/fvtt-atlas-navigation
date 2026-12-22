@@ -1,3 +1,4 @@
+import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel} from "./settings-select.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {createLinkedJournalField} from "./atlas-journal-fields.js";
@@ -835,22 +836,26 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
   if(!game.user?.isGM||!scene?.canUserModify?.(game.user,"update"))
     throw Error("Only a Scene-authorized GM can edit Territory settings.");
   const key=`${scene.id}:${regionId}`;
-  let app=windows.get(key);
-  if(!app){
-    app=new AtlasTerritorySettings({scene,regionId,actions,refresh,onLocate});
-    windows.set(key,app);
-    const originalClose=app.close.bind(app);
-    app.close=async options=>{
-      if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
-      if(app._isDirty?.()){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
-      app._unwatchMembership();
-      const result=await originalClose(options);
-      if(windows.get(key)===app)windows.delete(key);
-      return result;
-    };
-  }else{
-    app.actions=actions;app.externalRefresh=refresh;app.onLocate=onLocate;
+  const existing=windows.get(key);
+  if(existing){
+    void Promise.resolve(existing._initialRecordRender).then(()=>focusAtlasRecordWindow(existing))
+      .catch(error=>ui.notifications.error(error.message??String(error)));
+    return existing;
   }
-  if(!app.busy)void app.render(true);
+  const app=new AtlasTerritorySettings({scene,regionId,actions,refresh,onLocate});
+  windows.set(key,app);
+  const originalClose=app.close.bind(app);
+  app.close=async options=>{
+    if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
+    if(app._isDirty?.()){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
+    app._unwatchMembership();
+    const result=await originalClose(options);
+    if(windows.get(key)===app)windows.delete(key);
+    return result;
+  };
+  app._initialRecordRender=Promise.resolve(app.render(true)).catch(error=>{
+    if(windows.get(key)===app)windows.delete(key);
+    ui.notifications.error(error.message??String(error));
+  });
   return app;
 }

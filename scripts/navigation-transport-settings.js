@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM World transportation settings. Pure catalog logic lives in
  * navigation-transport-catalog.js; this file owns DOM, dialogs and persistence.
@@ -387,7 +388,17 @@ const coinLabel=(copper,denomination="cp")=>{
 
 // Tests import the registration module before Foundry globals exist.
 const ApplicationBase=globalThis.foundry?.applications?.api?.ApplicationV2??class {};
+const transportCatalogs=createAtlasRecordWindows();
 export class AtlasTransportationSettings extends ApplicationBase {
+  render(...args){
+    return renderAtlasRecordWindow(transportCatalogs,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    transportCatalogs.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return transportCatalogs.focus("world");}
+
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
     id:"fvtt-atlas-transportation-settings",

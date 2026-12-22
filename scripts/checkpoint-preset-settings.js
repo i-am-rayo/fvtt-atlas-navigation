@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel,compareAtlasLabels} from "./settings-select.js";
 /** World-wide GM-owned templates. Never writes Scene checkpoints or native Regions. */
 import { MODULE_ID,readAtlas } from "./atlas-storage.js";
@@ -29,7 +30,17 @@ export function registerWorldCheckpointPresets(){
   });
 }
 
+const markerPresetCatalogs=createAtlasRecordWindows();
 export class AtlasCheckpointPresetSettings extends foundry.applications.api.ApplicationV2 {
+  render(...args){
+    return renderAtlasRecordWindow(markerPresetCatalogs,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    markerPresetCatalogs.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return markerPresetCatalogs.focus("world");}
+
   static DEFAULT_OPTIONS={classes:["atlas-cartography"],id:"fvtt-atlas-checkpoint-presets",
     window:{title:"Atlas — Map Marker Presets",resizable:true},
     position:{width:740,height:650}};

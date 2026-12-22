@@ -94,8 +94,10 @@ test("GM-only standalone workspace reuses territory actions without writing on r
       ["Browse map","Plan a route","Add Territory","Add Road","Add Map Marker"]);
     assert.ok(buttons(first.result).find(item=>item.textContent==="Plan a route").disabled);
     assert.deepEqual(ctx.calls,[]);
+    const originalBody=first.result;
     const again = await openAtlasSceneWorkspace(ctx.scene, ctx.actions);
     assert.equal(first, again, "per-Scene instance must be reused");
+    assert.equal(again.result,originalBody,"reopen does not replace the existing body");
     await enter(first,"Map directory");
     await first._showSection("territories");
     assert.match(text(first.result), /Millstone/);

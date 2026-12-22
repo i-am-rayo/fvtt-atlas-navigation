@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM-only D&D5e Group sheet integration and Group-owned transportation editor.
  * Reads native roster, saves Atlas World assignments by stable Group/Actor IDs,
@@ -423,6 +424,8 @@ export function openAtlasGroupTransportation(groupId){
   const group=game.actors?.get?.(groupId);
   if(!group||group.type!=="group")
     throw new Error("The Group Actor is no longer available.");
+  const existing=AtlasGroupTransportationSettings.getOpen(group.id);
+  if(existing){void AtlasGroupTransportationSettings.focusOpen(group.id);return existing;}
   const editor=new AtlasGroupTransportationSettings(group.id);
   void editor.render({force:true});
   return editor;
@@ -452,7 +455,18 @@ export function addAtlasGroupTransportationControl(app,html){
   return true;
 }
 
+const groupTransportWindows=createAtlasRecordWindows();
 export class AtlasGroupTransportationSettings extends base {
+  render(...args){
+    return renderAtlasRecordWindow(groupTransportWindows,this.groupId,this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    groupTransportWindows.forget(this.groupId,this);
+    return super._onClose?.(...args);
+  }
+  static getOpen(id){return groupTransportWindows.get(id);}
+  static focusOpen(id){return groupTransportWindows.focus(id);}
+
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
     id:"fvtt-atlas-group-transportation",

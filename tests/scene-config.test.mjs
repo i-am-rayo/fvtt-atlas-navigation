@@ -1798,7 +1798,10 @@ test("H25 preview owner: a second Terrain window clears the first, close paths r
   const first=openAtlasRegionGenerator(scene,"road",actions,()=>{});
   assert.ok(first._previewOwner);
   first._shownPlan={points:[{x:1,y:1}]};
-  const second=openAtlasRegionGenerator(scene,"road",actions,()=>{});
+  const reopened=openAtlasRegionGenerator(scene,"road",actions,()=>{});
+  assert.equal(reopened,first,"same record preserves the current preview owner");
+  assert.equal(first._closed,false);
+  const second=openAtlasRegionGenerator(scene,"other-road",actions,()=>{});
   assert.notEqual(second,first);
   assert.equal(first._closed,true);
   assert.ok(releases.includes(first._previewOwner));
@@ -1808,6 +1811,13 @@ test("H25 preview owner: a second Terrain window clears the first, close paths r
     "late cleanup from the previous window cannot clear its successor");
   await second.close();
   assert.ok(releases.includes(second._previewOwner));
+  const edit=openAtlasRegionGenerator(scene,"road",actions,()=>{},null,{id:"region-a"});
+  const editAgain=openAtlasRegionGenerator(scene,"road",actions,()=>{},null,{id:"region-a"});
+  assert.equal(editAgain,edit,"same existing Terrain Region retains its edit draft");
+  await edit.close();
+  const freshEdit=openAtlasRegionGenerator(scene,"road",actions,()=>{},null,{id:"region-a"});
+  assert.notEqual(freshEdit,edit,"closed Terrain record opens fresh");
+  await freshEdit.close();
   assert.equal(shows.length,0,"no preview is written before a valid plan");
  }finally{
   proto.render=originalRender;proto.close=originalClose;globalThis.game=previousGame;

@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows} from "./atlas-record-window.js";
 /**
  * Scene-scoped, GM-only Atlas workspace. This is a presentation shell, not a
  * second Scene/Region persistence layer. It reuses the native territory tools.
@@ -20,7 +21,7 @@ import {readPartyExploration} from "./party-exploration-storage.js";
 const directoryViews = [["directory","By Territory"],["allRoads","All Roads"],["allCheckpoints","All Map Markers"]];
 const managers = [["territories","Territory tools"],["roads","Road tools"],["checkpoints","Map Marker tools"]];
 const settingsViews = [["settings","Exploration & travel"],["presets","Presets"],["surfaces","Surfaces"],["topology","Topology & Levels"],["portability","Import / Export"]];
-const workspaces = new Map();
+const workspaces = createAtlasRecordWindows();
 
 function assertEditable(scene) {
   if (!globalThis.game?.user?.isGM || !scene?.id ||
@@ -338,7 +339,7 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
 
   _onClose(options) {
     this.territoryLocator.clear();
-    if (workspaces.get(this.scene.id) === this) workspaces.delete(this.scene.id);
+    workspaces.forget(this.scene.id,this);
     return super._onClose?.(options);
   }
 }
@@ -346,28 +347,13 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
 /** One modeless workspace per Scene. Re-opening brings the same draft context forward. */
 export function openAtlasSceneWorkspace(scene, actions) {
   assertEditable(scene);
-  let workspace = workspaces.get(scene.id);
-  if (!workspace) {
-    workspace = new AtlasSceneWorkspace({ scene, actions });
-    workspaces.set(scene.id, workspace);
-  }
-  return (async () => {
-    try {
-      if(workspace.minimized) {
-        // Restoring a modeless ApplicationV2 is NOT a fresh render. A forced
-        // render during maximization can re-collapse the native window.
-        await workspace.maximize();
-      } else {
-        await workspace.render(true);
-      }
-      workspace.bringToFront?.();
-      return workspace;
-    } catch(error) {
-      if(workspaces.get(scene.id)===workspace && !workspace.rendered)
-        workspaces.delete(scene.id);
-      throw error;
-    }
-  })();
+  const existing=workspaces.focus(scene.id);
+  if(existing)return existing;
+  const workspace=new AtlasSceneWorkspace({scene,actions});
+  return workspaces.track(scene.id,workspace,()=>workspace.render(true)).then(app=>{
+    app.bringToFront?.();
+    return app;
+  });
 }
 
 /** Return to the existing Workspace after a canvas editor releases focus.

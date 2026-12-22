@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {createAtlasConfirmationContent,roadTypeCostConfirmation} from "./settings-confirmation-content.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
@@ -122,7 +123,17 @@ function roadTypeUsage(id){
   return {count,custom,incomplete};
 }
 
+const roadTypeWindows=createAtlasRecordWindows();
 export class AtlasTravelPresetSettings extends foundry.applications.api.ApplicationV2 {
+  render(...args){
+    return renderAtlasRecordWindow(roadTypeWindows,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    roadTypeWindows.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return roadTypeWindows.focus("world");}
+
   static DEFAULT_OPTIONS = {
     classes:["atlas-cartography"],
     id: "fvtt-atlas-travel-presets",

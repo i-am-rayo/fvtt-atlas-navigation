@@ -108,7 +108,7 @@ import { promptNativeMovementAction } from "./native-movement-action-picker.js";
 import { createRoadPresetStage } from "./road-settings-preset.js";
 import {createRoadMeasuredDistanceRow} from "./road-settings-distance-view.js";
 import { arrangeRoadDialogFooter } from "./road-settings-dialog-footer.js";
-import { openRoadSettingsWindow } from "./road-settings-window.js";
+import { openRoadSettingsWindow, focusOpenRoadSettingsWindow } from "./road-settings-window.js";
 import { serializeRoadSettingsSave } from "./road-settings-save-queue.js";
 import { TerritoryLocateHighlight } from "./territory-locate-highlight.js";
 import { roadCheckpointsAlphabetical } from "./road-settings-linked-items.js";
@@ -122,7 +122,7 @@ import { roadAppearanceForm, roadAppearanceFromForm,
   from "./road-appearance-settings.js";
 import { readWorldRoadAppearance, resolveRoadAppearance, roadAppearanceMode }
   from "./road-appearance.js";
-import { AtlasCheckpointAppearanceEditor } from "./checkpoint-appearance-editor.js";
+import { AtlasCheckpointAppearanceEditor, openAtlasCheckpointAppearanceEditor } from "./checkpoint-appearance-editor.js";
 import {planCheckpointTerritory,createCheckpointTerritory,
   CheckpointTerritoryCellPreview} from "./checkpoint-territory-creation.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
@@ -717,6 +717,11 @@ function actions() {
       const atlas = readAtlas(scene);
       let actual = atlas.roads?.find(item => item.id === road.id);
       if (!actual) throw new Error("The named road no longer exists.");
+      if(!game.user?.isGM||!scene?.canUserModify?.(game.user,"update"))
+        throw Error("Only a GM with Scene update permission may edit Roads.");
+      const roadDialogToken=`${scene.id}-${actual.id}`;
+      const existing=focusOpenRoadSettingsWindow(roadDialogToken);
+      if(existing)return existing;
       const content = document.createElement("div");
       content.className="atlas-road-settings-content atlas-record-editor";
       // Keep Road Settings inside the native ApplicationV2 form.
@@ -737,7 +742,6 @@ function actions() {
       const baseline = resolveRoadAppearance(actual, readWorldRoadAppearance(), mode,readWorldTravelPresets().presets);
       let journalLinks = readAtlasJournalLinks(scene);
       const journalControls = journalLinkFields(journalLinks,"road",road.id);
-      const roadDialogToken=foundry.utils.randomID();
       // Use the same roving-focus tab behavior as the World preset editors.
       // Panels remain mounted so tab navigation cannot discard Road drafts.
       const roadTabs=createSettingsCategoryTabs({
@@ -1403,7 +1407,7 @@ function actions() {
           canSave:()=>roadDirty()&&!roadSaveBlocked
         });
       } finally {
-        await closeActiveAtlasRegionGenerator(scene);
+        await closeActiveAtlasRegionGenerator(scene,road.id);
         regionLocator.clear();
         Hooks.off("updateScene",updateHook);
         Hooks.off("createRegion",createHook);
@@ -1922,7 +1926,7 @@ function actions() {
       if (!atlas.checkpoints?.some(c => c.id === checkpoint.id)) {
         throw new Error("Map Marker no longer exists.");
       }
-      new AtlasCheckpointAppearanceEditor({
+      return openAtlasCheckpointAppearanceEditor({
         scene, checkpointId: checkpoint.id, expectedRevision: atlas.revision,
         onSaved: () => { roadCanvas.refresh(); atlasLayers.refresh(); refresh(); },
         onDelete:()=>actions().deleteCheckpointWithDependents(scene,checkpoint.id,refresh),
@@ -1954,7 +1958,7 @@ function actions() {
           if(action==="delete")return api.deleteGeneratedRegion(scene,regionId,
             ()=>{roadCanvas.refresh();refresh();});
         }
-      }).render(true);
+      });
     },
     async editCheckpoint(scene, checkpoint, refresh) {
       ensureIdle(scene);
@@ -3312,36 +3316,20 @@ Hooks.once("init", () => {
   // editors registered under module settings; no Scene flags or duplicate stores.
   const presetEditors={markers:AtlasCheckpointPresetSettings,territories:AtlasTerritoryPresetSettings,
     transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings};
-  const openedPresets=new Map();
   roadActions.openWorldPresetEditor=async (kind,category,presetId)=>{
     if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.");
     const Editor=presetEditors[kind];
     if(!Editor)throw Error("Unknown World preset editor.");
-    let app=openedPresets.get(kind);
-    if(app?.rendered){
-      if(category){
-        app.activeCategory=category;app.focusPresetId=presetId;
-        if(kind==="surfaces"&&presetId)app.activeView="terrain";
-        await app.render(true);
-      }
-      if(app.minimized)await app.maximize();
-      app.bringToFront?.();
-      return app;
-    }
-    app=new Editor();
+    const existing=Editor.focusOpen();
+    if(existing)return existing;
+    const app=new Editor();
     if(category){
       app.activeCategory=category;app.focusPresetId=presetId;
       if(kind==="surfaces"&&presetId)app.activeView="terrain";
     }
-    openedPresets.set(kind,app);
-    try{
-      await app.render(true);
-      app.bringToFront?.();
-      return app;
-    }catch(error){
-      if(openedPresets.get(kind)===app)openedPresets.delete(kind);
-      throw error;
-    }
+    const opened=await app.render(true);
+    opened.bringToFront?.();
+    return opened;
   };
   roadActions.openWorldTravelSettings=()=>
     roadActions.openWorldPresetEditor("transport");

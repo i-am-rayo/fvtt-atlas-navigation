@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import { MODULE_ID } from "./atlas-storage.js";
 import { resolveAtlasMeasuringUnits } from "./navigation-measure-units.js";
 import { CHECKPOINT_TYPE_GROUPS,CHECKPOINT_TYPES } from "./checkpoint-types.js";
@@ -24,7 +25,17 @@ import { CHECKPOINT_MARKER_TYPES,CHECKPOINT_LABEL_MODES,
 const el=(tag,label)=>{const n=document.createElement(tag);if(label!==undefined)n.textContent=label;return n;};
 
 /** Full World template form. No Scene/Region/Journal write occurs here. */
+const markerPresetWindows=createAtlasRecordWindows();
 export class AtlasCheckpointPresetEditor extends foundry.applications.api.ApplicationV2 {
+  render(...args){
+    if(!this.preset?.id)return super.render(...args);
+    return renderAtlasRecordWindow(markerPresetWindows,this.preset?.id,this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    markerPresetWindows.forget(this.preset?.id,this);
+    return super._onClose?.(...args);
+  }
+
   static DEFAULT_OPTIONS={classes:["atlas-cartography"],id:"fvtt-atlas-checkpoint-preset-editor",
     window:{title:"Atlas — Edit Map Marker Preset",resizable:true},
     position:{width:720,height:740,left:24}};

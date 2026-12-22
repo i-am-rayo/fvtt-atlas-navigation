@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows} from "./atlas-record-window.js";
 import {createRecordHeaderIcons,headerTooltipLines,LAND_TRANSPORT_ICON} from "./record-header-icons.js";
 import {listTransportationPresets} from "./navigation-transport-catalog.js";
 import {validateSettingsFields} from "./settings-input.js";
@@ -54,6 +55,20 @@ const el = (tag, label) => {
 };
 
 /** Explicit GM editor. Icon choice and search never modify the Scene before Save. */
+const markerWindows=createAtlasRecordWindows();
+const markerWindowKey=(scene,id)=>JSON.stringify([scene.id,id]);
+
+export function openAtlasCheckpointAppearanceEditor(options){
+  const {scene,checkpointId}=options;
+  if(!game.user?.isGM||!scene?.canUserModify?.(game.user,"update"))
+    throw Error("Only a GM with Scene update permission may edit Map Markers.");
+  const key=markerWindowKey(scene,checkpointId);
+  const existing=markerWindows.focus(key);
+  if(existing)return existing;
+  const app=new AtlasCheckpointAppearanceEditor(options);
+  return markerWindows.track(key,app,()=>app.render(true));
+}
+
 export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: "fvtt-atlas-checkpoint-appearance",
@@ -107,6 +122,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
       this.onCreate?.(null);
     }
     return super.close(options);
+  }
+
+  _onClose(options){
+    if(!this.createDraft)markerWindows.forget(markerWindowKey(this.scene,this.checkpointId),this);
+    return super._onClose?.(options);
   }
 
   async _onRender(context,options) {

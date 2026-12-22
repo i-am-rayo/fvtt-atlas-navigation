@@ -1,3 +1,4 @@
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {compareAtlasLabels} from "./settings-select.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {createSettingsInput} from "./settings-input.js";
@@ -18,7 +19,17 @@ export function registerTerritoryPresetMenu(){
   icon:"fa-solid fa-map",type:AtlasTerritoryPresetSettings,restricted:true
  });
 }
+const territoryPresetCatalogs=createAtlasRecordWindows();
 export class AtlasTerritoryPresetSettings extends foundry.applications.api.ApplicationV2{
+  render(...args){
+    return renderAtlasRecordWindow(territoryPresetCatalogs,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    territoryPresetCatalogs.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return territoryPresetCatalogs.focus("world");}
+
  static DEFAULT_OPTIONS={classes:["atlas-cartography"],id:"fvtt-atlas-territory-presets",
   window:{title:"Atlas — Territory Presets",resizable:true},position:{width:600,height:680}};
  async _renderHTML(){

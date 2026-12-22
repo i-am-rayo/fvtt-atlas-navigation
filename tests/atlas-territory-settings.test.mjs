@@ -637,3 +637,19 @@ test("Territory menu uses native light-dismiss popover and concise accessible ac
     assert.deepEqual(f.calls,[]);
   }finally{f.restore();}
 });
+
+test("H33 Territory reopen restores the window without replacing the current draft body",async()=>{
+  const f=fixture();
+  try{
+    const app=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
+    await app._initialRecordRender;
+    await app.minimize();
+    const original=app.result;
+    const again=openAtlasTerritorySettings(f.scene,"r1",f.actions,()=>{});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(again,app);
+    assert.equal(app.minimized,false);
+    assert.equal(app.result,original);
+    await app.close();
+  }finally{f.restore();}
+});
