@@ -1,4 +1,4 @@
-import {closeSettingsDraft,guardSettingsDialog,trackSettingsChanges} from "./settings-close-guard.js";
+import {closeSettingsDraft,guardSettingsDialog,trackSettingsChanges,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {createAtlasConfirmationContent,roadTypeCostConfirmation} from "./settings-confirmation-content.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
@@ -300,13 +300,16 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     this._isDirty=()=>{try{return JSON.stringify(readProfiles())!==this.appearanceSnapshot;}catch{return true;}};
     this._canSave=()=>!saving&&!save.disabled;this._saveDraft=saveDraft;
     save.addEventListener("click",saveDraft);
-    footer.append(status.element,save);root.appendChild(footer);
+    const cancel=node("button","Cancel");cancel.type="button";
+    cancel.addEventListener("click",()=>this.close());
+    footer.append(status.element,cancel,save);root.appendChild(footer);
     sync();
     return root;
   }
 
   _replaceHTML(result, content) {
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());
     if(this.focusPresetId){
       const id=this.focusPresetId;
       this.focusPresetId=null;

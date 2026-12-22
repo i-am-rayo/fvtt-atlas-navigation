@@ -1,4 +1,4 @@
-import {guardedSettingsInput} from "./settings-close-guard.js";
+import {guardedSettingsInput,createSettingsFormDraft} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM World transportation settings. Pure catalog logic lives in
@@ -1292,7 +1292,13 @@ export class AtlasTransportationSettings extends ApplicationBase {
           });
         }
       }
-    },persistDraft,{cancelValue:undefined});
+    },persistDraft,{cancelValue:undefined,canSave:response=>{
+      if(!game.user?.isGM)return false;
+      if(scope!=="journey"||!checkpointName)return true;
+      const unlimited=[true,"on","true"].includes(response.hireUnlimited);
+      const quantity=Number(response.hireQuantity??value.hireQuantity??1);
+      return unlimited===(value.hireUnlimited??true)&&quantity===(value.hireQuantity??1);
+    }});
 
   }
 
@@ -1398,7 +1404,7 @@ export function renderTravelRules(root){
       ["short",CUSTOM_SHORT_REST_HOURS_SETTING,"Short rest (hours)",1,.5,8,.5],
       ["long",CUSTOM_LONG_REST_HOURS_SETTING,"Long rest (hours)",8,1,24,1]
     ];
-    const baselineRules=[
+    let baselineRules=[
       current(NAVIGATION_RULES_PROFILE_SETTING,"system"),
       ...fields.map(([,key,,fallback])=>current(key,fallback))
     ];
@@ -1406,7 +1412,7 @@ export function renderTravelRules(root){
       panel.appendChild(field(label,slider(name,current(key,fallback),
         {min,max,step,label:label}),
         "Applies when Rules Profile is Custom. Drag the slider or type a precise value."));
-    panel.appendChild(button("Save travel rules",async()=>{
+    const draft=createSettingsFormDraft(panel,async()=>{
       if(!game.user?.isGM)throw new Error("GM access required.");
       const profile=panel.querySelector("[name=profile]").value;
       if(!Object.hasOwn(NAVIGATION_RULES_PROFILES,profile))throw new Error("Unknown rules profile.");
@@ -1422,15 +1428,18 @@ export function renderTravelRules(root){
         throw Error("World travel rules changed elsewhere. Reopen and review.");
       for(const [key,val] of values)await game.settings.set(MODULE_ID,key,val);
       await game.settings.set(MODULE_ID,NAVIGATION_RULES_PROFILE_SETTING,profile);
+      baselineRules=[profile,...values.map(([,value])=>value)];
       ui.notifications.info("Atlas travel rules saved.");
-    }));
+    },{canSave:()=>game.user?.isGM===true});
+    panel.appendChild(button("Save travel rules",()=>draft.save()));
     root.appendChild(panel);
+    return draft;
   }
 export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
     root.appendChild(heading("Journey and playback",
       "World time and visual playback are independent. Atlas never applies Actor rests, exhaustion or transport fares."));
     const panel=element("div");panel.style.cssText="display:grid;gap:.85rem;max-width:48rem;";
-    const baselineJourney=[
+    let baselineJourney=[
       current(NAVIGATION_PLAYBACK_SETTING,NAVIGATION_PLAYBACK_DEFAULT),
       current(NAVIGATION_WORLD_CLOCK_SETTING,false)
     ];
@@ -1486,9 +1495,9 @@ export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
     playbackControl.children[0]?.addEventListener("input",refresh);
     playbackControl.children[1]?.addEventListener("input",refresh);
     refresh();
-    panel.appendChild(button("Save journey options",async()=>{
+    const draft=createSettingsFormDraft(panel,async()=>{
       if(!game.user?.isGM)throw new Error("GM access required.");
-      const playback=Number(playbackControl.children[1]?.value);
+      const playback=Number(playbackControl.children[1]?.value),advanceClock=clock.checked;
       if(!Number.isFinite(playback)||playback<NAVIGATION_PLAYBACK_MIN||
           playback>NAVIGATION_PLAYBACK_MAX||Math.abs(playback*2-Math.round(playback*2))>1e-8)
         throw new Error("Animation speed must use half-second steps.");
@@ -1498,8 +1507,11 @@ export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
       ])!==JSON.stringify(baselineJourney))
         throw Error("World journey options changed elsewhere. Reopen and review.");
       await game.settings.set(MODULE_ID,NAVIGATION_PLAYBACK_SETTING,playback);
-      await game.settings.set(MODULE_ID,NAVIGATION_WORLD_CLOCK_SETTING,clock.checked);
+      await game.settings.set(MODULE_ID,NAVIGATION_WORLD_CLOCK_SETTING,advanceClock);
+      baselineJourney=[playback,advanceClock];
       ui.notifications.info("Atlas journey options saved.");
-    }));
+    },{canSave:()=>game.user?.isGM===true});
+    panel.appendChild(button("Save journey options",()=>draft.save()));
     root.appendChild(panel);
+    return draft;
   }

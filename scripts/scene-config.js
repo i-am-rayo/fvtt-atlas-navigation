@@ -1,4 +1,4 @@
-import {closeSettingsDraft,trackDraftChanges} from "./settings-close-guard.js";
+import {closeSettingsDraft,trackDraftChanges,createSettingsFormDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {AtlasRoadEditorDock} from "./road-editor-dock.js";
 import { readAtlas } from "./atlas-storage.js";
@@ -561,7 +561,7 @@ export function createAtlasCheckpointPanel(scene, actions, refresh, listState={}
 
 /** GM-only Scene manual Exploration controls, shared verbatim with the
  * legacy Scene Atlas tab; the handlers remain the single persistence path. */
-export function createAtlasExplorationPanel(scene,actions,refresh) {
+export function createAtlasExplorationPanel(scene,actions,refresh,onDraftReady) {
   if(!game.user?.isGM||!scene?.id||
       !scene.canUserModify?.(game.user,"update"))
     throw Error("Only a Scene-authorized GM can edit Atlas Exploration.");
@@ -572,16 +572,13 @@ export function createAtlasExplorationPanel(scene,actions,refresh) {
   appendSettingsField(panel,"Party discovery radius ("+(scene.grid?.units||"Scene units")+")",
     radius.element,{variant:"split"});
   panel.appendChild(node("p","Automatic Map Markers inside this distance become known as the party moves. Use GM-only discovery for places that must stay hidden.","hint"));
-  const save=button("Save discovery radius","Save party discovery radius",async()=>{
-    save.disabled=true;
-    try {
-      expected=await savePartyExplorationConfig(scene,{...expected,
-        radius:radius.getValue(),expected});
-      ui.notifications.info("Party discovery radius saved.");
-    } catch(error){ui.notifications.error(error.message??String(error));}
-    finally{save.disabled=false;}
-  });
+  const draft=createSettingsFormDraft(radius.element,async()=>{
+    expected=await savePartyExplorationConfig(scene,{...expected,radius:radius.getValue(),expected});
+    ui.notifications.info("Party discovery radius saved.");
+  },{canSave:()=>game.user?.isGM===true&&scene.canUserModify?.(game.user,"update")===true});
+  const save=button("Save discovery radius","Save party discovery radius",()=>draft.save());
   panel.appendChild(save);
+  onDraftReady?.(draft);
   return panel;
 }
 
@@ -2170,6 +2167,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
   }
   _replaceHTML(result,content){
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());
     const scroll=content.querySelector?.("[data-atlas-generator-scroll]");
     if (scroll) scroll.scrollTop=this._scrollY??0;
     this._scheduleLivePreview();

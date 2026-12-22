@@ -264,6 +264,7 @@ test("Map Marker relocation dock offers explicit Locate/Cancel, never an unconfi
     await button(root,"Locate Map Marker").listeners.get("click")();
     assert.equal(locates,1);
     await button(root,"Cancel").listeners.get("click")();
+    await new Promise(resolve=>setImmediate(resolve));
     assert.equal(cancels,1);
   }finally{Object.assign(globalThis,prev);}
 });
@@ -444,5 +445,37 @@ test("Road dock displays current authored draft distance in native Scene units w
       if(value===undefined)delete globalThis[key];
       else globalThis[key]=value;
     }
+  }
+});
+
+test("Road dock close and Cancel keep edits until a successful Save or Discard",async()=>{
+  const {AtlasRoadEditorDock}=await import("../scripts/road-editor-dock.js");
+  const old={foundry:globalThis.foundry,document:globalThis.document,
+    game:globalThis.game,window:globalThis.window};
+  const base=Object.getPrototypeOf(AtlasRoadEditorDock.prototype),previousClose=base.close;
+  let draft={mode:"points",points:3,dirty:false,canSave:true},choice="continue";
+  let closes=0,prompts=0,cancels=0,saves=0,failSave=true;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    globalThis.window={innerWidth:1000,innerHeight:600};globalThis.game={user:{isGM:true}};
+    globalThis.foundry={applications:{api:{DialogV2:{wait:async()=>{prompts++;return choice;}}}}};
+    base.close=async function(){closes++;this._onClose();return this;};
+    const dock=new AtlasRoadEditorDock({scene:{id:"road",canUserModify:()=>true},
+      controller:{getDraft:()=>draft},onCancel:()=>{cancels++;draft=null;},onFinish:async()=>{
+        if(failSave)return false;
+        saves++;draft=null;return true;
+      }});
+    await dock.close();assert.deepEqual([closes,prompts,cancels],[1,0,1]);
+    draft={mode:"points",points:3,dirty:true,canSave:true};
+    dock._nativeCloseStarted=false; // faithful fake opens a new window lifecycle
+    const root=await dock._renderHTML();
+    await button(root,"Cancel").listeners.get("click")();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual([closes,prompts,cancels],[1,1,1]);
+    choice="save";await dock.close();assert.equal(closes,1);
+    failSave=false;await dock.close();assert.deepEqual([closes,prompts,saves],[2,3,1]);
+  }finally{
+    if(previousClose)base.close=previousClose;else delete base.close;
+    Object.assign(globalThis,old);
   }
 });

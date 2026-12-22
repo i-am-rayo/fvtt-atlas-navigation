@@ -7,7 +7,7 @@ import { CHECKPOINT_PRESET_SETTING,upsertCheckpointPreset,
 import { readWorldCheckpointPresets } from "./checkpoint-preset-store.js";
 import { createTravelPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect } from "./settings-select.js";
-import { approveSettingsClose,trackSettingsChanges } from "./settings-close-guard.js";
+import { approveSettingsClose,trackSettingsChanges,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import { createCheckpointIconPicker,createCheckpointIconGlyph } from "./checkpoint-icon-control.js";
 import { createCheckpointTransportationEditor } from "./checkpoint-transportation-editor.js";
 import { createCheckpointChoice,createCheckpointDiscoveryMethod,createCheckpointNumber,createCheckpointRange,
@@ -348,11 +348,14 @@ export class AtlasCheckpointPresetEditor extends foundry.applications.api.Applic
       finally{save.disabled=false;}
     };
     save.addEventListener("click",()=>void saveValue());
-    footer.append(save);root.append(body,footer);showTab();
+    const cancel=el("button","Cancel");cancel.type="button";
+    cancel.addEventListener("click",()=>this.close());
+    footer.append(cancel,save);root.append(body,footer);showTab();
     this._canSave=()=>!save.disabled;
     this._saveDraft=saveValue;
     this._isDirty=trackSettingsChanges(root,()=>({iconId,discoveryMethod:discoveryMethod.getValue(),transportation:transportEditor.getOffers()}));
     return root;
   }
-  _replaceHTML(result,content){content.replaceChildren(result);}
+  _replaceHTML(result,content){content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>!this._skipClosePrompt&&this._isDirty?.());}
 }

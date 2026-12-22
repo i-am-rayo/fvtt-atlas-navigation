@@ -32,7 +32,8 @@ export class RoadPointEditor {
       source: s.source,
       roadName: s.working.roads?.find(road=>road.id===s.roadId)?.name??null,
       points: roadHandles(s.working, s.roadId).length,
-      dirty: s.operations.length > 0,
+      dirty: JSON.stringify(s.working)!==JSON.stringify(s.history[0]),
+      canSave:!s.confirming&&!this.saving,
       canUndo: s.operations.length > 0,
       canRedo: s.redo.length > 0,
       saving: this.saving
@@ -331,10 +332,11 @@ export class RoadPointEditor {
       }
     };
     s.onKeydown = event => {
-      if (s.confirming) return;
+      if (s.confirming||this.isClosePending?.()) return;
       if (event.key === "Escape") {
         event.preventDefault?.();event.stopImmediatePropagation?.();
         if(s.extending){s.extending=null;s.selectedHandle=null;this.refresh();}
+        else if(this.requestClose)this.requestClose();
         else this.cancel();
       } else if ((event.ctrlKey||event.metaKey) &&
           ((event.key.toLowerCase()==="z")||event.key.toLowerCase()==="y")) {

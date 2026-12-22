@@ -1,4 +1,4 @@
-import {approveSettingsClose,closeSettingsDraft,trackDraftChanges,guardedSettingsInput} from "./settings-close-guard.js";
+import {approveSettingsClose,closeSettingsDraft,trackDraftChanges,guardedSettingsInput,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM-only D&D5e Group sheet integration and Group-owned transportation editor.
@@ -482,9 +482,10 @@ export class AtlasGroupTransportationSettings extends base {
   }
   async close(options){
     return closeSettingsDraft(this,{title:"Party Transportation",isDirty:this._isDirty,
-      save:this._saveDraft},()=>super.close(options));
+      save:this._saveDraft,canSave:()=>this._canSave?.()===true},()=>super.close(options));
   }
-  _replaceHTML(result,content){content.replaceChildren(result);}
+  _replaceHTML(result,content){content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());}
   async _renderHTML(){
     if(!globalThis.game?.user?.isGM)
       throw new Error("Only a GM can manage Party transportation.");
@@ -1174,7 +1175,11 @@ export class AtlasGroupTransportationSettings extends base {
     const leftActions=node("div"),rightActions=node("div");
     leftActions.style.cssText="display:flex;align-items:center;gap:.35rem;";
     rightActions.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin-left:auto;";
+    let saving=false;
     const saveDraft=async()=>{
+      if(saving)return false;
+      saving=true;
+      try{
       if(!game.user?.isGM)throw new Error("Only a GM may assign transportation.");
       const currentAssignments=readGroupTransportation(game.settings);
       if(JSON.stringify(currentAssignments.groups[this.groupId]??null)!==
@@ -1209,9 +1214,11 @@ export class AtlasGroupTransportationSettings extends base {
       draftStatus.textContent="Party transportation assignments saved.";
       globalThis.ui?.notifications?.info?.("Party transportation assignments saved.");
       await this.render();return true;
+      }finally{saving=false;}
     };
     this._saveDraft=saveDraft;
     const save=action("Save Party Transportation Assignments",saveDraft,{icon:"floppy-disk",size:"footer"});
+    this._canSave=()=>!saving&&!save.disabled&&game.user?.isGM===true;
     save.className+=" atlas-group-transport-save";
     save.appendChild(node("span","Save Party Transportation"));
     const draftSnapshot=()=>{
@@ -1228,7 +1235,7 @@ export class AtlasGroupTransportationSettings extends base {
       return editor.render({force:true});
     }));
     leftActions.appendChild(action("Refresh Party Transportation",async()=>{
-      if(!await approveSettingsClose({title:"Party Transportation",isDirty:this._isDirty,save:this._saveDraft}))return;
+      if(!await approveSettingsClose({title:"Party Transportation",isDirty:this._isDirty,save:this._saveDraft,canSave:()=>this._canSave?.()===true}))return;
       this.dirty=false;
       await this.render();
     },{icon:"rotate"}));

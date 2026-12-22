@@ -17,7 +17,7 @@ import { createRecordSaveStatus,createSettingsRecordMenu,settingsRecordSubtitle,
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
-import { approveSettingsClose,trackSettingsChanges } from "./settings-close-guard.js";
+import { approveSettingsClose,trackSettingsChanges,guardedSettingsInput,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import { readAtlas } from "./atlas-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
   validJournalUuid } from "./atlas-journal-links.js";
@@ -203,11 +203,13 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     changePreset.addEventListener("click",async()=>{
       const selector=presetPicker.cloneNode(true);
       selector.hidden=false;selector.name="atlasMarkerPresetChoice";selector.value=presetPicker.value;
-      const result=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-        window:{title:"Change Map Marker preset"},content:selector,rejectClose:false});
-      if(!result||!Object.hasOwn(result,selector.name))return;
-      presetPicker.value=result[selector.name];
-      presetPicker.dispatchEvent(new Event("change",{bubbles:true}));
+      const content=el("div");content.appendChild(selector);
+      await guardedSettingsInput({classes:["atlas-cartography"],
+        window:{title:"Change Map Marker preset"},content,ok:{label:"Apply to draft"},rejectClose:false},result=>{
+        if(!Object.hasOwn(result,selector.name))throw Error("Choose a preset.");
+        presetPicker.value=result[selector.name];
+        presetPicker.dispatchEvent(new Event("change",{bubbles:true}));
+      });
     });
     fields.append(presetPicker);
     let terrainSuggestion=this.createDraft?null:checkpointTerrainSuggestion(this.scene,this.checkpointId);
@@ -816,11 +818,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         input.name="presetName";input.required=true;input.maxLength=120;
         input.defaultValue=category.selectedOptions[0]?.textContent??"Map Marker";
         const label=el("label","Preset name");label.appendChild(input);wrapper.appendChild(label);
-        const values=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+        await guardedSettingsInput({classes:["atlas-cartography"],
           window:{title:"Save Map Marker as World Preset"},content:wrapper,
           ok:{label:"Save Preset"},rejectClose:false,modal:true
-        });
-        if(!values)return;
+        },async values=>{
         const a=withCheckpointBanner({
           type:type.value,icon:selected,image:image.value.trim(),
           size:markerSize.getValue(),color:color.value,borderColor:borderColor.value,
@@ -849,10 +850,11 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         const next=upsertCheckpointPreset(world,preset);
         if(existing&&!await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
           window:{title:"Replace World preset?"},content:"<p>Replace the selected World preset with these settings? Existing Map Markers are not changed.</p>",
-          yes:{label:"Replace preset"},no:{label:"Keep existing"},rejectClose:false}))return;
+          yes:{label:"Replace preset"},no:{label:"Keep existing"},rejectClose:false}))throw Error("Save was cancelled. Keep editing.");
         if(JSON.stringify(readWorldCheckpointPresets())!==JSON.stringify(before))throw Error("World presets changed. Try saving again.");
         await game.settings.set(MODULE_ID,CHECKPOINT_PRESET_SETTING,next);
         ui.notifications.info("Map Marker preset saved to World settings. This Map Marker was not changed.");
+        });
       }catch(error){ui.notifications.error(error.message??String(error));}
     });
     let savePending=false;
@@ -1055,5 +1057,6 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     this.element.querySelector('input[aria-label="Map Marker name"]')?.focus();
   }
 
-  _replaceHTML(result, content) { content.replaceChildren(result); }
+  _replaceHTML(result, content) { content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>!this._skipClosePrompt&&this._isDirty?.()); }
 }

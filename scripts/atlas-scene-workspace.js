@@ -1,3 +1,4 @@
+import {closeSettingsDraft,settingsDraftGroup,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasRecordWindows} from "./atlas-record-window.js";
 /**
  * Scene-scoped, GM-only Atlas workspace. This is a presentation shell, not a
@@ -69,15 +70,25 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
     this.activeSection = "overview";
     this.surfaceExpansion = new Set();
     this.travelSettingsTab = "rules";
+    this.settingsDrafts=new Map();
     this.directoryState = {open:new Set(), filters:{}};
     this.mapMarkerListState={query:"",sort:"az"};
     this.territoryLocator=new TerritoryLocateHighlight();
   }
 
-  _showSection(id) {
+  _settingsCloseOptions(){
+    return {title:"Workspace settings",...settingsDraftGroup(()=>[...this.settingsDrafts.values()].map(item=>item.draft))};
+  }
+
+  async close(options){
+    return closeSettingsDraft(this,this._settingsCloseOptions(),()=>super.close(options));
+  }
+
+  async _showSection(id) {
     if (this.activeSection === id) return;
-    this.activeSection = id;
-    return this.render(true);
+    const show=()=>{this.settingsDrafts.clear();this.activeSection=id;return this.render(true);};
+    if(this.activeSection==="settings")return closeSettingsDraft(this,this._settingsCloseOptions(),show);
+    return show();
   }
 
   async _locateTerritory(regionId) {
@@ -174,7 +185,13 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
       main.appendChild(createMapDirectory({scene:this.scene, atlas, actions:this.actions, refresh,
         locate:id=>this._locateTerritory(id), state:this.directoryState, view:this.activeSection}));
     } else if (this.activeSection==="settings") {
-      main.appendChild(createAtlasExplorationPanel(this.scene,this.actions,refresh));
+      const previous=this.settingsDrafts.get("exploration");
+      if(previous?.draft.isDirty())main.appendChild(previous.panel);
+      else{
+        let draft;
+        const panel=createAtlasExplorationPanel(this.scene,this.actions,refresh,value=>{draft=value;});
+        this.settingsDrafts.set("exploration",{panel,draft});main.appendChild(panel);
+      }
       main.appendChild(make("h3","World travel settings"));
       const tabs = make("nav",undefined,"atlas-travel-settings-tabs");
       tabs.setAttribute("role","tablist");
@@ -186,7 +203,10 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
           button.setAttribute("aria-selected",String(key===id));
           button.tabIndex=key===id?0:-1;
           panel.hidden=key!==id;
-          if(key===id&&!panel.children.length)renderForm(panel);
+          if(key===id&&!panel.children.length){
+            const draft=renderForm(panel);
+            this.settingsDrafts.set(key,{panel,draft});
+          }
         }
       };
       main.appendChild(tabs);
@@ -196,7 +216,9 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
         const tab=action(label,"Show "+label,()=>activate(id));
         tab.id="atlas-workspace-travel-"+this.scene.id+"-"+id+"-tab";
         tab.setAttribute("role","tab");
-        const panel=make("section",undefined,"atlas-travel-settings-panel");
+        const previous=this.settingsDrafts.get(id);
+        const panel=previous?.draft.isDirty()?previous.panel:make("section",undefined,"atlas-travel-settings-panel");
+        if(!previous?.draft.isDirty())this.settingsDrafts.delete(id);
         panel.id="atlas-workspace-travel-"+this.scene.id+"-"+id+"-panel";
         panel.setAttribute("role","tabpanel");
         tab.setAttribute("aria-controls",panel.id);
@@ -327,6 +349,7 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
     const selection=key&&active.type==="search"&&Number.isInteger(active.selectionStart)?
       [active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._settingsCloseOptions().isDirty());
     const scroll=content.querySelector?.(selector);
     if(scroll)scroll.scrollTop=previousSection===scroll.dataset.atlasWorkspaceSection?previousScroll:0;
     if(!key)return;
@@ -338,6 +361,7 @@ export class AtlasSceneWorkspace extends foundry.applications.api.ApplicationV2 
   }
 
   _onClose(options) {
+    this.settingsDrafts.clear();
     this.territoryLocator.clear();
     workspaces.forget(this.scene.id,this);
     return super._onClose?.(options);

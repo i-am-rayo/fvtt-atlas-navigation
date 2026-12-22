@@ -182,3 +182,45 @@ test("guarded native input never dismisses a failed save and returns the close-p
     assert.equal(prompts,4);
   }finally{globalThis.foundry=oldFoundry;globalThis.ui=oldUi;}
 });
+
+test("Workspace form groups compare last saved controls and preserve a failed second draft",async()=>{
+  const {createSettingsFormDraft,settingsDraftGroup}=await import("../scripts/settings-close-guard.js");
+  const first={name:"hours",type:"number",value:"8"},second={name:"pace",type:"number",value:"2"};
+  let writes=0,blocked=true;
+  const travel=createSettingsFormDraft({querySelectorAll:()=>[first]},async()=>{writes++;});
+  const playback=createSettingsFormDraft({querySelectorAll:()=>[second]},async()=>{
+    if(blocked)throw Error("Stale World setting");
+    writes++;
+  });
+  const group=settingsDraftGroup(()=>[travel,playback]);
+  assert.equal(group.isDirty(),false);
+  first.value="9";second.value="3";
+  assert.equal(group.isDirty(),true);
+  await assert.rejects(group.save(),/Stale World setting/);
+  assert.equal(travel.isDirty(),false,"Already saved settings adopt the new baseline");
+  assert.equal(playback.isDirty(),true,"Failed settings remain unsaved");
+  blocked=false;await group.save();
+  assert.equal(group.isDirty(),false);
+  assert.equal(writes,2,"Retry never rewrites the already saved panel");
+  first.value="8";assert.equal(group.isDirty(),true);
+  first.value="9";assert.equal(group.isDirty(),false,"Reverting to last saved value is clean");
+});
+
+test("edits made during a form Save are not marked as persisted",async()=>{
+  const {createSettingsFormDraft}=await import("../scripts/settings-close-guard.js");
+  const field={name:"name",type:"text",value:"Start"};
+  let resume,stored;
+  const draft=createSettingsFormDraft({querySelectorAll:()=>[field]},async()=>{
+    const submitted=field.value;
+    await new Promise(resolve=>{resume=resolve;});
+    stored=submitted;
+  });
+  field.value="Submitted";
+  const saving=draft.save();
+  field.value="Changed during write";
+  resume();
+  assert.equal(await saving,false);
+  assert.equal(stored,"Submitted");
+  assert.equal(draft.isDirty(),true);
+  field.value=stored;assert.equal(draft.isDirty(),false);
+});

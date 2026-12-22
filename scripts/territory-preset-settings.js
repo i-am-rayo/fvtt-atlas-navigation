@@ -1,4 +1,4 @@
-import {closeSettingsDraft} from "./settings-close-guard.js";
+import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {compareAtlasLabels} from "./settings-select.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
@@ -36,7 +36,7 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
  async close(options){
   if(this.busy)return this;
   return closeSettingsDraft(this,{title:"Territory Presets",isDirty:()=>!!this.draft&&
-   JSON.stringify(this.draft)!==JSON.stringify(this.baseline),save:this._saveDraft},()=>super.close(options));
+   JSON.stringify(this.draft)!==JSON.stringify(this.baseline),save:this._saveDraft,canSave:()=>this._canSave?.()===true},()=>super.close(options));
  }
  async _renderHTML(){
   if(!game.user?.isGM)throw Error("GM permission required.");
@@ -125,8 +125,11 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
    finally{this.busy=false;controls.forEach(control=>control.disabled=false);}
   };
   this._saveDraft=saveDraft;
+  this._canSave=()=>!this.busy&&!save.disabled&&game.user?.isGM===true&&
+   Object.values(fields).every(inputs=>Object.values(inputs).every(input=>input.validity?.valid!==false));
   save.addEventListener("click",async()=>{if(await saveDraft())await this.close();});
   footer.append(reset,cancel,save);root.appendChild(footer);return root;
  }
- _replaceHTML(result,content){content.replaceChildren(result);}
+ _replaceHTML(result,content){content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>!!this.draft&&JSON.stringify(this.draft)!==JSON.stringify(this.baseline));}
 }

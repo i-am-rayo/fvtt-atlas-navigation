@@ -1,3 +1,4 @@
+import {guardedSettingsInput} from "./settings-close-guard.js";
 import {terrainPreviewPaint,terrainPreviewLineWidths} from "./terrain-preview-style.js";
 import { readAtlas } from "./atlas-storage.js";
 import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
@@ -371,7 +372,7 @@ async function chooseRoadBranch({ roadName, junction, sections }) {
 }
 
 /** Checkpoint metadata is GM-only; native Regions and Journals are unaffected. */
-async function promptRoadCheckpoint({ roads, defaultName }) {
+async function promptRoadCheckpoint({ roads, defaultName, onSave }) {
   const content = document.createElement("div");
   const nameLabel = document.createElement("label");
   nameLabel.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.Name");
@@ -402,13 +403,12 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   hint.className = "hint";
   hint.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.ElevationHint");
   content.appendChild(hint);
-  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Add") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },
     rejectClose: false
-  });
-  if (!response) return null;
+  },async response=>{
   const roadId = String(response.checkpointRoadId ?? "");
   if (!roads.some(item => item.id === roadId)) {
     throw new Error("Select a road that owns the checkpoint position.");
@@ -418,7 +418,10 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   if (raw !== "" && (!Number.isFinite(elevationMeters) || Math.abs(elevationMeters) > 10000000)) {
     throw new Error("Elevation must be a finite number of meters.");
   }
-  return { roadId, name: String(response.checkpointName ?? ""), elevationMeters };
+  const config={roadId,name:String(response.checkpointName??""),elevationMeters};
+  await onSave?.(config);
+  return config;
+  });
 }
 
 /** GM-only disposable Scene overlay; does not intercept ordinary player play. */
@@ -498,6 +501,8 @@ export class RoadCanvasController {
     this.territoryLabelCheckpointIds=new Set();
     this.pointEditor = new RoadPointEditor({ canvasProvider, doc, notify,
       confirmAttach, confirmDetach, chooseBranch, idFactory, refresh: () => this.refresh() });
+    this.pointEditor.requestClose=()=>this.requestDraftClose();
+    this.pointEditor.isClosePending=()=>this.isDraftClosePending?.()===true;
     this.pointEditor.reviewIndependentCheckpointConnections = options => {
       if(typeof this.reviewIndependentCheckpointConnections!=="function")
         throw Error("Checkpoint connection review is unavailable.");
@@ -511,6 +516,8 @@ export class RoadCanvasController {
     if (!scene || this.draft?.sceneId !== scene.id) return null;
     return {
       points: this.draft.points?.length ?? 0,
+      dirty:this.draft.mode==="new"&&(this.draft.points.length>0||JSON.stringify(this.draft.options)!==this.draft.initialOptions),
+      canSave:this.draft.mode==="new"&&this.draft.points.length>=2&&!!this.draft.options.name.trim()&&!this.saving&&!this.draft.confirming,
       canUndo:this.draft.mode==="new"&&this.draft.points.length>0,
       canRedo:this.draft.mode==="new"&&this.draft.redoPoints.length>0,
       checkpointId:this.draft.mode==="checkpoint-relocate"?
@@ -601,6 +608,11 @@ export class RoadCanvasController {
     if (!draft) return;
     draft.element.removeEventListener("pointerdown", draft.onPointer, true);
     (this.doc()?.defaultView??this.doc())?.removeEventListener?.("keydown", draft.onKeydown, true);
+  }
+
+  requestDraftClose(){
+    if(this.onDraftClose)return this.onDraftClose();
+    return this.cancel();
   }
 
   cancel() {
@@ -900,17 +912,24 @@ export class RoadCanvasController {
           callback?.();
           return;
         }
+        let committed=null;
+        const persist=async config=>{
+          if(this.draft!==draft)throw Error("The Map Marker placement ended. Reopen it.");
+          this.saving=true;
+          try{
+            committed=await createCheckpointFromDraft(scene,{config,candidate,expectedRevision:draft.expectedRevision,
+              idFactory:this.idFactory});
+          }finally{this.saving=false;}
+        };
         const config = await this.promptCheckpoint({
           roads,
-          defaultName: "Checkpoint " + ((current.checkpoints?.length ?? 0) + 1)
+          defaultName: "Checkpoint " + ((current.checkpoints?.length ?? 0) + 1),
+          onSave:persist
         });
         if(this.draft!==draft)return;
         if(!config){this.cancel();return;}
-        this.saving = true;
-        const { checkpointId: newId, metadataError } = await createCheckpointFromDraft(scene, {
-          config, candidate, expectedRevision: draft.expectedRevision,
-          idFactory: this.idFactory
-        });
+        if(!committed)await persist(config);
+        const {checkpointId:newId,metadataError}=committed;
         if (metadataError) {
           this.notify()?.warn?.("Checkpoint created, but some discovery or Journal settings could not be saved: " +
             (metadataError.message ?? String(metadataError)));
@@ -1176,6 +1195,7 @@ export class RoadCanvasController {
       options: { name: suggestRoadName(atlas), presetId: starterId, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
       onPointer: null, onKeydown: null
     };
+    draft.initialOptions=JSON.stringify(draft.options);
     draft.onPointer = event => {
       if (event.button !== 0 || this.saving || draft.confirming) return;
       if (this.canvasProvider()?.scene?.id !== draft.sceneId) {
@@ -1215,10 +1235,11 @@ export class RoadCanvasController {
       this.#changed();
     };
     draft.onKeydown = event => {
+      if(this.isDraftClosePending?.())return;
       if (event.key === "Escape") {
         event.preventDefault?.();
         event.stopImmediatePropagation?.();
-        this.cancel();
+        void this.requestDraftClose();
       } else if (event.key === "Enter" && !event.target?.isContentEditable &&
           !event.target?.closest?.("form, [role=dialog]") &&
           !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(event.target?.tagName)) {

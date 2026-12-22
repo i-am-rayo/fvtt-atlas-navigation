@@ -23,12 +23,18 @@ export function liveSettingsFieldValue(root, name, fallback = undefined) {
   return typeof control?.value === "string" ? control.value : fallback;
 }
 
+const headerCloseGuards=new WeakMap();
+
 /** Guard the native Foundry window X even when its action bypasses close(). */
 export function interceptDialogHeaderClose(dialog, isDirty) {
   const closeButton=dialog?.element?.querySelector?.('.window-header [data-action="close"]');
   if(!closeButton)return false;
+  if(headerCloseGuards.has(closeButton)){
+    headerCloseGuards.set(closeButton,isDirty);return true;
+  }
+  headerCloseGuards.set(closeButton,isDirty);
   closeButton.addEventListener("click",event=>{
-    if(!isDirty())return;
+    if(!headerCloseGuards.get(closeButton)?.())return;
     event.preventDefault();
     event.stopImmediatePropagation();
     void dialog.close();
@@ -88,9 +94,9 @@ export function guardSettingsDialog(dialog,options){
   const nativeClose=dialog.close.bind(dialog);
   dialog.close=(...args)=>options.saved?.()?nativeClose(...args):options.busy?.()?Promise.resolve(dialog):
     closeSettingsDraft(dialog,options,()=>nativeClose(...args));
-  interceptDialogHeaderClose(dialog,options.isDirty);
+  interceptDialogHeaderClose(dialog,()=>options.busy?.()||options.isDirty());
   dialog.element?.addEventListener?.("click",event=>{
-    if(!event.target?.closest?.('button[data-action="cancel"]')||!options.isDirty())return;
+    if(!event.target?.closest?.('button[data-action="cancel"]')||!options.isDirty()&&!options.busy?.())return;
     event.preventDefault();event.stopImmediatePropagation();
     void dialog.close();
   },true);
@@ -122,7 +128,12 @@ export async function guardedSettingsInput(config,persist,optionsArg={}){
       if(!root)return;
       const isDirty=trackSettingsChanges(root);
       const primary=()=>root.querySelector('button[data-action="ok"]');
-      const canSave=()=>!saving&&!!primary()?.form&&!primary().disabled&&primary().form.checkValidity?.()!==false;
+      const canSave=()=>{
+        const button=primary();
+        if(saving||!button?.form||button.disabled||button.form.checkValidity?.()===false)return false;
+        try{return !optionsArg.canSave||optionsArg.canSave(read(button))===true;}
+        catch{return false;}
+      };
       guardSettingsDialog(dialog,{title:config.window?.title,isDirty,saved:()=>saved,busy:()=>saving,
         canSave,save:async()=>{
           const button=primary();
@@ -133,4 +144,40 @@ export async function guardedSettingsInput(config,persist,optionsArg={}){
     }
   });
   return value;
+}
+
+/** A form which stays open after a successful Save adopts its new baseline. */
+export function createSettingsFormDraft(root,persist,{canSave=()=>true}={}){
+  let baseline=editableSettingsSnapshot(root),saving=false;
+  const isDirty=()=>editableSettingsSnapshot(root)!==baseline;
+  return {
+    isDirty,
+    canSave:()=>!saving&&canSave(),
+    async save(){
+      if(saving||!canSave())return false;
+      saving=true;
+      try{
+        const submitted=editableSettingsSnapshot(root);
+        await persist();
+        baseline=submitted;
+        if(isDirty()){
+          globalThis.ui?.notifications?.warn?.("Changes made during Save are still unsaved.");
+          return false;
+        }
+        return true;
+      }finally{saving=false;}
+    }
+  };
+}
+
+export function settingsDraftGroup(drafts){
+  const changed=()=>Array.from(drafts()).filter(draft=>draft.isDirty());
+  return {
+    isDirty:()=>changed().length>0,
+    canSave:()=>changed().every(draft=>draft.canSave()),
+    save:async()=>{
+      for(const draft of changed())if(!await draft.save())return false;
+      return true;
+    }
+  };
 }

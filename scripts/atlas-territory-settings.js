@@ -1,4 +1,4 @@
-import {closeSettingsDraft} from "./settings-close-guard.js";
+import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel} from "./settings-select.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
@@ -842,6 +842,7 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
 
   _replaceHTML(result,content){
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());
     const body=content.querySelector?.("[data-atlas-territory-settings-body]");
     if(body)body.scrollTop=this._scrollY;
   }

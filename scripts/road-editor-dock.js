@@ -1,3 +1,4 @@
+import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasEditorShortcuts} from "./atlas-editor-shortcuts.js";
 import { readWorldTravelPresets } from "./travel-preset-settings.js";
 import {toCanvasPoint} from "./road-coordinates.js";
@@ -25,7 +26,7 @@ export function activeRoadDockForSceneConfig(app, dock, controller) {
 
 /**
  * Modeless, transient authoring controls. No Scene write occurs until Finish;
- * closing the dock discards active road point/creation edits just like Cancel.
+ * Dirty point and creation drafts share the settings close policy.
  */
 export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -272,8 +273,7 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
       makeButton("Redo",()=>{this.controller.redo();void this.render(true);},"rotate-right");
     makeButton(draft.mode==="checkpoint"?"Exit placement":"Cancel", async () => {
       if (this.busy) return;
-      this.onCancel();
-      this.finished = true;
+      if(!needsSave){this.onCancel();this.finished=true;}
       await this.close();
     });
     const save = needsSave ? makeButton(draft.mode === "new" ? "Finish Road" : "Save Points", async () => {
@@ -304,6 +304,29 @@ export class AtlasRoadEditorDock extends foundry.applications.api.ApplicationV2 
   _replaceHTML(result, content) {
     this._endDrag();
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this.controller?.getDraft(this.scene)?.dirty===true);
+  }
+
+  async _closeNative(options){
+    if(this._nativeCloseStarted)return this;
+    this._nativeCloseStarted=true;
+    try{return await super.close(options);}
+    catch(error){this._nativeCloseStarted=false;throw error;}
+  }
+
+  async close(options){
+    if(this.finished||this.terrainPick)return this._closeNative(options);
+    if(this._settingsClosePending)return this;
+    if(this.busy)return this;
+    const draft=()=>this.controller?.getDraft(this.scene);
+    return closeSettingsDraft(this,{title:"Road editor",
+      isDirty:()=>draft()?.dirty===true,
+      canSave:()=>draft()?.canSave===true,
+      save:async()=>{
+        this.busy=true;
+        try{return await this.onFinish()===true&&!draft();}
+        finally{this.busy=false;}
+      }},()=>this._closeNative(options));
   }
 
   _onClose(options) {
