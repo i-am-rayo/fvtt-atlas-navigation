@@ -69,3 +69,17 @@ test("H33 main shared Road/Map Marker action uses record identity before constru
   const marker=source.slice(source.indexOf("editCheckpointAppearance(scene, checkpoint, refresh) {"),source.indexOf("async editCheckpoint(scene"));
   assert.ok(marker.includes("return openAtlasCheckpointAppearanceEditor("));
 });
+
+test("H34 shared entry points route to the record openers, including shortcut errors",()=>{
+  const main=readFileSync(new URL("../scripts/main.js",import.meta.url),"utf8");
+  const directory=readFileSync(new URL("../scripts/scene-config.js",import.meta.url),"utf8");
+  const workspace=readFileSync(new URL("../scripts/atlas-scene-workspace.js",import.meta.url),"utf8");
+  assert.match(main,/if \(checkpoint\) return roadActions\.editCheckpointAppearance/);
+  assert.match(main,/if \(road\) return roadActions\.editRoadAppearance/);
+  assert.match(main,/roadActions\.openRoadSettings=\(scene,road,refresh\)=>roadActions\.editRoadAppearance/);
+  assert.match(directory,/actions\.editCheckpointAppearance\(scene,checkpoint,refresh\)/);
+  assert.match(directory,/openAtlasRegionGenerator\(scene,road\.id,actions,refresh\)/);
+  assert.match(main,/return openAtlasRegionGenerator\(scene,snapshot\.metadata\.roadId/);
+  assert.match(workspace,/this\.actions\.openWorldPresetEditor\(kind\)/);
+  assert.match(main,/const existing=Editor\.focusOpen\(\)/);
+});

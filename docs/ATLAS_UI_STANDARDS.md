@@ -305,3 +305,11 @@ and read-only edit rows all follow the same stacked form. The paired
 slider/number/unit/cell equivalence stays on one control line; invalid field
 messages remain below their own input, not in the footer. All other record
 editor layouts are unchanged.
+
+### Record window identity (handoffs 33–34)
+
+All Atlas modeless record entry points must reuse their existing Scene/record or World record instance, including pending first renders. Restore a minimized window and raise it without repainting its draft or switching its tab. Use the owning record opener; the native taskbar uses the same open application. A genuinely closed record can open fresh. Terrain retains one active preview owner.
+
+### Handoff 34 entry-point audit
+
+Canvas Shift-right-click delegates to the Road/Map Marker shared actions (including promise/error propagation); Road directory, Map Marker directory, linked Territory/Marker settings, Road-linked Terrain Add/Edit, Workspace and World preset menus delegate to the same owning entry points. H33 registry tests cover same/different records, opening/minimized instances and close/reopen; H34 checks both canvas routes and the shared list/menu routes. Native taskbar interaction and focus are PO live checks.

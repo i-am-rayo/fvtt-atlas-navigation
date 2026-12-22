@@ -3343,7 +3343,7 @@ Hooks.once("init", () => {
     const refresh = () => refreshAtlasWorkspaceFromAuthoring(scene);
     if (target.kind === "checkpoint") {
       const checkpoint = atlas.checkpoints?.find(c => c.id === target.id);
-      if (checkpoint) roadActions.editCheckpointAppearance(scene, checkpoint, refresh);
+      if (checkpoint) return roadActions.editCheckpointAppearance(scene, checkpoint, refresh);
     } else if (target.kind === "road") {
       const road = atlas.roads?.find(r => r.id === target.id);
       if (road) return roadActions.editRoadAppearance(scene, road, refresh);
