@@ -317,3 +317,11 @@ Canvas Shift-right-click delegates to the Road/Map Marker shared actions (includ
 ### Unsaved-close policy (handoff 34)
 
 Use `settings-close-guard.js` for the shared Save, Discard, Keep editing confirmation. Capture an effective field/draft snapshot after defaults are filled; selecting a tab, previewing or reverting a value is not an edit. A clean close does not prompt. A disabled Save is not offered; failed saves keep the editor open. Native record close, Cancel and modal dismissal route through the same guard. Explicit native gameplay/geometry confirmations are not unsaved-draft prompts.
+
+### Read-only values (handoff 34)
+Use the shared `readOnly: true` field option or `markSettingsReadOnlyValue` for
+a display-only value, including a selected node. Caption remains outside the box.
+32px height and 5px radius use the existing control tokens. The quieter
+`--atlas-marker-panel` fill contrasts with window and editable field fills;
+normal text uses `--atlas-marker-text`. Locate remains a 32px action inside
+the right edge. Display values are not focus targets.

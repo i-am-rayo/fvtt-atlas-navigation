@@ -1776,7 +1776,8 @@ test("Edit Terrain generator prefills native values and shows the fixed coverage
   const gather=n=>{if(n.className?.includes?.("atlas-terrain-readonly-row"))rows.push(n);for(const c of n.children??[])gather(c);};
   gather(body);
   assert.equal(rows.length,3);
-  assert.ok(rows.every(row=>row.children.length===2&&row.children[0].className==="atlas-settings-caption"));
+  assert.ok(rows.every(row=>row.children.length===2&&row.children[0].className==="atlas-settings-caption"&&
+    row.children[1].className.includes("atlas-settings-readonly-value")));
   assert.ok(buttons(body).some(b=>b.title==="Locate First"));
   assert.ok(buttons(body).some(b=>b.title==="Locate Last"));
   await app.close();

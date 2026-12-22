@@ -9,7 +9,7 @@ export function createRoadMeasuredDistanceRow({scene,roadId,atlasProvider,
   output.className="atlas-road-measured-distance-value";
   output.setAttribute("aria-live","polite");
   const row=createSettingsFieldRow("Authored Road distance",output,
-    {variant:"native-div"});
+    {variant:"native-div",readOnly:true});
   const hint=document.createElement("small");
   hint.className="atlas-road-preset-hint";
   hint.textContent="Native Scene Grid length along the saved Road's points; "+

@@ -870,7 +870,7 @@ try{
    fieldset.appendChild(el("legend",state==="edit"?"Edit Terrain":"Create Terrain"));
    const rows=[];
    const add=(title,control,readOnly=false)=>{
-     const row=createSettingsFieldRow(title,control,{variant:"native-div"});
+     const row=createSettingsFieldRow(title,control,{variant:"native-div",readOnly});
      row.classList.add("atlas-terrain-field-row");
      if(readOnly)row.classList.add("atlas-terrain-readonly-row");
      fieldset.appendChild(row);rows.push(row);return row;
@@ -1027,7 +1027,17 @@ try{
      throw Error("H29 missing initial Choose buttons");
    if(["node-chosen","node-ghost","cross-road"].includes(state)&&
      chooseButtons.length!==2)throw Error("H29 missing Change actions");
-   return {state,rows:geometry,locateButtons:buttons,chooseButtons,
+   const readOnlyBoxes=[...fieldset.querySelectorAll(".atlas-settings-readonly-value")].map(box=>{
+     const rect=box.getBoundingClientRect(),caption=box.parentElement.firstElementChild;
+     const css=getComputedStyle(box);
+     const metric={width:rect.width,height:rect.height,radius:css.borderRadius,
+       background:css.backgroundColor,weight:css.fontWeight,captionOutside:!box.contains(caption)};
+     if(rect.height!==32||Math.abs(caption.getBoundingClientRect().width-rect.width)>2||
+       !metric.captionOutside||css.borderRadius!=="5px"||css.fontWeight!=="400")
+       throw Error("H34 read-only box: "+JSON.stringify(metric));
+     return metric;
+   });
+   return {state,rows:geometry,readOnlyBoxes,locateButtons:buttons,chooseButtons,
      polygonCount:outlines.length,disabledSave:save.disabled,
      fixedWidth:plan.selectedFlag?.widthCells??null};
  };
@@ -1070,7 +1080,13 @@ try{
            left:a.width,right:b.width,value:v.width,valueHeight:v.height,
            locate:pin&&[pin.width,pin.height],pickHeight:b.height,fieldGap,
            track:getComputedStyle(split).gridTemplateColumns,inner:getComputedStyle(left).display,
-           style:split.getAttribute("style")};
+           style:split.getAttribute("style"),
+           readOnlyBox:left.classList.contains("atlas-settings-readonly-value")?
+             {width:a.width,height:a.height,radius:getComputedStyle(left).borderRadius,
+               background:getComputedStyle(left).backgroundColor}:null};
+         if(selected.kind==="corridor"&&(!m.readOnlyBox||a.height!==32||
+           m.readOnlyBox.radius!=="5px"||row.firstChild===left||left.contains(row.firstChild)))
+           throw Error("H34 node display box: "+JSON.stringify(m));
          if(Math.abs(a.width-(outer.width-gap)*.75)>2||
             Math.abs(b.width-(outer.width-gap)*.25)>2||
             b.right>outer.right+1||a.right>b.left+1||

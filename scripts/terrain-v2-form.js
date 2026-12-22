@@ -3,7 +3,7 @@ import {orderedTerrainRoadNodes,terrainSceneMeasurementGrid,
   terrainDisplaySizeFromCells,terrainCellsFromDisplaySize}
   from "./generated-region-v2-model.js";
 import {createSettingsSelectToggle} from "./settings-controls.js";
-import {createSettingsControlPair} from "./settings-layout.js";
+import {createSettingsControlPair,markSettingsReadOnlyValue} from "./settings-layout.js";
 import {createSettingsNumberRange} from "./settings-number-range.js";
 import {terrainPendingLabel} from "./terrain-pending-junction.js";
 
@@ -64,7 +64,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       choose.addEventListener("click",()=>onPickOnMap?.(field));
       if(!entry){
         const empty=node("span","No node selected","atlas-terrain-selected-node");
-        const controls=createSettingsControlPair(empty,choose);
+        const controls=createSettingsControlPair(markSettingsReadOnlyValue(empty),choose);
         controls.classList.add("atlas-terrain-pick-split");
         addField(title,controls);
         return;
@@ -88,6 +88,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       const change=iconAction("crosshairs","Change node",()=>onPickOnMap?.(field));
       const identity=createSettingsControlPair(selectedNode,locate);
       identity.classList.add("atlas-terrain-anchor-control");
+      markSettingsReadOnlyValue(identity);
       const buttons=createSettingsControlPair(change,clear);
       buttons.classList.add("atlas-terrain-node-actions");
       const controls=createSettingsControlPair(identity,buttons);

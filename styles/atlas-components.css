@@ -476,3 +476,23 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
 .application.atlas-cartography .atlas-terrain-pick-split .atlas-terrain-selected-node {
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
+
+/* H34 shared display values: a quieter fill than an editable input. */
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .atlas-settings-readonly-row {
+  display:flex;flex-direction:column;align-items:stretch;gap:var(--atlas-label-gap);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .atlas-settings-readonly-value {
+  box-sizing:border-box;width:100%;min-width:0;
+  height:var(--atlas-control-height);min-height:var(--atlas-control-height);
+  border:0;border-radius:var(--atlas-control-radius);
+  background:var(--atlas-marker-panel);color:var(--atlas-marker-text);
+  font-size:var(--atlas-font-size-body);font-weight:400;
+  line-height:var(--atlas-control-height);padding-inline:var(--atlas-gap-field);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .atlas-settings-readonly-value:has(> .atlas-ui-icon-button) {
+  display:flex;align-items:center;padding-inline-end:0;gap:var(--atlas-gap-field);
+}
+:is(.application.atlas-cartography,.application.atlas-map-marker-editor) .atlas-settings-readonly-value:has(> .atlas-ui-icon-button) > :first-child {
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
