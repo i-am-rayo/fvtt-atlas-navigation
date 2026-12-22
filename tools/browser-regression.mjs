@@ -96,9 +96,6 @@ try{
     returnByValue:true});
   if(metrics.exceptionDetails||!metrics.result?.value)throw Error("Missing Handoff 23 measured browser geometry.");
   console.log("H23 rendered geometry and computed colours:",metrics.result.value);
-  const h33=await command("Runtime.evaluate",{expression:"JSON.stringify(measureH33Terrain())",returnByValue:true});
-  if(h33.exceptionDetails||!h33.result?.value)throw Error(h33.exceptionDetails?.exception?.description??"Missing H33 geometry");
-  console.log("H33 Terrain rendered geometry:",h33.result.value);
   const {mkdir,writeFile:writeCaptureFile}=await import("node:fs/promises");
   const captureEnabled=process.env.ATLAS_CAPTURE_SCREENSHOTS==="1";
   const captureScreenshot=params=>captureEnabled?command("Page.captureScreenshot",params):Promise.resolve(null);
@@ -348,6 +345,9 @@ try{
     await writeFile(resolve(output,"handoff26-terrain-"+state+".png"),
       image?Buffer.from(image.data,"base64"):null);
   }
+  const h33=await command("Runtime.evaluate",{expression:"measureH33Terrain().then(JSON.stringify)",returnByValue:true,awaitPromise:true});
+  if(h33.exceptionDetails||!h33.result?.value)throw Error(h33.exceptionDetails?.exception?.description??"Missing H33 geometry");
+  console.log("H33 Terrain rendered geometry:",h33.result.value);
   console.log(appearanceResult);
 
 }catch(error){

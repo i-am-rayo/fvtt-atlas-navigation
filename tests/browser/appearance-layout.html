@@ -55,7 +55,6 @@ import {createCheckpointIconPicker} from "/scripts/checkpoint-icon-control.js";
 import {createSettingsSegmentedChoice} from "/scripts/settings-segmented-choice.js";
 import {createSettingsGroupedSelect,compareAtlasLabels} from "/scripts/settings-select.js";
 import {trackSettingsChanges} from "/scripts/settings-close-guard.js";
-import {addTerrainV2Controls} from "/scripts/terrain-v2-form.js";
 import {createSettingsSelect} from "/scripts/settings-select.js";
 import {createSettingsFieldRow} from "/scripts/settings-layout.js";
 import {createAtlasIconButton} from "/scripts/ui-action-button.js";
@@ -1032,7 +1031,8 @@ try{
      fixedWidth:plan.selectedFlag?.widthCells??null};
  };
  // H33: exercise the shipped form under the native window-content ancestor.
- globalThis.measureH33Terrain=()=>{
+ globalThis.measureH33Terrain=async()=>{
+   const {addTerrainV2Controls}=await import("/scripts/terrain-v2-form.js");
    const host=el("article");host.className="application atlas-cartography";
    const content=el("section");content.className="window-content";
    const section=el("fieldset");content.append(section);host.append(content);
