@@ -1,5 +1,4 @@
-/** Handoff 26 B3: convert transient Terrain form state into an explicitly
- * unsavable v2 preview. No Scene, Region or Journey writes. */
+/** Convert transient Terrain form state into a v2 plan. No Scene, Region or Journey writes. */
 import {orderedTerrainRoadNodes,terrainConnectedRoadPath,terrainV2Geometry}
   from "./generated-region-v2-model.js";
 import {chainBetween} from "./generated-region-model.js";
@@ -31,7 +30,7 @@ export function terrainV2DraftFlag(atlas,selected,gridSize){
   }
   return {
     schemaVersion:2,kind:selected.kind,
-    roadId:shape==="grid"&&!sequence?.nodeIds.includes(nodeStart)?null:selected.roadId??null,
+    roadId:!corridor&&shape==="grid"&&!sequence?.nodeIds.includes(nodeStart)?null:selected.roadId??null,
     checkpointIds:corridor?[]:[marker.id],
     nodeIds:corridor?[nodeStart,nodeEnd]:[nodeStart],pathSegmentIds,
     widthCells:!corridor&&shape==="grid"?null:0.5,

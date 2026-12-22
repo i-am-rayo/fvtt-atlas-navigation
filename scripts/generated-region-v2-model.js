@@ -324,6 +324,7 @@ export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
     points=poly.points;
     if(points.length<2)fail("Terrain corridor is empty");
     shapes=bufferPath(points,r);  }else if(flag.areaShape==="grid"){
+    if(grid?.isGridless)fail("Grid cells require a square or hex Scene grid; gridless Scenes are unsupported");
     if(!grid?.getOffset||!grid?.getAdjacentOffsets)
       fail("Grid cells require the active Scene grid adapter");
     const start=grid.getOffset(marker);

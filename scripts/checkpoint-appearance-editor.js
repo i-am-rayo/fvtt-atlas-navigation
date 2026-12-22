@@ -713,6 +713,10 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           terrainButton("Regenerate","regenerate",region.id),
           terrainButton("Delete","delete",region.id));
         if(region.modified)for(const index of [2,3])commands.querySelectorAll("button")[index].disabled=true;
+        if(region.metadata.schemaVersion===2)for(const index of [0,2,3]){
+          const control=commands.querySelectorAll("button")[index];control.disabled=true;
+          control.title="Editing and regenerating new Terrain kinds is enabled in the next build.";
+        }
         card.appendChild(commands);generated.appendChild(card);
       }
     }else if(this.createDraft){

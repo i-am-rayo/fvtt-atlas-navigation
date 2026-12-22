@@ -37,6 +37,7 @@ export function captureGeneratedTerrainEdit(scene,regionId){
  const entry=listGeneratedRegions(scene).find(item=>item.id===regionId);
  if(!entry?.metadata||entry.invalid||entry.invalidPreset)
   throw Error("This Terrain has missing or invalid Atlas generation metadata.");
+ if(entry.metadata.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
  return {
   id:region.id,sceneId:scene.id,atlasRevision:readAtlas(scene).revision,
   name:region.name,color:nativeRegionColorHex(region.color),presetId:entry.presetId,
@@ -65,6 +66,7 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
  let stage="preflight",regionSaved=false;
  try{
   const {region,entry}=requireCurrent(scene,regionId,expected);
+  if(entry.metadata.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
   const name=String(settings?.terrainName??"").trim();
   if(!name||name.length>120)
    throw Error("Terrain name must contain 1–120 characters.");

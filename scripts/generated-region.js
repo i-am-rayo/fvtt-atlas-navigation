@@ -16,6 +16,8 @@ import { buildNativeMovementCostBehavior, nativeCostBehaviors, nativeCostSummary
 import { routingPriority, REGION_ROUTING_PRIORITY_FLAG, REGION_ROUTING_ORDER_FLAG,
   orderedRoutingRegions, moveRoutingRegion } from "./navigation-terrain.js";
 import { listGeneratedRegions } from "./region-native-read.js";
+import {terrainV2DraftPlan} from "./terrain-v2-draft.js";
+import {sameTerrainCoverage,validateGeneratedTerrainV2} from "./generated-region-v2-model.js";
 
 // Existing public import path stays available to UI/controllers.
 export { listGeneratedRegions } from "./region-native-read.js";
@@ -37,7 +39,26 @@ function checkScene(scene) {
 
 export function planSceneGeneratedRegion(scene, settings) {
   const view = checkScene(scene);
-  return buildGeneratedRegionPlan(readAtlas(scene), {
+  const atlas=readAtlas(scene);
+  if(settings.terrainV2Draft){
+    const draft=settings.terrainV2Draft;
+    if(draft.pendingNodes?.length)throw Error("Adding road nodes is enabled in the next build");
+    if(settings.expectedRevision!==undefined&&settings.expectedRevision!==atlas.revision)
+      throw Error("Road graph changed since preview. Reopen the generator.");
+    if(draft.legacyEdit||!["checkpoint","corridor"].includes(draft.kind)||
+       (draft.kind==="checkpoint"&&!["grid","linear"].includes(draft.areaShape)))
+      throw Error("Choose an approved new Terrain kind.");
+    if(draft.kind==="checkpoint"&&draft.areaShape==="grid"&&
+       (view.grid?.isGridless||scene.grid.type===(globalThis.CONST?.GRID_TYPES?.GRIDLESS??0)))
+      throw Error("Grid cells require a square or hex Scene grid; gridless Scenes are unsupported.");
+    const geometry=terrainV2DraftPlan(atlas,draft,scene.grid.size,{
+      origin:sceneImageOrigin(view),grid:view.grid});
+    const generatedRegion=validateGeneratedTerrainV2(geometry.selectedFlag,atlas);
+    return {...geometry,generatedRegion,kind:generatedRegion.kind,roadId:generatedRegion.roadId,
+      terrainV2Draft:structuredClone(draft),expectedRevision:atlas.revision,
+      name:settings.terrainName??"Terrain"};
+  }
+  return buildGeneratedRegionPlan(atlas, {
     ...settings, gridSize: scene.grid.size,
     origin: sceneImageOrigin(view)
   });
@@ -48,8 +69,9 @@ export async function setGeneratedRegionRoutingPriority(scene, regionId, priorit
   checkScene(scene);
   routingPriority(priority);
   const region = scene.regions?.get(regionId);
+  const raw=region?.getFlag(MODULE_ID,GENERATED_REGION_FLAG);
   if (!region?.canUserModify?.(game.user, "update") ||
-      !validateGeneratedRegionFlag(region.getFlag(MODULE_ID, GENERATED_REGION_FLAG))) {
+      !(raw?.schemaVersion===2?validateGeneratedTerrainV2(raw):validateGeneratedRegionFlag(raw))) {
     throw new Error("Choose an editable Atlas-generated Region.");
   }
   await region.setFlag(MODULE_ID, REGION_ROUTING_PRIORITY_FLAG, priority);
@@ -76,7 +98,12 @@ function matchingRegion(scene, flag) {
   if (matching.some(r => r.invalid)) {
     throw new Error("A native Region contains unsupported generated-Region metadata. Resolve it before generating more.");
   }
-  return matching.filter(r => r.metadata.roadId === flag.roadId &&
+  if(flag.schemaVersion===2){
+    const atlas=readAtlas(scene);
+    return matching.filter(r=>(r.metadata.schemaVersion===2||!r.modified)&&
+      sameTerrainCoverage(r.metadata,flag,atlas));
+  }
+  return matching.filter(r => r.metadata.schemaVersion===1&&r.metadata.roadId === flag.roadId &&
     r.metadata.kind === flag.kind &&
     r.metadata.checkpointIds.join("|") === flag.checkpointIds.join("|"));
 }
@@ -101,12 +128,18 @@ export async function saveGeneratedNativeRegion(scene, plan,
   // Rebuild against current image origin, grid and graph to reject stale dialogs.
   const checkpointId = plan.startCheckpointId;
   const endCheckpointId = plan.endCheckpointId;
-  const fresh = planSceneGeneratedRegion(scene, {
+  const v2=plan.generatedRegion?.schemaVersion===2;
+  if(v2&&regenerate)throw Error("Regenerating new Terrain kinds is enabled in the next build.");
+  if(v2&&!plan.terrainV2Draft)throw Error("Reopen the Terrain generator.");
+  const fresh = planSceneGeneratedRegion(scene, v2?{
+    terrainV2Draft:plan.terrainV2Draft,expectedRevision:plan.expectedRevision,terrainName:plan.name
+  }:{
     kind: plan.kind, roadId: plan.roadId, checkpointId, endCheckpointId,
     widthCells: plan.generatedRegion.widthCells
   });
   if (fresh.expectedRevision !== plan.expectedRevision ||
-      fresh.generatedRegion.shapeSignature !== plan.generatedRegion.shapeSignature) {
+      fresh.generatedRegion.shapeSignature !== plan.generatedRegion.shapeSignature ||
+      (v2&&JSON.stringify(fresh.generatedRegion)!==JSON.stringify(plan.generatedRegion))) {
     throw new Error("Road, grid or Scene padding changed since preview. Reopen the generator.");
   }
   if(applyNativeCost&&(regenerate||!presetId))
@@ -127,6 +160,8 @@ export async function saveGeneratedNativeRegion(scene, plan,
     throw new Error("Native movement-cost data requires explicit GM confirmation.");
   }
   const matches = matchingRegion(scene, plan.generatedRegion);
+  if(v2&&matches.length)
+    throw Error("Terrain already exists: "+matches.map(entry=>entry.name).join(", ")+".");
   if (matches.length > 1) {
     throw new Error("Multiple generated native Regions already represent this checkpoint interval. Resolve duplicates manually.");
   }

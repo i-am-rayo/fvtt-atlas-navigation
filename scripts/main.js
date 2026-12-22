@@ -1,3 +1,5 @@
+import {terrainListSummary} from "./terrain-list-summary.js";
+import {terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
 import {runTerrainRoadReview} from "./terrain-road-review-workflow.js";
 import {terrainLocateNode} from "./terrain-pending-junction.js";
 import {setTerrainRoadReviewHandler} from "./road-storage.js";
@@ -140,6 +142,7 @@ import {atlasAnnouncementRuntime} from "./atlas-announcement-runtime.js";
 
 const roadCanvas = new RoadCanvasController();
 const atlasLayers = new AtlasLayersController(roadCanvas);
+const generatedRegionLocator=new TerritoryLocateHighlight();
 roadCanvas.onCheckpointCreated=(scene,checkpointId,roadId)=>
   openAtlasRegionGenerator(scene,roadId,actions(),()=>{
     roadCanvas.refresh();refreshAtlasWorkspaceFromAuthoring(scene);
@@ -388,9 +391,32 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   const multiplier=nativeOptIn&&!perMode?selectedPreset.movementCostMultiplier:null;
   const expectedCosts=nativeOptIn&&perMode?
     {...(customCosts??selectedPreset.movementCosts)}:null;
-  // New Terrain uses one explicit Save, with the same validation and native
-  // creation guard. Existing-Region geometry regeneration still confirms.
+  // v1 creation keeps its existing direct Save. B4a adds an explicit review
+  // for new Terrain kinds before invoking the same native creation guard.
   if(!regenerate){
+    if(plan.generatedRegion.schemaVersion===2){
+      const content=document.createElement("div");
+      for(const message of [
+        "Create native Terrain “"+String(settings.terrainName??plan.name).trim()+"”?",
+        ...terrainListSummary(plan.generatedRegion,readAtlas(scene),
+          terrainSceneMeasurementGrid(scene),game.settings,game.system?.id),
+        ...(selectedPreset?["Road type: "+selectedPreset.name+" · Native Region colour: "+selectedPreset.color]:[]),
+        ...(nativeOptIn?["Native movement cost: "+(expectedCosts?
+          Object.entries(expectedCosts).map(([id,cost])=>id+" ×"+cost.toFixed(2)).join(", "):
+          settings.movementAction+" ×"+multiplier)]:["All movement costs are neutral; no native cost Behavior is added."]),
+        ...(plan.alternatives?["Alternate paths exist; Atlas selected the shortest connected path."]:[]),
+        ...(plan.clipped?["Linear is clipped at the end of the Road. Review the preview."]:[]),
+        "Overlapping Terrain can combine native movement costs; Atlas routing priority does not override them.",
+        "Only one native Region is created. No Roads, nodes or Journeys are changed."
+      ]){
+        const line=document.createElement("p");line.textContent=message;content.append(line);
+      }
+      const approved=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+        window:{title:"Create Terrain"},content,yes:{label:"Create Terrain"},
+        no:{label:"Keep editing"},modal:true,rejectClose:false});
+      if(!approved)return null;
+      ensureIdle(scene);
+    }
     const result=await saveGeneratedNativeRegion(scene,plan,{
       presetId:settings.presetId??null,applyNativeCost:nativeOptIn,
       movementAction:nativeOptIn&&!perMode?settings.movementAction:null,
@@ -952,16 +978,27 @@ function actions() {
           const selectedType=managed?.presetId?
             readWorldTravelPresets().presets.find(type=>type.id===managed.presetId):null;
           const identity=document.createElement("div");identity.className="atlas-road-linked-identity";
-          if(selectedType){
+          const dotColor=nativeRegionColorHex(managed?.color)??selectedType?.color;
+          if(dotColor){
             const dot=document.createElement("span");dot.className="atlas-road-terrain-dot";
-            dot.style.backgroundColor=nativeRegionColorHex(managed.color)??selectedType.color;
+            dot.style.backgroundColor=dotColor;
             dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
           }
           const copy=document.createElement("span");copy.className="atlas-road-terrain-identity";
           copy.appendChild(label);
           const sub=document.createElement("small");
           sub.textContent=selectedType?.name??(managed?"Road type unavailable":"Native Region");
-          copy.appendChild(sub);identity.appendChild(copy);
+          copy.appendChild(sub);
+          if(managed?.metadata?.schemaVersion===2){
+            for(const line of terrainListSummary(managed.metadata,readAtlas(scene),
+              terrainSceneMeasurementGrid(scene),game.settings,game.system?.id)){
+              const detail=document.createElement("small");detail.textContent=line;copy.append(detail);
+            }
+            if(managed.outOfDate){
+              const status=document.createElement("small");status.textContent="Out of date";copy.append(status);
+            }
+          }
+          identity.appendChild(copy);
           const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+regionName});
           locate.dataset.atlasRegionLocate=id;
           const btn=createSettingsIconButton({icon:"gear",label:"Region settings (native Foundry)"});
@@ -974,13 +1011,16 @@ function actions() {
             const edit=createSettingsIconButton({icon:"pencil",label:"Edit Terrain"});
             edit.dataset.atlasRegionTerrainEdit=id;
             edit.dataset.atlasRelatedFocus="region:"+id+":terrain-edit";
-            edit.title="Edit Terrain";edit.disabled=!!managed.invalid;
+            edit.title=managed.metadata.schemaVersion===2?
+              "Editing new Terrain kinds is enabled in the next build.":"Edit Terrain";
+            edit.disabled=!!managed.invalid||managed.metadata.schemaVersion===2;
             buttons.append(edit,btn);
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
             regenerate.dataset.atlasRelatedFocus="region:"+id+":regenerate";
-            regenerate.disabled=!!managed.modified;
-            regenerate.title=managed.modified?
+            regenerate.disabled=!!managed.modified||managed.metadata.schemaVersion===2;
+            regenerate.title=managed.metadata.schemaVersion===2?
+              "Regenerating new Terrain kinds is enabled in the next build.":managed.modified?
               "Native Region geometry was edited; regeneration is blocked.":
               "Preview then confirm regeneration; preserves existing Region Behaviors and appearance.";
             buttons.appendChild(regenerate);
@@ -1580,6 +1620,7 @@ function actions() {
       ui.notifications.info("Atlas refreshed the existing native cost Behavior in place. No Region was deleted or recreated.");
     },
     async regenerateRegion(scene, entry, refresh) {
+      if(entry.metadata?.schemaVersion===2)throw Error("Regenerating new Terrain kinds is enabled in the next build.");
       if (!entry.metadata || entry.modified) {
         throw new Error("Manual Region geometry must be preserved; regeneration is unavailable.");
       }
@@ -1594,6 +1635,7 @@ function actions() {
     },
     async editGeneratedRegionGeometry(scene, entry, refresh) {
       ensureIdle(scene);
+      if(entry.metadata?.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
       if(!entry.metadata || entry.modified || entry.invalid)
         throw new Error("Manually modified or invalid native Region geometry is protected.");
       const meta=entry.metadata;
@@ -2005,6 +2047,9 @@ function actions() {
     },
     async removeCheckpoint(scene, checkpoint, refresh) {
       return this.deleteCheckpointWithDependents(scene,checkpoint.id,refresh);
+    },
+    async locateGeneratedRegion(scene,regionId){
+      return generatedRegionLocator.focus(scene,scene.regions?.get?.(regionId),{view:globalThis.canvas});
     },
     async deleteGeneratedRegion(scene, regionId, refresh) {
       ensureIdle(scene);

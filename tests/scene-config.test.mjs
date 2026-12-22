@@ -720,8 +720,8 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(buttons(body).some(b=>b.attributes?.get("aria-label")==="Choose end node on map"));
     assert.doesNotMatch(textContents(body),/From Map Marker|To Map Marker|Terrain anchor/);
     let save=visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain");
-    assert.ok(save?.disabled,"new Along road v2 Save stays disabled");
-    assert.match(textContents(body),/Saving is enabled in the next build/);
+    assert.ok(save?.disabled,"unselected Along road anchors keep Save disabled");
+    assert.doesNotMatch(textContents(body),/Saving is enabled in the next build/);
     const areaChoice=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="checkpoint"));
     areaChoice.value="checkpoint";areaChoice.listeners.get("change")();
     body=await generator._renderHTML();
@@ -751,8 +751,8 @@ test("Region generator submits the displayed corridor half-width without a stale
         for(const child of item.children??[])walk(child);
       };walk(root);return found;
     };
-    assert.equal(allVisible(body,e=>e.textContent==="Saving is enabled in the next build").length,1,
-      "B4 explanation is present once and only once");
+    assert.equal(allVisible(body,e=>e.textContent==="Saving is enabled in the next build").length,0,
+      "B4a removes the general lock message");
     const lengthRange=visit(body,e=>e.tag==="input"&&e.type==="range"&&
       e.attributes?.get("aria-label")==="Length slider");
     const lengthNumber=visit(body,e=>e.tag==="input"&&e.type==="number"&&
@@ -796,7 +796,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.equal(unchosenName?.value??"","",
       "new node-anchored Terrain remains unnamed until both endpoints are picked");
     assert.doesNotMatch(textContents(body),/→ Road node/);
-    assert.equal(submissions.length,0,"B4 is locked and no new v2 Region was written");
+    assert.equal(submissions.length,0,"previewing does not write a new v2 Region");
     // The directory also shows markers incident to another road's segments.
     // That does not make them authored anchors of the other road.
     atlas.roads.push({id:"other",name:"Other Road"});
@@ -813,7 +813,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     const chooseCoverage=visit(body,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor"));
     chooseCoverage.value="corridor";chooseCoverage.listeners.get("change")();
     body=await generator._renderHTML();
-    assert.equal(submissions.length,0,"unapproved v2 previews cannot save a Region");
+    assert.equal(submissions.length,0,"unapproved v2 previews do not write a Region");
     // H28 Pick on map owns the canvas click and never touches Token/Region/Scene.
     const canvasListeners=new Map(),keyListeners=new Map(),classes=new Set();
     const activePointerBindings=new Set();
@@ -961,6 +961,7 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
     assert.doesNotMatch(textContents(body),/A road node will be added when you save/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
+    assert.match(textContents(body),/Adding road nodes is enabled in the next build/);
     assert.equal(submissions.length,0,"staged junction and Terrain do not write");
     await generator.close();
     const pendingLocated=[];
@@ -1137,7 +1138,7 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
   segments:[{id:"s",roadId:"terrain-road",from:"a",to:"b",via:[],bidirectional:true}],
   checkpoints:[{id:"start",roadId:"terrain-road",nodeId:"a",name:"Start",elevationMeters:null},
    {id:"end",roadId:"terrain-road",nodeId:"b",name:"End",elevationMeters:null}]};
- const scene={id:"preview-regression",grid:{size:100,distance:5,units:"km"},getFlag:(_scope,key)=>key==="atlas"?atlas:null};
+ const scene={id:"preview-regression",grid:{size:100,distance:5,units:"km",type:1},canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:null};
  try{
   globalThis.document={createElement:tag=>new Element(tag)};
   globalThis.game={user:{isGM:true},settings:{get:()=>null},
@@ -1160,7 +1161,9 @@ test("Terrain canvas preview is read-only, shares the Save planner and clears on
    showTerrainPreview:(_scene,plan,color)=>calls.push({kind:"show",plan,color}),
    clearTerrainPreview:()=>calls.push({kind:"clear"})
   },()=>{});
-  await app._renderHTML();app._refreshLivePreview();
+  const initialBody=await app._renderHTML();app._refreshLivePreview();
+  assert.equal(buttons(initialBody).find(b=>b.textContent==="Save Terrain").disabled,false,
+    "B4a valid Grid cells enables Save without graph changes");
   assert.equal(calls.some(call=>call.kind==="plan"),false,
     "new v2 never calls the legacy v1 Save planner");
   const preview=calls.find(call=>call.kind==="show");
@@ -1871,4 +1874,62 @@ test("H32 Terrain pick tracks have 75/25 proportions",async()=>{
  assert.match(rule,/grid-template-columns:minmax\(0,3fr\) minmax\(0,1fr\)/);
  assert.equal(3/4,.75);
  assert.equal(1/4,.25);
+});
+
+test("B4a eligible Terrain form submits v2 draft through normal Save and never writes road data",async()=>{
+ const previous={document:globalThis.document,canvas:globalThis.canvas,game:globalThis.game,
+  CONFIG:globalThis.CONFIG,window:globalThis.window,ui:globalThis.ui};
+ const base=globalThis.foundry.applications.api.ApplicationV2.prototype;
+ const nativeRender=base.render;
+ const {planSceneGeneratedRegion,saveGeneratedNativeRegion}=await import("../scripts/generated-region.js");
+ const atlas={schemaVersion:5,coordinateSpace:"image",revision:3,enabled:true,calibration:null,
+  roads:[{id:"r",name:"Road",travelPresetId:"land-plains-paved-road"}],
+  nodes:[{id:"a",x:0,y:0},{id:"b",x:200,y:0}],
+  segments:[{id:"s",roadId:"r",from:"a",to:"b",via:[],bidirectional:true}],
+  checkpoints:[{id:"m",roadId:"r",nodeId:"a",name:"Marker",elevationMeters:null}]};
+ const writes=[],regions=new Map();
+ const scene={id:"b4a-form",grid:{type:1,size:100,distance:5,units:"km"},regions,
+  canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:null,
+  setFlag:()=>{throw Error("No road graph writes");},
+  async createEmbeddedDocuments(type,items){
+   writes.push({type,items});
+   const item=items[0],region={id:"new-region",name:item.name,color:item.color,shapes:item.shapes,
+    behaviors:item.behaviors,getFlag:(scope,key)=>item.flags[scope]?.[key]};
+   regions.set(region.id,region);return [region];
+  }};
+ let app=null;
+ try{
+  globalThis.document={createElement:tag=>new Element(tag)};
+  globalThis.game={user:{isGM:true},settings:{get:()=>null},i18n:{localize:key=>key,lang:"en"}};
+  globalThis.CONFIG={RegionBehavior:{dataModels:{modifyMovementCost:class{
+   static schema={fields:{difficulties:{}}};constructor(source){this.source=source;}
+   validate(){return true;}toObject(){return this.source;}
+  }}},Token:{movement:{actions:{walk:{label:"Walk"}}}}};
+  globalThis.window={innerWidth:1200,innerHeight:900};
+  globalThis.ui={notifications:{error:message=>{throw Error(message);}}};
+  globalThis.canvas={ready:true,scene,dimensions:{sceneX:0,sceneY:0},
+   grid:{getOffset:()=>({i:0,j:0}),getAdjacentOffsets:({i,j})=>
+    [{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}]}};
+  base.render=function(){app=this;return this;};
+  openAtlasRegionGenerator(scene,"r",{draft:()=>null,
+   generateRegion:(_scene,settings)=>{
+    const plan=planSceneGeneratedRegion(scene,settings);
+    return saveGeneratedNativeRegion(scene,plan,{regionName:settings.terrainName,
+     presetId:settings.presetId,costSnapshot:settings.movementCosts,
+     applyNativeCost:settings.applyNativeCost,
+     expectedCosts:settings.applyNativeCost?settings.movementCosts:null});
+   }},()=>{});
+  const body=await app._renderHTML();
+  const save=buttons(body).find(b=>b.textContent==="Save Terrain");
+  assert.equal(save.disabled,false);assert.equal(writes.length,0);
+  await save.listeners.get("click")(new Event("click",{cancelable:true}));
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].type,"Region");
+  assert.equal(writes[0].items[0].flags["fvtt-atlas-navigation"].generatedRegion.schemaVersion,2);
+  assert.equal(app._closed,true);
+ }finally{
+  if(app&&!app._closed)await app.close();
+  base.render=nativeRender;
+  for(const [key,value] of Object.entries(previous))globalThis[key]=value;
+ }
 });

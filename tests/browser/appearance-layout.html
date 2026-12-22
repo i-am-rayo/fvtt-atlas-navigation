@@ -987,10 +987,10 @@ try{
    }
    host.appendChild(svg);
    const footer=el("div");footer.className="atlas-h26-footer";
-   const hint=el("span","Saving is enabled in the next build");
+   const hint=el("span",state==="node-ghost"?"Adding road nodes is enabled in the next build":"");
    hint.className="hint atlas-h26-note";
    const save=el("button","Save Terrain");
-   save.disabled=state!=="edit";
+   save.disabled=["node-lists","node-ghost"].includes(state);
    footer.append(hint,save);host.appendChild(footer);
    document.body.appendChild(host);
    const geometry=rows.map(row=>{

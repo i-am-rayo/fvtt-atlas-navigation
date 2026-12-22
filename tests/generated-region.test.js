@@ -26,7 +26,7 @@ function setup() {
    records.push({kind,items});
    const d=items[0];
    const region={
-    id:"new1",parent:scene,name:d.name,color:d.color ?? "#000000",
+    id:"new"+records.length,parent:scene,name:d.name,color:d.color ?? "#000000",
     shapes:JSON.parse(JSON.stringify(d.shapes)),
     behaviors:[{type:"custom",active:true}], flags:d.flags,
     getFlag(ns,key){return this.flags[ns]?.[key];},
@@ -187,5 +187,127 @@ test("color confirmation rejects changed world preset before creating a Region",
  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{
    presetId:"land-plains-paved-road",expectedColor:"#BADA55"
  }),/color changed since confirmation/);
+ assert.equal(records.length,0);
+});
+
+test("B4a saves native Square and Hex Grid cells with exact ring offsets and v2 provenance",async()=>{
+ for(const [type,hex,counts] of [[1,false,[1,5,13,25]],[2,true,[1,7,19,37]]]){
+  const {scene,records,existing}=setup();
+  scene.grid={size:100,distance:5,units:"km",type};
+  const readGraph=structuredClone(scene.state);
+  scene.setFlag=()=>{throw Error("B4a must not write road graph");};
+  let offsetPoint;
+  globalThis.canvas.grid={
+    getOffset:p=>{offsetPoint=p;return {i:1,j:0};},
+    getAdjacentOffsets:({i,j})=>[
+      {i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1},
+      ...(hex?[{i:i+1,j:j-1},{i:i-1,j:j+1}]:[])]
+  };
+  const observed=[];
+  for(let ring=0;ring<4;ring++){
+    const draft={kind:"checkpoint",roadId:"r",first:"cp1",areaShape:"grid",gridRings:ring};
+    const plan=planSceneGeneratedRegion(scene,{terrainV2Draft:draft,expectedRevision:1});
+    assert.deepEqual(offsetPoint,{x:110,y:70});
+    const offsets=plan.shapes[0].offsets;
+    observed.push(offsets.length);
+    assert.equal(offsets.length,counts[ring]);
+    assert.deepEqual(offsets,[...offsets].sort((a,b)=>a.i-b.i||a.j-b.j));
+    assert.equal(new Set(offsets.map(p=>p.i+","+p.j)).size,offsets.length);
+    assert.equal(records.length,0,"read and plan never write");
+  }
+  console.log("B4a "+(hex?"hex":"square")+" ring offsets 0–3:",observed);
+  const plan=planSceneGeneratedRegion(scene,{terrainV2Draft:{
+    kind:"checkpoint",roadId:"r",first:"cp1",areaShape:"grid",gridRings:2}});
+  const preset=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road");
+  const result=await saveGeneratedNativeRegion(scene,plan,{regionName:"Native Grid",presetId:preset.id,expectedColor:preset.color});
+  assert.equal(result.created,true);
+  const native=existing.get(result.id),flag=native.getFlag(MODULE_ID,"generatedRegion");
+  assert.deepEqual(Object.keys(flag).sort(),["schemaVersion","kind","roadId","checkpointIds","nodeIds",
+    "pathSegmentIds","widthCells","gridSize","shapeSignature","areaShape","rotationDeg","gridRings","lengthEachWayCells"].sort());
+  assert.deepEqual(flag.checkpointIds,["cp1"]);assert.deepEqual(flag.nodeIds,["a"]);
+  assert.equal(flag.widthCells,null);assert.equal(flag.lengthEachWayCells,null);
+  assert.equal(flag.areaShape,"grid");assert.equal(flag.gridRings,2);
+  assert.deepEqual(records[0].items[0].shapes,plan.shapes);
+  assert.deepEqual(records[0].items[0].behaviors,[]);
+  // Native Region shapes are DataModels, and Color is a Foundry value object.
+  native.shapes=native.shapes.map(data=>({toObject:()=>structuredClone(data)}));
+  native.color={toHTML:()=>preset.color};
+  const entry=listGeneratedRegions(scene)[0];
+  assert.equal(entry.modified,false);
+  assert.equal(entry.color,preset.color.toUpperCase());
+  assert.equal(entry.outOfDate,false);
+  const changed=structuredClone(plan.shapes[0]);changed.offsets.pop();
+  native.shapes=[{toObject:()=>changed}];
+  assert.equal(listGeneratedRegions(scene)[0].modified,true,"hand-edited grid offsets detected on read");
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan),/Terrain already exists: Native Grid/);
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regenerate:true}),/next build/);
+  assert.deepEqual(scene.state,readGraph);
+  assert.equal(records.length,1);
+ }
+});
+
+test("B4a Linear and cross-Road corridor create exactly one Region each; stale and pending saves write nothing",async()=>{
+ const {scene,records,existing}=setup();
+ scene.grid={size:100,distance:5,units:"km",type:1};
+ scene.state.nodes.push({id:"c",x:200,y:20},{id:"d",x:300,y:20});
+ scene.state.roads.push({id:"other",name:"Other Road"});
+ scene.state.segments.push({id:"s2",roadId:"r",from:"b",to:"c",via:[],bidirectional:true},
+  {id:"s3",roadId:"other",from:"c",to:"d",via:[],bidirectional:true});
+ const snapshot=structuredClone(scene.state);
+ scene.setFlag=()=>{throw Error("B4a graph write forbidden");};
+ const linearDraft={kind:"checkpoint",roadId:"r",first:"cp2",areaShape:"linear",linearLengthCells:1};
+ const linear=planSceneGeneratedRegion(scene,{terrainV2Draft:linearDraft});
+ assert.equal(linear.generatedRegion.lengthEachWayCells,.5);
+ assert.equal(linear.generatedRegion.widthCells,.5);
+ const pixels=linear.points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-linear.points[i].x,p.y-linear.points[i].y),0);
+ assert.equal(pixels,100);
+ console.log("B4a Linear length:",pixels/100,"cells,",pixels/100*scene.grid.distance,scene.grid.units);
+ const corridorDraft={kind:"corridor",roadId:"r",v2Start:"d",v2End:"a",areaShape:"grid"};
+ const corridor=planSceneGeneratedRegion(scene,{terrainV2Draft:corridorDraft});
+ assert.deepEqual(corridor.generatedRegion.pathSegmentIds,["s3","s2","s"]);
+ assert.equal(corridor.generatedRegion.roadId,"r");
+ assert.deepEqual(corridor.generatedRegion.nodeIds,["d","a"]);
+ assert.equal(corridor.points.length-1,3);
+ console.log("B4a cross-road path edges:",corridor.points.length-1);
+ assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{...corridorDraft,pendingNodes:[{}]}}),/Adding road nodes/);
+ scene.state.revision++;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,linear),/changed since preview/);
+ scene.state.revision--;
+ globalThis.game.user.isGM=false;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,linear),/Only a GM/);
+ globalThis.game.user.isGM=true;
+ scene.canUserModify=()=>false;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,linear),/Scene editing access/);
+ scene.canUserModify=()=>true;
+ assert.equal(records.length,0);
+ await saveGeneratedNativeRegion(scene,linear,{regionName:"Linear"});
+ assert.equal(listGeneratedRegions(scene)[0].modified,false);
+ // Distinct coverage may overlap; the adapter must not reject by bounding box.
+ await saveGeneratedNativeRegion(scene,corridor,{regionName:"Cross road"});
+ assert.equal(records.length,2);
+ assert.equal(existing.get("new1").getFlag(MODULE_ID,"generatedRegion").schemaVersion,2);
+ const reverse=planSceneGeneratedRegion(scene,{terrainV2Draft:{...corridorDraft,
+   roadId:"other",v2Start:"a",v2End:"d"}});
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,reverse),/Terrain already exists: Cross road/);
+ assert.equal(records.length,2);
+ assert.deepEqual(scene.state,snapshot);
+});
+
+test("B4a refuses gridless, unsupported shapes and more than 100 geometry edges without writing",()=>{
+ const {scene,records}=setup();
+ scene.grid.type=0;
+ assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{
+    kind:"checkpoint",roadId:"r",first:"cp1",areaShape:"grid"}}),/gridless/);
+ assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{
+    kind:"checkpoint",roadId:"r",first:"cp1",areaShape:"circle"}}),/approved new Terrain kind/);
+ scene.grid.type=1;
+ scene.state.segments[0].via=Array.from({length:99},(_,i)=>({x:10+(i+1)*.8,y:20}));
+ const exact=planSceneGeneratedRegion(scene,{terrainV2Draft:{
+    kind:"corridor",roadId:"r",v2Start:"a",v2End:"b",areaShape:"linear"}});
+ assert.equal(exact.points.length-1,100);
+ console.log("B4a geometry edge cap:",exact.points.length-1);
+ scene.state.segments[0].via.push({x:90,y:20});
+ assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{
+    kind:"corridor",roadId:"r",v2Start:"a",v2End:"b",areaShape:"linear"}}),/100/);
  assert.equal(records.length,0);
 });

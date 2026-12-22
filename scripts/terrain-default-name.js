@@ -2,8 +2,9 @@
 import {orderedTerrainRoadNodes} from "./generated-region-v2-model.js";
 export function terrainDefaultName(atlas,selected){
   const road=atlas?.roads?.find(r=>r.id===selected?.roadId);
-  if(!road||!selected)return "";
+  if(!selected)return "";
   const markerName=id=>atlas.checkpoints?.find(m=>m.id===id)?.name||null;
+  if(!road)return selected.kind==="checkpoint"?markerName(selected.first)??"":"";
   const nodeName=id=>{
     if(!id||!atlas.nodes?.some(n=>n.id===id))return null;
     const pending=selected.pendingNodes?.find(item=>item.pendingId===id);

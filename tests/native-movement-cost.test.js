@@ -560,3 +560,20 @@ test("Review 20 all-neutral Terrain creates no native cost Behavior; stale snaps
   assert.equal(regionRecords.length,1);
   assert.deepEqual(regionRecords[0].behaviors,[]);
 });
+
+test("B4a v2 uses the unchanged native per-mode cost snapshot and a single Region write",async()=>{
+ const {scene,regionRecords,regions,behaviorRecords}=setup();
+ scene.setFlag=()=>{throw Error("No graph writes");};
+ const plan=planSceneGeneratedRegion(scene,{terrainV2Draft:{
+   kind:"corridor",roadId:"road",v2Start:"a",v2End:"b",areaShape:"grid"}});
+ const costs={walk:1.5,fly:1};
+ const preset=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road");
+ await saveGeneratedNativeRegion(scene,plan,{regionName:"V2",presetId:preset.id,
+   expectedColor:preset.color,applyNativeCost:true,expectedCosts:costs,costSnapshot:costs});
+ assert.equal(regionRecords.length,1);
+ assert.equal(regionRecords[0].flags[MODULE_ID].generatedRegion.schemaVersion,2);
+ assert.equal(regionRecords[0].behaviors.length,1);
+ assert.deepEqual(regionRecords[0].behaviors[0].system.difficulties,costs);
+ assert.equal(nativeCostSummary(regions.get("native1")).managed,true);
+ assert.equal(behaviorRecords.length,0,"cost is embedded in the one native Region create");
+});

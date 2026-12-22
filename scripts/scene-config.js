@@ -5,7 +5,7 @@ import { readAtlas } from "./atlas-storage.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {sameTerrainCoverage,terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
 import {terrainListSummary} from "./terrain-list-summary.js";
-import {terrainV2IsDraft,terrainV2DraftFlag,terrainV2DraftPlan}
+import {terrainV2IsDraft,terrainV2DraftPlan}
   from "./terrain-v2-draft.js";
 import {addTerrainV2Controls} from "./terrain-v2-form.js";
 import {terrainDefaultName} from "./terrain-default-name.js";
@@ -25,7 +25,7 @@ import { listSceneRegions } from "./region-atlas.js";
 import {listPublicTerritorySettings} from "./region-narration.js";
 import {readPlayerTerritorySharing} from "./player-territory-sharing.js";
 import { listRoadCheckpoints } from "./checkpoint-model.js";
-import { listGeneratedRegions } from "./generated-region.js";
+import { listGeneratedRegions,planSceneGeneratedRegion } from "./generated-region.js";
 import { readWorldTravelPresets } from "./travel-preset-settings.js";
 import { checkpointTerrainSuggestion } from "./checkpoint-preset-snapshot.js";
 import { createCheckpointRegionWidth, createCheckpointRange } from "./checkpoint-form-controls.js";
@@ -900,9 +900,10 @@ function atlasPanel(scene, atlas, actions, refresh,
     const miniActions = (parent,items) => {
       const row = node("div");
       row.style.cssText = "display:flex;flex-wrap:wrap;gap:.3rem;padding:.25rem .4rem;";
-      for (const [caption,title,action,icon,danger] of items) {
+      for (const [caption,title,action,icon,danger,disabled] of items) {
         const control=icon?iconAction(icon,title,action,{danger}):button(caption,title,action);
         if(!icon)control.style.cssText="flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;";
+        if(disabled)control.disabled=true;
         row.appendChild(control);
       }
       parent.appendChild(row);
@@ -938,13 +939,13 @@ function atlasPanel(scene, atlas, actions, refresh,
         else expandedDetails.delete(key);
       });
       miniActions(child,[
-        ["Edit Terrain","Edit Terrain",()=>actions.editGeneratedTerrain(scene,region,refresh),"pencil"],
+        ["Edit Terrain",region.metadata.schemaVersion===2?"Editing new Terrain kinds is enabled in the next build.":"Edit Terrain",()=>actions.editGeneratedTerrain(scene,region,refresh),"pencil",false,region.metadata.schemaVersion===2],
         ["Region settings","Region settings (native Foundry)",()=>actions.configureRegion(scene,region.id),"gear"],
         ["Public name","Public Journey label",
           ()=>actions.configurePublicTerritory(scene,refresh,region.id),"tag"],
         ["Travel preset" + (presetById.get(region.presetId)?.name ? ": " + presetById.get(region.presetId).name : ": None"),
           "Travel preset",()=>actions.assignGeneratedRegionTravelPreset(scene,region,refresh),"route"],
-        ["Regenerate","Regenerate Region",()=>actions.regenerateRegion(scene,region,refresh),"rotate"]
+        ["Regenerate",region.metadata.schemaVersion===2?"Regenerating new Terrain kinds is enabled in the next build.":"Regenerate Region",()=>actions.regenerateRegion(scene,region,refresh),"rotate",false,region.metadata.schemaVersion===2]
       ]);
       regionFolder.appendChild(child);
     }
@@ -1163,7 +1164,8 @@ function atlasPanel(scene, atlas, actions, refresh,
   if (!generatorOnly && !surfacesOnly) generatedSection.appendChild(node("p",
     "TERRAIN SETTINGS — Road type colors and movement costs affect native Foundry Regions only " +
     "after a separate GM-confirmed action. They do not change Atlas road lines or labels.", "hint"));
-  const available = atlas.schemaVersion >= 4 ? atlas.roads.filter(r =>
+  const standalone=generatorOnly&&generatorRoads.get(scene.id)===null;
+  const available = standalone?[{id:null,name:"Standalone Map Marker",travelPresetId:null}]:atlas.schemaVersion >= 4 ? atlas.roads.filter(r =>
     (generatorOnly ? r.id===generatorRoads.get(scene.id) : (!sharedFilter || shownRoads.has(r.id))) &&
     (atlas.checkpoints.some(c => c.roadId === r.id) ||
       generatorOnly&&atlas.segments.some(s=>s.roadId===r.id))) : [];
@@ -1249,9 +1251,11 @@ function atlasPanel(scene, atlas, actions, refresh,
     const first = markerCandidates.some(c => c.id === selected.first)
       ? selected.first : markerCandidates[0]?.id??null;
     selected.first = first;
+    let refreshSaveEligibility=()=>{};
+    const updatePreview=()=>{onPreviewChange?.();refreshSaveEligibility();};
     const {v2Requested,nodeMode,sequence}=addTerrainV2Controls({
       atlas,scene,selected,checkpoints,editEntry,addField,makeSelect,
-      iconAction,actions,section:generatedSection,onPreviewChange,onPickOnMap,node,
+      iconAction,actions,section:generatedSection,onPreviewChange:updatePreview,onPickOnMap,node,
       stagedAtlas:terrainDraftAtlas,activePickField,onClearNode
     });
     if(!v2Requested){
@@ -1275,7 +1279,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     if(!selected.terrainNameEdited)selected.terrainName=defaultName;
     const validName=()=>typeof selected.terrainName==="string"&&
       selected.terrainName.trim().length>0&&selected.terrainName.trim().length<=120;
-    let submitButton=null,baseBlocked=true;
+    let submitButton=null;
     const terrainName=createSettingsInput("text",selected.terrainName,{ariaLabel:"Terrain name"});
     terrainName.maxLength=120;
     const nameWarning=node("p","Enter a Terrain name of 1–120 characters.","atlas-inline-validation");
@@ -1284,7 +1288,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       selected.terrainName=terrainName.value;
       selected.terrainNameEdited=true;
       nameWarning.hidden=validName();
-      if(submitButton)submitButton.disabled=v2Requested||baseBlocked||!validName();
+      if(submitButton)refreshSaveEligibility();
     });
     const nameControl=node("div",undefined,"atlas-terrain-name-control");
     nameControl.append(terrainName,nameWarning);
@@ -1333,7 +1337,7 @@ function atlasPanel(scene, atlas, actions, refresh,
         onChange:value=>{
           selected.costDraft=value;
           selected.nativeCostPreview=null; // Revalidated at preview/save, never stored on input.
-          onPreviewChange?.();
+          updatePreview();
         }
       });
       const costsSection=node("fieldset");
@@ -1359,19 +1363,49 @@ function atlasPanel(scene, atlas, actions, refresh,
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()
       : [selected.first];
-    let previewFlag=null;
-    if(v2Requested)try{previewFlag=terrainV2DraftFlag(atlas,selected,scene.grid.size);}
-    catch{/* Invalid drafts remain preview-only and cannot be saved. */}
-    const existingInterval=generated.find(region=>region.id!==editEntry?.id&&
-      region.metadata&&!region.invalid&&(v2Requested?
-        previewFlag&&sameTerrainCoverage(region.metadata,previewFlag,atlas):
-        region.metadata.roadId===selected.roadId&&
-        region.metadata.kind===selected.kind&&
-        region.metadata.checkpointIds.join("|")===selectedCheckpointIds.join("|")));
+    const v2Settings=()=>({
+      terrainV2Draft:{kind:selected.kind,roadId:selected.roadId,first:selected.first,
+        areaShape:selected.areaShape,v2Start:selected.v2Start,v2End:selected.v2End,
+        gridRings:selected.gridRings,linearLengthCells:selected.linearLengthCells,
+        pendingNodes:selected.pendingNodes??[]},
+      expectedRevision:atlas.revision,terrainName:selected.terrainName
+    });
+    const legacyInterval=generated.find(region=>region.id!==editEntry?.id&&
+      region.metadata?.schemaVersion===1&&!region.invalid&&
+      region.metadata.roadId===selected.roadId&&region.metadata.kind===selected.kind&&
+      region.metadata.checkpointIds.join("|")===selectedCheckpointIds.join("|"));
+    const reason=node("p","","atlas-inline-validation");
+    reason.setAttribute("role","status");
+    const eligible=()=>{
+      if(v2Requested&&selected.pendingNodes?.length)
+        return "Adding road nodes is enabled in the next build";
+      if(!validName())return "Enter a Terrain name of 1–120 characters.";
+      if(!!actions.draft?.(scene)||!!draft||!selectedPreset||selectedPreset.mode!==category||!supported.length)
+        return "Choose a Road type and valid movement costs, and finish any Road edits first.";
+      if(!selected.costDraft||!Object.values(selected.costDraft).every(value=>
+        Number.isFinite(value)&&value>=.1&&value<=10))return "Enter valid movement costs.";
+      if(Object.values(selected.costDraft).some(value=>value!==1)){
+        const cost=previewNativeMovementCost(selectedPreset.id,null,globalThis.CONFIG,selected.costDraft);
+        if(!cost.ok)return cost.message;
+      }
+      if(v2Requested)try{
+        const plan=planSceneGeneratedRegion(scene,v2Settings());
+        const duplicate=listGeneratedRegions(scene).find(region=>!region.invalid&&region.metadata&&
+          (region.metadata.schemaVersion===2||!region.modified)&&
+          sameTerrainCoverage(region.metadata,plan.generatedRegion,readAtlas(scene)));
+        if(duplicate)return "Terrain already exists: "+duplicate.name+".";
+      }catch(error){return error.message??String(error);}
+      else if((selected.kind==="corridor"&&checkpoints.length<2)||legacyInterval)
+        return "Terrain already exists at this location or requires two Map Markers.";
+      if(editEntry?.modified&&Number(selected.widthCells)!==editEntry.metadata.widthCells)
+        return "This Terrain's native shapes were edited manually; Atlas will not overwrite them.";
+      if(editEntry?.nativeCost?.existing&&!editableManagedNativeCost(editEntry.nativeCost))
+        return "Atlas will not overwrite this manually edited, disabled or duplicated cost Behavior; review it in Foundry.";
+      return "";
+    };
     const saveDraft=() => {
-        if(v2Requested)throw Error("Saving is enabled in the next build");
-        if(!selected.costDraft||!Object.keys(selected.costDraft).length)
-          throw Error("Enter valid movement costs before previewing Terrain.");
+        const blocked=eligible();
+        if(blocked)throw Error(blocked);
         return actions.generateRegion(scene, {
           kind:selected.kind,roadId:selected.roadId,
           checkpointId:selected.first,
@@ -1381,44 +1415,31 @@ function atlasPanel(scene, atlas, actions, refresh,
           applyNativeCost:Object.values(selected.costDraft).some(cost=>cost!==1),
           movementCosts:{...selected.costDraft},
           terrainName:selected.terrainName,
-          movementAction:null
+          movementAction:null,
+          ...(v2Requested?v2Settings():{})
         },refresh);
       };
     const create=button("Save Terrain",editEntry?"Save changes to this native Terrain Region":"Save this new native Terrain Region",saveDraft);
-    baseBlocked = !!draft || !selectedPreset ||
-      selectedPreset.mode!==category || !supported.length ||
-      (selected.kind === "corridor" && checkpoints.length < 2) ||
-      selected.nativeCostPreview?.ok !== true;
-    create.disabled=v2Requested||baseBlocked||!validName();
+    refreshSaveEligibility=()=>{
+      const blocked=eligible();
+      create.disabled=!!blocked;
+      reason.textContent=blocked==="Enter a Terrain name of 1–120 characters."?"":blocked;
+      reason.hidden=!reason.textContent;
+    };
     submitButton=create;
-    if(v2Requested){
-      const hint=node("p","Saving is enabled in the next build","hint");
-      hint.setAttribute("data-atlas-terrain-v2-save-hint","");
-      generatedSection.appendChild(hint);
-    }
-    if (existingInterval) generatedSection.appendChild(node("p",
-      "Terrain already exists at this location. Edit or regenerate it in the Terrain list.",
-      "hint"));
-    create.disabled ||= !!existingInterval;
-    if(editEntry?.modified&&Number(selected.widthCells)!==editEntry.metadata.widthCells){
-      create.disabled=true;
-      generatedSection.appendChild(node("p",
-        "This Terrain's native shapes were edited manually; Atlas will not overwrite them.","hint"));
-    }
-    if(editEntry?.nativeCost?.existing&&!editableManagedNativeCost(editEntry.nativeCost)){
-      create.disabled=true;
-      generatedSection.appendChild(node("p",
-        "Atlas will not overwrite this manually edited, disabled or duplicated cost Behavior; review it in Foundry.","hint"));
-    }
+    refreshSaveEligibility();
+    generatedSection.appendChild(reason);
+    if(v2Requested)generatedSection.appendChild(node("p",
+      "Overlapping Terrain is allowed. Native movement costs may combine; Atlas routing priority does not override native Behaviors.","hint"));
      create.dataset.atlasTerrainPreview="";
     create.classList.add("atlas-editor-primary");
     create.setAttribute("aria-label","Save Terrain");
     generatedSection.appendChild(create);
-    onSaveReady?.(saveDraft,()=>!create.disabled);
+    onSaveReady?.(saveDraft,()=>!create.disabled,refreshSaveEligibility);
   }
   if (generatorOnly) return generatedSection;
   const visibleGenerated = generated.filter(region => !region.metadata ||
-    shownRoads.has(region.metadata.roadId));
+    region.metadata.roadId===null||shownRoads.has(region.metadata.roadId));
   const records = surfacesOnly ? node("section",undefined,"atlas-surface-records") : generatedSection;
   if (surfacesOnly) records.appendChild(node("h3","Generated Terrain"));
   if (generated.length) {
@@ -1497,7 +1518,16 @@ function atlasPanel(scene, atlas, actions, refresh,
     const controls = node("div", undefined, "form-fields");
     if(region.metadata&&!region.invalid){
       const edit=iconAction("pencil","Edit Terrain",()=>actions.editGeneratedTerrain(scene,region,refresh));
-      edit.disabled=!!draft;controls.appendChild(edit);
+      edit.disabled=!!draft||region.metadata.schemaVersion===2;
+      if(region.metadata.schemaVersion===2)edit.title="Editing new Terrain kinds is enabled in the next build.";
+      controls.appendChild(edit);
+      if(region.metadata.schemaVersion===2){
+        controls.appendChild(iconAction("location-dot","Locate "+region.name,
+          ()=>actions.locateGeneratedRegion?.(scene,region.id)));
+        const remove=iconAction("trash","Delete Terrain Region",
+          ()=>actions.deleteGeneratedRegion?.(scene,region.id,refresh),{danger:true});
+        remove.disabled=!!draft;controls.appendChild(remove);
+      }
     }
     controls.appendChild(iconAction("gear","Region settings (native Foundry)",
       () => actions.configureRegion(scene, region.id)));
@@ -1506,7 +1536,7 @@ function atlasPanel(scene, atlas, actions, refresh,
     publishName.disabled=!!draft;
     controls.appendChild(publishName);
     if (!region.invalid) {
-      if (region.metadata?.kind === "corridor" || region.metadata?.kind === "checkpoint") {
+      if (region.metadata?.schemaVersion===1&&["corridor","checkpoint"].includes(region.metadata.kind)) {
         controls.appendChild(button("◈", label("FVTTATLAS.Travel.AssignRegion"),
           () => actions.assignGeneratedRegionTravelPreset(scene, region, refresh)));
         const color = button("🎨", "NATIVE REGION COLOR — Apply surface preset color (with confirmation)",
@@ -1520,6 +1550,7 @@ function atlasPanel(scene, atlas, actions, refresh,
         () => actions.regenerateRegion(scene, region, refresh));
       regenerate.disabled = !!draft || region.modified ||
         region.metadata?.schemaVersion!==1;
+      if(region.metadata?.schemaVersion===2)regenerate.title="Regenerating new Terrain kinds is enabled in the next build.";
       controls.appendChild(regenerate);
     }
     row.appendChild(controls);
@@ -1664,6 +1695,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         const id=globalThis.Hooks.on(event,()=>{
           if(event==="canvasTearDown")this._clearLivePreview();
           else this._scheduleLivePreview();
+          this._refreshSaveEligibility?.();
         });
         this._canvasHooks.push([event,id]);
       }
@@ -2106,7 +2138,9 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         onClearNode:()=>{this._previewSuspended=false;void this.render(true);
           this._scheduleLivePreview();},
         activePickField:this._pickMode?.field??null,
-        onSaveReady:(save,canSave)=>{this._saveDraft=save;this._canSave=canSave;},
+        onSaveReady:(save,canSave,refreshEligibility)=>{
+          this._saveDraft=save;this._canSave=canSave;this._refreshSaveEligibility=refreshEligibility;
+        },
         terrainDraftAtlas:stagedAtlas});
     this._isDirty??=trackDraftChanges(()=>terrainDraftSnapshot(generatorState.get(this.scene.id)));
     const root=node("div");
@@ -2163,6 +2197,7 @@ export async function closeActiveAtlasRegionGenerator(scene=null,roadId=null){
 }
 export function openAtlasRegionGenerator(scene,roadId,actions,refresh,checkpointId=null,editEntry=null) {
   if (!game.user?.isGM) throw Error("Only the GM can generate terrain Regions.");
+  if(editEntry?.metadata?.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
   const keyFor=(scene,roadId,checkpointId,editEntry)=>JSON.stringify(
     [scene.id,editEntry?"edit":"create",editEntry?.id??roadId,editEntry?null:checkpointId]);
   const recordKey=keyFor(scene,roadId,checkpointId,editEntry);

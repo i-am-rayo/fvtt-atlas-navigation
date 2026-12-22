@@ -1,5 +1,5 @@
 import {readAtlas} from "./atlas-storage.js";
-import {readGeneratedTerrainEvidence,validateGeneratedTerrainV2} from "./generated-region-v2-model.js";
+import {readGeneratedTerrainEvidence,validateGeneratedTerrainV2,terrainV2ShapeSignature} from "./generated-region-v2-model.js";
 import {buildGeneratedRegionPlan} from "./generated-region-model.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
@@ -52,12 +52,17 @@ export function listGeneratedRegions(scene) {
       presetId = validateRegionTravelFlag(
         region.getFlag(MODULE_ID, REGION_TRAVEL_PRESET_FLAG))?.presetId ?? null;
     } catch { invalidPreset = true; }
+    let modified=false;
+    if(metadata)try{
+      const signature=metadata.schemaVersion===2?terrainV2ShapeSignature:shapeSignature;
+      modified=signature(region.shapes??[])!==metadata.shapeSignature;
+    }catch{modified=true;}
     return {
       id: region.id, name: region.name, color: nativeRegionColorHex(region.color),
       metadata, invalid, outOfDate, presetId, invalidPreset,
       priority: routingPriority(region.getFlag(MODULE_ID, REGION_ROUTING_PRIORITY_FLAG)),
       nativeCost: nativeCostSummary(region),
-      modified: !!metadata && shapeSignature(region.shapes ?? []) !== metadata.shapeSignature
+      modified
     };
   }).filter(region => region.metadata || region.invalid);
 }
