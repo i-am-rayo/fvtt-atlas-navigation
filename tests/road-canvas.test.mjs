@@ -2306,3 +2306,26 @@ test("H28 GM Terrain node overlay uses dim/full PIXI paints and owner cleanup",a
    Object.assign(globalThis,old);
  }
 });
+
+test("B4b Road review preview is permitted only for an already committed saving point editor",async()=>{
+ const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();
+ try{
+  globalThis.game={user:{isGM:true}};
+  globalThis.PIXI={Graphics:m.Graphics};
+  await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+  const revision=readAtlas(m.scene).revision;
+  const plan={terrainV2:true,points:[],shapes:[],radius:0,expectedRevision:revision};
+  let state={mode:"points",saving:false};
+  m.controller.getDraft=()=>state;
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan,{committedRoadRevision:revision}),/Finish or cancel/);
+  state={mode:"points",saving:true};
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan),/Finish or cancel/);
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan,{committedRoadRevision:revision+1}),/Finish or cancel/);
+  const owner=Symbol("committed review");
+  m.controller.showRegionPreview(m.scene,plan,{owner,committedRoadRevision:revision});
+  assert.equal(m.controller.isRegionPreviewActive(m.scene,plan),true);
+  m.controller.clearRegionPreview(owner);
+  assert.equal(m.controller.regionPreview,null);
+ }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
+});

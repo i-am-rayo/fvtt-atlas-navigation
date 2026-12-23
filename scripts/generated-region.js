@@ -17,7 +17,7 @@ import { routingPriority, REGION_ROUTING_PRIORITY_FLAG, REGION_ROUTING_ORDER_FLA
   orderedRoutingRegions, moveRoutingRegion } from "./navigation-terrain.js";
 import { listGeneratedRegions } from "./region-native-read.js";
 import {terrainV2DraftPlan} from "./terrain-v2-draft.js";
-import {sameTerrainCoverage,validateGeneratedTerrainV2} from "./generated-region-v2-model.js";
+import {sameTerrainCoverage,validateGeneratedTerrainV2,terrainV2ShapeSignature,planStoredTerrainV2} from "./generated-region-v2-model.js";
 
 // Existing public import path stays available to UI/controllers.
 export { listGeneratedRegions } from "./region-native-read.js";
@@ -61,6 +61,77 @@ export function planSceneGeneratedRegion(scene, settings) {
   return buildGeneratedRegionPlan(atlas, {
     ...settings, gridSize: scene.grid.size,
     origin: sceneImageOrigin(view)
+  });
+}
+
+/** Snapshot the native persisted fields and embedded Behaviors. The fallback
+ * handles document-shaped fixtures that expose fields but not toObject(). */
+export function generatedRegionNativeSnapshot(region){
+  if(typeof region.toObject==="function")return JSON.stringify(region.toObject());
+  return JSON.stringify({
+    name:region.name,color:nativeRegionColorHex(region.color),levels:region.levels,
+    elevation:region.elevation,hidden:region.hidden,visibility:region.visibility,
+    flags:region.flags,behaviors:Array.from(region.behaviors?.values?.()??region.behaviors??[],
+      behavior=>typeof behavior.toObject==="function"?behavior.toObject():behavior)
+  });
+}
+
+/** Saved provenance is authoritative. Read-only preview of exactly one native
+ * v2 Region, including the source evidence needed to reject a stale confirm. */
+export function planSceneExistingGeneratedTerrain(scene,regionId,changes={}){
+  const view=checkScene(scene),atlas=readAtlas(scene);
+  const region=scene.regions?.get?.(regionId);
+  if(!region?.canUserModify?.(game.user,"update"))
+    throw Error("Choose an editable native Terrain Region.");
+  const sourceFlag=validateGeneratedTerrainV2(region.getFlag(MODULE_ID,GENERATED_REGION_FLAG),atlas);
+  let nativeSignature=null;
+  try{nativeSignature=terrainV2ShapeSignature(region.shapes??[]);}catch{/* Unrecognized manual shape. */}
+  if(nativeSignature!==sourceFlag.shapeSignature)
+    throw Error("This native Region's geometry was edited by the GM. Regeneration is blocked to preserve it.");
+  const origin=sceneImageOrigin(view),gridType=scene.grid.type;
+  if(sourceFlag.kind==="checkpoint"&&(changes.areaShape??sourceFlag.areaShape)==="grid"&&
+     (view.grid?.isGridless||gridType===(globalThis.CONST?.GRID_TYPES?.GRIDLESS??0)))
+    throw Error("Grid cells require a square or hex Scene grid; gridless Scenes are unsupported.");
+  const plan=planStoredTerrainV2(atlas,sourceFlag,scene.grid.size,{origin,grid:view.grid},changes);
+  const matches=matchingRegion(scene,plan.generatedRegion).filter(entry=>entry.id!==regionId);
+  if(matches.length)throw Error("Terrain already exists: "+matches.map(entry=>entry.name).join(", ")+".");
+  return {...plan,kind:sourceFlag.kind,roadId:sourceFlag.roadId,name:region.name,regionId,
+    sceneId:scene.id,expectedRevision:atlas.revision,sourceFlag:structuredClone(sourceFlag),
+    nativeSignature,origin,gridType,nativeSnapshot:generatedRegionNativeSnapshot(region)};
+}
+
+const nativeRegionWrites=new Set();
+/** An Edit and a Regenerate must not race one another in the same Atlas client. */
+export async function withGeneratedNativeRegionWrite(scene,regionId,operation){
+  const key=scene?.id+":"+regionId;
+  if(nativeRegionWrites.has(key))throw Error("A Save Terrain operation is already in progress.");
+  nativeRegionWrites.add(key);
+  try{return await operation();}finally{nativeRegionWrites.delete(key);}
+}
+
+/** Regeneration cannot change chosen size, kind, anchors or native Region
+ * identity. Confirmation rebuilds against today's graph and exact native flag. */
+export async function regenerateGeneratedTerrainV2(scene,regionId,plan){
+  return withGeneratedNativeRegionWrite(scene,regionId,async()=>{
+    if(plan?.regionId!==regionId||plan.sceneId!==scene?.id)
+      throw Error("Reopen the Regenerate Terrain preview.");
+    const fresh=planSceneExistingGeneratedTerrain(scene,regionId);
+    if(fresh.expectedRevision!==plan.expectedRevision||
+       fresh.nativeSignature!==plan.nativeSignature||fresh.gridType!==plan.gridType||
+       fresh.nativeSnapshot!==plan.nativeSnapshot||
+       JSON.stringify(fresh.origin)!==JSON.stringify(plan.origin)||
+       JSON.stringify(fresh.sourceFlag)!==JSON.stringify(plan.sourceFlag)||
+       JSON.stringify(fresh.generatedRegion)!==JSON.stringify(plan.generatedRegion))
+      throw Error("Road, grid, Scene padding or Terrain changed since preview. Preview again.");
+    const region=scene.regions.get(regionId);
+    await region.update({
+      shapes:fresh.shapes,
+      ["flags."+MODULE_ID+"."+GENERATED_REGION_FLAG]:fresh.generatedRegion
+    });
+    if(terrainV2ShapeSignature(region.shapes??[])!==fresh.generatedRegion.shapeSignature||
+       JSON.stringify(region.getFlag(MODULE_ID,GENERATED_REGION_FLAG))!==JSON.stringify(fresh.generatedRegion))
+      throw Error("Foundry did not retain the regenerated Terrain shapes and provenance. Review the native Region before retrying.");
+    return {id:region.id,created:false};
   });
 }
 
@@ -129,7 +200,7 @@ export async function saveGeneratedNativeRegion(scene, plan,
   const checkpointId = plan.startCheckpointId;
   const endCheckpointId = plan.endCheckpointId;
   const v2=plan.generatedRegion?.schemaVersion===2;
-  if(v2&&regenerate)throw Error("Regenerating new Terrain kinds is enabled in the next build.");
+  if(v2&&regenerate)return regenerateGeneratedTerrainV2(scene,plan.regionId,plan);
   if(v2&&!plan.terrainV2Draft)throw Error("Reopen the Terrain generator.");
   const fresh = planSceneGeneratedRegion(scene, v2?{
     terrainV2Draft:plan.terrainV2Draft,expectedRevision:plan.expectedRevision,terrainName:plan.name

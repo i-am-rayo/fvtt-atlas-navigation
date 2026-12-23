@@ -99,7 +99,11 @@ export function terrainGraphReview(scene,previous,next){
    const anchorDeleted=anchors.some(id=>!next.nodes?.some(n=>n.id===id))||
      markerAffected||detachedAnchor;
    const anchorMoved=anchors.some(id=>referencedNodeChanged(previous,next,id));
-   const pathChanged=segments.some(id=>{
+   // Linear follows the selected Road on both sides of the fixed marker.
+   // Its strict v2 flag intentionally has no segment list for an area.
+   const linearRoadChanged=raw.schemaVersion===2&&raw.kind==="checkpoint"&&
+     raw.areaShape==="linear"&&changed.has(owner);
+   const pathChanged=linearRoadChanged||segments.some(id=>{
      if(referencedSegmentChanged(previous,next,id))return true;
      const segment=previous.segments.find(s=>s.id===id);
      return segment&&[segment.from,segment.to].some(id=>

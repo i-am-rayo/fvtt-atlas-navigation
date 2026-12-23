@@ -1882,6 +1882,7 @@ test("B4a eligible Terrain form submits v2 draft through normal Save and never w
  const base=globalThis.foundry.applications.api.ApplicationV2.prototype;
  const nativeRender=base.render;
  const {planSceneGeneratedRegion,saveGeneratedNativeRegion}=await import("../scripts/generated-region.js");
+ const {captureGeneratedTerrainEdit,saveEditedGeneratedTerrain}=await import("../scripts/generated-terrain-editor.js");
  const atlas={schemaVersion:5,coordinateSpace:"image",revision:3,enabled:true,calibration:null,
   roads:[{id:"r",name:"Road",travelPresetId:"land-plains-paved-road"}],
   nodes:[{id:"a",x:0,y:0},{id:"b",x:200,y:0}],
@@ -1894,7 +1895,17 @@ test("B4a eligible Terrain form submits v2 draft through normal Save and never w
   async createEmbeddedDocuments(type,items){
    writes.push({type,items});
    const item=items[0],region={id:"new-region",name:item.name,color:item.color,shapes:item.shapes,
-    behaviors:item.behaviors,getFlag:(scope,key)=>item.flags[scope]?.[key]};
+    behaviors:item.behaviors,canUserModify:()=>true,
+    getFlag:(scope,key)=>item.flags[scope]?.[key],
+    async update(patch){
+      writes.push({type:"Region update",patch});
+      for(const [key,value] of Object.entries(patch)){
+        if(key.startsWith("flags.")){
+          const [,scope,flag]=key.split(".");item.flags[scope][flag]=value;
+        }else this[key]=value;
+      }
+      return this;
+    }};
    regions.set(region.id,region);return [region];
   }};
  let app=null;
@@ -1927,6 +1938,34 @@ test("B4a eligible Terrain form submits v2 draft through normal Save and never w
   assert.equal(writes[0].type,"Region");
   assert.equal(writes[0].items[0].flags["fvtt-atlas-navigation"].generatedRegion.schemaVersion,2);
   assert.equal(app._closed,true);
+  // B4b: reopen the same native Region, fixed marker and coverage, update only through explicit Save.
+  const snapshot=captureGeneratedTerrainEdit(scene,"new-region");
+  openAtlasRegionGenerator(scene,"r",{draft:()=>null,
+    generateRegion:()=>{throw Error("Edit must not create a second Region");},
+    saveEditedTerrain:(_scene,id,settings,expected)=>
+      saveEditedGeneratedTerrain(scene,id,settings,expected)},()=>{},null,snapshot);
+  const edit=await app._renderHTML();
+  assert.match(textContents(edit),/Marker/);
+  assert.equal(buttons(edit).some(b=>b.textContent==="Pick on map"||b.textContent==="Choose"),false);
+  const find=(root,predicate)=>predicate(root)?root:
+    (root.children??[]).map(child=>find(child,predicate)).find(Boolean);
+  const name=find(edit,e=>e.tag==="input"&&e.attributes?.get("aria-label")==="Terrain name");
+  name.value="Renamed Terrain";name.listeners.get("input")();
+  const editSave=buttons(edit).find(b=>b.textContent==="Save Terrain");
+  assert.equal(editSave.disabled,false);
+  assert.equal(writes.length,1);
+  await editSave.listeners.get("click")(new Event("click",{cancelable:true}));
+  assert.equal(writes.length,2);assert.equal(writes[1].type,"Region update");
+  assert.deepEqual(writes[1].patch,{name:"Renamed Terrain"});
+  assert.equal(regions.size,1);assert.equal(app._closed,true);
+  // A fixed stand-alone Grid area has one shape, not an invalid one-option segmented control.
+  const independent={...snapshot,metadata:{...snapshot.metadata,roadId:null}};
+  openAtlasRegionGenerator(scene,null,{draft:()=>null},()=>{},null,independent);
+  const standalone=await app._renderHTML();
+  assert.match(textContents(standalone),/Grid cells/);
+  assert.equal(buttons(standalone).some(b=>b.textContent==="Linear"),false);
+  assert.equal(buttons(standalone).some(b=>b.textContent==="Pick on map"),false);
+  await app.close();
  }finally{
   if(app&&!app._closed)await app.close();
   base.render=nativeRender;

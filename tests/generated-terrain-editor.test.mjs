@@ -233,3 +233,131 @@ test("Color-like native Region input is a stable read-only edit snapshot",async(
  assert.equal(scene.regions.get("terrain1").name,"Color-safe");
  assert.equal(changes.length,1);
 });
+
+const v2Input=(snapshot,changes={})=>({
+  terrainName:snapshot.name,presetId:snapshot.presetId,movementCosts:{walk:1,fly:1},
+  terrainV2Draft:{
+    kind:snapshot.metadata.kind,roadId:snapshot.metadata.roadId,
+    first:snapshot.metadata.checkpointIds[0]??null,
+    v2Start:snapshot.metadata.nodeIds[0],v2End:snapshot.metadata.nodeIds[1]??null,
+    areaShape:snapshot.metadata.areaShape,gridRings:snapshot.metadata.gridRings,
+    linearLengthCells:snapshot.metadata.lengthEachWayCells===null?null:snapshot.metadata.lengthEachWayCells*2,
+    ...changes
+  }
+});
+async function createV2Area(scene,presetId,overrides={}){
+ scene.grid.type=1;
+ globalThis.canvas.grid={
+  getOffset:({x,y})=>({i:Math.floor(y/100),j:Math.floor(x/100)}),
+  getAdjacentOffsets:({i,j})=>[{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1}]
+ };
+ scene.setFlag=()=>{throw Error("Edit Terrain must not write Road graph");};
+ await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+   terrainV2Draft:{kind:"checkpoint",roadId:"r",first:"first",areaShape:"grid",gridRings:1,...overrides}
+ }),{presetId});
+ return scene.regions.get("terrain1");
+}
+test("B4b edit changes Grid rings, switches shape with fixed anchor, and saves new cost/type explicitly",async()=>{
+ const {scene,world,selected,changes}=setup();
+ const native=await createV2Area(scene,selected.id);
+ native.hidden=true;native.flags.other={manual:2};
+ const unrelated={id:"external",type:"pauseGame",disabled:false};
+ native.behaviors.push(unrelated);
+ const before=captureGeneratedTerrainEdit(scene,native.id);
+ const state=structuredClone(scene.state);
+ const next=world.presets.find(p=>p.mode==="land"&&p.id!==selected.id);
+ await saveEditedGeneratedTerrain(scene,native.id,{
+   ...v2Input(before,{gridRings:2}),terrainName:"Grid rings",presetId:next.id,
+   movementCosts:{walk:2,fly:1}
+ },before);
+ assert.equal(native.shapes[0].offsets.length,13);
+ assert.equal(native.flags[MODULE_ID].generatedRegion.gridRings,2);
+ assert.equal(native.name,"Grid rings");assert.equal(native.color,next.color);
+ assert.equal(native.behaviors.length,2);assert.equal(native.behaviors[0],unrelated);
+ assert.equal(native.behaviors[1].system.difficulties.walk,2);
+ const afterGrid=captureGeneratedTerrainEdit(scene,native.id);
+ await saveEditedGeneratedTerrain(scene,native.id,{
+   ...v2Input(afterGrid,{areaShape:"linear",linearLengthCells:1}),
+   movementCosts:{walk:2,fly:1}
+ },afterGrid);
+ const linear=native.getFlag(MODULE_ID,"generatedRegion");
+ assert.equal(linear.areaShape,"linear");assert.equal(linear.gridRings,null);
+ assert.equal(linear.lengthEachWayCells,.5);assert.equal(linear.widthCells,.5);
+ assert.deepEqual(linear.checkpointIds,["first"]);assert.deepEqual(linear.nodeIds,["a"]);
+ assert.equal(native.shapes.length,3,"clipped endpoint stretch has one edge and two caps");
+ const afterLinear=captureGeneratedTerrainEdit(scene,native.id);
+ await saveEditedGeneratedTerrain(scene,native.id,{
+   ...v2Input(afterLinear,{areaShape:"grid",gridRings:0}),
+   movementCosts:{walk:2,fly:1}
+ },afterLinear);
+ assert.equal(native.shapes[0].offsets.length,1);
+ assert.equal(native.getFlag(MODULE_ID,"generatedRegion").lengthEachWayCells,null);
+ assert.deepEqual(native.levels,{bottom:-10,top:60});
+ assert.equal(native.hidden,true);assert.deepEqual(native.flags.other,{manual:2});
+ assert.equal(scene.regions.size,1);assert.deepEqual(scene.state,state);
+ assert.deepEqual(changes.map(c=>c.type),["region","behavior-create","region","region"]);
+ console.log("B4b Grid edit offsets 13 → Linear 3 shapes → Grid 1 offset");
+});
+test("B4b manual shapes permit rename without blessing geometry, block size/shape and concurrent changes",async()=>{
+ const {scene,selected,changes}=setup();
+ const native=await createV2Area(scene,selected.id);
+ native.shapes[0].offsets.pop();
+ const manual=captureGeneratedTerrainEdit(scene,native.id);
+ const flag=structuredClone(native.getFlag(MODULE_ID,"generatedRegion"));
+ const shapes=structuredClone(native.shapes);
+ assert.equal(manual.modified,true);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+   v2Input(manual,{gridRings:2}),manual),/native shapes were manually edited/);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+   v2Input(manual,{areaShape:"linear",linearLengthCells:2}),manual),/native shapes were manually edited/);
+ assert.equal(changes.length,0);
+ await saveEditedGeneratedTerrain(scene,native.id,{...v2Input(manual),terrainName:"Manual shape"},manual);
+ assert.deepEqual(native.shapes,shapes);
+ assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion"),flag);
+ let snapshot=captureGeneratedTerrainEdit(scene,native.id);
+ native.shapes[0].offsets.pop();
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  {...v2Input(snapshot),terrainName:"Unsafe"},snapshot),/native shapes or Scene grid changed/);
+ snapshot=captureGeneratedTerrainEdit(scene,native.id);scene.grid.size++;
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  {...v2Input(snapshot),terrainName:"Unsafe"},snapshot),/native shapes or Scene grid changed/);
+ assert.equal(changes.length,1);
+});
+test("B4b v2 edit refuses repurposed draft anchors, independent Grid→Linear and duplicate shape",async()=>{
+ const {scene,selected,changes}=setup();
+ const native=await createV2Area(scene,selected.id,{roadId:null});
+ const before=captureGeneratedTerrainEdit(scene,native.id);
+ assert.equal(before.metadata.roadId,null);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  v2Input(before,{first:"last"}),before),/anchors cannot change/);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  v2Input(before,{roadId:"r"}),before),/anchors cannot change/);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  v2Input(before,{areaShape:"linear",linearLengthCells:2}),before),/Terrain:/);
+ assert.equal(changes.length,0);
+ // Explicit duplicate coverage on a different Region ID.
+ const secondPlan=planSceneGeneratedRegion(scene,{terrainV2Draft:{
+  kind:"checkpoint",roadId:null,first:"first",areaShape:"grid",gridRings:2
+ }});
+ const second={...native,id:"terrain2",name:"Second",flags:{[MODULE_ID]:{generatedRegion:secondPlan.generatedRegion}},
+  shapes:secondPlan.shapes};
+ scene.regions.set(second.id,second);
+ await assert.rejects(()=>saveEditedGeneratedTerrain(scene,native.id,
+  v2Input(before,{gridRings:2}),before),/Terrain already exists: Second/);
+ assert.equal(changes.length,0);
+});
+
+test("B4b v2 name, size and cost-only edits preserve manual native color; type change explicitly recolors",async()=>{
+ const {scene,selected,world}=setup();
+ const native=await createV2Area(scene,selected.id);
+ native.color=new FoundryColor(0xfedcba);
+ const before=captureGeneratedTerrainEdit(scene,native.id);
+ await saveEditedGeneratedTerrain(scene,native.id,{
+   ...v2Input(before,{gridRings:2}),terrainName:"Manual colour",movementCosts:{walk:2,fly:1}
+ },before);
+ assert.equal(nativeRegionColorHex(native.color),"#FEDCBA");
+ const next=captureGeneratedTerrainEdit(scene,native.id);
+ const another=world.presets.find(p=>p.mode==="land"&&p.id!==selected.id);
+ await saveEditedGeneratedTerrain(scene,native.id,{...v2Input(next),presetId:another.id},next);
+ assert.equal(nativeRegionColorHex(native.color),another.color.toUpperCase());
+});

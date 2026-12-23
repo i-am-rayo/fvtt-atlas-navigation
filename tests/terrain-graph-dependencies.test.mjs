@@ -216,3 +216,14 @@ test("H31 an unrelated Region referencing a marker absent both before/after neve
  assert.deepEqual(terrainGraphReview(s.scene,original,changed),[]);
  assert.equal(s.regionWrites,0);
 });
+
+test("B4b Linear tracks Road shape changes even when its marker has not moved",()=>{
+ const linear={...v2,kind:"checkpoint",checkpointIds:["gate"],nodeIds:["a"],
+  pathSegmentIds:[],areaShape:"linear",rotationDeg:0,lengthEachWayCells:1};
+ const s=setup(linear),changed=clone(s.original);
+ changed.segments[0].via=[{x:50,y:30}];
+ assert.equal(terrainGraphReview(s.scene,s.original,changed)[0].kind,"update");
+ const grid={...linear,areaShape:"grid",widthCells:null,gridRings:1,lengthEachWayCells:null};
+ assert.deepEqual(terrainGraphReview(setup(grid).scene,s.original,changed),[]);
+ assert.equal(s.regionWrites,0);
+});

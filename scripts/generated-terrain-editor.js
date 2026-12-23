@@ -5,21 +5,25 @@ import {nativeRegionColorHex} from "./native-region-color.js";
  * or claim atomicity across Region and RegionBehavior documents.
  */
 import {readAtlas,MODULE_ID} from "./atlas-storage.js";
-import {planSceneGeneratedRegion,listGeneratedRegions} from "./generated-region.js";
+import {planSceneGeneratedRegion,listGeneratedRegions,planSceneExistingGeneratedTerrain,withGeneratedNativeRegionWrite,generatedRegionNativeSnapshot} from "./generated-region.js";
 import {GENERATED_REGION_FLAG} from "./generated-region-model.js";
 import {REGION_TRAVEL_PRESET_FLAG,TRAVEL_PRESET_SCHEMA_VERSION}
   from "./travel-preset-model.js";
 import {readPreset,availableMovementActions,buildNativeMovementCostBehavior,
   nativeCostBehaviors,nativeCostSummary,editableManagedNativeCost,
   sameMovementCosts} from "./native-movement-cost.js";
+import {sceneImageOrigin} from "./road-coordinates.js";
+import {terrainV2ShapeSignature} from "./generated-region-v2-model.js";
 import {roadAppearanceMode} from "./road-appearance.js";
 
-const editing=new Set();
 const copy=value=>structuredClone(value);
 const managedCosts=summary=>summary.detail?.schemaVersion===1
   ?{[summary.detail.action]:summary.detail.multiplier}
   :summary.detail?.movementCosts??{};
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const gridSnapshot=scene=>({size:scene.grid?.size,type:scene.grid?.type,origin:sceneImageOrigin(globalThis.canvas)});
+const nativeShapes=region=>Array.from(region.shapes??[],shape=>
+  copy(typeof shape?.toObject==="function"?shape.toObject():shape));
 const blockedBehavior="The native cost was manually edited, disabled, replaced or duplicated. Atlas will not overwrite it; review it in Foundry.";
 
 function assertAccess(scene,regionId){
@@ -37,12 +41,12 @@ export function captureGeneratedTerrainEdit(scene,regionId){
  const entry=listGeneratedRegions(scene).find(item=>item.id===regionId);
  if(!entry?.metadata||entry.invalid||entry.invalidPreset)
   throw Error("This Terrain has missing or invalid Atlas generation metadata.");
- if(entry.metadata.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
  return {
   id:region.id,sceneId:scene.id,atlasRevision:readAtlas(scene).revision,
   name:region.name,color:nativeRegionColorHex(region.color),presetId:entry.presetId,
   metadata:copy(entry.metadata),modified:entry.modified,
-  nativeCost:copy(entry.nativeCost)
+  nativeCost:copy(entry.nativeCost),
+  ...(entry.metadata.schemaVersion===2?{nativeShapes:nativeShapes(region),gridSnapshot:gridSnapshot(scene),nativeSnapshot:generatedRegionNativeSnapshot(region)}:{})
  };
 }
 function requireCurrent(scene,regionId,expected){
@@ -56,43 +60,77 @@ function requireCurrent(scene,regionId,expected){
    !equal(entry.metadata,expected.metadata)||
    !equal(entry.nativeCost,expected.nativeCost))
   throw Error("Terrain changed since Edit Terrain was opened. Reopen it; nothing was saved.");
+ if(entry.metadata.schemaVersion===2&&(!equal(nativeShapes(region),expected.nativeShapes)||
+    !equal(gridSnapshot(scene),expected.gridSnapshot)))
+  throw Error("Terrain native shapes or Scene grid changed since Edit Terrain was opened. Reopen it; nothing was saved.");
+ if(entry.metadata.schemaVersion===2&&generatedRegionNativeSnapshot(region)!==expected.nativeSnapshot)
+  throw Error("Native Terrain Region or Behavior changed since Edit Terrain was opened. Reopen it; nothing was saved.");
  return {region,entry};
 }
+/** Fixed v2 coverage. Draft inputs only supply the approved geometry knobs;
+ * saved node/path authority always comes from the native Region flag. */
+function v2EditGeometry(scene,regionId,entry,settings,expected){
+ const saved=entry.metadata,draft=settings?.terrainV2Draft;
+ if(!draft||draft.kind!==saved.kind||draft.roadId!==saved.roadId||
+    draft.pendingNodes?.length||
+    (saved.kind==="corridor"?
+      draft.v2Start!==saved.nodeIds[0]||draft.v2End!==saved.nodeIds[1]||draft.first!=null:
+      draft.first!==saved.checkpointIds[0]))
+  throw Error("Terrain coverage and anchors cannot change. Delete and recreate Terrain.");
+ if(saved.kind==="corridor")return null; // Reach is fixed; no user-facing width.
+ const areaShape=draft.areaShape;
+ if(!["grid","linear"].includes(areaShape))
+  throw Error("Choose Grid cells or Linear for this Terrain.");
+ const gridRings=areaShape==="grid"?Number(draft.gridRings):null;
+ const lengthEachWayCells=areaShape==="linear"?Number(draft.linearLengthCells)/2:null;
+ const changed=areaShape!==saved.areaShape||gridRings!==saved.gridRings||
+   lengthEachWayCells!==saved.lengthEachWayCells;
+ if(!changed)return null;
+ if(entry.modified)throw Error("This Terrain's native shapes were manually edited. Atlas will not overwrite them.");
+ const plan=planSceneExistingGeneratedTerrain(scene,regionId,{areaShape,gridRings,lengthEachWayCells});
+ if(plan.expectedRevision!==expected.atlasRevision)
+  throw Error("The Road changed while editing Terrain; reopen the window.");
+ return plan;
+}
 export async function saveEditedGeneratedTerrain(scene,regionId,settings,expected){
- if(editing.has(scene?.id+":"+regionId))
-  throw Error("A Save Terrain operation is already in progress.");
- const key=scene.id+":"+regionId;
- editing.add(key);
+ return withGeneratedNativeRegionWrite(scene,regionId,()=>saveTerrainEdit(scene,regionId,settings,expected));
+}
+async function saveTerrainEdit(scene,regionId,settings,expected){
  let stage="preflight",regionSaved=false;
  try{
   const {region,entry}=requireCurrent(scene,regionId,expected);
-  if(entry.metadata.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
   const name=String(settings?.terrainName??"").trim();
   if(!name||name.length>120)
    throw Error("Terrain name must contain 1–120 characters.");
-  if(settings.kind!==entry.metadata.kind||
-     settings.roadId!==entry.metadata.roadId||
-     settings.checkpointId!==entry.metadata.checkpointIds[0]||
-     (entry.metadata.kind==="corridor"?settings.endCheckpointId!==entry.metadata.checkpointIds[1]:
-       settings.endCheckpointId!==null))
-   throw Error("Terrain coverage and Map Markers cannot change. Delete and recreate Terrain.");
-  const width=Number(settings.widthCells);
-  if(!Number.isFinite(width)||width<.25||width>3||
-    Math.abs(width*4-Math.round(width*4))>1e-8)
-   throw Error("Terrain radius or reach must be 0.25–3 cells in quarter-cell increments.");
-  const widthChanged=width!==entry.metadata.widthCells;
-  if(widthChanged&&entry.modified)
-   throw Error("This Terrain's native shapes were manually edited. Atlas will not overwrite them.");
-  const plan=planSceneGeneratedRegion(scene,{
-   kind:entry.metadata.kind,roadId:entry.metadata.roadId,
-   checkpointId:entry.metadata.checkpointIds[0],
-   endCheckpointId:entry.metadata.kind==="corridor"?entry.metadata.checkpointIds[1]:null,
-   widthCells:width
-  });
-  if(plan.expectedRevision!==expected.atlasRevision)
-   throw Error("The Road changed while editing Terrain; reopen the window.");
+  let plan=null;
+  if(entry.metadata.schemaVersion===2){
+   plan=v2EditGeometry(scene,regionId,entry,settings,expected);
+  }else{
+   if(settings.kind!==entry.metadata.kind||
+      settings.roadId!==entry.metadata.roadId||
+      settings.checkpointId!==entry.metadata.checkpointIds[0]||
+      (entry.metadata.kind==="corridor"?settings.endCheckpointId!==entry.metadata.checkpointIds[1]:
+        settings.endCheckpointId!==null))
+    throw Error("Terrain coverage and Map Markers cannot change. Delete and recreate Terrain.");
+   const width=Number(settings.widthCells);
+   if(!Number.isFinite(width)||width<.25||width>3||
+     Math.abs(width*4-Math.round(width*4))>1e-8)
+    throw Error("Terrain radius or reach must be 0.25–3 cells in quarter-cell increments.");
+   const widthChanged=width!==entry.metadata.widthCells;
+   if(widthChanged&&entry.modified)
+    throw Error("This Terrain's native shapes were manually edited. Atlas will not overwrite them.");
+   const legacyPlan=planSceneGeneratedRegion(scene,{
+    kind:entry.metadata.kind,roadId:entry.metadata.roadId,
+    checkpointId:entry.metadata.checkpointIds[0],
+    endCheckpointId:entry.metadata.kind==="corridor"?entry.metadata.checkpointIds[1]:null,
+    widthCells:width
+   });
+   if(legacyPlan.expectedRevision!==expected.atlasRevision)
+    throw Error("The Road changed while editing Terrain; reopen the window.");
+   if(widthChanged)plan=legacyPlan;
+  }
   const atlas=readAtlas(scene),road=atlas.roads.find(item=>item.id===entry.metadata.roadId);
-  if(!road)throw Error("This Terrain's Road no longer exists.");
+  if(!road&&entry.metadata.roadId!==null)throw Error("This Terrain's Road no longer exists.");
   const preset=readPreset(settings.presetId);
   if(preset.mode!==roadAppearanceMode(road,
       globalThis.game.settings.get(MODULE_ID,"corridorTravelPresets")?.presets??[]))
@@ -110,8 +148,8 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
   const currentCost=nativeCostSummary(region);
   if(currentCost.existing&&!editableManagedNativeCost(currentCost))
    throw Error(blockedBehavior);
-  // Explicit Save Terrain owns the native Region colour. Changing a World
-  // Road type alone never reaches this transaction or recolours Regions.
+  // Existing v1 Save recolours from its selected preset. A v2 size/name/cost
+  // save respects the current native colour unless another Road type is chosen.
   const actualColor=nativeRegionColorHex(region.color);
   const newColor=nativeRegionColorHex(preset.color);
   if(!newColor)throw Error("The selected Road type has an invalid Terrain colour.");
@@ -134,7 +172,7 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
   }
   const patch={};
   if(name!==region.name)patch.name=name;
-  if(widthChanged){
+  if(plan){
    patch.shapes=plan.shapes;
    patch["flags."+MODULE_ID+"."+GENERATED_REGION_FLAG]=plan.generatedRegion;
   }
@@ -142,12 +180,17 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
    patch["flags."+MODULE_ID+"."+REGION_TRAVEL_PRESET_FLAG]={
     schemaVersion:TRAVEL_PRESET_SCHEMA_VERSION,presetId:preset.id
    };
-  if(actualColor!==newColor)patch.color=newColor;
+  if(actualColor!==newColor&&(entry.metadata.schemaVersion===1||preset.id!==entry.presetId))
+   patch.color=newColor;
   // No writes before this point: all three authorities were preflighted.
   if(Object.keys(patch).length){
    stage="native Region update";
    await region.update(patch);
    regionSaved=true;
+   if(plan?.generatedRegion.schemaVersion===2&&
+      (terrainV2ShapeSignature(region.shapes??[])!==plan.generatedRegion.shapeSignature||
+       !equal(region.getFlag(MODULE_ID,GENERATED_REGION_FLAG),plan.generatedRegion)))
+    throw Error("Foundry did not retain the requested Terrain shapes and provenance.");
   }
   if(hasCostChange){
    stage="native RegionBehavior update";
@@ -200,5 +243,5 @@ export async function saveEditedGeneratedTerrain(scene,regionId,settings,expecte
       "Foundry may have partially applied this write; review its native Region state. ")+
     (error.message??String(error)));
   throw error;
- }finally{editing.delete(key);}
+ }
 }

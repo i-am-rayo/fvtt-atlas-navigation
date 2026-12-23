@@ -645,12 +645,18 @@ export class RoadCanvasController {
   }
 
   /** Preview is disposable GM-only canvas graphics, never a native Region. */
-  showRegionPreview(scene, plan, {color=null,owner=null}={}) {
+  showRegionPreview(scene, plan, {color=null,owner=null,committedRoadRevision=null}={}) {
     const view = this.canvasProvider();
     if (!globalThis.game?.user?.isGM || !view?.ready || view.scene?.id !== scene.id) {
       throw new Error("View this Scene as GM to preview generated Regions.");
     }
-    if (this.getDraft(scene)) throw new Error("Finish or cancel road editing first.");
+    const draft=this.getDraft(scene);
+    // The Road writer already committed before its attached-Terrain review.
+    // Only that in-flight save may show a read-only preview alongside its dock.
+    if(draft&&!(draft.mode==="points"&&draft.saving&&
+       committedRoadRevision===plan.expectedRevision&&
+       readAtlas(scene).revision===committedRoadRevision))
+      throw new Error("Finish or cancel road editing first.");
     const tint=/^#[0-9a-f]{6}$/i.test(color??"")
       ?Number.parseInt(color.slice(1),16):0x7bdb9c;
     this.regionPreview = { sceneId: scene.id, plan, points: plan.points,

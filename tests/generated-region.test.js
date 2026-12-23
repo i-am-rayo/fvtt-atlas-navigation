@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
-  setGeneratedRegionTravelPreset, applyGeneratedRegionPresetColor } from "../scripts/generated-region.js";
+  setGeneratedRegionTravelPreset, applyGeneratedRegionPresetColor, planSceneExistingGeneratedTerrain, regenerateGeneratedTerrainV2 } from "../scripts/generated-region.js";
 import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
 import { MODULE_ID } from "../scripts/atlas-storage.js";
 
@@ -240,7 +240,8 @@ test("B4a saves native Square and Hex Grid cells with exact ring offsets and v2 
   native.shapes=[{toObject:()=>changed}];
   assert.equal(listGeneratedRegions(scene)[0].modified,true,"hand-edited grid offsets detected on read");
   await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan),/Terrain already exists: Native Grid/);
-  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regenerate:true}),/next build/);
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan,{regenerate:true}),/Reopen the Regenerate Terrain preview/);
+  assert.throws(()=>planSceneExistingGeneratedTerrain(scene,native.id),/geometry was edited/);
   assert.deepEqual(scene.state,readGraph);
   assert.equal(records.length,1);
  }
@@ -310,4 +311,127 @@ test("B4a refuses gridless, unsupported shapes and more than 100 geometry edges 
  assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{
     kind:"corridor",roadId:"r",v2Start:"a",v2End:"b",areaShape:"linear"}}),/100/);
  assert.equal(records.length,0);
+});
+
+test("B4b regenerates native Grid cells only after preview, preserving all native metadata",async()=>{
+ for(const [type,hex,count] of [[1,false,13],[2,true,19]]){
+  const {scene,records,existing}=setup();
+  scene.grid={size:100,distance:5,units:"km",type};
+  globalThis.canvas.grid={
+   getOffset:({x,y})=>({i:Math.floor(y/100),j:Math.floor(x/100)}),
+   getAdjacentOffsets:({i,j})=>[{i:i+1,j},{i:i-1,j},{i,j:j+1},{i,j:j-1},
+      ...(hex?[{i:i+1,j:j-1},{i:i-1,j:j+1}]:[])]
+  };
+  scene.setFlag=()=>{throw Error("B4b never writes the Road graph");};
+  const created=await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+    terrainV2Draft:{kind:"checkpoint",roadId:"r",first:"cp1",areaShape:"grid",gridRings:2}
+  }));
+  const native=existing.get(created.id);
+  native.name="GM name";native.color={toHTML:()=>"#123456"};native.hidden=true;
+  native.levels=["level1"];native.flags.other={manual:true};
+  native.behaviors=[{id:"manual",type:"pauseGame"}];
+  const beforeFlag=structuredClone(native.getFlag(MODULE_ID,"generatedRegion"));
+  let writes=0;
+  const update=native.update.bind(native);
+  native.update=async patch=>{
+    writes++;
+    assert.deepEqual(Object.keys(patch).sort(),["flags."+MODULE_ID+".generatedRegion","shapes"]);
+    await update(patch);
+  };
+  scene.state.nodes[0].x+=110;scene.state.revision++;
+  assert.equal(listGeneratedRegions(scene)[0].outOfDate,true);
+  assert.equal(listGeneratedRegions(scene)[0].modified,false);
+  const plan=planSceneExistingGeneratedTerrain(scene,native.id);
+  assert.equal(plan.shapes[0].offsets.length,count);
+  assert.equal(writes,0);
+  assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion"),beforeFlag);
+  await regenerateGeneratedTerrainV2(scene,native.id,plan);
+  assert.equal(writes,1);assert.equal(existing.size,1);assert.equal(records.length,1);
+  assert.equal(native.name,"GM name");assert.equal(native.color.toHTML(),"#123456");
+  assert.equal(native.hidden,true);assert.deepEqual(native.levels,["level1"]);
+  assert.deepEqual(native.flags.other,{manual:true});
+  assert.deepEqual(native.behaviors,[{id:"manual",type:"pauseGame"}]);
+  assert.equal(listGeneratedRegions(scene)[0].outOfDate,false);
+  assert.equal(listGeneratedRegions(scene)[0].modified,false);
+  console.log("B4b regenerated "+(hex?"hex":"square")+" ring 2 offsets:",count);
+ }
+});
+
+test("B4b Linear and cross-Road corridor regeneration verifies saved anchor/path identity and current revision",async()=>{
+ const {scene,existing}=setup();
+ scene.state.nodes.push({id:"c",x:200,y:20},{id:"d",x:300,y:20});
+ scene.state.roads.push({id:"other",name:"Other"});
+ scene.state.segments.push({id:"s2",roadId:"r",from:"b",to:"c",via:[],bidirectional:true},
+    {id:"s3",roadId:"other",from:"c",to:"d",via:[],bidirectional:true});
+ const linear=await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+  terrainV2Draft:{kind:"checkpoint",roadId:"r",first:"cp2",areaShape:"linear",linearLengthCells:1}
+ }));
+ const corridor=await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+  terrainV2Draft:{kind:"corridor",roadId:"r",v2Start:"d",v2End:"a"}
+ }));
+ scene.state.segments[1].via.push({x:150,y:40});scene.state.revision++;
+ for(const created of [linear,corridor]){
+  const plan=planSceneExistingGeneratedTerrain(scene,created.id);
+  assert.equal(listGeneratedRegions(scene).find(e=>e.id===created.id).outOfDate,true);
+  const edges=plan.points.length-1;
+  assert.equal(plan.shapes.length,edges*2+1);
+  console.log("B4b "+plan.kind+" regenerated edges:",edges,"shapes:",plan.shapes.length);
+  scene.state.revision++;
+  await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,created.id,plan),/changed since preview/);
+  const fresh=planSceneExistingGeneratedTerrain(scene,created.id);
+  globalThis.canvas.dimensions.sceneX++;
+  await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,created.id,fresh),/changed since preview/);
+  globalThis.canvas.dimensions.sceneX--;
+  const result=await regenerateGeneratedTerrainV2(scene,created.id,fresh);
+  assert.equal(result.id,created.id);
+  assert.equal(listGeneratedRegions(scene).find(e=>e.id===created.id).outOfDate,false);
+ }
+ const before=structuredClone(existing.get(linear.id).shapes);
+ scene.state.checkpoints[1].nodeId="c";scene.state.revision++;
+ assert.equal(listGeneratedRegions(scene).find(e=>e.id===linear.id).outOfDate,true);
+ assert.throws(()=>planSceneExistingGeneratedTerrain(scene,linear.id),/Map Marker changed its node/);
+ assert.deepEqual(existing.get(linear.id).shapes,before);
+ const native=existing.get(corridor.id),flag=structuredClone(native.getFlag(MODULE_ID,"generatedRegion"));
+ scene.state.segments[2].id="new-path";scene.state.revision++;
+ assert.throws(()=>planSceneExistingGeneratedTerrain(scene,corridor.id),/approved Terrain path changed/);
+ assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion"),flag);
+});
+
+test("B4b explicitly resolves a pass-through split without rewriting saved provenance on read",async()=>{
+ const {scene,existing}=setup();
+ const created=await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+  terrainV2Draft:{kind:"corridor",roadId:"r",v2Start:"a",v2End:"b"}
+ }));
+ const native=existing.get(created.id);
+ scene.state.nodes.push({id:"junction",x:50,y:20});
+ scene.state.segments[0].to="junction";
+ scene.state.segments.push({id:"continuation",roadId:"r",from:"junction",to:"b",via:[],bidirectional:true});
+ scene.state.revision++;
+ const plan=planSceneExistingGeneratedTerrain(scene,created.id);
+ assert.deepEqual(plan.generatedRegion.pathSegmentIds,["s","continuation"]);
+ assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion").pathSegmentIds,["s"]);
+ assert.equal(plan.points.length-1,2);
+ assert.equal(plan.shapes.length,5);
+ await regenerateGeneratedTerrainV2(scene,created.id,plan);
+ assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion").pathSegmentIds,["s","continuation"]);
+ assert.equal(listGeneratedRegions(scene)[0].outOfDate,false);
+});
+
+test("B4b rejects native Region or Behavior changes while a regenerate confirmation is open",async()=>{
+ const {scene,existing}=setup();
+ const result=await saveGeneratedNativeRegion(scene,planSceneGeneratedRegion(scene,{
+  terrainV2Draft:{kind:"corridor",roadId:"r",v2Start:"a",v2End:"b"}
+ }));
+ const native=existing.get(result.id);
+ const original=structuredClone(native.shapes);
+ let plan=planSceneExistingGeneratedTerrain(scene,native.id);
+ native.name="Changed by another GM";
+ await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,native.id,plan),/changed since preview/);
+ plan=planSceneExistingGeneratedTerrain(scene,native.id);
+ native.behaviors[0].active=false;
+ await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,native.id,plan),/changed since preview/);
+ plan=planSceneExistingGeneratedTerrain(scene,native.id);
+ native.levels=["new level"];
+ await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,native.id,plan),/changed since preview/);
+ assert.deepEqual(native.shapes,original);
 });

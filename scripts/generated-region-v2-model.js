@@ -363,10 +363,39 @@ export function terrainV2Geometry(atlas,flag,{origin={x:0,y:0},grid=null}={}){
     clipped=start>at-half||end<at+half;
     points=section(poly,start,end);
     if(points.length<2)fail("the Linear stretch has zero length");
+    if(points.length-1>100)fail("Terrain exceeds 100 geometry edges");
     shapes=bufferPath(points,r);
   }
   return {points,shapes,clipped,shapeSignature:terrainV2ShapeSignature(shapes)};
 }
+/** Recompute from the saved anchors/path, not a newly selected draft.
+ * Preserve historical reach unless the GM explicitly switches to Linear.
+ * The old path is validated first; only resolved pass-through splits may
+ * replace its stored segment IDs during an explicit Save or Regenerate. */
+export function planStoredTerrainV2(atlas,saved,gridSize,options,changes={}){
+  validateGeneratedTerrainV2(saved,atlas);
+  const candidate={...structuredClone(saved),gridSize};
+  if(saved.kind==="checkpoint"){
+    const shape=changes.areaShape??saved.areaShape;
+    candidate.areaShape=shape;
+    if(shape==="grid"){
+      candidate.widthCells=null;
+      candidate.gridRings=changes.gridRings??saved.gridRings??1;
+      candidate.lengthEachWayCells=null;
+    }else if(shape==="linear"){
+      candidate.widthCells=saved.areaShape==="linear"?saved.widthCells:.5;
+      candidate.gridRings=null;
+      candidate.lengthEachWayCells=changes.lengthEachWayCells??saved.lengthEachWayCells??1;
+    }
+  }
+  const geometry=terrainV2Geometry(atlas,candidate,options);
+  const path=saved.kind==="corridor"?chosenPath(atlas,saved.roadId,...saved.nodeIds,{allRoads:true}):null;
+  if(path)candidate.pathSegmentIds=path.pathSegmentIds;
+  const generatedRegion=validateGeneratedTerrainV2({...candidate,shapeSignature:geometry.shapeSignature},atlas);
+  return {...geometry,generatedRegion,terrainV2:true,radius:(candidate.widthCells??.5)*gridSize,
+    alternatives:path?.alternatives??false,coveredRoadIds:path?.coveredRoadIds??[]};
+}
+
 /** Read the native Scene's configured distance, with its dimensions as a
  * v14 fallback. Never infer distance from zoom or create a Scene write. */
 export function terrainSceneMeasurementGrid(scene){

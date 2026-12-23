@@ -13,8 +13,6 @@ export async function runTerrainRoadReview({phase,scene,changes,next},
      try{
        if(readRevision(scene)!==next.revision)
          throw Error("Road revision changed since review");
-       if(impact.schemaVersion!==1)
-         throw Error("v2 Terrain regeneration is locked until B4");
        await regenerate(scene,impact);
        updated.push(impact.name);
      }catch(error){

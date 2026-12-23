@@ -10,7 +10,7 @@ import {terrainPendingLabel} from "./terrain-pending-junction.js";
 export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry,
   addField,makeSelect,iconAction,actions,section,onPreviewChange,onPickOnMap,node,
   stagedAtlas=null,activePickField=null,onClearNode=null}){
-  if(editEntry){
+  if(editEntry&&editEntry.metadata.schemaVersion!==2){
     selected.legacyEdit=true;selected.anchorMode="marker";selected.areaShape="circle";
     return {v2Requested:false,nodeMode:false,sequence:null};
   }
@@ -56,6 +56,15 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
         scene.grid,globalThis.game?.settings,globalThis.game?.system?.id));
     const picker=(title,key,field,caption)=>{
       const id=selected[key],entry=allNodes.get(id);
+      if(editEntry){
+        const identity=node("span",entry??id??"Unavailable node","atlas-terrain-selected-node");
+        const locate=iconAction("location-dot","Locate "+(entry??id),
+          ()=>actions.selectTerrainNode?.(scene,id,[]));
+        locate.disabled=!entry;
+        const pair=createSettingsControlPair(identity,locate);
+        pair.classList.add("atlas-terrain-anchor-control");
+        addField(title,pair,{readOnly:true});return;
+      }
       const active=activePickField===field;
       const choose=node("button","Choose");
       choose.type="button";choose.className="atlas-terrain-choose-node";
@@ -116,10 +125,18 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     markerChoice.classList.add("atlas-terrain-anchor-control");
     const row=createSettingsControlPair(markerChoice,choose);
     row.classList.add("atlas-terrain-pick-split");
-    addField("Map Marker",row);
-    const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
-      selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
-    addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));
+    if(editEntry){
+      const fixed=createSettingsControlPair(node("span",chosen?.name??selected.first??"Unavailable Map Marker"),locate);
+      fixed.classList.add("atlas-terrain-anchor-control");
+      addField("Map Marker",fixed,{readOnly:true});
+    }else addField("Map Marker",row);
+    if(editEntry&&(!selected.roadId||editEntry.modified)){
+      addField("Area shape",node("span",selected.areaShape==="linear"?"Linear":"Grid cells"),{readOnly:true});
+    }else{
+      const choice=makeSelect([["grid","Grid cells"],["linear","Linear"]],
+        selected.areaShape,value=>{selected.areaShape=value;selected.highlightNodeId=null;});
+      addField("Area shape",createSettingsSelectToggle(choice,{label:"Area shape"}));
+    }
   }
   const grid=terrainSceneMeasurementGrid(scene);
   const settings=globalThis.game?.settings,systemId=globalThis.game?.system?.id;
@@ -157,7 +174,7 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
     });
     pair.element.classList.add("atlas-terrain-linear-length");
     pair.element.appendChild(equivalence);
-    pair.slider.disabled=!measured;pair.number.disabled=!measured;
+    pair.slider.disabled=!measured||!!editEntry?.modified;pair.number.disabled=!measured||!!editEntry?.modified;
     addField(title,pair.element);
   };
   if(selected.kind==="checkpoint"&&selected.areaShape==="grid"){
@@ -173,11 +190,14 @@ export function addTerrainV2Controls({atlas,scene,selected,checkpoints,editEntry
       min:0,max:8,step:1,label:"Rings around the center cell",
       onInput:value=>{selected.gridRings=value;labelWidth(value);onPreviewChange?.();}
     });
+    rings.slider.disabled=!!editEntry?.modified;rings.number.disabled=!!editEntry?.modified;
     labelWidth(initial);
     rings.element.appendChild(hint);
     addField("Rings around the center cell",rings.element);
   }else if(selected.kind==="checkpoint"&&selected.areaShape==="linear"){
     numeric("Length","linearLengthCells",2,40,{fractional:true});
   }
+  if(editEntry?.modified)section.appendChild(node("p",
+    "Native shapes were manually edited; geometry is protected. Name, Road type and costs remain editable.","hint"));
   return {v2Requested,nodeMode,sequence,topologyError};
 }

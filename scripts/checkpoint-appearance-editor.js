@@ -708,16 +708,17 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
         card.appendChild(el("small","Travel preset: "+(presetNames.get(region.presetId)??"None")+
           " · "+(region.metadata.kind==="checkpoint"?"Map Marker area":"Road corridor")));
         if(region.modified)card.appendChild(el("small","Geometry was manually modified; regeneration is protected."));
+        if(region.outOfDate)card.appendChild(el("small","Out of date — review or Regenerate Terrain."));
         const commands=el("div");commands.style.cssText="display:flex;gap:.35rem;flex-wrap:wrap;";
         commands.append(terrainButton("Travel preset","preset",region.id),
           terrainButton("Region settings","settings",region.id),
-          terrainButton("Radius / width","geometry",region.id),
+          terrainButton(region.metadata.schemaVersion===2?"Edit Terrain":"Radius / width","geometry",region.id),
           terrainButton("Regenerate","regenerate",region.id),
           terrainButton("Delete","delete",region.id));
-        if(region.modified)for(const index of [2,3])commands.querySelectorAll("button")[index].disabled=true;
-        if(region.metadata.schemaVersion===2)for(const index of [0,2,3]){
+        if(region.modified)for(const index of region.metadata.schemaVersion===2?[3]:[2,3])commands.querySelectorAll("button")[index].disabled=true;
+        if(region.metadata.schemaVersion===2)for(const index of [0]){
           const control=commands.querySelectorAll("button")[index];control.disabled=true;
-          control.title="Editing and regenerating new Terrain kinds is enabled in the next build.";
+          control.title="Use Edit Terrain to change Road type and costs.";
         }
         card.appendChild(commands);generated.appendChild(card);
       }

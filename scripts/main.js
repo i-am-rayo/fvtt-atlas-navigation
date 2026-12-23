@@ -91,7 +91,7 @@ import {atlasSettingsTitle,atlasTerrainRegionSheetClass}
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
 import {captureGeneratedTerrainEdit,saveEditedGeneratedTerrain}
   from "./generated-terrain-editor.js";
-import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
+import { planSceneGeneratedRegion, planSceneExistingGeneratedTerrain, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionMovementCost,
   applyGeneratedRegionPresetColor, updateGeneratedRegionMovementCost,
   listSceneOrderedGeneratedRegions,
@@ -368,6 +368,42 @@ function ensureIdle(scene) {
   }
 }
 
+
+/** B4b: explicit confirmation of the same saved v2 Region, never a Road write. */
+async function previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision=null}={}){
+  const checkReview=()=>{
+    if(committedRoadRevision===null)return ensureIdle(scene);
+    const draft=roadCanvas.getDraft(scene);
+    if(readAtlas(scene).revision!==committedRoadRevision||draft&&!(draft.mode==="points"&&draft.saving))
+      throw Error("Road changed since Terrain review.");
+  };
+  checkReview();
+  const plan=planSceneExistingGeneratedTerrain(scene,entry.id);
+  const content=document.createElement("div");
+  for(const message of [
+    "Regenerate "+entry.name+"?",
+    ...terrainListSummary(plan.generatedRegion,readAtlas(scene),terrainSceneMeasurementGrid(scene),
+      game.settings,game.system?.id),
+    plan.shapes.length+" native shape(s). Review the highlighted preview.",
+    "Only this Region's shapes and Atlas generation evidence will change. Name, colour, Levels, visibility and Behaviors are preserved."
+  ]){
+    const line=document.createElement("p");line.textContent=message;content.append(line);
+  }
+  const owner=Symbol("Terrain regeneration");
+  roadCanvas.showRegionPreview(scene,plan,{color:entry.color,owner,committedRoadRevision});
+  try{
+    const approved=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+      window:{title:"Regenerate Terrain"},content,
+      position:{left:Math.max(24,(globalThis.window?.innerWidth??1200)-490),top:90,width:450},
+      yes:{label:"Regenerate Terrain"},no:{label:"Cancel"},rejectClose:false,modal:false});
+    if(!approved)return null;
+    checkReview();
+    if(!roadCanvas.isRegionPreviewActive(scene,plan))
+      throw Error("Terrain preview changed; nothing was saved.");
+    const result=await saveGeneratedNativeRegion(scene,plan,{regenerate:true});
+    roadCanvas.refresh();return result;
+  }finally{roadCanvas.clearRegionPreview(owner);}
+}
 
 async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}) {
   ensureIdle(scene);
@@ -1009,16 +1045,14 @@ function actions() {
             const edit=createSettingsIconButton({icon:"pencil",label:"Edit Terrain"});
             edit.dataset.atlasRegionTerrainEdit=id;
             edit.dataset.atlasRelatedFocus="region:"+id+":terrain-edit";
-            edit.title=managed.metadata.schemaVersion===2?
-              "Editing new Terrain kinds is enabled in the next build.":"Edit Terrain";
-            edit.disabled=!!managed.invalid||managed.metadata.schemaVersion===2;
+            edit.title="Edit Terrain";
+            edit.disabled=!!managed.invalid;
             buttons.append(edit,btn);
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
             regenerate.dataset.atlasRelatedFocus="region:"+id+":regenerate";
-            regenerate.disabled=!!managed.modified||managed.metadata.schemaVersion===2;
-            regenerate.title=managed.metadata.schemaVersion===2?
-              "Regenerating new Terrain kinds is enabled in the next build.":managed.modified?
+            regenerate.disabled=!!managed.modified||!!managed.invalid;
+            regenerate.title=managed.modified?
               "Native Region geometry was edited; regeneration is blocked.":
               "Preview then confirm regeneration; preserves existing Region Behaviors and appearance.";
             buttons.appendChild(regenerate);
@@ -1487,6 +1521,7 @@ function actions() {
     },
     async assignGeneratedRegionTravelPreset(scene, entry, refresh) {
       ensureIdle(scene);
+      if(entry.metadata?.schemaVersion===2)return actions().editGeneratedTerrain(scene,entry,refresh);
       await promptTravelPreset("Corridor travel preset — " + entry.name,
         entry.presetId,async presetId=>{
           await setGeneratedRegionTravelPreset(scene,entry.id,presetId);
@@ -1618,7 +1653,11 @@ function actions() {
       ui.notifications.info("Atlas refreshed the existing native cost Behavior in place. No Region was deleted or recreated.");
     },
     async regenerateRegion(scene, entry, refresh) {
-      if(entry.metadata?.schemaVersion===2)throw Error("Regenerating new Terrain kinds is enabled in the next build.");
+      if(entry.metadata?.schemaVersion===2){
+        const result=await previewAndRegenerateTerrainV2(scene,entry);
+        if(result){refresh?.();ui.notifications.info("Terrain regenerated: "+entry.name);}
+        return result;
+      }
       if (!entry.metadata || entry.modified) {
         throw new Error("Manual Region geometry must be preserved; regeneration is unavailable.");
       }
@@ -1633,7 +1672,7 @@ function actions() {
     },
     async editGeneratedRegionGeometry(scene, entry, refresh) {
       ensureIdle(scene);
-      if(entry.metadata?.schemaVersion===2)throw Error("Editing new Terrain kinds is enabled in the next build.");
+      if(entry.metadata?.schemaVersion===2)return actions().editGeneratedTerrain(scene,entry,refresh);
       if(!entry.metadata || entry.modified || entry.invalid)
         throw new Error("Manually modified or invalid native Region geometry is protected.");
       const meta=entry.metadata;
@@ -3183,7 +3222,11 @@ async function reviewRoadTerrainChange(context){
      throw Error("unresolved generated Terrain metadata");
    if(entry.modified)throw Error("native Terrain shapes were hand edited");
    const meta=entry.metadata;
-   if(meta.schemaVersion!==1)throw Error("v2 Regenerate is locked until B4");
+   if(meta.schemaVersion===2){
+     const result=await previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision:context.next.revision});
+     if(!result)throw Error("Regeneration cancelled; Terrain left unchanged");
+     return;
+   }
    const plan=planSceneGeneratedRegion(scene,{
      kind:meta.kind,roadId:meta.roadId,
      checkpointId:meta.checkpointIds[0],

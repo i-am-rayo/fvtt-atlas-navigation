@@ -4,7 +4,7 @@ import {runTerrainRoadReview} from "../scripts/terrain-road-review-workflow.js";
 const changes=[
  {regionId:"v1",name:"Brook Crossing",kind:"update",schemaVersion:1},
  {regionId:"edited",name:"Hand-Edited Terrain",kind:"update",schemaVersion:1},
- {regionId:"v2",name:"Future v2 Terrain",kind:"update",schemaVersion:2}
+ {regionId:"v2",name:"v2 Terrain",kind:"update",schemaVersion:2}
 ];
 test("H31 destructive Terrain confirmation is before Road write; Cancel is false",async()=>{
  const calls=[];
@@ -28,7 +28,7 @@ test("H31 Leave Terrain never regenerates and reports each attached name once",a
  assert.deepEqual(result.left,changes.map(item=>item.name));
  assert.deepEqual(summary.left,result.left);
 });
-test("H31 Update Terrain skips hand edits/v2, commits only supported native v1",async()=>{
+test("H35 B4b Update Terrain skips hand edits, updates v1 and v2",async()=>{
  let calls=0,summary=null;
  const result=await runTerrainRoadReview({
   phase:"after",changes,scene:{},next:{revision:5}
@@ -37,14 +37,14 @@ test("H31 Update Terrain skips hand edits/v2, commits only supported native v1",
   regenerate:async(_scene,impact)=>{
    calls++;
    if(impact.regionId==="edited")throw Error("native Terrain shapes were hand edited");
-   assert.equal(impact.regionId,"v1");
+   assert.ok(["v1","v2"].includes(impact.regionId));
   },
   notify:value=>{assert.equal(summary,null);summary=value;}
  });
- assert.equal(calls,2,"v2 never reaches regenerate");
- assert.deepEqual(result.updated,["Brook Crossing"]);
+ assert.equal(calls,3,"both schema versions reach regeneration");
+ assert.deepEqual(result.updated,["Brook Crossing","v2 Terrain"]);
  assert.match(result.skipped.join("|"),/Hand-Edited Terrain.*hand edited/);
- assert.match(result.skipped.join("|"),/Future v2 Terrain.*locked until B4/);
+ assert.equal(result.skipped.length,1);
  assert.deepEqual(summary,result);
 });
 test("H31 revision changes skip native Terrain regeneration instead of replaying",async()=>{

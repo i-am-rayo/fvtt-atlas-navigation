@@ -1,5 +1,5 @@
 import {readAtlas} from "./atlas-storage.js";
-import {readGeneratedTerrainEvidence,validateGeneratedTerrainV2,terrainV2ShapeSignature} from "./generated-region-v2-model.js";
+import {readGeneratedTerrainEvidence,validateGeneratedTerrainV2,terrainV2ShapeSignature,planStoredTerrainV2} from "./generated-region-v2-model.js";
 import {buildGeneratedRegionPlan} from "./generated-region-model.js";
 import {sceneImageOrigin} from "./road-coordinates.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
@@ -28,20 +28,27 @@ export function listGeneratedRegions(scene) {
       metadata=raw?.schemaVersion===2?
         validateGeneratedTerrainV2(raw):validateGeneratedRegionFlag(raw);
     }catch{invalid=true;}
+    if(metadata?.schemaVersion===2&&!atlas)outOfDate=true;
     if(metadata&&atlas){
       try{
         const evidence=readGeneratedTerrainEvidence(raw,atlas);
         outOfDate=!!(evidence?.stale||evidence?.invalid);
         const view=globalThis.canvas;
-        if(!outOfDate&&raw.schemaVersion===1&&
-           view?.ready&&view.scene?.id===scene.id&&
+        if(!outOfDate&&raw.schemaVersion===2&&
+           ((Number.isFinite(scene.grid?.size)&&scene.grid.size!==raw.gridSize)||
+            (raw.areaShape==="grid"&&scene.grid?.type===(globalThis.CONST?.GRID_TYPES?.GRIDLESS??0))))
+          outOfDate=true;
+        if(!outOfDate&&view?.ready&&view.scene?.id===scene.id&&
            Number.isFinite(scene.grid?.size)&&scene.grid.size>0){
-          const current=buildGeneratedRegionPlan(atlas,{
+          const origin=sceneImageOrigin(view);
+          const current=raw.schemaVersion===2?
+            planStoredTerrainV2(atlas,raw,scene.grid.size,{origin,grid:view.grid}):
+            buildGeneratedRegionPlan(atlas,{
             kind:raw.kind,roadId:raw.roadId,
             checkpointId:raw.checkpointIds[0],
             endCheckpointId:raw.kind==="corridor"?raw.checkpointIds[1]:null,
             widthCells:raw.widthCells,gridSize:scene.grid.size,
-            origin:sceneImageOrigin(view)
+            origin
           });
           outOfDate=current.generatedRegion.shapeSignature!==raw.shapeSignature;
         }
