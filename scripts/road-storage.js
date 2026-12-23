@@ -9,6 +9,10 @@ import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
 import { validateRoadAppearance } from "./road-appearance.js";
 import { TRAVEL_PRESET_SETTING, validateTravelPresets, validateTravelPresetId } from "./travel-preset-model.js";
 import { ATLAS_FLAG, MODULE_ID, readAtlas } from "./atlas-storage.js";
+import {losslessTerrainRoadSplit} from "./terrain-lossless-split.js";
+import {readGeneratedTerrainEvidence} from "./generated-region-v2-model.js";
+import {GENERATED_REGION_FLAG} from "./generated-region-model.js";
+import {eligibleJourneyRecord,JOURNEY_JOURNAL_FLAG} from "./navigation-journey-journal.js";
 import {terrainGraphReview} from "./terrain-graph-dependencies.js";
 import { setRoadPlayerVisibility, setCheckpointPlayerVisibility }
   from "./player-visibility.js";
@@ -135,10 +139,54 @@ export function saveMergedRoads(scene, { keepRoadId, mergeRoadId, expectedRevisi
     mergeRoadGroups(previous, { keepRoadId, mergeRoadId }),{reviewTerrain:true});
 }
 
+/** Read-only : exact Scene/revision Journey recovery would be invalidated by
+ * any new Atlas revision, even a geometrically lossless junction. */
+export function stagedJunctionJourneyBlocked(scene,revision=readAtlas(scene).revision){
+  for(const journal of globalThis.game?.journal?.values?.()??globalThis.game?.journal?.contents??[]){
+    const record=journal.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG);
+    if(record&&eligibleJourneyRecord(record,{
+      sceneId:scene.id,tokenId:record.tokenId,atlasRevision:revision}))return true;
+  }
+  return false;
+}
+
 /** Apply only a reviewed sequence of geometry operations to one road. */
 export function savePointEdits(scene, {
-  roadId, operations, checkpointIds = [], idFactory, expectedRevision
+  roadId, operations, checkpointIds = [], idFactory, expectedRevision, stagedJunctions
 }) {
+  if(stagedJunctions!==undefined){
+    if(roadId!==undefined||operations!==undefined||checkpointIds.length||
+       !Array.isArray(stagedJunctions)||!stagedJunctions.length||stagedJunctions.length>20)
+      throw Error("Choose only valid staged Road junctions.");
+    return saveChange(scene,expectedRevision,previous=>{
+      // A new Scene revision can invalidate approved Journey recovery even
+      // when the Road's geometry is lossless. Preserve that authority; do not
+      // rewrite any Journal or recalculate its approved path.
+      if(stagedJunctionJourneyBlocked(scene,previous.revision))
+        throw Error("Finish or explicitly end the recoverable Journey on this Scene before adding Road nodes.");
+      const edited=stagedJunctions.reduce((atlas,{roadId,operation})=>{
+        if(operation?.kind!=="create-junction")throw Error("Staged Terrain may only add a Road junction.");
+        const next=applyRoadGeometryEdit(atlas,{roadId,operation});
+        if(!losslessTerrainRoadSplit(atlas,next))
+          throw Error("Staged Terrain junction would change the Road's path or length.");
+        return next;
+      },previous);
+      // Existing valid Terrain evidence must still resolve after all splits.
+      // Pure pass-through edits need no second Terrain-review dialog, but
+      // ambiguity or a geometry-edge limit is not permission to corrupt it.
+      for(const region of scene.regions?.values?.()??[]){
+        const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
+        if(raw?.schemaVersion!==2)continue;
+        const before=readGeneratedTerrainEvidence(raw,previous);
+        if(before&&!before.invalid&&!before.stale){
+          const after=readGeneratedTerrainEvidence(raw,edited);
+          if(!after||after.invalid||after.stale)
+            throw Error("This junction would invalidate existing Terrain "+region.name+". "+(after?.reason??""));
+        }
+      }
+      return edited;
+    });
+  }
   if (!Array.isArray(operations) || !operations.length || operations.length > 5000) {
     throw new Error("No valid point edits to save.");
   }

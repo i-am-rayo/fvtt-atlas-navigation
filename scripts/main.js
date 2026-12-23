@@ -3,7 +3,7 @@ import {terrainListSummary} from "./terrain-list-summary.js";
 import {terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
 import {runTerrainRoadReview} from "./terrain-road-review-workflow.js";
 import {terrainLocateNode} from "./terrain-pending-junction.js";
-import {setTerrainRoadReviewHandler} from "./road-storage.js";
+import {setTerrainRoadReviewHandler,stagedJunctionJourneyBlocked} from "./road-storage.js";
 import {nativeRegionColorHex} from "./native-region-color.js";
 import {createAtlasConfirmationContent} from "./settings-confirmation-content.js";
 import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
@@ -405,8 +405,23 @@ async function previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision=
   }finally{roadCanvas.clearRegionPreview(owner);}
 }
 
+function stagedTerrainSaveBlock(scene){
+  // A Road revision change cannot invalidate an approved or recoverable
+  // Journey. Do not update its recorded revision or recalculate it.
+  return navigation.travelSession||navigation.recoverableJourney||navigation.journalStarting||
+    navigation.recoveryRecord||navigation.pendingTransfer||navigation.suspendedNativeSession||
+    stagedJunctionJourneyBlocked(scene)?
+    "Finish or resolve the active Journey or recovery before adding road nodes.":"";
+}
 async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}) {
   ensureIdle(scene);
+  const checkStagedJourney=()=>{
+    if(settings.terrainV2Draft?.pendingNodes?.length){
+      const blocked=stagedTerrainSaveBlock(scene);
+      if(blocked)throw Error(blocked);
+    }
+  };
+  checkStagedJourney();
   const plan = planSceneGeneratedRegion(scene, settings);
   const summary = document.createElement("div");
   const customCosts = settings.movementCosts ?? null;
@@ -437,7 +452,7 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
       const content=document.createElement("div");
       for(const message of [
         "Create native Terrain “"+String(settings.terrainName??plan.name).trim()+"”?",
-        ...terrainListSummary(plan.generatedRegion,readAtlas(scene),
+        ...terrainListSummary(plan.generatedRegion,plan.stagedJunctions?.previewAtlas??readAtlas(scene),
           terrainSceneMeasurementGrid(scene),game.settings,game.system?.id),
         ...(selectedPreset?["Road type: "+selectedPreset.name+" · Native Region colour: "+selectedPreset.color]:[]),
         ...(nativeOptIn?["Native movement cost: "+(expectedCosts?
@@ -446,7 +461,11 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
         ...(plan.alternatives?["Alternate paths exist; Atlas selected the shortest connected path."]:[]),
         ...(plan.clipped?["Linear is clipped at the end of the Road. Review the preview."]:[]),
         "Overlapping Terrain can combine native movement costs; Atlas routing priority does not override them.",
-        "Only one native Region is created. No Roads, nodes or Journeys are changed."
+        ...(plan.terrainV2Draft?.pendingNodes?.length?[
+          (plan.terrainV2Draft.pendingNodes.length===1?"One road node will":""+plan.terrainV2Draft.pendingNodes.length+" road nodes will")+
+          " be added before the Region is created. The road shape and path length, Map Markers and approved Journeys are unchanged.",
+          "If native Region creation fails after the road nodes are saved, those nodes remain available for retry."
+        ]:["Only one native Region is created. No Roads, nodes or Journeys are changed."])
       ]){
         const line=document.createElement("p");line.textContent=message;content.append(line);
       }
@@ -454,13 +473,14 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
         window:{title:"Create Terrain"},content,yes:{label:"Create Terrain"},
         no:{label:"Keep editing"},modal:true,rejectClose:false});
       if(!approved)return null;
-      ensureIdle(scene);
+      ensureIdle(scene);checkStagedJourney();
     }
     const result=await saveGeneratedNativeRegion(scene,plan,{
       presetId:settings.presetId??null,applyNativeCost:nativeOptIn,
       movementAction:nativeOptIn&&!perMode?settings.movementAction:null,
       expectedMultiplier:multiplier,expectedCosts,costSnapshot:customCosts,
-      expectedColor:selectedPreset?.color,regionName:settings.terrainName??plan.name
+      expectedColor:selectedPreset?.color,regionName:settings.terrainName??plan.name,
+      onNodesCommitted:settings.onNodesCommitted
     });
     ui.notifications.info("Terrain created: "+String(settings.terrainName??plan.name).trim());
     return result;
@@ -695,6 +715,7 @@ function actions() {
         roadCanvas.start(scene,onChange,null,onCreated));
     },
     draft: scene => roadCanvas.getDraft(scene),
+    stagedTerrainSaveBlock,
     // Read-only geometry planner is shared with the explicit Save Terrain path.
     planTerrain:(scene,settings)=>planSceneGeneratedRegion(scene,settings),
     showTerrainPreview:(scene,plan,color,owner)=>

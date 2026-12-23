@@ -334,6 +334,7 @@ try{
       throw Error("H29 "+state+" row has an empty extra box or misaligned caption");
     if(state!=="edit"&&!state.startsWith("grid")&&data.fixedWidth!==.5)
       throw Error("H29 "+state+" preview width is not fixed at 0.5 cells");
+    if(state==="node-ghost"&&data.disabledSave)throw Error("B4c valid pending-node draft must enable Save");
     if(state==="node-lists"&&data.chooseButtons?.length!==2)
       throw Error("H29 Choose buttons missing");
     if(["node-chosen","node-ghost","cross-road"].includes(state)&&

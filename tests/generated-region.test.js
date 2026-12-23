@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionPresetColor, planSceneExistingGeneratedTerrain, regenerateGeneratedTerrainV2 } from "../scripts/generated-region.js";
 import {defaultTravelPresets} from "../scripts/travel-preset-model.js";
-import { MODULE_ID } from "../scripts/atlas-storage.js";
+import { MODULE_ID,readAtlas } from "../scripts/atlas-storage.js";
+import {terrainStageMapPick} from "../scripts/terrain-pending-junction.js";
+import {terrainCanvasPick} from "../scripts/terrain-map-pick.js";
+import {readGeneratedTerrainEvidence} from "../scripts/generated-region-v2-model.js";
+import {createJourneyRecord,checkpointJourneyRecord,JOURNEY_JOURNAL_FLAG} from "../scripts/navigation-journey-journal.js";
+import {setTerrainRoadReviewHandler} from "../scripts/road-storage.js";
 
 function atlas() {
  return {
@@ -247,7 +252,7 @@ test("B4a saves native Square and Hex Grid cells with exact ring offsets and v2 
  }
 });
 
-test("B4a Linear and cross-Road corridor create exactly one Region each; stale and pending saves write nothing",async()=>{
+test("B4a Linear and cross-Road corridor create exactly one Region each; stale and malformed pending saves write nothing",async()=>{
  const {scene,records,existing}=setup();
  scene.grid={size:100,distance:5,units:"km",type:1};
  scene.state.nodes.push({id:"c",x:200,y:20},{id:"d",x:300,y:20});
@@ -270,7 +275,7 @@ test("B4a Linear and cross-Road corridor create exactly one Region each; stale a
  assert.deepEqual(corridor.generatedRegion.nodeIds,["d","a"]);
  assert.equal(corridor.points.length-1,3);
  console.log("B4a cross-road path edges:",corridor.points.length-1);
- assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{...corridorDraft,pendingNodes:[{}]}}),/Adding road nodes/);
+ assert.throws(()=>planSceneGeneratedRegion(scene,{terrainV2Draft:{...corridorDraft,pendingNodes:[{}]}}),/originally picked Start\/End fields/);
  scene.state.revision++;
  await assert.rejects(()=>saveGeneratedNativeRegion(scene,linear),/changed since preview/);
  scene.state.revision--;
@@ -434,4 +439,279 @@ test("B4b rejects native Region or Behavior changes while a regenerate confirmat
  native.levels=["new level"];
  await assert.rejects(()=>regenerateGeneratedTerrainV2(scene,native.id,plan),/changed since preview/);
  assert.deepEqual(native.shapes,original);
+});
+
+function setupB4c(){
+ const {scene,records,existing}=setup();
+ const writes=[],promotions=[],preset=defaultTravelPresets().presets.find(p=>p.id==="land-plains-paved-road");
+ let index=0;
+ globalThis.CONFIG={Region:{documentClass:class RegionFixture{
+  constructor(data,options){assert.equal(options.parent,scene);this.shapes=data.shapes;this.data=data;}
+  validate(options){assert.equal(options.strict,true);return true;}
+ }}};
+ const create=scene.createEmbeddedDocuments.bind(scene);
+ scene.createEmbeddedDocuments=async(kind,data)=>{
+  assert.equal(kind,"Region");writes.push("region");
+  const flag=data[0].flags[MODULE_ID].generatedRegion;
+  assert.ok(flag.nodeIds.every(id=>readAtlas(scene).nodes.some(n=>n.id===id)));
+  return create(kind,data);
+ };
+ scene.setFlag=async(scope,key,value)=>{
+  assert.equal(scope,MODULE_ID);assert.equal(key,"atlas");writes.push("graph");scene.state=structuredClone(value);
+ };
+ const options={presetId:preset.id,expectedColor:preset.color,regionName:"Staged Terrain",
+  idFactory:()=>"committed"+(++index),
+  onNodesCommitted:payload=>{writes.push("promote");promotions.push(payload);}
+ };
+ const draft=(start={x:35,y:20},end={x:75,y:20})=>{
+  const atlas=readAtlas(scene),initial={kind:"corridor",roadId:"r",v2Start:null,v2End:null};
+  return terrainStageMapPick(terrainStageMapPick(initial,"from",terrainCanvasPick(atlas,start),atlas),
+    "to",terrainCanvasPick(atlas,end),atlas);
+ };
+ const plan=d=>planSceneGeneratedRegion(scene,{terrainV2Draft:d,terrainName:"Staged Terrain"});
+ return {scene,records,existing,writes,promotions,options,draft,plan,preset};
+}
+function graphLength(atlas){
+ const nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
+ return atlas.segments.reduce((total,segment)=>{
+  const points=[nodes.get(segment.from),...segment.via,nodes.get(segment.to)];
+  return total+points.slice(1).reduce((length,p,i)=>length+Math.hypot(p.x-points[i].x,p.y-points[i].y),0);
+ },0);
+}
+
+test("B4c two pending points on one original edge commit together, then create native Terrain",async()=>{
+ const {scene,existing,writes,promotions,options,draft,plan}=setupB4c();
+ const prior=await saveGeneratedNativeRegion(scene,plan({kind:"corridor",roadId:"r",v2Start:"a",v2End:"b"}));
+ const native=existing.get(prior.id),priorFlag=structuredClone(native.getFlag(MODULE_ID,"generatedRegion"));
+ const nativeShape=structuredClone(native.shapes),behavior=native.behaviors;
+ const journey=Object.freeze({pathSegmentIds:Object.freeze(["s"]),revision:scene.state.revision});
+ globalThis.game.journal=new Map([["approved-journey",Object.freeze({getFlag:()=>journey,setFlag:()=>{throw Error("No Journal writes");}})]]);
+ writes.length=0;
+ const before=readAtlas(scene),staged=draft(),proposal=plan(staged),snapshot=structuredClone(staged);
+ assert.equal(proposal.points.length-1,1);
+ assert.equal(proposal.generatedRegion.nodeIds[0],staged.pendingNodes[0].pendingId);
+ assert.deepEqual(readAtlas(scene),before);assert.deepEqual(writes,[]);
+ setTerrainRoadReviewHandler(()=>{throw Error("Pure split must not prompt Terrain review");});
+ try{
+  const result=await saveGeneratedNativeRegion(scene,proposal,options);
+  assert.deepEqual(writes,["graph","promote","region"]);
+  assert.equal(promotions.length,1);
+  const after=readAtlas(scene),lengthBefore=graphLength(before),lengthAfter=graphLength(after);
+  assert.ok(Math.abs(lengthAfter-lengthBefore)<.001);
+  assert.equal(after.revision,before.revision+1);
+  assert.equal(after.nodes.length,before.nodes.length+2);
+  assert.equal(after.segments.length,before.segments.length+2);
+  assert.deepEqual(after.checkpoints,before.checkpoints);
+  assert.deepEqual(after.roads,before.roads);
+  assert.deepEqual(staged,snapshot,"adapter does not mutate caller draft");
+  assert.deepEqual(native.getFlag(MODULE_ID,"generatedRegion"),priorFlag);
+  assert.deepEqual(native.shapes,nativeShape);assert.equal(native.behaviors,behavior);
+  assert.equal(readGeneratedTerrainEvidence(priorFlag,after).invalid,false);
+  const saved=existing.get(result.id).getFlag(MODULE_ID,"generatedRegion");
+  assert.deepEqual(saved.nodeIds,proposal.generatedRegion.nodeIds.map(id=>promotions[0].nodeIds[id]));
+  assert.ok(!JSON.stringify(after).includes("atlas_pending_"));
+  assert.equal(saved.pathSegmentIds.length,1);assert.deepEqual(saved.pathSegmentIds,proposal.generatedRegion.pathSegmentIds.map(id=>promotions[0].segmentIds[id]??id));
+  assert.equal(globalThis.game.journal.get("approved-journey").getFlag(),journey);
+  console.log("B4c same-edge length before/after:",lengthBefore,lengthAfter,"px; path edges:",saved.pathSegmentIds.length);
+ }finally{setTerrainRoadReviewHandler(null);}
+});
+
+test("B4c cross-Road splits retain reverse-direction Terrain path evidence and exact polyline length",async()=>{
+ const {scene,writes,options,draft,plan,existing}=setupB4c();
+ scene.state.roads.push({id:"second",name:"Second Road"});
+ scene.state.nodes.push({id:"c",x:200,y:20});
+ scene.state.segments.push({id:"s2",roadId:"second",from:"b",to:"c",via:[],bidirectional:true});
+ const original=await saveGeneratedNativeRegion(scene,plan({kind:"corridor",roadId:"r",v2Start:"c",v2End:"a"}));
+ const old=existing.get(original.id).getFlag(MODULE_ID,"generatedRegion");
+ writes.length=0;
+ const before=readAtlas(scene);
+ const staged=draft({x:150,y:20},{x:50,y:20});
+ const proposal=plan(staged);
+ const result=await saveGeneratedNativeRegion(scene,proposal,options);
+ const after=readAtlas(scene),flag=existing.get(result.id).getFlag(MODULE_ID,"generatedRegion");
+ assert.deepEqual(writes,["graph","promote","region"]);
+ assert.equal(after.revision,before.revision+1);
+ assert.equal(flag.pathSegmentIds.length,2);
+ assert.deepEqual(after.checkpoints,before.checkpoints);
+ assert.equal(readGeneratedTerrainEvidence(old,after).invalid,false);
+ assert.deepEqual(existing.get(original.id).getFlag(MODULE_ID,"generatedRegion"),old);
+ const a=graphLength(before),b=graphLength(after);
+ assert.ok(Math.abs(a-b)<.001);
+ console.log("B4c cross-Road length before/after:",a,b,"px; path edges:",flag.pathSegmentIds.length);
+});
+
+test("B4c rejects stale revision, bad positions, non-GM, invalid cost or native validation before graph",async()=>{
+ const {scene,writes,promotions,options,draft,plan}=setupB4c();
+ const staged=draft(),proposal=plan(staged);
+ scene.state.revision++;
+ assert.throws(()=>plan(staged),/Roads changed/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/changed since preview/);
+ scene.state.revision--;
+ const broken=structuredClone(staged);broken.pendingNodes[0].y+=1;
+ assert.throws(()=>plan(broken),/no longer eligible/);
+ globalThis.game.user.isGM=false;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/Only a GM/);
+ globalThis.game.user.isGM=true;
+ scene.canUserModify=()=>false;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/Scene editing access/);
+ scene.canUserModify=()=>true;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,{...options,costSnapshot:{walk:2}}),/Terrain cost changed/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,{...options,regionName:"   "}),/Terrain name/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,{...options,expectedColor:"#123456"}),/preset Region color changed/);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,{...options,idFactory:()=>"s"}),/unique Road junction/);
+ globalThis.CONFIG.Region.documentClass=class InvalidRegion{validate(){return false;}};
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/Foundry rejected/);
+ scene.createEmbeddedDocuments=undefined;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/cannot create/);
+ assert.deepEqual(writes,[]);assert.deepEqual(promotions,[]);
+ assert.equal(readAtlas(scene).nodes.length,2);assert.equal(scene.regions.size,0);
+});
+
+test("B4c graph-write rejection creates nothing and leaves the original pending values",async()=>{
+ const {scene,writes,promotions,options,draft,plan}=setupB4c();
+ const staged=draft(),snapshot=structuredClone(staged),before=readAtlas(scene),proposal=plan(staged);
+ scene.setFlag=async()=>{writes.push("rejected graph");throw Error("Scene denied write");};
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/Scene denied write/);
+ assert.deepEqual(writes,["rejected graph"]);assert.deepEqual(promotions,[]);
+ assert.deepEqual(readAtlas(scene),before);assert.deepEqual(staged,snapshot);
+ assert.equal(scene.regions.size,0);
+});
+
+test("B4c Region failure retains committed nodes, promotes draft IDs, and retry creates only Region",async()=>{
+ const {scene,existing,writes,promotions,options,draft,plan}=setupB4c();
+ const staged=draft(),proposal=plan(staged),create=scene.createEmbeddedDocuments;
+ scene.createEmbeddedDocuments=async()=>{writes.push("failed region");throw Error("Region denied write");};
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),
+   /Road nodes were added and can be reused.*Region denied write/);
+ assert.deepEqual(writes,["graph","promote","failed region"]);
+ const after=readAtlas(scene),promotion=promotions[0];
+ assert.equal(after.nodes.length,4);assert.equal(after.revision,2);assert.equal(scene.regions.size,0);
+ assert.deepEqual(staged.pendingNodes.map(p=>p.pendingId),Object.keys(promotion.nodeIds));
+ const retry={...staged,pendingNodes:[],pendingBaseRevision:null,
+    v2Start:promotion.nodeIds[staged.v2Start],v2End:promotion.nodeIds[staged.v2End]};
+ scene.createEmbeddedDocuments=create;
+ const result=await saveGeneratedNativeRegion(scene,plan(retry),options);
+ assert.deepEqual(writes,["graph","promote","failed region","region"]);
+ assert.deepEqual(readAtlas(scene),after);
+ assert.equal(existing.get(result.id).getFlag(MODULE_ID,"generatedRegion").nodeIds[0],retry.v2Start);
+});
+
+test("B4c a graph response failure after persistence and a concurrent revision both report committed nodes",async()=>{
+ for(const mode of ["reject-after-write","concurrent-revision"]){
+  const {scene,writes,promotions,options,draft,plan}=setupB4c(),write=scene.setFlag;
+  const proposal=plan(draft());
+  scene.setFlag=async(...args)=>{
+   await write(...args);
+   if(mode==="reject-after-write")throw Error("Lost graph write response");
+   scene.state.revision++;
+  };
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/Road nodes were added and can be reused/);
+  assert.deepEqual(writes,["graph","promote"]);
+  assert.equal(readAtlas(scene).nodes.length,4);assert.equal(scene.regions.size,0);
+  assert.equal(promotions.length,1);
+ }
+});
+
+test("B4c protects an exact-revision recoverable Journey, but completed history remains immutable",async()=>{
+ const {scene,writes,options,draft,plan}=setupB4c();
+ const proposal=plan(draft());
+ let record=createJourneyRecord({sceneId:scene.id,tokenId:"token",atlasRevision:scene.state.revision,
+  itinerary:{schemaVersion:1,scene:{name:"Ridge Path",units:"km"},
+    endpoints:{departure:{x:10,y:20},destination:{x:100,y:20}},
+    measurements:{distance:9,travelHours:1,terrainAware:false},travel:{speedPerHour:9},
+    directions:[{kind:"road",instruction:"Follow Ridge Path",distance:9,cost:9,terrain:"Road",roadId:"r"}]}
+ });
+ const journal={getFlag:(scope,key)=>scope===MODULE_ID&&key===JOURNEY_JOURNAL_FLAG?record:null,
+  update:()=>{throw Error("No Journey writes");}};
+ globalThis.game.journal=new Map([["approved",journal]]);
+ const active=structuredClone(record);
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/recoverable Journey/);
+ assert.deepEqual(writes,[]);assert.deepEqual(record,active);
+ record=checkpointJourneyRecord(record,{progress:100,status:"completed",
+  schedule:{completedHours:1,todayHours:1,permittedExtraUntil:0,restEvents:0,lastForcedCheck:null,events:[]}});
+ const historical=structuredClone(record);
+ await saveGeneratedNativeRegion(scene,proposal,options);
+ assert.deepEqual(writes,["graph","promote","region"]);
+ assert.deepEqual(record,historical);
+});
+
+test("B4c a resolved native graph no-op must not move the draft or create Terrain",async()=>{
+ const {scene,writes,promotions,options,draft,plan}=setupB4c();
+ const before=readAtlas(scene),proposal=plan(draft());
+ scene.setFlag=async()=>{writes.push("graph no-op");};
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/junction write could not be verified.*no Terrain was created/);
+ assert.deepEqual(writes,["graph no-op"]);assert.deepEqual(promotions,[]);
+ assert.deepEqual(readAtlas(scene),before);assert.equal(scene.regions.size,0);
+});
+
+test("B4c verifies returned native Region shape and provenance after graph commit",async()=>{
+ for(const failure of ["shape","flag"]){
+  const {scene,writes,promotions,options,draft,plan}=setupB4c(),create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{
+   const result=await create(...args);
+   if(failure==="shape")result[0].shapes[0].points[0]+=1;
+   else result[0].flags[MODULE_ID].generatedRegion.nodeIds[0]="wrong";
+   return result;
+  };
+  await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan(draft()),options),
+    /Road nodes were added and can be reused.*could not be verified/);
+  assert.deepEqual(writes,["graph","promote","region"]);assert.equal(promotions.length,1);
+  assert.equal(scene.regions.size,1,"do not delete an unverified native Region");
+  assert.equal(readAtlas(scene).nodes.length,4);
+ }
+});
+
+test("B4c explicitly picked bend converts to a real node without changing Road geometry or length",async()=>{
+ const {scene,writes,options,plan,existing}=setupB4c();
+ scene.state.segments[0].via=[{x:55,y:40}];
+ const before=readAtlas(scene),hit=terrainCanvasPick(before,{x:55,y:40});
+ assert.equal(hit.atVertex,true);
+ const staged=terrainStageMapPick({kind:"corridor",roadId:"r",v2End:"b"},"from",hit,before);
+ const result=await saveGeneratedNativeRegion(scene,plan(staged),options);
+ assert.deepEqual(writes,["graph","promote","region"]);
+ const after=readAtlas(scene),flag=existing.get(result.id).getFlag(MODULE_ID,"generatedRegion");
+ const node=after.nodes.find(n=>n.id===flag.nodeIds[0]);
+ assert.deepEqual({x:node.x,y:node.y},{x:55,y:40});
+ assert.ok(after.segments.every(s=>s.via.length===0));
+ const a=graphLength(before),b=graphLength(after);
+ assert.ok(Math.abs(a-b)<.001);
+ console.log("B4c bend length before/after:",a,b,"px; path edges:",flag.pathSegmentIds.length);
+});
+
+test("B4c native movement schema revalidation after graph refuses Region and leaves committed nodes",async()=>{
+ const {scene,writes,options,plan,draft}=setupB4c(),write=scene.setFlag;
+ class CostModel{
+  static schema={fields:{difficulties:{}}};
+  constructor(data){this.data=data;}
+  validate(){return true;}
+  toObject(){return this.data;}
+ }
+ globalThis.CONFIG.RegionBehavior={dataModels:{modifyMovementCost:CostModel}};
+ globalThis.CONFIG.Token={movement:{actions:{walk:{label:"Walk"}}}};
+ scene.setFlag=async(...args)=>{
+  await write(...args);
+  globalThis.CONFIG.Token.movement.actions={};
+ };
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,plan(draft()),{
+  ...options,applyNativeCost:true,costSnapshot:{walk:2},expectedCosts:{walk:2}
+ }),/Road nodes were added and can be reused.*no longer accepts the reviewed native movement cost/);
+ assert.deepEqual(writes,["graph","promote"]);
+ assert.equal(readAtlas(scene).nodes.length,4);assert.equal(scene.regions.size,0);
+});
+
+test("B4c refuses a split that would invalidate an existing 100-edge Terrain path",async()=>{
+ const {scene,writes,options,plan,existing}=setupB4c();
+ scene.state.nodes[1].x=1010;
+ scene.state.segments[0].via=Array.from({length:99},(_,i)=>({x:20+i*10,y:20}));
+ const original=await saveGeneratedNativeRegion(scene,plan({kind:"corridor",roadId:"r",v2Start:"a",v2End:"b"}));
+ const old=existing.get(original.id).getFlag(MODULE_ID,"generatedRegion");
+ const before=readAtlas(scene),hit=terrainCanvasPick(before,{x:15,y:20},{zoom:10});
+ assert.equal(hit.kind,"edge");assert.equal(hit.atVertex,undefined);
+ const staged=terrainStageMapPick({kind:"corridor",roadId:"r",v2End:"b"},"from",hit,before);
+ const proposal=plan(staged);
+ assert.equal(proposal.points.length-1,100);
+ writes.length=0;
+ await assert.rejects(()=>saveGeneratedNativeRegion(scene,proposal,options),/invalidate existing Terrain.*100 geometry edges/);
+ assert.deepEqual(writes,[]);assert.deepEqual(readAtlas(scene),before);
+ assert.equal(existing.get(original.id).getFlag(MODULE_ID,"generatedRegion"),old);
 });

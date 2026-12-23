@@ -119,10 +119,14 @@ export function terrainStoredPathResolves(atlas,savedIds,route){
     const prior=actual.slice(0,i).reverse()
       .find(id=>savedSet.has(id)),next=actual.slice(i+1)
       .find(id=>savedSet.has(id));
-    const adjacent=segments.get(prior??next),segment=segments.get(actual[i]);
-    if(!adjacent||!segment||segment.roadId!==adjacent.roadId)return false;
-    const shared=prior?route.nodeIds[i]:route.nodeIds[i+1];
-    if(links.get(shared)!==2||markerNodes.has(shared))return false;
+    const segment=segments.get(actual[i]);
+    // A reverse traversal can place a split continuation between a saved
+    // section on another Road and its own saved suffix. Check the adjoining
+    // same-Road evidence on either side, not only the previous saved ID.
+    const adjacent=[[prior,route.nodeIds[i]],[next,route.nodeIds[i+1]]];
+    if(!segment||!adjacent.some(([id,shared])=>
+      id&&segments.get(id)?.roadId===segment.roadId&&
+      links.get(shared)===2&&!markerNodes.has(shared)))return false;
   }
   return true;
 }

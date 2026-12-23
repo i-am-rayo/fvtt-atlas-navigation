@@ -1238,6 +1238,13 @@ function atlasPanel(scene, atlas, actions, refresh,
       ["checkpoint", "Around Map Marker"]
     ], selected.kind, value => {
       selected.kind = value;
+      // A node staged for a corridor must never be written for a marker area.
+      if(value!=="corridor"&&selected.pendingNodes?.length){
+        const pendingIds=new Set(selected.pendingNodes.map(item=>item.pendingId));
+        for(const key of ["v2Start","v2End"])if(pendingIds.has(selected[key]))selected[key]=null;
+        selected.pendingNodes=[];selected.pendingBaseRevision=null;
+        selected.pendingStageError=null;selected.ghostPoint=null;selected.ghostTarget=null;
+      }
       selected.applyNativeCost = false;
       selected.movementAction = "";
     }),{label:"Terrain coverage"}));
@@ -1364,7 +1371,7 @@ function atlasPanel(scene, atlas, actions, refresh,
       terrainV2Draft:{kind:selected.kind,roadId:selected.roadId,first:selected.first,
         areaShape:selected.areaShape,v2Start:selected.v2Start,v2End:selected.v2End,
         gridRings:selected.gridRings,linearLengthCells:selected.linearLengthCells,
-        pendingNodes:selected.pendingNodes??[]},
+        pendingNodes:selected.pendingNodes??[],pendingBaseRevision:selected.pendingBaseRevision??null},
       expectedRevision:atlas.revision,terrainName:selected.terrainName
     });
     const legacyInterval=generated.find(region=>region.id!==editEntry?.id&&
@@ -1381,8 +1388,10 @@ function atlasPanel(scene, atlas, actions, refresh,
         (selected.areaShape==="grid"?selected.gridRings!==editEntry.metadata.gridRings:
           selected.linearLengthCells/2!==editEntry.metadata.lengthEachWayCells));
     const eligible=()=>{
-      if(v2Requested&&selected.pendingNodes?.length)
-        return "Adding road nodes is enabled in the next build";
+      if(v2Requested&&selected.pendingNodes?.length){
+        const blocked=selected.pendingStageError||actions.stagedTerrainSaveBlock?.(scene);
+        if(blocked)return blocked;
+      }
       if(!validName())return "Enter a Terrain name of 1–120 characters.";
       if(!!actions.draft?.(scene)||!!draft||!selectedPreset||selectedPreset.mode!==category||!supported.length)
         return "Choose a Road type and valid movement costs, and finish any Road edits first.";
@@ -1400,7 +1409,7 @@ function atlasPanel(scene, atlas, actions, refresh,
           planSceneGeneratedRegion(scene,v2Settings());
         const duplicate=listGeneratedRegions(scene).find(region=>region.id!==editEntry?.id&&!region.invalid&&region.metadata&&
           (region.metadata.schemaVersion===2||!region.modified)&&
-          sameTerrainCoverage(region.metadata,plan.generatedRegion,readAtlas(scene)));
+          sameTerrainCoverage(region.metadata,plan.generatedRegion,terrainDraftAtlas??readAtlas(scene)));
         if(duplicate)return "Terrain already exists: "+duplicate.name+".";
       }catch(error){return error.message??String(error);}
       else if((selected.kind==="corridor"&&checkpoints.length<2)||legacyInterval)
@@ -1437,6 +1446,9 @@ function atlasPanel(scene, atlas, actions, refresh,
     submitButton=create;
     refreshSaveEligibility();
     generatedSection.appendChild(reason);
+    if(v2Requested&&selected.pendingNodes?.length)generatedSection.appendChild(node("p",
+      selected.pendingNodes.length===1?"A road node will be added when you save.":
+        selected.pendingNodes.length+" road nodes will be added when you save.","hint"));
     if(v2Requested)generatedSection.appendChild(node("p",
       "Overlapping Terrain is allowed. Native movement costs may combine; Atlas routing priority does not override native Behaviors.","hint"));
      create.dataset.atlasTerrainPreview="";
@@ -1807,6 +1819,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
     }).catch(error=>console.warn("[fvtt-atlas-navigation] Terrain focus restore failed",error));
   }
   _beginTerrainPick(field){
+    if(this._saving)throw Error("Finish the current Save Terrain operation first.");
     const view=globalThis.canvas,atlas=readAtlas(this.scene);
     if(this._closed||!globalThis.game?.user?.isGM||
        !this.scene.canUserModify?.(game.user,"update")||
@@ -2129,10 +2142,24 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
       stagedAtlas=stage.previewAtlas;draft.pendingStageError=null;
     }catch(error){draft.pendingStageError=error.message??String(error);}
     const scopedActions={...this.actions,generateRegion:async(...args)=>{
-      // Save is direct, non-modal and idempotently guarded while pending.
+      // Guard the explicit Save and its confirmation while persistence is pending.
       if(this._saving)return null;
       this._saving=true;this._inlineError=null;
+      const savingElement=this.element;
+      if(savingElement)savingElement.inert=true;
       try{
+        // A successful graph write promotes the existing chosen IDs. Even if
+        // Region creation fails, retry must use the persisted nodes, not split twice.
+        if(!this.editEntry)args[1].onNodesCommitted=({nodeIds})=>{
+          const selected=generatorState.get(this.scene.id);
+          if(!selected)return;
+          for(const key of ["v2Start","v2End","highlightNodeId"])
+            if(Object.hasOwn(nodeIds,selected[key]))selected[key]=nodeIds[selected[key]];
+          selected.pendingNodes=[];selected.pendingBaseRevision=null;
+          selected.pendingStageError=null;selected.ghostPoint=null;selected.ghostTarget=null;
+          selected.hoverGhostPoint=null;
+          selected.terrainNameEdited=true; // Preserve the reviewed name on a Region retry.
+        };
         const saved=this.editEntry?
           await this.actions.saveEditedTerrain(this.scene,this.editEntry.id,args[1],this.editEntry,args[2]):
           await this.actions.generateRegion(...args);
@@ -2146,7 +2173,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         this._inlineError=error.message||String(error);
         void this.render(true);
         return null;
-      }finally{this._saving=false;}
+      }finally{this._saving=false;if(savingElement)savingElement.inert=false;}
     }};
     const body=atlasPanel(this.scene,readAtlas(this.scene),scopedActions,
       ()=>{this.externalRefresh?.();void this.render(true);},

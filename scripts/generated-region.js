@@ -1,7 +1,8 @@
 import {nativeRegionColorHex} from "./native-region-color.js";
 /**
  * Foundry v14 adapter: opt-in native Region creation and conservative
- * regeneration. Never mutates road flags or existing Region Behaviors.
+ * regeneration. A confirmed staged junction uses the existing Road writer;
+ * existing Region Behaviors are never mutated here.
  */
 import { readAtlas, MODULE_ID } from "./atlas-storage.js";
 import { sceneImageOrigin } from "./road-coordinates.js";
@@ -16,6 +17,8 @@ import { buildNativeMovementCostBehavior, nativeCostBehaviors, nativeCostSummary
 import { routingPriority, REGION_ROUTING_PRIORITY_FLAG, REGION_ROUTING_ORDER_FLAG,
   orderedRoutingRegions, moveRoutingRegion } from "./navigation-terrain.js";
 import { listGeneratedRegions } from "./region-native-read.js";
+import {terrainPendingJunctionPlan,terrainCommittedJunctionPlan} from "./terrain-pending-junction.js";
+import {savePointEdits} from "./road-storage.js";
 import {terrainV2DraftPlan} from "./terrain-v2-draft.js";
 import {sameTerrainCoverage,validateGeneratedTerrainV2,terrainV2ShapeSignature,planStoredTerrainV2} from "./generated-region-v2-model.js";
 
@@ -42,7 +45,6 @@ export function planSceneGeneratedRegion(scene, settings) {
   const atlas=readAtlas(scene);
   if(settings.terrainV2Draft){
     const draft=settings.terrainV2Draft;
-    if(draft.pendingNodes?.length)throw Error("Adding road nodes is enabled in the next build");
     if(settings.expectedRevision!==undefined&&settings.expectedRevision!==atlas.revision)
       throw Error("Road graph changed since preview. Reopen the generator.");
     if(draft.legacyEdit||!["checkpoint","corridor"].includes(draft.kind)||
@@ -51,12 +53,23 @@ export function planSceneGeneratedRegion(scene, settings) {
     if(draft.kind==="checkpoint"&&draft.areaShape==="grid"&&
        (view.grid?.isGridless||scene.grid.type===(globalThis.CONST?.GRID_TYPES?.GRIDLESS??0)))
       throw Error("Grid cells require a square or hex Scene grid; gridless Scenes are unsupported.");
-    const geometry=terrainV2DraftPlan(atlas,draft,scene.grid.size,{
-      origin:sceneImageOrigin(view),grid:view.grid});
-    const generatedRegion=validateGeneratedTerrainV2(geometry.selectedFlag,atlas);
+    let stagedJunctions=null;
+    if(draft.pendingNodes!==undefined&&!Array.isArray(draft.pendingNodes))
+      throw Error("Pending Terrain node list is invalid.");
+    if(draft.pendingNodes?.length){
+      if(draft.kind!=="corridor"||!Number.isSafeInteger(draft.pendingBaseRevision)||
+         draft.pendingNodes.some(item=>!item||!["from","to"].includes(item.field)||
+           item.pendingId!==draft[item.field==="from"?"v2Start":"v2End"]))
+        throw Error("Pending Terrain nodes require their originally picked Start/End fields and Road revision.");
+      stagedJunctions=terrainPendingJunctionPlan(atlas,draft.pendingNodes,{
+        expectedRevision:draft.pendingBaseRevision});
+    }
+    const origin=sceneImageOrigin(view),previewAtlas=stagedJunctions?.previewAtlas??atlas;
+    const geometry=terrainV2DraftPlan(previewAtlas,draft,scene.grid.size,{origin,grid:view.grid});
+    const generatedRegion=validateGeneratedTerrainV2(geometry.selectedFlag,previewAtlas);
     return {...geometry,generatedRegion,kind:generatedRegion.kind,roadId:generatedRegion.roadId,
       terrainV2Draft:structuredClone(draft),expectedRevision:atlas.revision,
-      name:settings.terrainName??"Terrain"};
+      name:settings.terrainName??"Terrain",stagedJunctions,origin,gridType:scene.grid.type};
   }
   return buildGeneratedRegionPlan(atlas, {
     ...settings, gridSize: scene.grid.size,
@@ -164,13 +177,12 @@ export async function moveSceneGeneratedRegion(scene, movingId, targetId) {
   return next;
 }
 
-function matchingRegion(scene, flag) {
+function matchingRegion(scene, flag, atlas=readAtlas(scene)) {
   const matching = listGeneratedRegions(scene);
   if (matching.some(r => r.invalid)) {
     throw new Error("A native Region contains unsupported generated-Region metadata. Resolve it before generating more.");
   }
   if(flag.schemaVersion===2){
-    const atlas=readAtlas(scene);
     return matching.filter(r=>(r.metadata.schemaVersion===2||!r.modified)&&
       sameTerrainCoverage(r.metadata,flag,atlas));
   }
@@ -191,10 +203,16 @@ function confirmedCostSnapshot(behavior, multiplier, costs) {
 }
 
 /** Called only after an explicit preview/confirmation in the GM UI. */
-export async function saveGeneratedNativeRegion(scene, plan,
+export async function saveGeneratedNativeRegion(scene,plan,options={}){
+  if(plan?.generatedRegion?.schemaVersion===2&&!options.regenerate)
+    return withGeneratedNativeRegionWrite(scene,"new Terrain",()=>saveNativeRegion(scene,plan,options));
+  return saveNativeRegion(scene,plan,options);
+}
+async function saveNativeRegion(scene, plan,
   { regenerate = false, presetId = null, movementAction = null,
     expectedMultiplier = null, applyNativeCost = false, expectedCosts = null,
-    costSnapshot = null, expectedColor = undefined, regionName = null } = {}) {
+    costSnapshot = null, expectedColor = undefined, regionName = null,
+    onNodesCommitted=null,idFactory=()=>globalThis.foundry?.utils?.randomID?.() } = {}) {
   checkScene(scene);
   // Rebuild against current image origin, grid and graph to reject stale dialogs.
   const checkpointId = plan.startCheckpointId;
@@ -210,7 +228,9 @@ export async function saveGeneratedNativeRegion(scene, plan,
   });
   if (fresh.expectedRevision !== plan.expectedRevision ||
       fresh.generatedRegion.shapeSignature !== plan.generatedRegion.shapeSignature ||
-      (v2&&JSON.stringify(fresh.generatedRegion)!==JSON.stringify(plan.generatedRegion))) {
+      (v2&&(JSON.stringify(fresh.generatedRegion)!==JSON.stringify(plan.generatedRegion)||
+        JSON.stringify(fresh.stagedJunctions)!==JSON.stringify(plan.stagedJunctions)||
+        JSON.stringify(fresh.origin)!==JSON.stringify(plan.origin)||fresh.gridType!==plan.gridType))) {
     throw new Error("Road, grid or Scene padding changed since preview. Reopen the generator.");
   }
   if(applyNativeCost&&(regenerate||!presetId))
@@ -230,7 +250,7 @@ export async function saveGeneratedNativeRegion(scene, plan,
       expectedMultiplier !== null)) {
     throw new Error("Native movement-cost data requires explicit GM confirmation.");
   }
-  const matches = matchingRegion(scene, plan.generatedRegion);
+  const matches = matchingRegion(scene,plan.generatedRegion,fresh.stagedJunctions?.previewAtlas);
   if(v2&&matches.length)
     throw Error("Terrain already exists: "+matches.map(entry=>entry.name).join(", ")+".");
   if (matches.length > 1) {
@@ -271,7 +291,7 @@ export async function saveGeneratedNativeRegion(scene, plan,
   const name=regionName===null?fresh.name:String(regionName).trim();
   if(regionName!==null&&(!name||name.length>120))
     throw Error("Terrain name must contain 1–120 characters.");
-  const [created] = await scene.createEmbeddedDocuments("Region", [{
+  const data={
     name,
     ...(selectedPreset ? { color: selectedPreset.color } : {}),
     shapes: fresh.shapes,
@@ -287,9 +307,118 @@ export async function saveGeneratedNativeRegion(scene, plan,
         })
       }
     }
-  }]);
-  if (!created) throw new Error("Foundry did not create the native Region.");
-  return { id: created.id, created: true };
+  };
+  if(!fresh.stagedJunctions)return createNativeTerrain(scene,data,{verify:v2});
+  // B4c: all native data and graph operations are preflighted before the
+  // single explicit graph write. Permanent IDs never come from picker IDs.
+  if(typeof name!=="string"||!name.trim()||name.trim().length>120)
+    throw Error("Terrain name must contain 1–120 characters.");
+  if(typeof onNodesCommitted!=="function")
+    throw Error("Reopen Terrain; the staged Road node recovery callback is unavailable.");
+  const base=readAtlas(scene),draft=fresh.terrainV2Draft;
+  const committed=terrainCommittedJunctionPlan(base,draft.pendingNodes,{
+    expectedRevision:fresh.expectedRevision,idFactory});
+  const committedDraft={...draft,pendingNodes:[],pendingBaseRevision:null,
+    v2Start:committed.nodeIds[draft.v2Start]??draft.v2Start,
+    v2End:committed.nodeIds[draft.v2End]??draft.v2End};
+  const geometry=terrainV2DraftPlan(committed.previewAtlas,committedDraft,scene.grid.size,{
+    origin:fresh.origin,grid:globalThis.canvas.grid});
+  const expectedFlag={...fresh.generatedRegion,
+    nodeIds:fresh.generatedRegion.nodeIds.map(id=>committed.nodeIds[id]??id),
+    pathSegmentIds:fresh.generatedRegion.pathSegmentIds.map(id=>committed.segmentIds[id]??id)};
+  if(JSON.stringify(expectedFlag)!==JSON.stringify(geometry.selectedFlag))
+    throw Error("The committed junction identities would change the selected Terrain path. Pick the nodes again.");
+  const finalFlag=validateGeneratedTerrainV2(geometry.selectedFlag,committed.previewAtlas);
+  data.shapes=geometry.shapes;data.flags[MODULE_ID][GENERATED_REGION_FLAG]=finalFlag;
+  if(matchingRegion(scene,finalFlag,committed.previewAtlas).length)
+    throw Error("Terrain already exists for the staged Road nodes.");
+  preflightNativeTerrainCreation(scene,data);
+  const committedGraph={...committed.previewAtlas,revision:base.revision+1};
+  const hasCommittedGraph=()=>JSON.stringify(readAtlas(scene))===JSON.stringify(committedGraph);
+  const affectedSegments=new Set(committed.operations.flatMap(({operation})=>
+    [operation.segmentId,operation.newSegmentId]));
+  const hasCommittedJunctions=()=>{
+    const current=readAtlas(scene);
+    if(current.revision<committedGraph.revision)return false;
+    const matches=(items,id,expected)=>JSON.stringify(items.find(item=>item.id===id))===
+      JSON.stringify(expected.find(item=>item.id===id));
+    return Object.values(committed.nodeIds).every(id=>matches(current.nodes,id,committedGraph.nodes))&&
+      [...affectedSegments].every(id=>matches(current.segments,id,committedGraph.segments));
+  };
+  const notice=()=>onNodesCommitted({
+    nodeIds:Object.fromEntries(Object.entries(committed.nodeIds)),
+    segmentIds:Object.fromEntries(Object.entries(committed.segmentIds)),
+    revision:committedGraph.revision
+  });
+  let written=false;
+  try{
+    await savePointEdits(scene,{stagedJunctions:committed.operations,expectedRevision:base.revision});
+    if(!hasCommittedJunctions())
+      throw Error("The Road junction write could not be verified. Inspect the Scene graph before retrying; no Terrain was created.");
+    written=true;
+    notice();
+    // A Scene redraw, unrelated writer or changed preset may invalidate the
+    // Region phase after the graph write. Never roll back committed nodes.
+    const view=checkScene(scene);
+    if(!hasCommittedGraph()||scene.grid.size!==finalFlag.gridSize||
+       scene.grid.type!==fresh.gridType||JSON.stringify(sceneImageOrigin(view))!==JSON.stringify(fresh.origin))
+      throw Error("Road graph, Scene padding or grid changed after the junction write.");
+    if(selectedPreset&&requireExistingPreset(presetId).color!==selectedPreset.color)
+      throw Error("The preset Region color changed after the junction write.");
+    if(behavior){
+      let currentBehavior;
+      try{currentBehavior=buildNativeMovementCostBehavior(presetId,movementAction,globalThis.CONFIG,costSnapshot);}
+      catch{throw Error("Foundry no longer accepts the reviewed native movement cost after the junction write.");}
+      if(!confirmedCostSnapshot(currentBehavior,expectedMultiplier,expectedCosts)||
+         JSON.stringify(currentBehavior)!==JSON.stringify(behavior))
+        throw Error("Native Terrain movement cost changed after the junction write.");
+    }
+    preflightNativeTerrainCreation(scene,data);
+    if(matchingRegion(scene,finalFlag).length)
+      throw Error("Terrain already exists for the committed Road nodes.");
+    return await createNativeTerrain(scene,data,{verify:true});
+  }catch(error){
+    if(!written){
+      // A rejected native flag update may still have reached Foundry. If
+      // readback proves it did, notify the draft and never duplicate nodes.
+      let verified=false;
+      try{verified=hasCommittedJunctions();}catch{/* Preserve the original failure. */}
+      if(verified){
+        written=true;
+        try{notice();}catch{/* Nodes remain committed; report the failed graph response. */}
+      }
+    }
+    if(written)throw Error("Road nodes were added and can be reused. Terrain creation did not complete; no nodes were rolled back. "+
+      (error.message??String(error)));
+    throw error;
+  }
+}
+
+function preflightNativeTerrainCreation(scene,data){
+  if(typeof scene.createEmbeddedDocuments!=="function")
+    throw Error("Foundry cannot create the native Terrain Region.");
+  const Region=globalThis.CONFIG?.Region?.documentClass;
+  if(typeof Region==="function"){
+    const candidate=new Region(structuredClone(data),{parent:scene});
+    if(candidate.validate({strict:true,dropInvalidEmbedded:false,dropInvalidElements:false,fallback:false})===false)
+      throw Error("Foundry rejected the native Terrain Region validation.");
+    if(candidate.shapes&&terrainV2ShapeSignature(candidate.shapes)!==data.flags[MODULE_ID][GENERATED_REGION_FLAG].shapeSignature)
+      throw Error("Foundry changed the Terrain geometry during native validation.");
+  }
+}
+async function createNativeTerrain(scene,data,{verify=false}={}){
+  const expected=verify?structuredClone(data.flags[MODULE_ID][GENERATED_REGION_FLAG]):null;
+  const [created]=await scene.createEmbeddedDocuments("Region",[data]);
+  if(!created)throw Error("Foundry did not create the native Region.");
+  if(verify){
+    const native=scene.regions?.get?.(created.id)??created;
+    let actualSignature=null;
+    try{actualSignature=terrainV2ShapeSignature(native.shapes??[]);}catch{/* Invalid native shape. */}
+    if(!created.id||JSON.stringify(native.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG))!==JSON.stringify(expected)||
+       actualSignature!==expected.shapeSignature)
+      throw Error("Foundry returned a native Region whose Terrain geometry or provenance could not be verified. Inspect the Region before retrying.");
+  }
+  return {id:created.id,created:true};
 }
 
 /** A Region's descriptive preset is independent of native geometry/Behaviors. */

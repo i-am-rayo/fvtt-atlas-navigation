@@ -19,7 +19,7 @@ test("H28-3 proposed split preserves Road geometry, length and Map Markers witho
  assert.equal(next.v2End,next.pendingNodes[0].pendingId);
  const proposed=terrainPendingJunctionPlan(atlas,next.pendingNodes,
    {expectedRevision:atlas.revision});
- assert.equal(proposed.executionEnabled,false);
+ assert.equal(proposed.executionEnabled,true);
  assert.deepEqual(proposed.writeOrder,
    ["revision-checked Road graph","explicit native Terrain creation"]);
  assert.equal(proposed.operations[0].operation.kind,"create-junction");
@@ -39,7 +39,7 @@ test("H28-3 stale revision and protected sections fail closed",()=>{
  assert.throws(()=>terrainPendingJunctionPlan(atlas,draft.pendingNodes,
    {expectedRevision:atlas.revision+1}),/Roads changed/);
  assert.equal(terrainPendingJunctionPlan(atlas,draft.pendingNodes,
-   {protectedSegments:[hit.segmentId]}).executionEnabled,false,
+   {protectedSegments:[hit.segmentId]}).executionEnabled,true,
    "Terrain dependency cannot block transient lossless splits");
  assert.equal(atlas.nodes.some(n=>n.id===draft.v2Center),false);
  const cancelled=terrainStageMapPick(draft,"center",
@@ -61,4 +61,22 @@ test("H31 Locate resolves pending node not present in saved graph",()=>{
  assert.throws(()=>terrainLocateNode(atlas,"missing",selected.pendingNodes),
    /no longer exists/);
  assert.equal(atlas.nodes.some(n=>n.id===pending.pendingId),false);
+});
+
+test("B4c two original-edge selections preserve exact segment provenance and ordered path",()=>{
+ const atlas=build(),segment=atlas.segments[0],owner=atlas.roads[0].id;
+ const initial={roadId:owner,kind:"corridor",v2Start:segment.from,v2End:segment.to};
+ const first=terrainStageMapPick(initial,"from",terrainCanvasPick(atlas,{x:25,y:0}),atlas);
+ const second=terrainStageMapPick(first,"to",terrainCanvasPick(atlas,{x:75,y:0}),atlas);
+ const plan=terrainPendingJunctionPlan(atlas,second.pendingNodes,{expectedRevision:atlas.revision});
+ assert.deepEqual(plan.operations.map(item=>item.operation.x),[75,25]);
+ assert.deepEqual(plan.operations.map(item=>item.operation.segmentId),[segment.id,segment.id]);
+ const before=atlas.segments.map(s=>s.id);
+ assert.equal(plan.previewAtlas.segments.length,before.length+2);
+ assert.throws(()=>terrainPendingJunctionPlan(atlas,[
+   {...second.pendingNodes[0],edgeIndex:1},second.pendingNodes[1]
+ ]),/no longer eligible/);
+ assert.throws(()=>terrainPendingJunctionPlan(atlas,[
+   {...second.pendingNodes[0],segmentId:"missing"},second.pendingNodes[1]
+ ]),/section no longer exists/);
 });

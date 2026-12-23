@@ -959,9 +959,9 @@ test("Region generator submits the displayed corridor half-width without a stale
     assert.ok(buttons(body).some(b=>
       b.attributes?.get("aria-label")==="Change node"||b.title==="Change node"));
     assert.ok(buttons(body).some(b=>/Clear (start|center) node/.test(b.title??"")));
-    assert.doesNotMatch(textContents(body),/A road node will be added when you save/);
+    assert.match(textContents(body),/A road node will be added when you save/);
     assert.ok(visit(body,e=>e.tag==="button"&&e.textContent==="Save Terrain")?.disabled);
-    assert.match(textContents(body),/Adding road nodes is enabled in the next build/);
+    assert.doesNotMatch(textContents(body),/Adding road nodes is enabled in the next build/);
     assert.equal(submissions.length,0,"staged junction and Terrain do not write");
     await generator.close();
     const pendingLocated=[];
@@ -1894,7 +1894,7 @@ test("B4a eligible Terrain form submits v2 draft through normal Save and never w
   setFlag:()=>{throw Error("No road graph writes");},
   async createEmbeddedDocuments(type,items){
    writes.push({type,items});
-   const item=items[0],region={id:"new-region",name:item.name,color:item.color,shapes:item.shapes,
+   const item=items[0],region={id:regions.size?"new-region-"+regions.size:"new-region",name:item.name,color:item.color,shapes:item.shapes,
     behaviors:item.behaviors,canUserModify:()=>true,
     getFlag:(scope,key)=>item.flags[scope]?.[key],
     async update(patch){
@@ -1966,6 +1966,80 @@ test("B4a eligible Terrain form submits v2 draft through normal Save and never w
   assert.equal(buttons(standalone).some(b=>b.textContent==="Linear"),false);
   assert.equal(buttons(standalone).some(b=>b.textContent==="Pick on map"),false);
   await app.close();
+  // B4c: real pointer dispatch, explicit Save, failed Region creation after
+  // graph commit; the same window must retain committed anchors and retry.
+  const originalCreate=scene.createEmbeddedDocuments;
+  let failRegion=true,graphWrites=0,idSequence=0,blockedByJourney=false;
+  scene.setFlag=async(_scope,key,value)=>{
+    assert.equal(key,"atlas");graphWrites++;Object.assign(atlas,value);
+  };
+  scene.createEmbeddedDocuments=async(type,items)=>{
+    if(failRegion){failRegion=false;throw Error("Native test creation failure");}
+    return originalCreate.call(scene,type,items);
+  };
+  const priorUtils=globalThis.foundry.utils;
+  globalThis.foundry.utils={...priorUtils,randomID:()=>("test_node_"+(++idSequence))};
+  try{
+    const canvasTarget=new EventTarget(),keyTarget=new EventTarget();
+    canvasTarget.classList={add(){},remove(){}};
+    Object.assign(globalThis.canvas,{stage:{scale:{x:1}},app:{canvas:canvasTarget},
+      canvasCoordinatesFromClient:({x,y})=>({x,y})});
+    Object.assign(globalThis.window,{
+      addEventListener:keyTarget.addEventListener.bind(keyTarget),
+      removeEventListener:keyTarget.removeEventListener.bind(keyTarget)
+    });
+    base.render=function(){if(!this.terrainPick)app=this;return this;};
+    const sendPointer=(x,time)=>{
+      const event=new Event("pointerdown",{cancelable:true});
+      Object.defineProperties(event,{button:{value:0},clientX:{value:x},clientY:{value:0},
+        timeStamp:{value:time}});
+      canvasTarget.dispatchEvent(event);assert.equal(event.defaultPrevented,true);
+    };
+    openAtlasRegionGenerator(scene,"r",{draft:()=>null,
+      stagedTerrainSaveBlock:()=>blockedByJourney?"Finish the recoverable Journey first.":"",
+      generateRegion:(_scene,settings)=>{
+        const plan=planSceneGeneratedRegion(scene,settings);
+        return saveGeneratedNativeRegion(scene,plan,{regionName:settings.terrainName,
+          presetId:settings.presetId,costSnapshot:settings.movementCosts,
+          applyNativeCost:settings.applyNativeCost,
+          expectedCosts:settings.applyNativeCost?settings.movementCosts:null,
+          onNodesCommitted:settings.onNodesCommitted});
+      }},()=>{});
+    let corridor=await app._renderHTML();
+    const coverage=find(corridor,e=>e.tag==="select"&&e.children?.some(c=>c.value==="corridor"));
+    coverage.value="corridor";coverage.listeners.get("change")();
+    corridor=await app._renderHTML();
+    await buttons(corridor).find(b=>b.attributes.get("aria-label")==="Choose start node on map").listeners.get("click")();
+    sendPointer(50,1000);sendPointer(50,1100);
+    corridor=await app._renderHTML();
+    await buttons(corridor).find(b=>b.attributes.get("aria-label")==="Choose end node on map").listeners.get("click")();
+    sendPointer(200,1500);
+    corridor=await app._renderHTML();
+    assert.match(textContents(corridor),/A road node will be added when you save/);
+    blockedByJourney=true;corridor=await app._renderHTML();
+    assert.equal(buttons(corridor).find(b=>b.textContent==="Save Terrain").disabled,true);
+    assert.match(textContents(corridor),/Finish the recoverable Journey first/);
+    assert.equal(graphWrites,0);
+    blockedByJourney=false;corridor=await app._renderHTML();
+    const reviewedName=find(corridor,e=>e.tag==="input"&&e.attributes.get("aria-label")==="Terrain name").value;
+    let corridorSave=buttons(corridor).find(b=>b.textContent==="Save Terrain");
+    assert.equal(corridorSave.disabled,false);assert.equal(graphWrites,0);
+    await corridorSave.listeners.get("click")(new Event("click",{cancelable:true}));
+    assert.equal(graphWrites,1);assert.equal(app._closed,false);
+    corridor=await app._renderHTML();
+    assert.match(textContents(corridor),/nodes? (?:were |was )?added|nodes? (?:are |is )?saved/i);
+    assert.doesNotMatch(textContents(corridor),/A road node will be added when you save/);
+    assert.equal(find(corridor,e=>e.tag==="input"&&e.attributes.get("aria-label")==="Terrain name").value,reviewedName);
+    const real=atlas.nodes.find(n=>n.x===50&&n.y===0);
+    assert.ok(real&&!real.id.startsWith("atlas_pending_"));
+    corridorSave=buttons(corridor).find(b=>b.textContent==="Save Terrain");
+    assert.equal(corridorSave.disabled,false);
+    await corridorSave.listeners.get("click")(new Event("click",{cancelable:true}));
+    assert.equal(graphWrites,1,"retry does not split twice");
+    assert.equal(app._closed,true);
+    const added=writes.at(-1).items[0].flags["fvtt-atlas-navigation"].generatedRegion;
+    assert.equal(added.nodeIds[0],real.id);
+  }finally{globalThis.foundry.utils=priorUtils;}
  }finally{
   if(app&&!app._closed)await app.close();
   base.render=nativeRender;
