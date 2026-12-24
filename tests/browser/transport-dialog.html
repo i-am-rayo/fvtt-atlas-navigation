@@ -266,8 +266,8 @@ const click=async(root,label)=>{
   foundry.applications.elements={HTMLColorPickerElement:FixtureColorPicker};
   const nativeClose=foundry.applications.api.ApplicationV2.prototype.close;
   foundry.applications.api.ApplicationV2.prototype.close=async function(){this.closed=true;return this;};
-  let prompts=0;
-  foundry.applications.api.DialogV2.wait=async()=>{prompts++;return "continue";};
+  let markerClosePrompts=0;
+  foundry.applications.api.DialogV2.wait=async()=>{markerClosePrompts++;return "continue";};
   for(const creating of [false,true]){
     const subject=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,
       expectedRevision:atlas.revision,...(creating?{createDraft:{independent:true,defaultName:"New Marker"}}:{})});
@@ -280,7 +280,7 @@ const click=async(root,label)=>{
     const originalName=field.value;
     change(field,"Edited Marker");
     await subject.close();
-    equal(prompts,1,"Real edit prompts once");
+    equal(markerClosePrompts,1,"Real edit markerClosePrompts once");
     check(!subject.closed,"Keep editing preserves draft");
     change(field,originalName);
     check(!subject._isDirty(),"Reverting name is clean");
@@ -292,14 +292,14 @@ const click=async(root,label)=>{
     check(!subject._isDirty(),"Reverting color is clean");
     await subject.close();
     check(subject.closed,"Unchanged create/edit closes normally");
-    equal(prompts,1,"Clean close has no additional prompt");
-    prompts=0;form.remove();
+    equal(markerClosePrompts,1,"Clean close has no additional prompt");
+    markerClosePrompts=0;form.remove();
     const untouched=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,
       expectedRevision:atlas.revision,...(creating?{createDraft:{independent:true,defaultName:"New Marker"}}:{})});
     const untouchedForm=await untouched._renderHTML();document.body.append(untouchedForm);
     await untouched.close();
     check(untouched.closed,"Open, mount, untouched close succeeds");
-    equal(prompts,0,"Untouched create/edit does not prompt");
+    equal(markerClosePrompts,0,"Untouched create/edit does not prompt");
     untouchedForm.remove();
   }
   delete foundry.applications.elements;
