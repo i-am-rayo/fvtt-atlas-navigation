@@ -2,6 +2,14 @@
 export async function focusAtlasRecordWindow(app){
   if(app.minimized)await app.maximize();
   app.bringToFront?.();
+  // Foundry raises the z-index but does not promise DOM keyboard focus.
+  // Keep the current control when focus is already inside this window;
+  // otherwise focus the frame without scrolling or rebuilding its draft.
+  const frame=app.element;
+  if(frame?.focus&&!frame.contains?.(frame.ownerDocument?.activeElement)){
+    if(!frame.hasAttribute?.("tabindex"))frame.tabIndex=-1;
+    frame.focus({preventScroll:true});
+  }
   return app;
 }
 

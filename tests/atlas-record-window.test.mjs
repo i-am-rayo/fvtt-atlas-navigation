@@ -3,10 +3,18 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 class NativeWindow{
-  constructor(options){this.options=options;this.minimized=false;this.renderCount=0;this.frontCount=0;}
+  constructor(options){
+    this.options=options;this.minimized=false;this.renderCount=0;this.frontCount=0;this.focusEvents=[];
+    this.element={ownerDocument:{activeElement:null},focus:options=>{
+      assert.equal(this.minimized,false,"Focus follows completion of native maximize");
+      assert.deepEqual(options,{preventScroll:true});
+      this.focusEvents.push("focus");
+      this.element.ownerDocument.activeElement=this.element;
+    },contains:target=>target===this.element};
+  }
   async render(){this.renderCount++;return this;}
-  async maximize(){this.minimized=false;}
-  bringToFront(){this.frontCount++;}
+  async maximize(){await Promise.resolve();this.minimized=false;this.focusEvents.push("maximize");}
+  bringToFront(){this.frontCount++;this.focusEvents.push("raise");}
   async close(){this._onClose?.();return this;}
 }
 globalThis.foundry={applications:{api:{ApplicationV2:NativeWindow}}};
@@ -24,11 +32,15 @@ test("H33 Map Marker settings reuse same record including during initial render 
   assert.equal(await pending,first);
   assert.equal(first.renderCount,1);
   first.activePage="Terrain";first.draft={name:"edited"};first.minimized=true;
+  first.focusEvents.length=0;first.element.ownerDocument.activeElement=null;
   assert.equal(await openAtlasCheckpointAppearanceEditor(options),first);
   assert.equal(first.minimized,false);
   assert.equal(first.frontCount,2);
+  assert.deepEqual(first.focusEvents,["maximize","raise","focus"]);
+  assert.equal(first.element.ownerDocument.activeElement,first.element);
   assert.equal(await openAtlasCheckpointAppearanceEditor(options),first);
   assert.equal(first.frontCount,3);
+  assert.deepEqual(first.focusEvents,["maximize","raise","focus","raise"],"Already focused window does not steal control focus");
   assert.deepEqual(first.draft,{name:"edited"});
   assert.equal(first.activePage,"Terrain");
   assert.equal(first.renderCount,1);
@@ -50,8 +62,10 @@ test("H33 native Road Types menu and Atlas shortcut share the same draft and tab
   assert.equal(await second.render(true),first);
   await opening;
   first.activeCategory="water";first.appearanceForms=new Map([["water","draft"]]);first.minimized=true;
+  first.focusEvents.length=0;first.element.ownerDocument.activeElement=null;
   assert.equal(await AtlasTravelPresetSettings.focusOpen(),first);
   assert.equal(first.minimized,false);
+  assert.deepEqual(first.focusEvents,["maximize","raise","focus"]);
   assert.equal(first.activeCategory,"water");
   assert.equal(first.appearanceForms.get("water"),"draft");
   assert.equal(first.renderCount,1);

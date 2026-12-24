@@ -142,6 +142,44 @@ test("v0.2.22 idle GM Shift-click opens a road without requiring label visibilit
   } finally { Object.assign(globalThis, previous); }
 });
 
+test("idle Shift-click on a Road and Map Marker reuses minimized record instances",async()=>{
+  const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+  const m=setup();
+  try{
+    globalThis.game={user:{isGM:true}};
+    globalThis.PIXI={Graphics:m.Graphics};
+    m.canvas.stage={scale:{x:1}};
+    let id=0;const idFactory=()=>"reopen"+ ++id;
+    let atlas=addRoad(createEmptyAtlas(),{name:"Road",points:[{x:0,y:0},{x:200,y:0}],idFactory});
+    atlas=addRoadCheckpoint(atlas,{roadId:atlas.roads[0].id,
+      candidate:{kind:"node",nodeId:atlas.segments[0].from},name:"Marker",idFactory});
+    await m.scene.setFlag("fvtt-atlas-navigation","atlas",atlas);
+    const {createAtlasRecordWindows}=await import("../scripts/atlas-record-window.js");
+    const registry=createAtlasRecordWindows(),calls=[];
+    for(const [kind,record] of [["road",atlas.roads[0]],["checkpoint",atlas.checkpoints[0]]]){
+      const app={minimized:true,draft:{name:record.name+" edited"},activePage:"Appearance",
+        async maximize(){this.minimized=false;calls.push(kind+":maximize");},
+        bringToFront(){calls.push(kind+":raise");},
+        element:{focus(){calls.push(kind+":focus");}}};
+      await registry.track(record.id,app,()=>{calls.push(kind+":render");});
+    }
+    m.controller.setShortcutHandler((_scene,target)=>registry.focus(target.id));
+    for(const [x,y] of [[80,15],[5,15]]){
+      m.listeners.get("pointerdown")({...pointEvent(x,y),shiftKey:true});
+      await new Promise(resolve=>setImmediate(resolve));
+    }
+    assert.deepEqual(calls,["road:render","checkpoint:render","road:maximize","road:raise","road:focus",
+      "checkpoint:maximize","checkpoint:raise","checkpoint:focus"]);
+    for(const record of [atlas.roads[0],atlas.checkpoints[0]]){
+      const app=registry.get(record.id);
+      assert.equal(app.minimized,false);
+      assert.equal(app.draft.name,record.name+" edited");
+      assert.equal(app.activePage,"Appearance");
+    }
+    assert.equal(m.scene.getFlag("fvtt-atlas-navigation","atlas"),atlas);
+  }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
+});
+
 test("Navigation and Paint Territory reserve road/checkpoint Shift-click without consuming the pointer", async () => {
   const previous = { game: globalThis.game, PIXI: globalThis.PIXI };
   const m = setup();

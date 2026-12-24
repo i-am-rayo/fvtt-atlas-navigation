@@ -204,8 +204,8 @@ test("H33 Road Settings same record restores and focuses without rebuilding the 
   try{
     globalThis.document={createElement:tag=>new Element(tag)};
     globalThis.foundry={applications:{api:{ApplicationV2:class extends MockApplicationV2{
-      async maximize(){this.minimized=false;}
-      bringToFront(){this.fronts=(this.fronts??0)+1;}
+      async maximize(){await Promise.resolve();this.minimized=false;this.events.push("maximize");}
+      bringToFront(){this.fronts=(this.fronts??0)+1;(this.events??=[]).push("raise");}
     }}}};
     const options={id:"scene-road",title:"Road",content:new Element("div"),
       onRender:(_,app)=>{first=app;renders++;}};
@@ -214,7 +214,14 @@ test("H33 Road Settings same record restores and focuses without rebuilding the 
     assert.equal(renders,1);
     const form=first.form;
     first.minimized=true;
+    first.events=[];
+    first.element.focus=options=>{
+      assert.equal(first.minimized,false);
+      assert.deepEqual(options,{preventScroll:true});
+      first.events.push("focus");
+    };
     await openRoadSettingsWindow(options);
+    assert.deepEqual(first.events,["maximize","raise","focus"]);
     assert.equal(first.minimized,false);
     await openRoadSettingsWindow(options);
     assert.equal(first.fronts,3);

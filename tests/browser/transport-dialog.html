@@ -280,7 +280,7 @@ const click=async(root,label)=>{
     const originalName=field.value;
     change(field,"Edited Marker");
     await subject.close();
-    equal(markerClosePrompts,1,"Real edit markerClosePrompts once");
+    equal(markerClosePrompts,1,"Real edit prompts once");
     check(!subject.closed,"Keep editing preserves draft");
     change(field,originalName);
     check(!subject._isDirty(),"Reverting name is clean");
@@ -302,6 +302,24 @@ const click=async(root,label)=>{
     equal(markerClosePrompts,0,"Untouched create/edit does not prompt");
     untouchedForm.remove();
   }
+  // Shared record reopening uses the native maximize promise before raising
+  // and transfers real browser keyboard focus without a new render.
+  const {focusAtlasRecordWindow}=await import("../../scripts/atlas-record-window.js");
+  const frame=document.createElement("section"),draftField=document.createElement("input");
+  draftField.value="Unsaved draft";frame.append(draftField);document.body.append(frame);
+  const order=[];
+  const record={element:frame,minimized:true,async maximize(){
+    await Promise.resolve();this.minimized=false;order.push("maximize");
+  },bringToFront(){order.push("raise");}};
+  frame.addEventListener("focus",()=>order.push("focus"));
+  check(await focusAtlasRecordWindow(record)===record,"Existing record object returned");
+  equal(order,["maximize","raise","focus"],"Native maximize precedes raise and browser focus");
+  check(document.activeElement===frame,"Existing application frame has keyboard focus");
+  draftField.focus();
+  await focusAtlasRecordWindow(record);
+  check(document.activeElement===draftField,"Repeat reopen preserves focus inside draft");
+  equal(draftField.value,"Unsaved draft","No draft reconstruction");
+  frame.remove();
   delete foundry.applications.elements;
   foundry.applications.api.ApplicationV2.prototype.close=nativeClose;
   const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{},onDelete:async()=>false,onTerrainAction:async()=>{}});
