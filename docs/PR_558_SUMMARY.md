@@ -83,8 +83,8 @@ also require PO testing before integration. No merge is authorized here.
   [test installer manifest](https://raw.githubusercontent.com/i-am-rayo/fvtt-atlas-navigation/refs/heads/feat/road-types-stage2/test-module.json).
   Its download targets this branch, and CI checks its metadata and publication.
   Do not install or update the candidate via the main-targeted module.json.
-  Remove the temporary test manifest and its dedicated regression when preparing
-  the approved merge. Main installation links remain canonical.
+  Keep this test installer until the PO separately approves the final
+  merge-preparation commit below. Main installation links remain canonical.
 
 ## PR #556 — Shared UI tokens and integrated Atlas candidate
 **Base:** `main`; **head:** `ui/shared-tokens`.
@@ -103,6 +103,51 @@ The existing PR is the foundation for #558, not a claim that #558 has been merge
 - PO selected **0.3.13-rc.4** for the combined main candidate.
   "Publish" means merge into main only after explicit PO merge approval.
   No tag, GitHub release, force push or merge is authorized in this run.
+
+## Final merge preparation — proposal only; not applied
+
+**Do not execute this cleanup or merge until the PO accepts the live
+candidate and explicitly approves the preparation.** The current branch is
+`0.3.13-rc.4` and retains its test installer for PO testing.
+
+The last commit on `feat/road-types-stage2` before merging #558 must:
+
+1. Prefer removing the temporary `test-module.json` (for example,
+   `git rm test-module.json`) and removing **only** the dedicated branch
+   installer test ("test installer downloads its own branch, never main")
+   in `tests/release-manifest.test.mjs`. Keep the canonical main manifest
+   regression, the conditional generic test-installer validation in
+   `tools/verify-published-module.sh`, and all publication fixtures in
+   `tools/test-published-module.sh`. Preserve the runtime byte comparisons,
+   version assertions, archive integrity checks, Chromium jobs, architecture
+   and undefined-variable checks.
+2. Leave the temporary test manifest only if an explicitly approved
+   alternative proves that no CI or installation/publication check depends
+   on the feature branch after merging into either `ui/shared-tokens` or
+   `main`. The current feature-specific test manifest and regression cannot
+   pass unchanged on main; retaining them as-is is **not** a merge option.
+   Removal is the recommended minimal cleanup; do not weaken any verification.
+3. Confirm `module.json` contains exactly:
+   - `version`: `0.3.13-rc.4`
+   - `manifest`: `https://raw.githubusercontent.com/i-am-rayo/fvtt-atlas-navigation/refs/heads/main/module.json`
+   - `download`: `https://github.com/i-am-rayo/fvtt-atlas-navigation/archive/refs/heads/main.zip`
+   - `package.json` version must also be `0.3.13-rc.4`.
+     If an approved portable test manifest is retained, its version and
+     all non-URL metadata must remain identical to `module.json`.
+4. Run `npm run check`, `npm run architecture:check`,
+   `bash tools/test-published-module.sh` and `git diff --check`.
+   Push the final preparation commit normally (never force-push) and require
+   green #558 CI including the published manifest/archive comparison.
+   Verify the PR base is still `ui/shared-tokens` and the intended diff
+   contains no unapproved migration, Journey or native Region writes.
+5. **Only after explicit PO merge authorization**, merge #558 into
+   `ui/shared-tokens`, verify the resulting #556 diff and green CI, then
+   merge #556 into `main` under PO authority. Verify main's version,
+   canonical URLs and published archive/CI on the actual integrated head.
+   "Publish" means integration into main, not a tag or GitHub release.
+
+This document describes pending work, not an executed cleanup. The test
+installer remains in the feature branch until the PO is ready for step 1.
 
 ## PO live checklist (back up the World first)
 
