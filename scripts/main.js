@@ -3226,7 +3226,7 @@ async function reviewRoadTerrainChange(context){
        context.deleteRegionIds?.length?
          "Only the explicitly confirmed unmodified generated Terrain owned by this Road will be deleted. Other affected Terrain stays and is marked out of date.":
          "Affected native Terrain Regions will stay and be marked out of date.":
-       "Deleting or detaching this anchor stops the attached Terrain from following the Road. It will be marked out of date.";
+       "Changing these Terrain anchors may stop the attached Terrain from following its saved anchor or Road. Native Regions stay unchanged; Terrain that no longer matches is marked out of date.";
    content.appendChild(note);
    const list=document.createElement("ul");
    for(const item of changes){
@@ -3236,7 +3236,7 @@ async function reviewRoadTerrainChange(context){
    content.appendChild(list);
    return await DialogV2.confirm({classes:["atlas-cartography"],
      window:{title:phase==="after"?"Review attached Terrain":
-       deletingRoad?"Delete Road with Terrain?":"Delete Terrain anchor?"},
+       deletingRoad?"Delete Road with Terrain?":"Review Terrain anchors?"},
      content,
      yes:{label:phase==="after"?"Update Terrain":
        deletingRoad?"Delete Road":"Confirm"},

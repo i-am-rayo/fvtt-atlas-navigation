@@ -44,6 +44,17 @@ acceptance of the integrated candidate.
 
 ### Safety and acceptance
 
+**Live acceptance: pending PO acceptance.**
+The PO has verified the GM flows and successfully installed through the
+feature-branch `test-module.json`. B4a was explicitly PO live-tested
+successfully on **0.3.13-rc.3.261**. These are PO reports, not a claim that
+every individual checklist subcase or the new rc.4 candidate has been accepted.
+
+Still to confirm live: non-GM behavior, 200% UI scaling, Foundry's native
+taskbar and window-menu close paths, and approved Journey preservation.
+The newly changed direct Map Marker review and Road Delete confirmation
+also require PO testing before integration. No merge is authorized here.
+
 - No v1 Terrain migration, no writes on reads/previews/drag, no automatic
   Journey recalculation, no changes to native Region name, color, Levels,
   visibility or Behaviors outside the explicitly authorized Save/Edit/
@@ -89,15 +100,18 @@ The existing PR is the foundation for #558, not a claim that #558 has been merge
   Types/Terrain B4a–B4c, picker and window safety work described above would
   become part of this stacked PR. Verify the actual resulting #556 diff and
   CI against main. Until then, #556 does not contain the follow-on work.
-- No release, tagging, force push or merge authorized. Recommend an
-  integrated **0.3.13-rc.4** for the combined main candidate, reserving
-  **0.3.13** for final PO acceptance and separate release authorization.
-  Do not apply either merge version without PO choice.
+- PO selected **0.3.13-rc.4** for the combined main candidate.
+  "Publish" means merge into main only after explicit PO merge approval.
+  No tag, GitHub release, force push or merge is authorized in this run.
 
 ## PO live checklist (back up the World first)
 
-- [ ] Keep a recoverable World/Scene/Region/Atlas flags/Journey backup and
-  verify exact candidate module version. Use a disposable World for
+- [x] Prior PO confirmation: installed successfully via branch
+  [test-module.json](https://raw.githubusercontent.com/i-am-rayo/fvtt-atlas-navigation/refs/heads/feat/road-types-stage2/test-module.json)
+  and verified GM flows (including B4a on rc.3.261).
+- [ ] Before testing this candidate, keep a recoverable World/Scene/Region/
+  Atlas flags/Journey backup and install using the same test-module.json URL.
+  Verify the exact candidate module version; use a disposable World for
   destructive/failure scenarios.
 - [ ] Compare Road, Territory and Marker settings side by side at standard,
   narrow and 200% UI scale; native theme, tabs and 32 px controls, accessible
@@ -128,7 +142,23 @@ The existing PR is the foundation for #558, not a claim that #558 has been merge
   Simulate native Region create failure in test World; committed junctions
   remain, retry uses their IDs without duplicate nodes. Test refusal when an
   active/recoverable Journey would be invalidated.
+- [ ] Direct Map Marker operations: move an independent Grid-cell anchor
+  with no Road; choose Update and Leave, check hand-edited Terrain is skipped.
+  Connect/detach a Terrain anchor (including v1 Circle and v2 Grid/Linear);
+  Cancel the named confirmation and verify no graph write. Connect/detach
+  successfully and verify the unchanged native Region and read-only stale
+  status where saved anchor/path or geometry evidence no longer matches.
+  Check an unrelated Marker shows no additional Terrain review.
+- [ ] Road Delete: use a Road with unmodified owned generated Terrain,
+  hand-edited owned Terrain and a corridor owned by another Road that covers
+  the deleted Road. Confirm the distinct deletion and retention groups.
+  Cancel leaves graph, Regions and Journey unchanged; confirm deletes only
+  the unmodified owned Region, retains affected others out of date and
+  leaves unrelated Regions and approved Journey untouched.
 - [ ] Non-GM: no authoring/write permission or unpublished metadata; test
   existing Journey approval, playback and recovery without recalculation.
+- [ ] Specifically confirm 200% UI scale, native taskbar and window-menu
+  close paths, and preservation of an approved Journey through edits,
+  Road Delete and Terrain regeneration.
 - [ ] After approval of #558 and separate authorization to merge, retest #556
   on the integrated diff, main manifest/archive and all CI before any release.

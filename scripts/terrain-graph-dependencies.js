@@ -127,7 +127,7 @@ export function terrainGraphReview(scene,previous,next){
      kind,roadId:owner,schemaVersion:raw.schemaVersion,
      reason:!before||before.invalid||before.stale?
        "saved Terrain anchors are unresolved":
-       roadDeleted?"Road was deleted":anchorDeleted?"Terrain anchor was detached or deleted":
+       roadDeleted?"Road was deleted":anchorDeleted?"Terrain anchor association changed or was deleted":
        "Road geometry changed"});
  }
  return review;
