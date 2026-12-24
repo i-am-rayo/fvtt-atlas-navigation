@@ -50,7 +50,7 @@ export function changedTerrainGraphRoadIds(previous,next){
 function referencedNodeChanged(previous,next,id){
   const a=previous.nodes?.find(node=>node.id===id);
   const b=next.nodes?.find(node=>node.id===id);
-  return !a||!b||a.x!==b.x||a.y!==b.y;
+  return !same(a&&[a.x,a.y],b&&[b.x,b.y]);
 }
 function referencedSegmentChanged(previous,next,id){
   const a=previous.segments?.find(seg=>seg.id===id);
@@ -62,13 +62,15 @@ function markerChanged(previous,next,id){
   const a=previous.checkpoints?.find(cp=>cp.id===id);
   const b=next.checkpoints?.find(cp=>cp.id===id);
   if(!a&&!b)return false;
-  return !a||!b||a.nodeId!==b.nodeId||a.roadId!==b.roadId;
+  return !a||!b||a.nodeId!==b.nodeId||a.roadId!==b.roadId||
+    !same([...roadIdsForNode(previous,a.nodeId)].sort(),
+      [...roadIdsForNode(next,b.nodeId)].sort());
 }
 /** Classify Road edits without blocking them. This is a read-only snapshot of
  * attached native Terrain, used by the authorized Road writer only. */
 export function terrainGraphReview(scene,previous,next){
  const changed=changedTerrainGraphRoadIds(previous,next);
- if(!changed.size)return [];
+
  const split=losslessTerrainRoadSplit(previous,next)||
    losslessTerrainRoadSplit(next,previous);
  const review=[];
@@ -79,7 +81,7 @@ export function terrainGraphReview(scene,previous,next){
    try{before=readGeneratedTerrainEvidence(raw,previous);}
    catch{/* Malformed native provenance cannot prevent a Road Save. */}
    const owner=typeof raw.roadId==="string"?raw.roadId:null;
-   const anchors=before?.nodeIds??[];
+   const anchors=before?.invalid?(Array.isArray(raw.nodeIds)?raw.nodeIds:[]):before?.nodeIds??[];
    const segments=before?.pathSegmentIds??raw.pathSegmentIds??[];
    const markers=Array.isArray(raw.checkpointIds)?raw.checkpointIds:[];
    const roads=new Set([owner]);
@@ -89,7 +91,12 @@ export function terrainGraphReview(scene,previous,next){
    }
    for(const id of anchors)for(const r of roadIdsForNode(previous,id))roads.add(r);
    const markerAffected=markers.some(id=>markerChanged(previous,next,id));
-   if(!markerAffected&&![...roads].some(id=>changed.has(id)))continue;
+   const markerMoved=markers.some(id=>{
+     const marker=previous.checkpoints?.find(cp=>cp.id===id);
+     return marker&&referencedNodeChanged(previous,next,marker.nodeId);
+   });
+   const anchorMoved=markerMoved||anchors.some(id=>referencedNodeChanged(previous,next,id));
+   if(!markerAffected&&!anchorMoved&&![...roads].some(id=>changed.has(id)))continue;
    const roadDeleted=owner&&!next.roads?.some(r=>r.id===owner);
    const detachedAnchor=anchors.some(id=>{
      const prior=roadIdsForNode(previous,id);
@@ -98,7 +105,6 @@ export function terrainGraphReview(scene,previous,next){
    });
    const anchorDeleted=anchors.some(id=>!next.nodes?.some(n=>n.id===id))||
      markerAffected||detachedAnchor;
-   const anchorMoved=anchors.some(id=>referencedNodeChanged(previous,next,id));
    // Linear follows the selected Road on both sides of the fixed marker.
    // Its strict v2 flag intentionally has no segment list for an area.
    const linearRoadChanged=raw.schemaVersion===2&&raw.kind==="checkpoint"&&

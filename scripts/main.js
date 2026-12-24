@@ -374,7 +374,7 @@ async function previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision=
   const checkReview=()=>{
     if(committedRoadRevision===null)return ensureIdle(scene);
     const draft=roadCanvas.getDraft(scene);
-    if(readAtlas(scene).revision!==committedRoadRevision||draft&&!(draft.mode==="points"&&draft.saving))
+    if(readAtlas(scene).revision!==committedRoadRevision||draft&&!(["points","checkpoint-relocate"].includes(draft.mode)&&draft.saving))
       throw Error("Road changed since Terrain review.");
   };
   checkReview();

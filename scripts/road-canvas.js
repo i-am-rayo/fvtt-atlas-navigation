@@ -653,7 +653,7 @@ export class RoadCanvasController {
     const draft=this.getDraft(scene);
     // The Road writer already committed before its attached-Terrain review.
     // Only that in-flight save may show a read-only preview alongside its dock.
-    if(draft&&!(draft.mode==="points"&&draft.saving&&
+    if(draft&&!(["points","checkpoint-relocate"].includes(draft.mode)&&draft.saving&&
        committedRoadRevision===plan.expectedRevision&&
        readAtlas(scene).revision===committedRoadRevision))
       throw new Error("Finish or cancel road editing first.");

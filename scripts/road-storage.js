@@ -235,19 +235,19 @@ export function saveConnectedIndependentCheckpoint(scene, {
   checkpointId, roadId, roadNodeId, expectedRevision, idFactory
 }) {
   return saveChange(scene, expectedRevision, previous =>
-    connectIndependentCheckpoint(previous, { checkpointId, roadId, roadNodeId, idFactory }));
+    connectIndependentCheckpoint(previous, { checkpointId, roadId, roadNodeId, idFactory }),{reviewTerrain:true});
 }
 
 export function saveDetachedCheckpoint(scene,{checkpointId,expectedRevision,idFactory}){
   return saveChange(scene,expectedRevision,previous=>
-    detachCheckpointFromRoads(previous,{checkpointId,idFactory}));
+    detachCheckpointFromRoads(previous,{checkpointId,idFactory}),{reviewTerrain:true});
 }
 
 export function saveDisconnectedIndependentCheckpoint(scene, {
   checkpointId, segmentId, expectedRevision
 }) {
   return saveChange(scene, expectedRevision, previous =>
-    disconnectIndependentCheckpoint(previous, { checkpointId, segmentId }));
+    disconnectIndependentCheckpoint(previous, { checkpointId, segmentId }),{reviewTerrain:true});
 }
 
 export function saveRelocatedIndependentCheckpoint(scene,{
@@ -293,7 +293,7 @@ export function saveRelocatedIndependentCheckpoint(scene,{
     return attachIndependentCheckpointsToRoad(moved,{
       roadId:segment.roadId,checkpointIds:[checkpointId],idFactory
     });
-  });
+  },{reviewTerrain:true});
 }
 
 export function saveEditedCheckpoint(scene, { checkpointId, name, elevationMeters, expectedRevision }) {
