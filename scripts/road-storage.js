@@ -32,7 +32,7 @@ export function setTerrainRoadReviewHandler(handler){
    throw Error("Terrain Road review handler must be a function.");
  terrainReviewHandler=handler;
 }
-async function saveChange(scene, expectedRevision, update,{reviewTerrain=false}={}) {
+async function saveChange(scene, expectedRevision, update,{reviewTerrain=false,deleteRegionIds=null}={}) {
   if (!globalThis.game?.user?.isGM || !scene?.canUserModify?.(game.user, "update")) {
     throw new Error("Only a GM with Scene update permission may edit roads.");
   }
@@ -52,7 +52,7 @@ async function saveChange(scene, expectedRevision, update,{reviewTerrain=false}=
     if(!terrainReviewHandler)
       throw Error("Terrain review is unavailable; Road was not changed.");
     const confirmed=await terrainReviewHandler({phase:"before",scene,changes:dangerous,
-      previous,next});
+      previous,next,deleteRegionIds});
     if(confirmed!==true)throw Error("Road edit cancelled; nothing was changed.");
     if(readAtlas(scene).revision!==expectedRevision)
       throw Error("The atlas changed during Terrain review. Reopen the Road editor.");
@@ -115,9 +115,9 @@ export function saveRenamedRoad(scene, { roadId, segmentId, name, expectedRevisi
 }
 
 export function saveRemovedRoad(scene, { roadId, segmentId, expectedRevision,
-  removeCheckpoints = false }) {
+  removeCheckpoints = false, deleteRegionIds = null }) {
   return saveChange(scene, expectedRevision, previous =>
-    removeRoad(previous, { roadId, segmentId, removeCheckpoints }),{reviewTerrain:true});
+    removeRoad(previous, { roadId, segmentId, removeCheckpoints }),{reviewTerrain:true,deleteRegionIds});
 }
 
 /**

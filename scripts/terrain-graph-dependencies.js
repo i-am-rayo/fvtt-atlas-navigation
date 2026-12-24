@@ -82,13 +82,14 @@ export function terrainGraphReview(scene,previous,next){
    catch{/* Malformed native provenance cannot prevent a Road Save. */}
    const owner=typeof raw.roadId==="string"?raw.roadId:null;
    const anchors=before?.invalid?(Array.isArray(raw.nodeIds)?raw.nodeIds:[]):before?.nodeIds??[];
-   const segments=before?.pathSegmentIds??raw.pathSegmentIds??[];
+   const segments=before?.pathSegmentIds??(Array.isArray(raw.pathSegmentIds)?raw.pathSegmentIds:[]);
    const markers=Array.isArray(raw.checkpointIds)?raw.checkpointIds:[];
-   const roads=new Set([owner]);
+   const coveredRoads=new Set([owner]);
    for(const id of segments){
      const segment=previous.segments?.find(s=>s.id===id);
-     if(segment)roads.add(segment.roadId);
+     if(segment)coveredRoads.add(segment.roadId);
    }
+   const roads=new Set(coveredRoads);
    for(const id of anchors)for(const r of roadIdsForNode(previous,id))roads.add(r);
    const markerAffected=markers.some(id=>markerChanged(previous,next,id));
    const markerMoved=markers.some(id=>{
@@ -97,11 +98,12 @@ export function terrainGraphReview(scene,previous,next){
    });
    const anchorMoved=markerMoved||anchors.some(id=>referencedNodeChanged(previous,next,id));
    if(!markerAffected&&!anchorMoved&&![...roads].some(id=>changed.has(id)))continue;
-   const roadDeleted=owner&&!next.roads?.some(r=>r.id===owner);
+   const roadDeleted=[...coveredRoads].some(id=>id&&previous.roads?.some(r=>r.id===id)&&
+     !next.roads?.some(r=>r.id===id));
    const detachedAnchor=anchors.some(id=>{
      const prior=roadIdsForNode(previous,id);
      const current=roadIdsForNode(next,id);
-     return [...prior].some(road=>roads.has(road)&&!current.has(road));
+     return [...prior].some(road=>coveredRoads.has(road)&&!current.has(road));
    });
    const anchorDeleted=anchors.some(id=>!next.nodes?.some(n=>n.id===id))||
      markerAffected||detachedAnchor;

@@ -1,3 +1,4 @@
+import {roadDeletionTerrainGroups,sameRoadDeletionTerrainGroups,deleteConfirmedRoadTerrain} from "./road-deletion-terrain.js";
 import {guardedSettingsInput} from "./settings-close-guard.js";
 import {terrainListSummary} from "./terrain-list-summary.js";
 import {terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
@@ -3097,10 +3098,8 @@ function actions() {
       ensureIdle(scene);
       const atlas=readAtlas(scene),revision=atlas.revision;
       const checkpoints=atlas.checkpoints?.filter(item=>item.roadId===road.id)??[];
-      const generated=listGeneratedRegions(scene).filter(item=>
-        item.metadata?.roadId===road.id);
-      const deletable=generated.filter(item=>!item.modified && !item.invalid);
-      const protectedRegions=generated.filter(item=>item.modified || item.invalid);
+      const terrainGroups=roadDeletionTerrainGroups(scene,atlas,road.id);
+      const {deletable,retained}=terrainGroups;
       // Show exactly what the GM is about to delete on the active map.
       await centerAtlasOn(scene,road.id);
       const shell=document.createElement("div");
@@ -3125,12 +3124,18 @@ function actions() {
         section.appendChild(label);shell.appendChild(section);
       };
       checkbox("deleteCheckpoints","Linked Map Markers",checkpoints.map(item=>item.name));
-      checkbox("deleteRegions","Unmodified Atlas-generated Regions",deletable.map(item=>item.name));
-      if(protectedRegions.length){
+      checkbox("deleteRegions","Unmodified generated Terrain owned by this Road (will be deleted)",deletable.map(item=>item.name));
+      if(retained.length){
         const note=document.createElement("p");
-        note.textContent="Protected Regions will be retained because their geometry was modified: "+
-          protectedRegions.map(item=>item.name).join(", ")+".";
+        note.textContent="Terrain covering this Road but owned elsewhere, hand-edited or unresolved (will stay; out of date):";
         shell.appendChild(note);
+        const list=document.createElement("ul");
+        for(const item of retained){
+          const li=document.createElement("li");
+          li.textContent=item.name+(item.modified?" (hand edited)":item.invalid?" (unresolved)":" (different Road owner)");
+          list.appendChild(li);
+        }
+        shell.appendChild(list);
       }
       const content=document.createElement("div");content.appendChild(shell);
       const result=await DialogV2.input({classes:["atlas-cartography"],
@@ -3148,19 +3153,18 @@ function actions() {
         throw new Error("Check the generated Region confirmation to delete this road.");
       // Refuse stale decisions, even if another GM changed a Region while the
       // dialog was open. The Scene flag write itself is revision-checked.
-      const latest=listGeneratedRegions(scene).filter(item=>item.metadata?.roadId===road.id);
-      if(latest.length!==generated.length || latest.some(item=>
-        !generated.some(previous=>previous.id===item.id &&
-          previous.name===item.name && previous.modified===item.modified)))
+      const latest=roadDeletionTerrainGroups(scene,readAtlas(scene),road.id);
+      if(!sameRoadDeletionTerrainGroups(terrainGroups,latest))
         throw new Error("The road Regions changed while confirming. Reopen Delete Road.");
       await saveRemovedRoad(scene, { roadId: road.id, segmentId: road.id,
-        expectedRevision: revision,removeCheckpoints:checkpoints.length>0 });
+        expectedRevision: revision,removeCheckpoints:checkpoints.length>0,
+        deleteRegionIds:deletable.map(item=>item.id) });
       if(deletable.length) {
         try {
-          await scene.deleteEmbeddedDocuments("Region",deletable.map(item=>item.id));
+          await deleteConfirmedRoadTerrain(scene,road.id,deletable);
         } catch(error) {
           roadCanvas.refresh();refresh();
-          throw new Error("Road and Map Markers were deleted, but some generated Regions may remain. Review native Scene Regions. "+(error.message||String(error)));
+          throw new Error("Road deletion was saved, but some generated Regions may remain. Review native Scene Regions. "+(error.message||String(error)));
         }
       }
       roadCanvas.refresh();
@@ -3219,12 +3223,14 @@ async function reviewRoadTerrainChange(context){
    const note=document.createElement("p");
    note.textContent=phase==="after"?"Update the attached Terrain too?":
      deletingRoad?
-       "Deleting this Road will not delete its native Terrain Regions. They will be marked out of date.":
+       context.deleteRegionIds?.length?
+         "Only the explicitly confirmed unmodified generated Terrain owned by this Road will be deleted. Other affected Terrain stays and is marked out of date.":
+         "Affected native Terrain Regions will stay and be marked out of date.":
        "Deleting or detaching this anchor stops the attached Terrain from following the Road. It will be marked out of date.";
    content.appendChild(note);
    const list=document.createElement("ul");
    for(const item of changes){
-     const li=document.createElement("li");li.textContent=item.name;
+     const li=document.createElement("li");li.textContent=item.name+(context.deleteRegionIds?.includes(item.regionId)?" (delete)":deletingRoad?" (retain)":"");
      list.appendChild(li);
    }
    content.appendChild(list);

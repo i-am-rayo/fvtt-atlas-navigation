@@ -37,9 +37,9 @@ without the existing separately authorized v1 Regenerate path.
 | `append-road-section` | Existing covered path and anchors unchanged | **None** |
 | `reshapeRoad`, `move-bend`, `remove-bend`, `insert-bend` | If an attached section changes shape | Update Terrain / Leave Terrain after successful Road write; otherwise none |
 | `mergeRoadGroups` | Owner Road deletion or changes to covered path | Confirm before commit for disappearing Terrain-owning Road; otherwise Update/Leave if covered geometry changes |
-| `removeRoad` | Entire Road with attached Terrain is deleted | Confirm/Cancel before commit; native Terrain Regions remain |
+| `removeRoad` | Owned unmodified generated Terrain versus covered-only or protected Terrain | Confirm named groups / Cancel before commit; delete only explicitly confirmed unmodified owned Regions; retain affected others out of date |
 | Road preview / pending Terrain node | Transient graph, no Save authority | Never prompt, block, or write |
-| Map Marker editing | Existing Map Marker/native permissions and revision remain authoritative | No added Road-editor prompt; explicit native Terrain regeneration remains separate |
+| Map Marker connect/detach/relocate | Marker anchor IDs and node positions, including independent markers; geometry versus association change | Shared confirmation before anchor connect/detach; Update/Leave after geometry Save; no prompt if unaffected |
 
 **Saved-out-of-date state:** Read-only graph/path provenance and native
 geometry comparison mark affected Terrain as **Out of date** in the list and
@@ -329,7 +329,7 @@ detects out-of-date Terrain; it never repairs provenance on read.
 | Add Road node, pass-through split/merge, unrelated edit | None | None |
 | Move anchor node, move/insert/remove bend, extend or reshape covered segment | Ask Update Terrain / Leave Terrain **after Road Save** | Only successful explicitly chosen v1 Regenerate updates shapes + Atlas generated flag |
 | Demote, detach, connect or remove a saved Terrain start/end anchor | Confirm / Cancel **before Road Save** | Leave native Region intact; mark out of date on read |
-| Delete a Road with attached Terrain | Confirm / Cancel **before Road Save** | Leave native Regions intact and out of date |
+| Delete a Road with attached Terrain | Confirm named deletion and retention groups / Cancel **before Road Save** | Delete only explicitly confirmed unmodified generated Regions owned by the deleted Road; keep covered-only, hand-edited and unresolved Terrain out of date |
 | Failed v1 regeneration, modified native shapes, unresolved anchors | Report Terrain name and reason; skip | Never overwrite native edits or Behaviors |
 | Attached v2 Terrain | Name it in prompts; report update unavailable until B4 | No v2 save or regenerate |
 
@@ -337,6 +337,17 @@ The Road graph remains independently revision-checked. Cancelling a destructive
 confirmation writes nothing. B4 remains LOCKED and the new v2 Save remains
 disabled with "Saving is enabled in the next build". The pre-existing approved
 Journey never changes.
+
+**PO correction (2026-12-25):** This deletion policy supersedes the original
+retain-all sentence in handoff 31 and the older refusal tables above. Direct
+Map Marker connect, detach and relocation share the same review, including
+independent Grid-cell marker anchors when no Road ID changes. A marker
+association change requires confirmation before the graph write; geometry-only
+relocation offers Update/Leave afterward. The B4 authorization in handoff 35
+remains in effect: v1 and v2 Regenerate use their existing explicit paths. No
+automatic Region writes or approved Journey recalculation. Road deletion
+rechecks the confirmed native Region provenance before deleting only the
+unmodified owned group.
 
 ## Handoff 32 — Terrain UI source of truth (2026-12-21)
 

@@ -51,10 +51,16 @@ acceptance of the integrated candidate.
   Preserve Map Marker IDs, approved itinerary and recovery evidence;
   active/recoverable approved Journeys block B4c if their revision would
   be invalidated. Regeneration changes only native shapes and Atlas provenance.
-- Two inherited handoff 31 discrepancies are **not changed**: direct Marker
-  connect/detach/relocate does not run the attachment review, and Road Delete
-  can remove explicitly confirmed unmodified generated Regions instead of
-  leaving them stale. PO must decide policy before implementation.
+- PO decisions (2026-12-25): direct Map Marker connect/detach/relocate
+  shares the Handoff 31 Terrain review, including independent marker areas:
+  confirm affected anchors before graph Save; offer Update/Leave after a
+  geometry-only Save. No Terrain affected means no extra review. Hand edits
+  remain protected and are named in skipped regeneration results.
+- Road Delete retains the existing explicitly confirmed native deletion policy.
+  The confirmation separates unmodified generated Regions owned by the Road
+  (delete) from covering-only Terrain owned elsewhere and hand-edited or
+  unresolved Terrain (retain, out of date on read). Recheck native provenance
+  before deletion. No approved Journey changes.
 - Check current [PR CI](https://github.com/i-am-rayo/fvtt-atlas-navigation/pull/558/checks)
   for the exact head, including architecture, syntax/undefined variables,
   Node, both existing Chromium fixtures, whitespace and publication.
