@@ -62,10 +62,12 @@ acceptance of the integrated candidate.
   are retained. CI is not live acceptance.
 - This preparation sets manifest and download to main. **The branch's
   raw manifest is not an installer for the branch archive** anymore. For
-  PO candidate testing, back up the World and retain the installed version;
-  use the explicitly selected branch archive or a verified checkout of
-  the candidate instead. Do not install via a main-targeted branch manifest.
-  Main installation links take effect only for authorized integration.
+  PO candidate testing, back up the World and install via the separate
+  [test installer manifest](https://raw.githubusercontent.com/i-am-rayo/fvtt-atlas-navigation/refs/heads/feat/road-types-stage2/test-module.json).
+  Its download targets this branch, and CI checks its metadata and publication.
+  Do not install or update the candidate via the main-targeted module.json.
+  Remove the temporary test manifest and its dedicated regression when preparing
+  the approved merge. Main installation links remain canonical.
 
 ## PR #556 — Shared UI tokens and integrated Atlas candidate
 **Base:** `main`; **head:** `ui/shared-tokens`.

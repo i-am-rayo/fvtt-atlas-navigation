@@ -32,6 +32,16 @@ test "${#roots[@]}" -eq 1
 root="${roots[0]}"
 cmp module.json "$root/module.json"
 cmp package.json "$root/package.json"
+# A temporary test installer, when present, must be byte-identical to the
+# published file and target this checkout's archive, never the main archive.
+if [[ -f test-module.json ]]; then
+  test_manifest_url="https://raw.githubusercontent.com/${repository}/refs/heads/${ref_path}/test-module.json"
+  node -e 'const assert=require("node:assert/strict"),{manifest,download,...test}=require("./test-module.json"),{manifest:m,download:d,...canonical}=require("./module.json");assert.deepEqual(test,canonical);assert.equal(manifest,process.argv[1]);assert.equal(download,process.argv[2]);' "$test_manifest_url" "$archive_url"
+  curl --fail --silent --show-error --location --retry 3 --max-time 90 "$test_manifest_url?atlas-ci=$sha" -o "$tmp/test-manifest.json"
+  cmp test-module.json "$tmp/test-manifest.json"
+  cmp test-module.json "$root/test-module.json"
+  echo "Verified test installer targets $archive_url."
+fi
 for directory in scripts styles lang assets; do
   diff -qr "$directory" "$root/$directory"
 done

@@ -16,3 +16,13 @@ test("release and prerelease manifest metadata target canonical main",()=>{
   assert.equal(manifest.download,
     "https://github.com/i-am-rayo/fvtt-atlas-navigation/archive/refs/heads/main.zip");
 });
+
+test("test installer downloads its own branch, never main",()=>{
+  const {manifest,download,...candidate}=read("../test-module.json");
+  const {manifest:productionManifest,download:productionDownload,...production}=read("../module.json");
+  assert.deepEqual(candidate,production,"same exact package metadata and version");
+  assert.equal(manifest,"https://raw.githubusercontent.com/i-am-rayo/fvtt-atlas-navigation/refs/heads/feat/road-types-stage2/test-module.json");
+  assert.equal(download,"https://github.com/i-am-rayo/fvtt-atlas-navigation/archive/refs/heads/feat/road-types-stage2.zip");
+  assert.notEqual(manifest,productionManifest);
+  assert.notEqual(download,productionDownload);
+});

@@ -21,6 +21,7 @@ url="$1"
 [[ "$2" == "-o" ]]
 case "$url" in
   "https://raw.githubusercontent.com/test/repo/refs/heads/${EXPECTED_REF}/module.json?atlas-ci=${EXPECTED_SHA}") cp "$PUBLISHED_MANIFEST" "$3";;
+  "https://raw.githubusercontent.com/test/repo/refs/heads/${EXPECTED_REF}/test-module.json?atlas-ci=${EXPECTED_SHA}") cp "$PUBLISHED_TEST_MANIFEST" "$3";;
   "https://github.com/test/repo/archive/refs/heads/${EXPECTED_REF}.zip?atlas-ci=${EXPECTED_SHA}") cp "$PUBLISHED_ARCHIVE" "$3";;
   *) echo "Unexpected URL: $url" >&2; exit 1;;
 esac
@@ -46,4 +47,15 @@ printf 'changed asset\n' >> assets/asset.txt
 if bash "$verifier" test/repo 'feat/issue#42' "$EXPECTED_SHA"; then
   echo "Unexpected success with mismatched runtime archive." >&2; exit 1
 fi
-echo "PASS: main, arbitrary branch, encoded ref, stable version, stale manifest and mismatched asset."
+# Exercise the actual test installer publication and reject a main download.
+printf 'fixture\n' > assets/asset.txt
+export EXPECTED_REF=feat/another-branch PUBLISHED_TEST_MANIFEST="$tmp/published-test.json"
+node -e 'const m=require("./module.json");m.manifest="https://raw.githubusercontent.com/test/repo/refs/heads/feat/another-branch/test-module.json";m.download="https://github.com/test/repo/archive/refs/heads/feat/another-branch.zip";require("node:fs").writeFileSync("test-module.json",JSON.stringify(m));'
+cp test-module.json "$PUBLISHED_TEST_MANIFEST"
+(cd ..; zip -qr "$PUBLISHED_ARCHIVE" candidate)
+bash "$verifier" test/repo "$EXPECTED_REF" "$EXPECTED_SHA"
+node -e 'const m=require("./test-module.json");m.download="https://github.com/test/repo/archive/refs/heads/main.zip";require("node:fs").writeFileSync("test-module.json",JSON.stringify(m));'
+if bash "$verifier" test/repo "$EXPECTED_REF" "$EXPECTED_SHA" >/dev/null 2>&1; then
+  echo "Unexpected success with wrong test installer download." >&2; exit 1
+fi
+echo "PASS: main, arbitrary branch, encoded ref, stable version, stale manifest, mismatched asset and test installer."
