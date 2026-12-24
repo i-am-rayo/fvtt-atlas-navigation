@@ -17,7 +17,7 @@ import { createRecordSaveStatus,createSettingsRecordMenu,settingsRecordSubtitle,
 import {mountMarkerEditorTabs} from "./checkpoint-editor-layout.js";
 import { createCheckpointPresetSelect,createSettingsIconButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect,sortAtlasByLabel,compareAtlasLabels } from "./settings-select.js";
-import { approveSettingsClose,trackSettingsChanges,guardedSettingsInput,interceptDialogHeaderClose} from "./settings-close-guard.js";
+import { approveSettingsClose,trackDraftChanges,guardedSettingsInput,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import { readAtlas } from "./atlas-storage.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
   validJournalUuid } from "./atlas-journal-links.js";
@@ -1045,8 +1045,23 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
     root.append(controls);
     this._canSave=()=>!save.disabled;
     this._saveDraft=()=>saveValue(undefined,{closeAfter:true});
-    this._isDirty=trackSettingsChanges(root,()=>({selected,terrainSuggestion,discoveryMethod:discoveryMethod?.getValue(),
-      transportation:transportEditor.getOffers()}));
+    // Native color pickers construct their internal inputs when mounted.
+    // Compare the authored values, not those transient descendants, slider
+    // mirrors, disabled presentation rows, or icon/transport browse controls.
+    const colorValue=control=>String(control.value??control.getAttribute("value")??"").toLowerCase();
+    this._isDirty=trackDraftChanges(()=>({
+      name:name.value,category:category.value,preset:presetPicker.value,
+      road:draftRoad?.value,elevation:elevation.value,visible:playerVisibility.checked,
+      knowledge:discovery?.value,discoveryMethod:discoveryMethod?.getValue(),
+      type:type.value,icon:selected,image:image.value,size:markerSize.number.value,
+      color:colorValue(color),borderEnabled:borderEnabled.checked,borderColor:colorValue(borderColor),
+      banner:mode.value,showRoad:showRoad.checked,showType:showType.checked,
+      showElevation:showElevation.checked,territory:bannerTerritory.value,
+      textColor:colorValue(textColor),labelSize:labelFontSize.number.value,
+      labelBorderEnabled:labelBorderEnabled.checked,labelBorderColor:colorValue(labelBorderColor),
+      journal:journalInput.value,generateAfterCreate:generateAfterCreate?.checked,
+      terrainSuggestion,transportation:transportEditor.getOffers()
+    }));
     refreshDraftStatus=()=>draftStatus.update(this._isDirty(),{savedUntil:this._savedUntil,disabled:savePending,allowClean:Boolean(this.createDraft)});
     root.addEventListener("click",event=>{if(event?.target!==save&&!save.contains?.(event?.target))queueMicrotask(refreshDraftStatus);});
     refreshDraftStatus();

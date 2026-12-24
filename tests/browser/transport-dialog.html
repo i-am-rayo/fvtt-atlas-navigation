@@ -249,6 +249,61 @@ const click=async(root,label)=>{
   const regions=[region];regions.get=id=>regions.find(item=>item.id===id);
   const scene={id:"fixture-scene",regions,canUserModify:()=>true,getFlag:(_scope,key)=>key==="atlas"?atlas:key==="partyExploration"?{...defaultPartyExploration(),enabled:true}:key==="checkpointDiscoveryMethods"?{[atlas.checkpoints[0].id]:"lore"}:undefined,
     setFlag:async()=>{throw Error("Visual preview attempted to write Scene flags");}};
+  // Foundry v14 HTMLColorPickerElement constructs a linked input pair on connection.
+  // Exercise the real browser custom-element lifecycle, not an input-only DOM stub.
+  class FixtureColorPicker extends HTMLElement {
+    static create({value}){const picker=document.createElement("atlas-fixture-color");picker.value=value;return picker;}
+    connectedCallback(){
+      if(this.children.length)return;
+      const text=document.createElement("input"),color=document.createElement("input");
+      text.type="text";color.type="color";
+      text.value=this.value;color.value=this.value;
+      this.append(text,color);
+      text.addEventListener("input",()=>{this.value=text.value;});
+    }
+  }
+  customElements.define("atlas-fixture-color",FixtureColorPicker);
+  foundry.applications.elements={HTMLColorPickerElement:FixtureColorPicker};
+  const nativeClose=foundry.applications.api.ApplicationV2.prototype.close;
+  foundry.applications.api.ApplicationV2.prototype.close=async function(){this.closed=true;return this;};
+  let prompts=0;
+  foundry.applications.api.DialogV2.wait=async()=>{prompts++;return "continue";};
+  for(const creating of [false,true]){
+    const subject=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,
+      expectedRevision:atlas.revision,...(creating?{createDraft:{independent:true,defaultName:"New Marker"}}:{})});
+    const form=await subject._renderHTML();
+    check(!subject._isDirty(),"Detached Marker draft is clean");
+    document.body.append(form);
+    equal(form.querySelectorAll("atlas-fixture-color input").length,8,"Four native color pickers mount eight internal controls");
+    check(!subject._isDirty(),"Mounting native color controls leaves Marker clean");
+    const field=form.querySelector('[aria-label="Map Marker name"]');
+    const originalName=field.value;
+    change(field,"Edited Marker");
+    await subject.close();
+    equal(prompts,1,"Real edit prompts once");
+    check(!subject.closed,"Keep editing preserves draft");
+    change(field,originalName);
+    check(!subject._isDirty(),"Reverting name is clean");
+    const picker=form.querySelector('[aria-label="Map Marker color"]');
+    const originalColor=picker.value;
+    change(picker.querySelector('input[type="text"]'),"#112233");
+    check(subject._isDirty(),"Real color edit is dirty");
+    change(picker.querySelector('input[type="text"]'),originalColor);
+    check(!subject._isDirty(),"Reverting color is clean");
+    await subject.close();
+    check(subject.closed,"Unchanged create/edit closes normally");
+    equal(prompts,1,"Clean close has no additional prompt");
+    prompts=0;form.remove();
+    const untouched=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,
+      expectedRevision:atlas.revision,...(creating?{createDraft:{independent:true,defaultName:"New Marker"}}:{})});
+    const untouchedForm=await untouched._renderHTML();document.body.append(untouchedForm);
+    await untouched.close();
+    check(untouched.closed,"Open, mount, untouched close succeeds");
+    equal(prompts,0,"Untouched create/edit does not prompt");
+    untouchedForm.remove();
+  }
+  delete foundry.applications.elements;
+  foundry.applications.api.ApplicationV2.prototype.close=nativeClose;
   const editor=new AtlasCheckpointAppearanceEditor({scene,checkpointId:atlas.checkpoints[0].id,expectedRevision:atlas.revision,onLocate:()=>{},onDelete:async()=>false,onTerrainAction:async()=>{}});
   const marker=await editor._renderHTML();
   const windowShell=document.createElement("div");windowShell.className="application atlas-map-marker-editor";windowShell.style.width="630px";
