@@ -6,12 +6,12 @@ export async function terrainValidationMetrics(){
   const base=foundry.applications.api.ApplicationV2.prototype,previousRender=base.render;
   base.render=function(){return this;};
   globalThis.game={...savedGame,i18n:{localize:key=>key,lang:"en"},users:[]};
-  const atlas={schemaVersion:4,revision:1,calibration:null,
+  const atlas={schemaVersion:5,coordinateSpace:"image",revision:1,enabled:true,calibration:null,
     roads:[{id:"r",name:"North Road",travelPresetId:null}],
     nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
     segments:[{id:"s",roadId:"r",from:"a",to:"b",via:[],bidirectional:true}],
     checkpoints:[{id:"m",name:"North Gate",roadId:"r",nodeId:"a",elevationMeters:null}]};
-  const scene={id:"h36-validation",grid:{size:100,distance:1,units:"km"},
+  const scene={id:"h36-validation",grid:{type:1,size:100,distance:1,units:"km"},
     regions:new Map(),getFlag:(_scope,key)=>key==="atlas"?atlas:null};
   const frame=document.createElement("div");frame.className="application atlas-cartography";
   frame.style.cssText="position:fixed;left:10px;top:10px;width:630px";
