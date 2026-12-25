@@ -430,6 +430,8 @@ const click=async(root,label)=>{
 
   const {navigationSizingMetrics}=await import("./window-sizing.mjs");
   await navigationSizingMetrics();
+  const {terrainValidationMetrics}=await import("./terrain-validation.mjs");
+  await terrainValidationMetrics();
 
   // Native DOM controls exercise the modal close policy without image baselines.
   const {guardedSettingsInput}=await import("../../scripts/settings-close-guard.js");

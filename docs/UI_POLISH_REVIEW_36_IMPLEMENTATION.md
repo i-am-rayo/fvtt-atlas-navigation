@@ -41,3 +41,41 @@ viewport; content varies by record and catalog):
 The audit distinguishes intentional scroll from actual clipping. Existing
 record/browser fixtures remain in force. Dialog confirmations are addressed
 separately in groups 3–4. No stored state or Journey writes changed.
+
+
+Chromium CI run 51718578515 (rc.4.1), CSS pixels at 1920×1080:
+
+| Navigation state | Old window | Unconstrained height | New height | Body content |
+| --- | ---: | ---: | ---: | ---: |
+| Empty | 900×480 | 414.45 | 414.45 | 219 |
+| Route | 900×480 | 1226.31 | 984 | 1030 |
+| Moving | 900×480 | 938.25 | 938.25 | 742 |
+| Rest choice | 900×480 | 1081.11 | 984 | 885 |
+| Checkpoint | 900×480 | 532.28 | 532.28 | 315 |
+| Completed, five legs | 900×480 | 870.59 | 870.59 | 719 |
+
+All six footers stayed visible; the manually set 600 px height survived
+each rerender. Other measured renderer heights (default/natural):
+map prompt 150/157.31 (fixed), Layers 640/924.53, Marker Presets
+650/2633.55, Territory Presets 680/5132.25, Road Types 630/2054.28,
+Road Appearance 670/1006.63, Transportation Presets 690/1764, Party
+Transportation 700/523.09. Catalog overflow is already scrollable.
+
+## Group 2 — validation
+
+The Terrain Road type select shares a grid with the colour swatch; the
+message was auto-placed in the narrow swatch column. Save eligibility and
+live preview separately emitted less specific versions of the same warning.
+The field is now the single source of the required-type message, reused
+by eligibility and preview; the existing preview deduplication suppresses
+the identical footer message. The missing swatch no longer reserves a
+select column.
+
+| Inline validation site | Disposition |
+| --- | --- |
+| Terrain Road type | Full grid row; one warning |
+| Number/range inputs (including Terrain width, movement costs and map appearance) | Replace absolute overlay and bottom margin with in-flow full-width wrapped row |
+| Settings required/colour inputs | Shared message spans grids; wraps in control pair |
+| Terrain name, preview, cost and node notices | Existing block or stacked control; shared wrap protection |
+| Linked Journal | Its existing resolved caption is outside the input pair; preserve semantics |
+| Road Types catalog error | Existing separate block |

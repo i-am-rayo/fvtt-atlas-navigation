@@ -58,6 +58,7 @@ import {openAtlasTerritorySettings} from "./atlas-territory-settings.js";
 import {territoryCheckpointJournal,territoryJournalBadgeData}
   from "./territory-journal-indicator.js";
 
+const TERRAIN_ROAD_TYPE_REQUIRED = "Choose a Road type before generating Terrain.";
 const ROOT_SELECTOR = "[data-fvtt-atlas-scene-root]";
 const junctionFilters = new Map();
 const generatorState = new Map();
@@ -1327,8 +1328,10 @@ function atlasPanel(scene, atlas, actions, refresh,
     }
     addField("Road type",typeChoice);
     const supported=availableMovementActions();
+    let typeValidation="";
     if(selectedPreset&&selectedPreset.mode!==category){
       selected.nativeCostPreview={ok:false,message:"Choose a Road type for this Road's category."};
+      typeValidation=selected.nativeCostPreview.message;
       selected.costDraft=null;
     }else if(selectedPreset&&supported.length){
       if(selected.costDraftPresetId!==selectedPreset.id||!selected.costDraft){
@@ -1360,9 +1363,14 @@ function atlasPanel(scene, atlas, actions, refresh,
     }else{
       selected.nativeCostPreview={ok:false,message:selectedPreset?
         "This game system exposes no editable native movement actions.":
-        "Choose a Road type before generating Terrain."};
-      typeChoice.appendChild(node("p",selected.nativeCostPreview.message,
-        "atlas-inline-validation"));
+        TERRAIN_ROAD_TYPE_REQUIRED};
+      typeValidation=selected.nativeCostPreview.message;
+    }
+    if(typeValidation){
+      const message=node("p",typeValidation,"atlas-inline-validation");
+      message.setAttribute("role","status");
+      typeChoice.appendChild(message);
+      travelSelect.setAttribute("aria-invalid","true");
     }
     const selectedCheckpointIds = selected.kind === "corridor"
       ? [selected.first, selected.last].sort()
@@ -1393,8 +1401,9 @@ function atlasPanel(scene, atlas, actions, refresh,
         if(blocked)return blocked;
       }
       if(!validName())return "Enter a Terrain name of 1–120 characters.";
-      if(!!actions.draft?.(scene)||!!draft||!selectedPreset||selectedPreset.mode!==category||!supported.length)
-        return "Choose a Road type and valid movement costs, and finish any Road edits first.";
+      if(typeValidation)return typeValidation;
+      if(!!actions.draft?.(scene)||!!draft)
+        return "Finish any Road edits first.";
       if(!selected.costDraft||!Object.values(selected.costDraft).every(value=>
         Number.isFinite(value)&&value>=.1&&value<=10))return "Enter valid movement costs.";
       if(Object.values(selected.costDraft).some(value=>value!==1)){
@@ -1440,7 +1449,8 @@ function atlasPanel(scene, atlas, actions, refresh,
     refreshSaveEligibility=()=>{
       const blocked=eligible();
       create.disabled=!!blocked;
-      reason.textContent=blocked==="Enter a Terrain name of 1–120 characters."?"":blocked;
+      reason.textContent=blocked==="Enter a Terrain name of 1–120 characters."||
+        blocked===typeValidation?"":blocked;
       reason.hidden=!reason.textContent;
     };
     submitButton=create;
@@ -1954,7 +1964,7 @@ class AtlasRegionGeneratorWindow extends foundry.applications.api.ApplicationV2 
         throw Error("Open this Scene on the canvas to preview Terrain.");
       if(!selected)throw Error("Choose Terrain coverage and a Road.");
       const preset=readWorldTravelPresets().presets.find(item=>item.id===selected.presetId);
-      if(!preset)throw Error("Choose a Road type to preview Terrain.");
+      if(!preset)throw Error(TERRAIN_ROAD_TYPE_REQUIRED);
       const savedAtlas=readAtlas(this.scene);
       const staged=selected.pendingNodes?.length?terrainPendingJunctionPlan(
         savedAtlas,selected.pendingNodes,
