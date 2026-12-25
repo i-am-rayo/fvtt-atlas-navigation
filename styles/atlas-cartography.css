@@ -32,7 +32,20 @@
 .application.atlas-cartography.dialog .form-footer button[data-action=save] {background:var(--atlas-marker-save);color:var(--atlas-marker-ink);border-color:var(--atlas-marker-save);}
 
 /* Navigation: shared Cartography shell; no gameplay authority in presentation. */
-.atlas-cartography .atlas-navigation-shell {min-width:0;gap:0;}
+/* Foundry supplies auto height until the GM resizes. A numeric native height
+ * still wins within the viewport bound. The body alone scrolls. */
+.application.atlas-cartography.atlas-content-sized {
+  max-height:calc(100vh - var(--atlas-window-viewport-inset));
+}
+.application.atlas-content-sized > .window-content {min-height:0;overflow:hidden;}
+.atlas-cartography .atlas-navigation-shell {
+  display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden;gap:0;
+}
+.atlas-cartography .atlas-navigation-body {
+  display:flex;flex-direction:column;gap:var(--atlas-gap-page);
+  padding:var(--atlas-panel-padding);flex:1 1 auto;min-height:0;overflow-y:auto;
+}
+.atlas-cartography .atlas-navigation-body > * {flex-shrink:0;}
 .atlas-cartography .atlas-navigation-identity {display:flex;align-items:center;gap:12px;padding:12px 16px 8px;flex:none;min-width:0;}
 .atlas-cartography .atlas-navigation-identity-tile {display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:8px;background:var(--atlas-identity-bg);color:var(--atlas-marker-gold);font-size:1.35rem;}
 .atlas-cartography .atlas-navigation-identity-text {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}

@@ -428,6 +428,9 @@ const click=async(root,label)=>{
   equal([...active.querySelectorAll('[role="tab"]')].map(node=>node.textContent),["Journey","Directions"],"Journey tab order is stable");
   navWindow.remove();
 
+  const {navigationSizingMetrics}=await import("./window-sizing.mjs");
+  await navigationSizingMetrics();
+
   // Native DOM controls exercise the modal close policy without image baselines.
   const {guardedSettingsInput}=await import("../../scripts/settings-close-guard.js");
   const api=foundry.applications.api.DialogV2,originalInput=api.input;

@@ -6035,7 +6035,8 @@ test("confirmed history has no tabs or live playback controls and retains its sc
     assert.ok(nodes.some(n=>n.textContent==="Journey completed"));
     assert.equal(nodes.some(n=>n.className==="atlas-navigation-tab-bar"),false);
     assert.equal(nodes.some(n=>n.className==="atlas-navigation-playback"),false);
-    assert.ok(nodes.some(n=>n.style?.cssText?.includes("overflow-y:auto")));
+    assert.ok(nodes.some(n=>n.className==="atlas-navigation-body"),
+      "Completed history uses the shared scrolling body tested in Chromium");
     assert.ok(nodes.some(n=>n.ariaLabel==="New Route"));
     assert.ok(nodes.some(n=>n.ariaLabel==="Open Journey Journal"));
     assert.equal(nodes.some(n=>n.ariaLabel==="Travel Route"),false);

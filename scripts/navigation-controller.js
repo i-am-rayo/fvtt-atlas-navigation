@@ -147,10 +147,10 @@ const el = (tag, content) => {
 /** GM-only navigation. Travel uses an explicit, native v14 TokenDocument.move action. */
 export class AtlasNavigationController extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    classes:["atlas-cartography"],
+    classes:["atlas-cartography","atlas-content-sized"],
     id: "fvtt-atlas-navigation-panel",
     window: { title: "Atlas — Navigation", resizable: true },
-    position: { width: 900, height: 480, left: 70, top: 50 }
+    position: { width: 900, height: "auto", left: 70, top: 50 }
   };
 
   constructor({ canvasProvider = () => globalThis.canvas,
@@ -353,16 +353,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     void prompt?.close?.();
     if(this.active)void this.maximize().catch(error=>
       atlasWarn("navigation","Could not restore Navigation from map selection",error));
-  }
-
-  expandDestinationWindow(){
-    if(this.result?.status!=="ok"||!this.end||this.travelSession)return;
-    const viewport=globalThis.window;
-    const maxHeight=Math.max(1,(viewport?.innerHeight??900)-90);
-    const desired=Math.min(900,maxHeight);
-    const current=Number(this.position?.height);
-    if(!Number.isFinite(current)||current<desired)
-      this.setPosition?.({height:desired});
   }
 
   completeMapDestinationPick(){
@@ -2072,7 +2062,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     this.calculateRoute(view,atlas);
     this.draw();
     this.completeMapDestinationPick();
-    void Promise.resolve(this.render(true)).then(()=>this.expandDestinationWindow()).catch(error=>
+    void Promise.resolve(this.render(true)).catch(error=>
       atlasWarn("navigation","Could not refresh destination preview",error));
   }
 

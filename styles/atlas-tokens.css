@@ -34,6 +34,7 @@
   --atlas-label-gap: 8px;
 
   /* Window structure. */
+  --atlas-window-viewport-inset: 96px;
   --atlas-tab-height: 36px;
   --atlas-tab-padding: 8px 4px;
   --atlas-tab-weight: 400;

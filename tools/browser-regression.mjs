@@ -66,6 +66,7 @@ try{
   if(!target)throw Error("Chromium did not create a page.");
   ({sessionId}=await command("Target.attachToTarget",{targetId:target.targetId,flatten:true}));
   await command("Runtime.enable");await command("Log.enable");await command("Page.enable");
+  await command("Emulation.setDeviceMetricsOverride",{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
   const nav=await command("Page.navigate",{url});
   if(nav.errorText)throw Error(nav.errorText);
   const deadline=Date.now()+30000;
@@ -79,6 +80,8 @@ try{
     await delay(100);
   }
   if(last!=="PASS: Atlas transport dialog browser regression")throw Error("Browser regression did not complete: "+last);
+  const navMetrics=await command("Runtime.evaluate",{expression:"JSON.stringify(globalThis.measuredAtlasNavigationWindows)",returnByValue:true});
+  console.log("H36 Navigation rendered geometry:",navMetrics.result?.value);
   await command("Emulation.setDeviceMetricsOverride",{width:1922,height:720,deviceScaleFactor:1,mobile:false});
   await command("Page.navigate",{url:url.replace("transport-dialog.html","appearance-layout.html")});
   const appearanceDeadline=Date.now()+15000;

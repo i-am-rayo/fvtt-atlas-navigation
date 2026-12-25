@@ -55,7 +55,7 @@ test("Checkpoint default selects exact Point B; map-pick button leaves approved 
     assert.equal(planner.destinationMode,"checkpoint");
     assert.deepEqual(planner.end,point(50,25));
     assert.equal(planner.selectedCheckpointId,"eyrie");
-    assert.deepEqual(calls,["party-origin","calculate","draw","render","expand"]);
+    assert.deepEqual(calls,["party-origin","calculate","draw","render"]);
     const selectedBefore={...planner.end};
     map.listeners.click();
     assert.deepEqual(planner.end,selectedBefore,
