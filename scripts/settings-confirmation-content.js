@@ -54,7 +54,7 @@ export function formatAtlasConfirmation(dialog,{primary="yes",danger=false}={}){
  const button=[...footer.querySelectorAll("button")].find(item=>item.dataset.action===primary);
  if(!button)return;
  button.classList.add("atlas-editor-primary");
- if(danger)button.classList.add("atlas-editor-danger");
+ if(danger)button.classList.add("atlas-editor-primary-danger");
  if(footer.lastElementChild!==button){
   const focused=button.ownerDocument?.activeElement===button;
   footer.appendChild(button); // DOM and keyboard order agree; keep native listeners.

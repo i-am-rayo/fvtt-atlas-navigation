@@ -333,7 +333,7 @@ Use the shared Atlas confirmation content and native dialog adapter in
 action and modal lifecycle. The secondary/cancel controls precede the primary
 in DOM and visual order. The shared `atlas-editor-primary` uses gold for
 create, update, connect, detach, regenerate and save; add
-`atlas-editor-danger` only for explicit deletion. Its shared background and
+`atlas-editor-primary-danger` only for explicit deletion. Its shared background and
 ink tokens match the gold HSL saturation/lightness and provide at least the
 gold text contrast. Both variants share dimensions, shape, hover, focus and
 disabled behavior. Keep technical storage identifiers out of user-facing copy.

@@ -108,7 +108,7 @@ The existing PR is the foundation for #558, not a claim that #558 has been merge
 
 **Do not execute this cleanup or merge until the PO accepts the live
 candidate and explicitly approves the preparation.** The current branch is
-`0.3.13-rc.4.4` (review 36 candidate) and retains its test installer for PO testing.
+`0.3.13-rc.4.5` (review 36 candidate) and retains its test installer for PO testing.
 
 The last commit on `feat/road-types-stage2` before merging #558 must:
 

@@ -498,7 +498,7 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
 }
 
 /* A confirmation primary is the same Save control; only its token pair changes. */
-.application.atlas-cartography .form-footer button.atlas-editor-primary.atlas-editor-danger {
+.application.atlas-cartography .form-footer button.atlas-editor-primary.atlas-editor-primary-danger {
   --atlas-primary-bg:var(--atlas-primary-danger);
   --atlas-primary-text:var(--atlas-primary-danger-ink);
 }
