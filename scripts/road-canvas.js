@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {guardedSettingsInput} from "./settings-close-guard.js";
 import {terrainPreviewPaint,terrainPreviewLineWidths} from "./terrain-preview-style.js";
 import { readAtlas } from "./atlas-storage.js";
@@ -295,7 +296,7 @@ async function confirmRoadAttachment({ kind, sourceNames, targetNames }) {
     paragraph.appendChild(document.createTextNode(names.join(", ")));
     content.appendChild(paragraph);
   }
-  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+  return confirmAtlas({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.ConnectPromptTitle") },
     content, yes: { label: game.i18n.localize("FVTTATLAS.Roads.ConnectConfirm") },
     rejectClose: false, modal: true
@@ -314,7 +315,7 @@ async function confirmRoadDetachment({ roadName, otherNames }) {
     road: roadName, others: otherNames.join(", ")
   });
   content.appendChild(details);
-  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+  return confirmAtlas({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachTitle") },
     content,
     yes: { label: game.i18n.localize("FVTTATLAS.Roads.DetachConfirm") },

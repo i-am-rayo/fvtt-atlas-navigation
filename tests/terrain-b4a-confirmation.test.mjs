@@ -17,10 +17,10 @@ test("B4a real Save controller keeps draft on native confirmation cancel and onl
   readPreset:()=>({id:"type",name:"Road type",color:"#ABCDEF",movementCosts:{walk:1}}),
   game:{settings:{}},
   document:{createElement:()=>({children:[],append(item){this.children.push(item);}})},
-  foundry:{applications:{api:{DialogV2:{confirm:async options=>{
+  confirmAtlas:async options=>{
    messages.push(options.content.children.map(item=>item.textContent).join("\n"));
    return approved;
-  }}}}},
+  },
   saveGeneratedNativeRegion:async(_scene,passed,opts)=>{calls.push({passed,opts});return {created:true};},
   ui:{notifications:{info(){}}}
  });

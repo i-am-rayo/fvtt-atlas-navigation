@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel,compareAtlasLabels} from "./settings-select.js";
 /** World-wide GM-owned templates. Never writes Scene checkpoints or native Regions. */
@@ -143,8 +144,8 @@ export class AtlasCheckpointPresetSettings extends foundry.applications.api.Appl
       " Map Marker(s) in ‘"+scene.name+"’ using ‘"+preset.name+
       "’? Fields: "+fields.join(", ")+
       ". Selected values will be overwritten. There is no automatic rollback."));
-    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Confirm Map Marker bulk update"},
+    const confirmed=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Confirm Map Marker bulk update"},yes:{label:"Update Markers"},
       content:confirmContent,modal:true,rejectClose:false});
     if(!confirmed)return;
     if(!samePreset())throw Error("This Map Marker preset changed during review. Reopen before applying.");
@@ -157,7 +158,7 @@ export class AtlasCheckpointPresetSettings extends foundry.applications.api.Appl
     const content=node("div");
     content.appendChild(node("p","Delete preset ‘"+preset.name+
       "’? Existing Map Markers are independent and remain unchanged."));
-    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const confirmed=await confirmAtlas({danger:true,classes:["atlas-cartography"],
       window:{title:"Delete Map Marker Preset"},content,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       rejectClose:false,modal:true});

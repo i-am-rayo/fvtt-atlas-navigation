@@ -325,3 +325,15 @@ a display-only value, including a selected node. Caption remains outside the box
 `--atlas-marker-panel` fill contrasts with window and editable field fills;
 normal text uses `--atlas-marker-text`. Locate remains a 32px action inside
 the right edge. Display values are not focus targets.
+
+### Confirmation primary variants (review 36)
+
+Use the shared Atlas confirmation content and native dialog adapter in
+`settings-confirmation-content.js`. Preserve native callbacks, default safety
+action and modal lifecycle. The secondary/cancel controls precede the primary
+in DOM and visual order. The shared `atlas-editor-primary` uses gold for
+create, update, connect, detach, regenerate and save; add
+`atlas-editor-danger` only for explicit deletion. Its shared background and
+ink tokens match the gold HSL saturation/lightness and provide at least the
+gold text contrast. Both variants share dimensions, shape, hover, focus and
+disabled behavior. Keep technical storage identifiers out of user-facing copy.

@@ -108,7 +108,7 @@ The existing PR is the foundation for #558, not a claim that #558 has been merge
 
 **Do not execute this cleanup or merge until the PO accepts the live
 candidate and explicitly approves the preparation.** The current branch is
-`0.3.13-rc.4.3` (review 36 candidate) and retains its test installer for PO testing.
+`0.3.13-rc.4.4` (review 36 candidate) and retains its test installer for PO testing.
 
 The last commit on `feat/road-types-stage2` before merging #558 must:
 
@@ -160,6 +160,8 @@ installer remains in the feature branch until the PO is ready for step 1.
   destructive/failure scenarios.
 - [ ] Review 36: open Navigation empty, with a route, in active/rest/checkpoint/completed Journey states; check viewport clamp, body scrolling, visible header/footer and session user resizing. Verify map-pick prompt and other initial windows at normal and enlarged UI scales.
 - [ ] Review 36: missing Road type shows one full-width field message, Save unavailable, and other inline range errors wrap below their control.
+- [ ] Review 36: verify dialog Cancel/secondary on left, gold action on right, red for deletion, and Save/Discard/Keep editing behavior. Check short, grouped confirmation text and all names.
+- [ ] Review 36: Delete Road long lists, required confirmations, summary, no writes on Cancel or missing confirmation, retained versus deleted Terrain.
 - [ ] Compare Road, Territory and Marker settings side by side at standard,
   narrow and 200% UI scale; native theme, tabs and 32 px controls, accessible
   focus, Markers/Start/End Locate, 3:1 split and read-only boxes, color dots

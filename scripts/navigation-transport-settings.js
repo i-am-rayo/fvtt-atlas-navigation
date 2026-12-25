@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {guardedSettingsInput,createSettingsFormDraft} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
@@ -1304,8 +1305,8 @@ export class AtlasTransportationSettings extends ApplicationBase {
 
   async _reset(preset,profile){
     if(!game.user?.isGM)throw new Error("Only a GM may reset presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Reset "+preset.name},modal:true,rejectClose:false,
+    const yes=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Reset "+preset.name},yes:{label:"Reset preset"},modal:true,rejectClose:false,
       content:"<p>Restore the reference speed and costs for this preset in the current Rules Profile?</p>"
     });
     if(!yes)return;
@@ -1324,7 +1325,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _delete(preset){
     if(!game.user?.isGM||preset.builtIn)throw new Error("Only custom presets can be deleted.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const yes=await confirmAtlas({danger:true,classes:["atlas-cartography"],
       window:{title:"Delete "+preset.name},modal:true,rejectClose:false,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       content:"<p>Remove this custom transportation option from future route planning? "+
@@ -1339,8 +1340,8 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _importExamples(){
     if(!game.user?.isGM)throw new Error("Only a GM may import presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Import optional creatures"},modal:true,rejectClose:false,
+    const yes=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Import optional creatures"},yes:{label:"Import examples"},modal:true,rejectClose:false,
       content:"<p>Import all additional creature, spell, magical-item and campaign vehicle "+
         "examples from the supplied 5e workbook? These are optional planning references, "+
         "not the D&D 2024 sustained mount rules. Atlas will preserve any examples already "+

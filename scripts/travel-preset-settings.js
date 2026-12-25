@@ -1,6 +1,6 @@
 import {closeSettingsDraft,guardSettingsDialog,trackSettingsChanges,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
-import {createAtlasConfirmationContent,roadTypeCostConfirmation} from "./settings-confirmation-content.js";
+import {createAtlasConfirmationContent,roadTypeCostConfirmation,confirmAtlas} from "./settings-confirmation-content.js";
 import {roadTypeGroups,sortedRoadTypes,roadTypeGroup,roadTypeVariant} from "./road-type-taxonomy.js";
 import {createSettingsCaption} from "./settings-layout.js";
 import {createAtlasMovementCostGrid} from "./atlas-movement-cost-grid.js";
@@ -423,7 +423,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
     if(changedCosts){
       const usage=roadTypeUsage(id);
       if(usage.count>0||usage.incomplete>0){
-        const accepted=await foundry.applications.api.DialogV2.confirm({
+        const accepted=await confirmAtlas({
           classes:["atlas-cartography"],modal:true,rejectClose:false,
           window:{title:"Confirm Road type cost changes"},
           content:roadTypeCostConfirmation({before:existing,after:prepared.preset,
@@ -624,7 +624,7 @@ export class AtlasTravelPresetSettings extends foundry.applications.api.Applicat
       {title:"Not changed",items:["Existing native Regions and their Behaviors",
         "Road line appearance","Journeys already committed"]}
     ]}));
-    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const approved = await confirmAtlas({danger:true,classes:["atlas-cartography"],
       window: { title: "Delete Road type" },content,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       rejectClose: false, modal: true

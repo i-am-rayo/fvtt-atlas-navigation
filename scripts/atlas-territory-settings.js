@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel} from "./settings-select.js";
@@ -789,8 +790,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(summary?.linked)action(overflow,"Remove Atlas link…",
       "Keeps the native Region and its Shapes. Existing Map Marker associations are protected.",
       async()=>{
-        const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-          window:{title:"Remove Atlas link?"},rejectClose:false,defaultYes:false,
+        const confirmed=await confirmAtlas({classes:["atlas-cartography"],
+          window:{title:"Remove Atlas link?"},yes:{label:"Remove link"},rejectClose:false,defaultYes:false,
           content:"<p>Keeps the native Region and its Shapes. Existing Map Marker associations are protected.</p>"});
         if(confirmed)await this.actions.setNativeRegionLink(this.scene,this.regionId,false,this.externalRefresh);
       },

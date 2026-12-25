@@ -38,6 +38,7 @@ test("missing legacy markers and stale v2 node order remain inspectable without 
  const inputs=structuredClone(atlas);
  const orphan={...v1,kind:"checkpoint",checkpointIds:["lost"]};
  assert.match(terrainListSummary(orphan,atlas,grid)[1],/Missing Map Marker lost/);
+ assert.equal(terrainListSummary(orphan,atlas,grid,settings,"dnd5e",{confirmation:true})[1],"Center Map Marker: Missing Map Marker");
  const branch=structuredClone(atlas);branch.nodes.push({id:"d",x:100,y:100});
  branch.segments.push({id:"s3",roadId:"r",from:"b",to:"d",via:[]});
  assert.match(terrainListSummary(v2,branch,grid)[1],/Port → Start of road — South Gate/,

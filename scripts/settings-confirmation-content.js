@@ -41,3 +41,48 @@ export function roadTypeCostConfirmation({before,after,usage,actions=[]}){
    "Levels and Road line appearance","Journeys already committed"]}
  ]});
 }
+
+/** Native DialogV2 retains its own callbacks, modal lifecycle and default
+ * keyboard action. Atlas only lays out the existing buttons and content. */
+export function formatAtlasConfirmation(dialog,{primary="yes",danger=false}={}){
+ const root=dialog?.element;
+ if(!root)return;
+ const content=root.querySelector?.(".dialog-content");
+ content?.classList?.add("atlas-confirmation-content");
+ const footer=root.querySelector?.(".form-footer");
+ if(!footer||!primary)return;
+ const button=[...footer.querySelectorAll("button")].find(item=>item.dataset.action===primary);
+ if(!button)return;
+ button.classList.add("atlas-editor-primary");
+ if(danger)button.classList.add("atlas-editor-danger");
+ if(footer.lastElementChild!==button){
+  const focused=button.ownerDocument?.activeElement===button;
+  footer.appendChild(button); // DOM and keyboard order agree; keep native listeners.
+  if(focused)button.focus();
+ }
+}
+function confirmationOptions(options,primary,danger){
+ const {render,classes=[],...rest}=options;
+ return {...rest,classes:[...new Set([...classes,"atlas-cartography","atlas-confirmation-dialog"])],
+  render:(event,dialog)=>{
+   render?.(event,dialog);
+   formatAtlasConfirmation(dialog,{primary,danger});
+  }};
+}
+export function confirmAtlas(options){
+ const {yes={},no={},danger=false,...rest}=options;
+ return globalThis.foundry.applications.api.DialogV2.confirm(confirmationOptions(
+  {...rest,yes,no:{label:"Cancel",...no}},"yes",danger));
+}
+export function waitAtlasConfirmation(options,{primary=null,danger=false,
+ Dialog=globalThis.foundry?.applications?.api?.DialogV2}={}){
+ const {buttons,...rest}=options;
+ const ordered=primary?[...buttons.filter(button=>button.action!==primary),
+  ...buttons.filter(button=>button.action===primary)]:buttons;
+ return Dialog.wait(confirmationOptions(
+  {...rest,buttons:ordered},primary,danger));
+}
+export function inputAtlasConfirmation(options){
+ const {danger=false,...rest}=options;
+ return globalThis.foundry.applications.api.DialogV2.input(confirmationOptions(rest,"ok",danger));
+}

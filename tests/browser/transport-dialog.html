@@ -432,13 +432,15 @@ const click=async(root,label)=>{
   await navigationSizingMetrics();
   const {terrainValidationMetrics}=await import("./terrain-validation.mjs");
   await terrainValidationMetrics();
+  const {confirmationLayoutMetrics}=await import("./confirmation-layout.mjs");
+  await confirmationLayoutMetrics();
 
   // Native DOM controls exercise the modal close policy without image baselines.
   const {guardedSettingsInput}=await import("../../scripts/settings-close-guard.js");
   const api=foundry.applications.api.DialogV2,originalInput=api.input;
   let choice="continue",prompts=0,closes=0,saves=0,failSave=false;
   api.wait=async options=>{prompts++;equal(options.buttons.map(b=>b.label),
-    ["Save","Discard","Keep editing"],"Dirty modal offers the three native choices");return choice;};
+    ["Discard","Keep editing","Save"],"Dirty modal offers the three native choices");return choice;};
   api.input=async options=>{
     const root=document.createElement("div");
     root.innerHTML='<header class="window-header"><button data-action="close">X</button></header>'+

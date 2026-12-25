@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {createAtlasRecordWindows} from "./atlas-record-window.js";
 import {createRecordHeaderIcons,headerTooltipLines,LAND_TRANSPORT_ICON} from "./record-header-icons.js";
 import {listTransportationPresets} from "./navigation-transport-catalog.js";
@@ -849,7 +850,7 @@ export class AtlasCheckpointAppearanceEditor extends foundry.applications.api.Ap
           transportation:transportEditor.getOffers(),
           event:{kind:"none",enabled:false}};
         const next=upsertCheckpointPreset(world,preset);
-        if(existing&&!await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+        if(existing&&!await confirmAtlas({classes:["atlas-cartography"],
           window:{title:"Replace World preset?"},content:"<p>Replace the selected World preset with these settings? Existing Map Markers are not changed.</p>",
           yes:{label:"Replace preset"},no:{label:"Keep existing"},rejectClose:false}))throw Error("Save was cancelled. Keep editing.");
         if(JSON.stringify(readWorldCheckpointPresets())!==JSON.stringify(before))throw Error("World presets changed. Try saving again.");

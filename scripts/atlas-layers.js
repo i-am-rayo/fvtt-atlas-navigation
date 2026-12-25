@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 /** Persistent, client-local map presentation. Never writes Scene/Region documents. */
 import {MODULE_ID,readAtlas} from "./atlas-storage.js";
 import {listSceneGeography} from "./territory-geography-storage.js";
@@ -185,7 +186,7 @@ export class AtlasLayersWindow extends foundry.applications.api.ApplicationV2 {
     const reset=element("button","Reset defaults");reset.type="button";reset.disabled=previewActive;
     reset.addEventListener("click",async()=>{
       if(reset.disabled||!game.user||game.user.isGM!==gm||this.controller.playerPreview)return;
-      const confirmed=await foundry.applications.api.DialogV2.confirm({
+      const confirmed=await confirmAtlas({
         classes:["atlas-cartography"],window:{title:"Reset display preferences?"},
         content:"<p>Restore your personal Atlas Layers defaults? Roads, Regions and shared publication will not change.</p>",
         rejectClose:false,modal:true,yes:{label:"Reset defaults"},no:{label:"Cancel"}

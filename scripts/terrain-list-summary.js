@@ -8,7 +8,7 @@ const shapeNames={circle:"Circle",square:"Square",diamond:"Diamond",
 const text=id=>typeof id==="string"&&id?id:"Unknown";
 const shown=amount=>Number(amount.toFixed(6)).toString();
 
-export function terrainListSummary(metadata,atlas,grid,settings,systemId){
+export function terrainListSummary(metadata,atlas,grid,settings,systemId,{confirmation=false}={}){
   if(!metadata||!["checkpoint","corridor"].includes(metadata.kind))return [];
   const corridor=metadata.kind==="corridor";
   const shape=corridor?"Along road":metadata.schemaVersion===2?
@@ -37,20 +37,20 @@ export function terrainListSummary(metadata,atlas,grid,settings,systemId){
     }catch{/* Historical or stale native Terrain must remain inspectable. */}
     const nodes=Array.isArray(metadata.nodeIds)?metadata.nodeIds:[];
     if(nodes.length)lines.push((corridor?"Start / End nodes: ":"Center node: ")+
-      nodes.map(id=>names?.get(id)??"Node "+text(id)).join(" → "));
+      nodes.map(id=>names?.get(id)??(confirmation?"Unresolved anchor":"Node "+text(id))).join(" → "));
     if(corridor){
       const evidence=readGeneratedTerrainEvidence(metadata,atlas);
       const covered=[...new Set((evidence?.pathSegmentIds??metadata.pathSegmentIds??[])
         .map(id=>atlas.segments?.find(seg=>seg.id===id)?.roadId)
         .filter(id=>id&&id!==metadata.roadId))];
-      const otherNames=covered.map(id=>atlas.roads?.find(r=>r.id===id)?.name??id).sort();
+      const otherNames=covered.map(id=>atlas.roads?.find(r=>r.id===id)?.name??(confirmation?"Unnamed Road":id)).sort();
       if(otherNames.length)lines.push("also covers: "+otherNames.join(", "));
     }
   }else{
     const markers=new Map((atlas?.checkpoints??[]).map(m=>[m.id,m.name]));
     const ids=Array.isArray(metadata.checkpointIds)?metadata.checkpointIds:[];
     if(ids.length)lines.push((corridor?"Map Markers: ":"Center Map Marker: ")+
-      ids.map(id=>markers.get(id)??"Missing Map Marker "+text(id)).join(" ↔ "));
+      ids.map(id=>markers.get(id)??(confirmation?"Missing Map Marker":"Missing Map Marker "+text(id))).join(" ↔ "));
   }
   return lines;
 }

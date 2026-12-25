@@ -60,7 +60,7 @@ test("Foundry's header X asks the Road editor before discarding live edits",asyn
   assert.equal(stopped,false);
 });
 
-test("closing with edits offers Save, Discard and Continue in that order",async()=>{
+test("closing with edits offers Discard, Keep editing and Save in that order",async()=>{
   const previous=globalThis.foundry;
   let presented;
   globalThis.foundry={applications:{api:{DialogV2:{wait:async options=>{
@@ -69,7 +69,7 @@ test("closing with edits offers Save, Discard and Continue in that order",async(
   try{
     assert.equal(await confirmUnsavedSettings("Road Settings"),"continue");
     assert.deepEqual(presented.buttons.map(button=>button.action),
-      ["save","discard","continue"]);
+      ["discard","continue","save"]);
     assert.equal(presented.modal,true);
     assert.ok(presented.classes.includes("atlas-cartography"),"Atlas close dialog opts into shared window theme");
   }finally{globalThis.foundry=previous;}

@@ -54,7 +54,7 @@ test("Territory canvas authoring is staged, undoable and fully cleaned on Cancel
     canvasCoordinatesFromClient:point=>point};
   let prompts=0;
   globalThis.foundry={applications:{api:{DialogV2:{wait:async options=>{
-    prompts++;assert.deepEqual(options.buttons.map(b=>b.label),["Save","Discard","Keep editing"]);return "continue";
+    prompts++;assert.deepEqual(options.buttons.map(b=>b.label),["Discard","Keep editing","Save"]);return "continue";
   }}}}};
   globalThis.game={user:{isGM:true}};
   globalThis.canvas=view;globalThis.document=doc;globalThis.PIXI={Graphics};

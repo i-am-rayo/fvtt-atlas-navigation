@@ -79,3 +79,24 @@ select column.
 | Terrain name, preview, cost and node notices | Existing block or stacked control; shared wrap protection |
 | Linked Journal | Its existing resolved caption is outside the input pair; preserve semantics |
 | Road Types catalog error | Existing separate block |
+
+Group 2 green CI: 51719180370 (rc.4.3); Road type select 574 × 32 px,
+warning 574 × 18.84 px, 8 px gap; one matching warning. Numeric field
+630 px wide, numeric control 80 × 32 px, warning 630 × 18.84 px, 8 px gap.
+The earlier fixture lacked the required image coordinate space; fixed without
+altering validation or the production persistence contract.
+
+## Group 3 — shared format foundation (copy audit continues)
+
+The shared confirmation component now also arranges native confirmation
+buttons in document and keyboard order, without replacing callbacks or
+changing the default safety action. It covers native boolean confirmations,
+selected multi-choice confirmations and Road/Marker destructive inputs.
+Existing text and choice-specific copy are retained unless intentionally
+shortened; the complete per-dialog old/new text-length audit is not yet done.
+The Road Delete long-list body and required checkbox UX remain group 4.
+
+Gold uses #c9aa72 / #172332. Red uses warm coral #c98972 / #030303:
+same HSL saturation (44.6%) and lightness (61.8%), hue shifted from 38.6°
+to 15.9° to allow 7.17:1 dark-on-red contrast (gold 7.16:1).
+Both use the native shared primary button dimensions and states.

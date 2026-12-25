@@ -1,3 +1,4 @@
+import {waitAtlasConfirmation} from "./settings-confirmation-content.js";
 /** Shared unsaved-changes policy for Atlas settings windows. */
 export function editableSettingsSnapshot(root, extra = () => null) {
   const controls = Array.from(root?.querySelectorAll?.("input, select, textarea") ?? [])
@@ -44,7 +45,7 @@ export function interceptDialogHeaderClose(dialog, isDirty) {
 
 /** Closing the prompt itself is the same as continuing to edit. */
 export async function confirmUnsavedSettings(title = "Settings", {canSave=true}={}) {
-  const choice = await foundry.applications.api.DialogV2.wait({classes:["atlas-cartography"],
+  const choice = await waitAtlasConfirmation({classes:["atlas-cartography"],
     window: { title: "Unsaved " + title },
     content: "<p>You have unsaved changes. What would you like to do?</p>"+
       (canSave?"":"<p>Save is unavailable. Keep editing to review the reason in the window.</p>"),
@@ -55,7 +56,7 @@ export async function confirmUnsavedSettings(title = "Settings", {canSave=true}=
     ],
     rejectClose: false,
     modal: true
-  });
+  },{primary:canSave?"save":null});
   return choice==="discard"||choice==="save"&&canSave ? choice : "continue";
 }
 

@@ -176,9 +176,9 @@
   gap:var(--atlas-gap-field);
   min-height:var(--atlas-control-height);height:var(--atlas-control-height);
   font:inherit;
-  background:var(--atlas-marker-save);
-  border-color:var(--atlas-marker-save);
-  color:var(--atlas-marker-ink);
+  background:var(--atlas-primary-bg,var(--atlas-marker-save));
+  border-color:var(--atlas-primary-bg,var(--atlas-marker-save));
+  color:var(--atlas-primary-text,var(--atlas-marker-ink));
 }
 
 /* Directions: additive time effects from Road type and sampled Terrain. */
@@ -495,4 +495,23 @@ canvas.atlas-terrain-pick-active {cursor:crosshair;}
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor) .atlas-settings-readonly-value:has(> .atlas-ui-icon-button) > :first-child {
   min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* A confirmation primary is the same Save control; only its token pair changes. */
+.application.atlas-cartography .form-footer button.atlas-editor-primary.atlas-editor-danger {
+  --atlas-primary-bg:var(--atlas-primary-danger);
+  --atlas-primary-text:var(--atlas-primary-danger-ink);
+}
+.application.atlas-cartography.atlas-confirmation-dialog .form-footer button {
+  flex:1 1 0;min-height:var(--atlas-control-height);height:auto;
+}
+.application.atlas-cartography.atlas-confirmation-dialog .form-footer button.atlas-editor-primary {
+  min-height:var(--atlas-control-height);height:auto;
+  font-weight:600;padding:6px 10px;
+}
+.application.atlas-cartography .form-footer button.atlas-editor-primary:hover:not(:disabled) {
+  filter:brightness(1.08);
+}
+.application.atlas-cartography .form-footer button.atlas-editor-primary:disabled {
+  opacity:.55;
 }

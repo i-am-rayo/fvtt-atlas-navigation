@@ -77,8 +77,9 @@ test("Select All/None works on cloned dialog and cancel/none never invent connec
       all.listeners.get("click")({preventDefault(){}});
       assert.ok(inputs().every(c=>c.checked));
       none.listeners.get("click")({preventDefault(){}});
-      assert.equal(config.buttons[0].label,"Save Edits + Selected Connections");
-      return config.buttons[0].callback(null,{form:live});
+      assert.deepEqual(config.buttons.map(b=>b.action),["none","cancel","connect"]);
+      assert.equal(config.buttons.at(-1).label,"Save Edits + Selected Connections");
+      return config.buttons.at(-1).callback(null,{form:live});
     }};
     assert.deepEqual(await reviewIndependentCheckpointConnections({
       roadName:"Existing",candidates,mode:"edited"

@@ -85,6 +85,9 @@ try{
   const validation=await command("Runtime.evaluate",{expression:"JSON.stringify(globalThis.measuredAtlasTerrainValidation)",returnByValue:true});
   if(!validation.result?.value)throw Error("Missing H36 Terrain validation geometry");
   console.log("H36 Terrain validation geometry:",validation.result.value);
+  const confirm=await command("Runtime.evaluate",{expression:"JSON.stringify(globalThis.measuredAtlasConfirmationLayout)",returnByValue:true});
+  if(!confirm.result?.value)throw Error("Missing confirmation geometry");
+  console.log("H36 confirmation geometry:",confirm.result.value);
   await command("Emulation.setDeviceMetricsOverride",{width:1922,height:720,deviceScaleFactor:1,mobile:false});
   await command("Page.navigate",{url:url.replace("transport-dialog.html","appearance-layout.html")});
   const appearanceDeadline=Date.now()+15000;
