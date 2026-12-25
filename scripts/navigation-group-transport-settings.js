@@ -1,3 +1,5 @@
+import {approveSettingsClose,closeSettingsDraft,trackDraftChanges,guardedSettingsInput,interceptDialogHeaderClose} from "./settings-close-guard.js";
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM-only D&D5e Group sheet integration and Group-owned transportation editor.
  * Reads native roster, saves Atlas World assignments by stable Group/Actor IDs,
@@ -132,7 +134,26 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
     (previous?assigned:free).append(card);
   }
   content.append(body);
-  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  const persistDraft=response=>{
+  const hiredCount=response.hiredCrew;
+  if(hiredCount==null||String(hiredCount).trim()===""||
+      !Number.isInteger(Number(hiredCount))||Number(hiredCount)<0||Number(hiredCount)>1000)
+    throw Error("Hired hands must be a whole number between 0 and 1000.");
+  const named=[];
+  for(const member of people.values()){
+    if(![true,"on","true"].includes(response["crew-"+member.actorId]))continue;
+    if(!candidates.some(item=>item.actorId===member.actorId)||assignedElsewhere.has(member.actorId))
+      throw Error("Crew member is unavailable or assigned to another unit: "+member.actorName);
+    const duty=String(response["duty-"+member.actorId]??"").trim();
+    if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
+    named.push({actorId:member.actorId,...(duty?{duty}:{})});
+  }
+  if(capacity>0&&named.length+Number(hiredCount)>capacity)
+    throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
+      " crew positions. Increase Full crew in Crew policy or remove assignments.");
+  return {unitIndex,named,hired:Number(hiredCount)};
+  };
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window:{title:"Edit "+name+" crew"},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -213,25 +234,7 @@ async function editUnitCrew({name,unitIndex,prior,candidates,assignedElsewhere,c
       }
       hired.addEventListener("input",update);
       update();
-    }});
-  if(!response)return null;
-  const hiredCount=response.hiredCrew;
-  if(hiredCount==null||String(hiredCount).trim()===""||
-      !Number.isInteger(Number(hiredCount))||Number(hiredCount)<0||Number(hiredCount)>1000)
-    throw Error("Hired hands must be a whole number between 0 and 1000.");
-  const named=[];
-  for(const member of people.values()){
-    if(![true,"on","true"].includes(response["crew-"+member.actorId]))continue;
-    if(!candidates.some(item=>item.actorId===member.actorId)||assignedElsewhere.has(member.actorId))
-      throw Error("Crew member is unavailable or assigned to another unit: "+member.actorName);
-    const duty=String(response["duty-"+member.actorId]??"").trim();
-    if(duty.length>80)throw Error("Crew duty must be at most 80 characters.");
-    named.push({actorId:member.actorId,...(duty?{duty}:{})});
-  }
-  if(capacity>0&&named.length+Number(hiredCount)>capacity)
-    throw Error("Assigned crew and hired hands exceed this unit's "+capacity+
-      " crew positions. Increase Full crew in Crew policy or remove assignments.");
-  return {unitIndex,named,hired:Number(hiredCount)};
+    }},persistDraft,{cancelValue:null});
 }
 
 /** Override the existing World crew policy, independently of unit rosters. */
@@ -300,7 +303,25 @@ async function editCrewPolicy({name,resource,method}){
     for(const input of inputs)input.disabled=inherit;
   };
   update(mode,fields,[...controls,basis,paid,...(wages.element.querySelectorAll?.("input")??[])]);
-  const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  const persistDraft=response=>{
+  if(!method.partyCustom&&response.policyMode==="inherit")return null;
+  if(!method.partyCustom&&response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
+  const readCount=key=>{
+    const raw=response[key];
+    if(raw==null||String(raw).trim()===""||!Number.isInteger(Number(raw)))
+      throw Error("Enter whole-number crew thresholds.");
+    return Number(raw);
+  };
+  const [minimum,optimal,excellent,full]=["Minimum","Optimal","Excellent","Full"]
+    .map(label=>readCount("policy"+label));
+  if(minimum>optimal||optimal>excellent||excellent>full)
+    throw Error("Crew thresholds must be ordered Minimum ≤ Optimal ≤ Excellent ≤ Full.");
+  return validateOwnedCrewPolicy({crewCount:full,
+    crewThresholds:{minimum,optimal,excellent},
+    crewWageCpPerDay:transportCurrencyAmount(response,"policyWage"),crewWageBasis:response.policyBasis,
+    includeCrewWages:[true,"on","true"].includes(response.policyPaid)});
+  };
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window:{title:"Crew policy — "+name},position:{width:560},content,
     modal:true,rejectClose:false,ok:{label:"Apply to Party draft"},
     render:(_event,dialog)=>{
@@ -388,24 +409,7 @@ async function editCrewPolicy({name,resource,method}){
         source.addEventListener("change",sync);
         sync();
       }
-    }});
-  if(!response)return undefined;
-  if(!method.partyCustom&&response.policyMode==="inherit")return null;
-  if(!method.partyCustom&&response.policyMode!=="custom")throw Error("Choose a valid crew policy source.");
-  const readCount=key=>{
-    const raw=response[key];
-    if(raw==null||String(raw).trim()===""||!Number.isInteger(Number(raw)))
-      throw Error("Enter whole-number crew thresholds.");
-    return Number(raw);
-  };
-  const [minimum,optimal,excellent,full]=["Minimum","Optimal","Excellent","Full"]
-    .map(label=>readCount("policy"+label));
-  if(minimum>optimal||optimal>excellent||excellent>full)
-    throw Error("Crew thresholds must be ordered Minimum ≤ Optimal ≤ Excellent ≤ Full.");
-  return validateOwnedCrewPolicy({crewCount:full,
-    crewThresholds:{minimum,optimal,excellent},
-    crewWageCpPerDay:transportCurrencyAmount(response,"policyWage"),crewWageBasis:response.policyBasis,
-    includeCrewWages:[true,"on","true"].includes(response.policyPaid)});
+    }},persistDraft,{cancelValue:undefined});
 }
 
 const base=globalThis.foundry?.applications?.api?.ApplicationV2??class {};
@@ -423,6 +427,8 @@ export function openAtlasGroupTransportation(groupId){
   const group=game.actors?.get?.(groupId);
   if(!group||group.type!=="group")
     throw new Error("The Group Actor is no longer available.");
+  const existing=AtlasGroupTransportationSettings.getOpen(group.id);
+  if(existing){void AtlasGroupTransportationSettings.focusOpen(group.id);return existing;}
   const editor=new AtlasGroupTransportationSettings(group.id);
   void editor.render({force:true});
   return editor;
@@ -452,7 +458,18 @@ export function addAtlasGroupTransportationControl(app,html){
   return true;
 }
 
+const groupTransportWindows=createAtlasRecordWindows();
 export class AtlasGroupTransportationSettings extends base {
+  render(...args){
+    return renderAtlasRecordWindow(groupTransportWindows,this.groupId,this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    groupTransportWindows.forget(this.groupId,this);
+    return super._onClose?.(...args);
+  }
+  static getOpen(id){return groupTransportWindows.get(id);}
+  static focusOpen(id){return groupTransportWindows.focus(id);}
+
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
     id:"fvtt-atlas-group-transportation",
@@ -463,7 +480,12 @@ export class AtlasGroupTransportationSettings extends base {
     super({id:"fvtt-atlas-group-transportation-"+groupId},...args);
     this.groupId=groupId;this.dirty=false;
   }
-  _replaceHTML(result,content){content.replaceChildren(result);}
+  async close(options){
+    return closeSettingsDraft(this,{title:"Party Transportation",isDirty:this._isDirty,
+      save:this._saveDraft,canSave:()=>this._canSave?.()===true},()=>super.close(options));
+  }
+  _replaceHTML(result,content){content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());}
   async _renderHTML(){
     if(!globalThis.game?.user?.isGM)
       throw new Error("Only a GM can manage Party transportation.");
@@ -525,8 +547,8 @@ export class AtlasGroupTransportationSettings extends base {
     draftStatus.setAttribute("role","status");
     draftStatus.setAttribute("aria-live","polite");
     const markDirty=()=>{
-      this.dirty=true;
-      draftStatus.textContent="Unsaved changes — Save Party Transportation to keep your edits.";
+      this.dirty=this._isDirty?.()??true;
+      draftStatus.textContent=this.dirty?"Unsaved changes — Save Party Transportation to keep your edits.":"No unsaved changes.";
       refreshDraftPreview();
     };
     root.appendChild(draftStatus);
@@ -724,7 +746,7 @@ export class AtlasGroupTransportationSettings extends base {
       const toggle=action("Clear stored crew",()=>{
         if(!game.user?.isGM)throw Error("Only a GM may correct unavailable crew.");
         if(clearedCrew.has(id))clearedCrew.delete(id);else clearedCrew.add(id);
-        this.dirty=true;refresh();updateNeedSetup();
+        markDirty();refresh();updateNeedSetup();
       });
       const refresh=()=>{
         const cleared=clearedCrew.has(id);
@@ -1153,7 +1175,11 @@ export class AtlasGroupTransportationSettings extends base {
     const leftActions=node("div"),rightActions=node("div");
     leftActions.style.cssText="display:flex;align-items:center;gap:.35rem;";
     rightActions.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin-left:auto;";
-    const save=action("Save Party Transportation Assignments",async()=>{
+    let saving=false;
+    const saveDraft=async()=>{
+      if(saving)return false;
+      saving=true;
+      try{
       if(!game.user?.isGM)throw new Error("Only a GM may assign transportation.");
       const currentAssignments=readGroupTransportation(game.settings);
       if(JSON.stringify(currentAssignments.groups[this.groupId]??null)!==
@@ -1187,20 +1213,20 @@ export class AtlasGroupTransportationSettings extends base {
       this.dirty=false;
       draftStatus.textContent="Party transportation assignments saved.";
       globalThis.ui?.notifications?.info?.("Party transportation assignments saved.");
-      await this.render();
-    },{icon:"floppy-disk",size:"footer"});
+      await this.render();return true;
+      }finally{saving=false;}
+    };
+    this._saveDraft=saveDraft;
+    const save=action("Save Party Transportation Assignments",saveDraft,{icon:"floppy-disk",size:"footer"});
+    this._canSave=()=>!saving&&!save.disabled&&game.user?.isGM===true;
     save.className+=" atlas-group-transport-save";
     save.appendChild(node("span","Save Party Transportation"));
-    const confirmDiscard=()=>!this.dirty||foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Discard Party transportation changes?"},
-      content:"<p>Your unsaved Party transportation draft will be discarded.</p>",
-      rejectClose:false,modal:true
-    });
-    rightActions.appendChild(action("Cancel",async()=>{
-      if(!await confirmDiscard())return;
-      await this.close();
-      this.dirty=false;
-    }));
+    const draftSnapshot=()=>{
+      try{return {changes:readDraftChanges(),cleared:[...clearedCrew].sort()};}
+      catch{return {invalid:true};}
+    };
+    this._isDirty=trackDraftChanges(draftSnapshot);
+    rightActions.appendChild(action("Cancel",()=>this.close()));
     rightActions.appendChild(save);
     leftActions.appendChild(action("Transportation Presets",()=>{
       if(!game.user?.isGM)throw new Error("Only a GM may edit profiles.");
@@ -1209,7 +1235,7 @@ export class AtlasGroupTransportationSettings extends base {
       return editor.render({force:true});
     }));
     leftActions.appendChild(action("Refresh Party Transportation",async()=>{
-      if(!await confirmDiscard())return;
+      if(!await approveSettingsClose({title:"Party Transportation",isDirty:this._isDirty,save:this._saveDraft,canSave:()=>this._canSave?.()===true}))return;
       this.dirty=false;
       await this.render();
     },{icon:"rotate"}));

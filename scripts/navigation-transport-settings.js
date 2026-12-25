@@ -1,3 +1,6 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
+import {guardedSettingsInput,createSettingsFormDraft} from "./settings-close-guard.js";
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 /**
  * GM World transportation settings. Pure catalog logic lives in
  * navigation-transport-catalog.js; this file owns DOM, dialogs and persistence.
@@ -387,7 +390,17 @@ const coinLabel=(copper,denomination="cp")=>{
 
 // Tests import the registration module before Foundry globals exist.
 const ApplicationBase=globalThis.foundry?.applications?.api?.ApplicationV2??class {};
+const transportCatalogs=createAtlasRecordWindows();
 export class AtlasTransportationSettings extends ApplicationBase {
+  render(...args){
+    return renderAtlasRecordWindow(transportCatalogs,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    transportCatalogs.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return transportCatalogs.focus("world");}
+
   static DEFAULT_OPTIONS={
     classes:["atlas-cartography"],
     id:"fvtt-atlas-transportation-settings",
@@ -977,45 +990,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
     }
     // DialogV2 requires a plain outer HTMLDivElement with no attributes.
     const shell=element("div");shell.appendChild(body);
-    const response=await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
-      window:{title:group?"Atlas — Edit "+(groupActorName||value.name)+" Transportation":
-        checkpoint?"Edit "+checkpointDraftTarget+" offer — "+value.name:
-        existing?"Edit "+preset.name:"Add "+names[surface]+" transportation"},
-      position:{width:Math.max(360,Math.min(860,(globalThis.window?.innerWidth??980)-60)),
-        height:Math.max(400,Math.min(680,(globalThis.window?.innerHeight??850)-110))},
-      content:shell,ok:{label:group?"Apply to Party draft":
-        checkpoint?"Apply to "+checkpointDraftTarget+" draft":
-        scope==="journey"?"Save for this trip":"Save preset"},
-      buttons:scope==="journey"&&onSaveCheckpoint?[{
-        action:"checkpoint",label:"Save to "+(checkpointName??"Map Marker"),
-        callback:(_event,button)=>({
-          ...new foundry.applications.ux.FormDataExtended(button.form).object,
-          __atlasSaveScope:"checkpoint"
-        })
-      }]:group&&groupKind==="vehicle"&&profiles.some(item=>item.partyCustom)?[{
-        action:"party-preset",label:"Save custom vehicle as World preset",
-        callback:(_event,button)=>({
-          ...new foundry.applications.ux.FormDataExtended(button.form).object,
-          __atlasSaveScope:"party-preset"
-        })
-      }]:[],rejectClose:false,modal:true,
-      render:(app,html)=>{
-        const root=html?.element??(html?.querySelector?html:app?.element);
-        wireSliders(root);wirePresetDialog(root);
-        if(group)wireGroupOwnedTransport(root,profiles);
-        const reset=root?.querySelector?.("[data-atlas-scope-reset]");
-        if(reset&&onReset&&!reset.dataset?.atlasResetWired){
-          if(reset.dataset)reset.dataset.atlasResetWired="true";
-          reset.addEventListener("click",async()=>{
-            reset.disabled=true;
-            try{await onReset();await app.close();}
-            catch(error){reset.disabled=false;
-              globalThis.ui?.notifications?.error?.(error.message??String(error));}
-          });
-        }
-      }
-    });
-    if(!response)return;
+    const persistDraft=async response=>{
     if(group){
       if(before!==snapshot())
         throw Error("World transportation presets changed. Reopen the Party editor.");
@@ -1280,12 +1255,58 @@ export class AtlasTransportationSettings extends ApplicationBase {
     await game.settings.set(MODULE_ID,TRANSPORT_CATALOG_SETTING,updated);
     ui.notifications.info("Transportation preset saved.");
     await this.render();
+    };
+    return guardedSettingsInput({classes:["atlas-cartography"],
+      window:{title:group?"Atlas — Edit "+(groupActorName||value.name)+" Transportation":
+        checkpoint?"Edit "+checkpointDraftTarget+" offer — "+value.name:
+        existing?"Edit "+preset.name:"Add "+names[surface]+" transportation"},
+      position:{width:Math.max(360,Math.min(860,(globalThis.window?.innerWidth??980)-60)),
+        height:Math.max(400,Math.min(680,(globalThis.window?.innerHeight??850)-110))},
+      content:shell,ok:{label:group?"Apply to Party draft":
+        checkpoint?"Apply to "+checkpointDraftTarget+" draft":
+        scope==="journey"?"Save for this trip":"Save preset"},
+      buttons:scope==="journey"&&onSaveCheckpoint?[{
+        action:"checkpoint",label:"Save to "+(checkpointName??"Map Marker"),
+        callback:(_event,button)=>({
+          ...new foundry.applications.ux.FormDataExtended(button.form).object,
+          __atlasSaveScope:"checkpoint"
+        })
+      }]:group&&groupKind==="vehicle"&&profiles.some(item=>item.partyCustom)?[{
+        action:"party-preset",label:"Save custom vehicle as World preset",
+        callback:(_event,button)=>({
+          ...new foundry.applications.ux.FormDataExtended(button.form).object,
+          __atlasSaveScope:"party-preset"
+        })
+      }]:[],rejectClose:false,modal:true,
+      render:(app,html,markSaved)=>{
+        const root=html?.element??(html?.querySelector?html:app?.element);
+        wireSliders(root);wirePresetDialog(root);
+        if(group)wireGroupOwnedTransport(root,profiles);
+        const reset=root?.querySelector?.("[data-atlas-scope-reset]");
+        if(reset&&onReset&&!reset.dataset?.atlasResetWired){
+          if(reset.dataset)reset.dataset.atlasResetWired="true";
+          reset.addEventListener("click",async()=>{
+            reset.disabled=true;
+            try{await onReset();markSaved();await html.close();}
+            catch(error){reset.disabled=false;
+              globalThis.ui?.notifications?.error?.(error.message??String(error));}
+          });
+        }
+      }
+    },persistDraft,{cancelValue:undefined,canSave:response=>{
+      if(!game.user?.isGM)return false;
+      if(scope!=="journey"||!checkpointName)return true;
+      const unlimited=[true,"on","true"].includes(response.hireUnlimited);
+      const quantity=Number(response.hireQuantity??value.hireQuantity??1);
+      return unlimited===(value.hireUnlimited??true)&&quantity===(value.hireQuantity??1);
+    }});
+
   }
 
   async _reset(preset,profile){
     if(!game.user?.isGM)throw new Error("Only a GM may reset presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Reset "+preset.name},modal:true,rejectClose:false,
+    const yes=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Reset "+preset.name},yes:{label:"Reset preset"},modal:true,rejectClose:false,
       content:"<p>Restore the reference speed and costs for this preset in the current Rules Profile?</p>"
     });
     if(!yes)return;
@@ -1304,7 +1325,7 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _delete(preset){
     if(!game.user?.isGM||preset.builtIn)throw new Error("Only custom presets can be deleted.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const yes=await confirmAtlas({danger:true,classes:["atlas-cartography"],
       window:{title:"Delete "+preset.name},modal:true,rejectClose:false,
       yes:{label:"Delete preset",default:false},no:{label:"Cancel",default:true},
       content:"<p>Remove this custom transportation option from future route planning? "+
@@ -1319,8 +1340,8 @@ export class AtlasTransportationSettings extends ApplicationBase {
   }
   async _importExamples(){
     if(!game.user?.isGM)throw new Error("Only a GM may import presets.");
-    const yes=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Import optional creatures"},modal:true,rejectClose:false,
+    const yes=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Import optional creatures"},yes:{label:"Import examples"},modal:true,rejectClose:false,
       content:"<p>Import all additional creature, spell, magical-item and campaign vehicle "+
         "examples from the supplied 5e workbook? These are optional planning references, "+
         "not the D&D 2024 sustained mount rules. Atlas will preserve any examples already "+
@@ -1384,7 +1405,7 @@ export function renderTravelRules(root){
       ["short",CUSTOM_SHORT_REST_HOURS_SETTING,"Short rest (hours)",1,.5,8,.5],
       ["long",CUSTOM_LONG_REST_HOURS_SETTING,"Long rest (hours)",8,1,24,1]
     ];
-    const baselineRules=[
+    let baselineRules=[
       current(NAVIGATION_RULES_PROFILE_SETTING,"system"),
       ...fields.map(([,key,,fallback])=>current(key,fallback))
     ];
@@ -1392,7 +1413,7 @@ export function renderTravelRules(root){
       panel.appendChild(field(label,slider(name,current(key,fallback),
         {min,max,step,label:label}),
         "Applies when Rules Profile is Custom. Drag the slider or type a precise value."));
-    panel.appendChild(button("Save travel rules",async()=>{
+    const draft=createSettingsFormDraft(panel,async()=>{
       if(!game.user?.isGM)throw new Error("GM access required.");
       const profile=panel.querySelector("[name=profile]").value;
       if(!Object.hasOwn(NAVIGATION_RULES_PROFILES,profile))throw new Error("Unknown rules profile.");
@@ -1408,15 +1429,18 @@ export function renderTravelRules(root){
         throw Error("World travel rules changed elsewhere. Reopen and review.");
       for(const [key,val] of values)await game.settings.set(MODULE_ID,key,val);
       await game.settings.set(MODULE_ID,NAVIGATION_RULES_PROFILE_SETTING,profile);
+      baselineRules=[profile,...values.map(([,value])=>value)];
       ui.notifications.info("Atlas travel rules saved.");
-    }));
+    },{canSave:()=>game.user?.isGM===true});
+    panel.appendChild(button("Save travel rules",()=>draft.save()));
     root.appendChild(panel);
+    return draft;
   }
 export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
     root.appendChild(heading("Journey and playback",
       "World time and visual playback are independent. Atlas never applies Actor rests, exhaustion or transport fares."));
     const panel=element("div");panel.style.cssText="display:grid;gap:.85rem;max-width:48rem;";
-    const baselineJourney=[
+    let baselineJourney=[
       current(NAVIGATION_PLAYBACK_SETTING,NAVIGATION_PLAYBACK_DEFAULT),
       current(NAVIGATION_WORLD_CLOCK_SETTING,false)
     ];
@@ -1472,9 +1496,9 @@ export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
     playbackControl.children[0]?.addEventListener("input",refresh);
     playbackControl.children[1]?.addEventListener("input",refresh);
     refresh();
-    panel.appendChild(button("Save journey options",async()=>{
+    const draft=createSettingsFormDraft(panel,async()=>{
       if(!game.user?.isGM)throw new Error("GM access required.");
-      const playback=Number(playbackControl.children[1]?.value);
+      const playback=Number(playbackControl.children[1]?.value),advanceClock=clock.checked;
       if(!Number.isFinite(playback)||playback<NAVIGATION_PLAYBACK_MIN||
           playback>NAVIGATION_PLAYBACK_MAX||Math.abs(playback*2-Math.round(playback*2))>1e-8)
         throw new Error("Animation speed must use half-second steps.");
@@ -1484,8 +1508,11 @@ export function renderJourneyPlayback(root,exampleDistancesMi=[6,30,90]){
       ])!==JSON.stringify(baselineJourney))
         throw Error("World journey options changed elsewhere. Reopen and review.");
       await game.settings.set(MODULE_ID,NAVIGATION_PLAYBACK_SETTING,playback);
-      await game.settings.set(MODULE_ID,NAVIGATION_WORLD_CLOCK_SETTING,clock.checked);
+      await game.settings.set(MODULE_ID,NAVIGATION_WORLD_CLOCK_SETTING,advanceClock);
+      baselineJourney=[playback,advanceClock];
       ui.notifications.info("Atlas journey options saved.");
-    }));
+    },{canSave:()=>game.user?.isGM===true});
+    panel.appendChild(button("Save journey options",()=>draft.save()));
     root.appendChild(panel);
+    return draft;
   }

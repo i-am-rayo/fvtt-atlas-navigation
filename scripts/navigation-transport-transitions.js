@@ -12,7 +12,7 @@ const routeSurface=(road,presets)=>{
   if(!road)return null;
   if(!road.travelPresetId)return "land";
   const surface=presets.get(road.travelPresetId)?.mode;
-  return ["land","water","air"].includes(surface)?surface:null;
+  return ["land","water","air"].includes(surface)?surface:"land";
 };
 
 /** Require an authored checkpoint precisely at each change of travel surface. */

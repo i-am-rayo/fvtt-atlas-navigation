@@ -25,7 +25,7 @@ export function parseBoundedRangeDraft(raw,{min,max,step="any"}={}){
 /** Both directions update in memory. Host actions choose whether change is
  * committed immediately, on Apply, or at a GM-confirmed Save boundary. */
 export function createSettingsNumberRange(initial,{min,max,step=1,
-  numberStep=step,label="Numeric setting",
+  numberMin=min,numberMax=max,numberStep=step,label="Numeric setting",
   onInput=null,onInvalid=null,unit=null}={}){
   const wrap=document.createElement("div");
   wrap.className="atlas-number-range";
@@ -34,12 +34,12 @@ export function createSettingsNumberRange(initial,{min,max,step=1,
   slider.step=String(step);slider.value=String(initial);
   slider.setAttribute?.("aria-label",label+" slider");
   const number=document.createElement("input");
-  number.type="number";number.min=String(min);number.max=String(max);
+  number.type="number";number.min=String(numberMin);number.max=String(numberMax);
   number.step=String(numberStep);number.value=String(initial);
   number.defaultValue=number.value;
   number.setAttribute?.("aria-label",label+" number");
   const getValue=()=>parseBoundedRangeDraft(number.value,{
-    min,max,step:numberStep});
+    min:numberMin,max:numberMax,step:numberStep});
   let messageNode=null;
   const error=message=>{
     if(message&&!messageNode){
@@ -53,8 +53,10 @@ export function createSettingsNumberRange(initial,{min,max,step=1,
     return message;
   };
   const setValue=value=>{
-    const n=parseBoundedRangeDraft(value,{min,max,step:numberStep});
-    slider.value=String(n);number.value=String(n);
+    const n=parseBoundedRangeDraft(value,{
+      min:numberMin,max:numberMax,step:numberStep});
+    slider.value=String(Math.min(Number(max),Math.max(Number(min),n)));
+    number.value=String(n);
     number.defaultValue=number.value;error("");
     return n;
   };

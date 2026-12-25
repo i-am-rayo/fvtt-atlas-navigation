@@ -1,3 +1,4 @@
+import {waitAtlasConfirmation} from "./settings-confirmation-content.js";
 /**
  * Foundry v14 GM-only review of prospective Road/Checkpoint graph attachment.
  * DialogV2 serializes HTMLDivElement content; always access the live rendered
@@ -48,7 +49,7 @@ export async function reviewIndependentCheckpointConnections({
     "to use saved Checkpoint Nodes. No other Roads, Regions, or Journeys " +
     "are changed by this preview.";
   content.appendChild(warning);
-  const answer=await Dialog.wait({classes:["atlas-cartography"],
+  const answer=await waitAtlasConfirmation({classes:["atlas-cartography"],
     window:{title:"Atlas — Connect independent Checkpoints?"},
     content,modal:true,rejectClose:false,
     render:(_event,dialog)=>{
@@ -72,7 +73,7 @@ export async function reviewIndependentCheckpointConnections({
         label:mode==="edited"?"Save Edits Without Connections":"Create Road Without Connections"},
       {action:"cancel",label:"Return to Road Draft",default:true}
     ]
-  });
+  },{primary:"connect",Dialog});
   if(answer==="none")return [];
   if(!Array.isArray(answer))return null;
   const eligible=new Set(candidates.map(c=>c.checkpointId));

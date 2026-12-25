@@ -226,7 +226,7 @@ export function createMapDirectory({scene, atlas, actions, refresh, locate, stat
       }
     }else{
       const color=type==="road"
-        ?resolveRoadAppearance(item,roadStyles,roadAppearanceMode(item,presets)).color
+        ?resolveRoadAppearance(item,roadStyles,roadAppearanceMode(item,presets),presets).color
         :nativeRegionColorHex(scene.regions?.get?.(item.id)?.color);
       const dot=element("span");
       dot.className="atlas-directory-color-dot";

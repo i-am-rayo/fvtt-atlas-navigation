@@ -1,3 +1,12 @@
+import {roadDeletionTerrainGroups,sameRoadDeletionTerrainGroups,deleteConfirmedRoadTerrain} from "./road-deletion-terrain.js";
+import {guardedSettingsInput} from "./settings-close-guard.js";
+import {terrainListSummary} from "./terrain-list-summary.js";
+import {terrainSceneMeasurementGrid} from "./generated-region-v2-model.js";
+import {runTerrainRoadReview} from "./terrain-road-review-workflow.js";
+import {terrainLocateNode} from "./terrain-pending-junction.js";
+import {setTerrainRoadReviewHandler,stagedJunctionJourneyBlocked} from "./road-storage.js";
+import {nativeRegionColorHex} from "./native-region-color.js";
+import {createAtlasConfirmationContent,confirmAtlas,waitAtlasConfirmation,inputAtlasConfirmation} from "./settings-confirmation-content.js";
 import {createRoadMovementCosts,createRoadTypePicker} from "./road-type-details.js";
 import {settingsFormValues} from "./settings-input.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
@@ -9,7 +18,8 @@ import {registerTerritoryPresetMenu,AtlasTerritoryPresetSettings} from "./territ
  * FVTT Atlas Navigation — Foundry v14 bootstrap.
  * v0.2.22 adds GM-only authoring shortcuts and a floating road editor.
  */
-import { openAtlasRegionGenerator,closeCheckpointRegionGenerator } from "./scene-config.js";
+import { openAtlasRegionGenerator,closeCheckpointRegionGenerator,
+  closeActiveAtlasRegionGenerator } from "./scene-config.js";
 import { openAtlasSceneWorkspace,
   refreshAtlasSceneWorkspace, restoreAtlasSceneWorkspace, captureAtlasWorkspaceFocus }
   from "./atlas-scene-workspace.js";
@@ -80,17 +90,20 @@ import {readTerritoryDraft,selectedBlankWallBoundary,saveTerritoryDraft,
 import {atlasSettingsTitle,atlasTerrainRegionSheetClass}
   from "./atlas-settings-title.js";
 import {GEOGRAPHY_KINDS} from "./territory-geography-model.js";
-import { planSceneGeneratedRegion, saveGeneratedNativeRegion, listGeneratedRegions,
+import {captureGeneratedTerrainEdit,saveEditedGeneratedTerrain}
+  from "./generated-terrain-editor.js";
+import { planSceneGeneratedRegion, planSceneExistingGeneratedTerrain, saveGeneratedNativeRegion, listGeneratedRegions,
   setGeneratedRegionTravelPreset, applyGeneratedRegionMovementCost,
   applyGeneratedRegionPresetColor, updateGeneratedRegionMovementCost,
   listSceneOrderedGeneratedRegions,
   moveSceneGeneratedRegion } from "./generated-region.js";
-import { availableMovementActions, readPreset, previewNativeMovementCost }
+import { availableMovementActions, readPreset, previewNativeMovementCost,
+  sameMovementCosts }
   from "./native-movement-cost.js";
 import { presetCostSummary } from "./travel-preset-model.js";
 import { registerWorldTravelPresets, readWorldTravelPresets,AtlasTravelPresetSettings }
   from "./travel-preset-settings.js";
-import { createTravelPresetSelect,createSettingsIconButton } from "./settings-controls.js";
+import { createTravelPresetSelect,createSettingsIconButton,createSettingsAddButton } from "./settings-controls.js";
 import { createSettingsSelect,createSettingsGroupedSelect,compareAtlasLabels } from "./settings-select.js";
 import { createSettingsCategoryTabs } from "./settings-category-tabs.js";
 import { createSettingsInput } from "./settings-input.js";
@@ -99,7 +112,7 @@ import { promptNativeMovementAction } from "./native-movement-action-picker.js";
 import { createRoadPresetStage } from "./road-settings-preset.js";
 import {createRoadMeasuredDistanceRow} from "./road-settings-distance-view.js";
 import { arrangeRoadDialogFooter } from "./road-settings-dialog-footer.js";
-import { openRoadSettingsWindow } from "./road-settings-window.js";
+import { openRoadSettingsWindow, focusOpenRoadSettingsWindow } from "./road-settings-window.js";
 import { serializeRoadSettingsSave } from "./road-settings-save-queue.js";
 import { TerritoryLocateHighlight } from "./territory-locate-highlight.js";
 import { roadCheckpointsAlphabetical } from "./road-settings-linked-items.js";
@@ -113,7 +126,7 @@ import { roadAppearanceForm, roadAppearanceFromForm,
   from "./road-appearance-settings.js";
 import { readWorldRoadAppearance, resolveRoadAppearance, roadAppearanceMode }
   from "./road-appearance.js";
-import { AtlasCheckpointAppearanceEditor } from "./checkpoint-appearance-editor.js";
+import { AtlasCheckpointAppearanceEditor, openAtlasCheckpointAppearanceEditor } from "./checkpoint-appearance-editor.js";
 import {planCheckpointTerritory,createCheckpointTerritory,
   CheckpointTerritoryCellPreview} from "./checkpoint-territory-creation.js";
 import { readAtlasJournalLinks, journalUuidFor, saveAtlasJournalLink,
@@ -131,6 +144,7 @@ import {atlasAnnouncementRuntime} from "./atlas-announcement-runtime.js";
 
 const roadCanvas = new RoadCanvasController();
 const atlasLayers = new AtlasLayersController(roadCanvas);
+const generatedRegionLocator=new TerritoryLocateHighlight();
 roadCanvas.onCheckpointCreated=(scene,checkpointId,roadId)=>
   openAtlasRegionGenerator(scene,roadId,actions(),()=>{
     roadCanvas.refresh();refreshAtlasWorkspaceFromAuthoring(scene);
@@ -169,7 +183,7 @@ roadCanvas.onCheckpointSaved=async (scene,checkpointId)=>{
   const preview=new CheckpointTerritoryCellPreview();
   try{
     preview.show(scene,plan,{view});
-    const choice=await foundry.applications.api.DialogV2.wait({classes:["atlas-cartography"],
+    const choice=await waitAtlasConfirmation({classes:["atlas-cartography"],
       window:{title:`Atlas — ${plan.name} — Territory Creation`,minimizable:true},
       content,
       buttons:[
@@ -178,7 +192,7 @@ roadCanvas.onCheckpointSaved=async (scene,checkpointId)=>{
         {action:"link",label:"Link Existing…",icon:"fa-solid fa-link"},
         {action:"skip",label:"Skip",default:true}
       ],rejectClose:false,modal:false
-    });
+    },{primary:plan.createBlocked?"link":"create"});
     if(choice==="create"){
       const saved=await createCheckpointTerritory(scene,plan,{view});
       await closeCheckpointRegionGenerator(scene,checkpointId);
@@ -222,6 +236,8 @@ const territoryBatchSelections=new Map();
 const territoryBatchFor=scene=>territoryBatchSelections.get(scene?.id)??null;
 const stagedTerritories=scene=>territoryBatchFor(scene)?.drafts??new Map();
 let roadDock = null;
+roadCanvas.onDraftClose=()=>roadDock?roadDock.close():roadCanvas.cancel();
+roadCanvas.isDraftClosePending=()=>roadDock?._settingsClosePending===true;
 
 // Authoring callbacks no longer refresh a SceneConfig-injected Atlas pane.
 // Workspace is the single visible Scene authoring surface. Never convert a
@@ -354,51 +370,149 @@ function ensureIdle(scene) {
 }
 
 
+/** B4b: explicit confirmation of the same saved v2 Region, never a Road write. */
+async function previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision=null}={}){
+  const checkReview=()=>{
+    if(committedRoadRevision===null)return ensureIdle(scene);
+    const draft=roadCanvas.getDraft(scene);
+    if(readAtlas(scene).revision!==committedRoadRevision||draft&&!(["points","checkpoint-relocate"].includes(draft.mode)&&draft.saving))
+      throw Error("Road changed since Terrain review.");
+  };
+  checkReview();
+  const plan=planSceneExistingGeneratedTerrain(scene,entry.id);
+  const content=document.createElement("div");
+  for(const message of [
+    ...terrainListSummary(plan.generatedRegion,readAtlas(scene),terrainSceneMeasurementGrid(scene),
+      game.settings,game.system?.id,{confirmation:true}),
+    plan.shapes.length+" native shape(s). Review the highlighted preview.",
+    "Only this Region's shapes and Atlas generation evidence will change. Name, colour, Levels, visibility and Behaviors are preserved."
+  ]){
+    const line=document.createElement("p");line.textContent=message;content.append(line);
+  }
+  const owner=Symbol("Terrain regeneration");
+  roadCanvas.showRegionPreview(scene,plan,{color:entry.color,owner,committedRoadRevision});
+  try{
+    const approved=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Regenerate Terrain “"+entry.name+"”?"},content,
+      position:{left:Math.max(24,(globalThis.window?.innerWidth??1200)-490),top:90,width:450},
+      yes:{label:"Regenerate Terrain"},no:{label:"Cancel"},rejectClose:false,modal:false});
+    if(!approved)return null;
+    checkReview();
+    if(!roadCanvas.isRegionPreviewActive(scene,plan))
+      throw Error("Terrain preview changed; nothing was saved.");
+    const result=await saveGeneratedNativeRegion(scene,plan,{regenerate:true});
+    roadCanvas.refresh();return result;
+  }finally{roadCanvas.clearRegionPreview(owner);}
+}
+
+function stagedTerrainSaveBlock(scene){
+  // A Road revision change cannot invalidate an approved or recoverable
+  // Journey. Do not update its recorded revision or recalculate it.
+  return navigation.travelSession||navigation.recoverableJourney||navigation.journalStarting||
+    navigation.recoveryRecord||navigation.pendingTransfer||navigation.suspendedNativeSession||
+    stagedJunctionJourneyBlocked(scene)?
+    "Finish or resolve the active Journey or recovery before adding road nodes.":"";
+}
 async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}) {
   ensureIdle(scene);
+  const checkStagedJourney=()=>{
+    if(settings.terrainV2Draft?.pendingNodes?.length){
+      const blocked=stagedTerrainSaveBlock(scene);
+      if(blocked)throw Error(blocked);
+    }
+  };
+  checkStagedJourney();
   const plan = planSceneGeneratedRegion(scene, settings);
   const summary = document.createElement("div");
-  const nativeOptIn = !regenerate && plan.kind === "corridor" && !!settings.applyNativeCost;
+  const customCosts = settings.movementCosts ?? null;
+  const nativeOptIn = !regenerate && (customCosts !== null
+    ? Object.values(customCosts).some(cost=>cost!==1)
+    : plan.kind==="corridor" && !!settings.applyNativeCost);
   const selectedPreset = !regenerate && settings.presetId ? readPreset(settings.presetId) : null;
-  const perMode = nativeOptIn && selectedPreset?.movementCosts !== null;
+  const perMode = customCosts !== null || selectedPreset?.movementCosts !== null;
   const action = nativeOptIn && !perMode
     ? availableMovementActions().find(a => a.id === settings.movementAction) : null;
-  if (nativeOptIn && !selectedPreset) throw new Error("Choose a world travel preset first.");
-  if (nativeOptIn && !perMode && !action) {
-    throw new Error("Choose a supported movement action to apply this native cost.");
+  if(!regenerate&&customCosts!==null&&!selectedPreset)
+    throw Error("Choose a Road type before creating Terrain.");
+  if(nativeOptIn&&!selectedPreset)throw Error("Choose a Road type before creating Terrain.");
+  if(nativeOptIn&&!perMode&&!action)
+    throw Error("Choose a supported native movement action.");
+  const preflight=nativeOptIn
+    ?previewNativeMovementCost(selectedPreset.id,perMode?null:settings.movementAction,
+      globalThis.CONFIG,customCosts)
+    :null;
+  if(preflight&&!preflight.ok)throw Error(preflight.message);
+  const multiplier=nativeOptIn&&!perMode?selectedPreset.movementCostMultiplier:null;
+  const expectedCosts=nativeOptIn&&perMode?
+    {...(customCosts??selectedPreset.movementCosts)}:null;
+  // v1 creation keeps its existing direct Save. B4a adds an explicit review
+  // for new Terrain kinds before invoking the same native creation guard.
+  if(!regenerate){
+    if(plan.generatedRegion.schemaVersion===2){
+      const content=document.createElement("div");
+      for(const message of [
+        ...terrainListSummary(plan.generatedRegion,plan.stagedJunctions?.previewAtlas??readAtlas(scene),
+          terrainSceneMeasurementGrid(scene),game.settings,game.system?.id,{confirmation:true}),
+        ...(selectedPreset?["Road type: "+selectedPreset.name]:[]),
+        ...(nativeOptIn?["Native movement cost: "+(expectedCosts?
+          Object.entries(expectedCosts).map(([id,cost])=>id+" ×"+cost.toFixed(2)).join(", "):
+          settings.movementAction+" ×"+multiplier)]:["All movement costs are neutral; no native cost Behavior is added."]),
+        ...(plan.alternatives?["Alternate paths exist; Atlas selected the shortest connected path."]:[]),
+        ...(plan.clipped?["Linear is clipped at the end of the Road. Review the preview."]:[]),
+        "Overlapping Terrain can combine movement costs.",
+        ...(plan.terrainV2Draft?.pendingNodes?.length?[
+          (plan.terrainV2Draft.pendingNodes.length===1?"One road node will":""+plan.terrainV2Draft.pendingNodes.length+" road nodes will")+
+          " be added before the Region is created. The road shape and path length, Map Markers and approved Journeys are unchanged.",
+          "If native Region creation fails after the road nodes are saved, those nodes remain available for retry."
+        ]:["Only one native Region is created. No Roads, nodes or Journeys are changed."])
+      ]){
+        const line=document.createElement("p");line.textContent=message;content.append(line);
+      }
+      const approved=await confirmAtlas({classes:["atlas-cartography"],
+        window:{title:"Create Terrain “"+String(settings.terrainName??plan.name).trim()+"”?"},content,yes:{label:"Create Terrain"},
+        no:{label:"Keep editing"},modal:true,rejectClose:false});
+      if(!approved)return null;
+      ensureIdle(scene);checkStagedJourney();
+    }
+    const result=await saveGeneratedNativeRegion(scene,plan,{
+      presetId:settings.presetId??null,applyNativeCost:nativeOptIn,
+      movementAction:nativeOptIn&&!perMode?settings.movementAction:null,
+      expectedMultiplier:multiplier,expectedCosts,costSnapshot:customCosts,
+      expectedColor:selectedPreset?.color,regionName:settings.terrainName??plan.name,
+      onNodesCommitted:settings.onNodesCommitted
+    });
+    ui.notifications.info("Terrain created: "+String(settings.terrainName??plan.name).trim());
+    return result;
   }
-  const preflight = nativeOptIn
-    ? previewNativeMovementCost(selectedPreset.id, perMode ? null : settings.movementAction)
-    : null;
-  if (preflight && !preflight.ok) throw new Error(preflight.message);
-  const multiplier = nativeOptIn && !perMode ? selectedPreset.movementCostMultiplier : null;
-  const expectedCosts = nativeOptIn && perMode ? {...selectedPreset.movementCosts} : null;
   for (const message of [
     plan.name,
     plan.kind === "checkpoint"
-      ? "A native Region around this Map Marker."
-      : "A native corridor following the connected road geometry.",
+      ? "Terrain around this Map Marker will be created as a native Foundry Region."
+      : "Terrain along this Road will be created as a native Foundry Region.",
     ...(plan.routeSelection?.alternatives ? [
       "This named road has multiple paths between these Map Markers. Atlas selected the shortest stored road path (" +
       plan.routeSelection.segmentIds.length + " section(s)). Review the highlighted preview. Cancel if this is not the path you intended."
     ] : []),
-    "Half-width: " + plan.generatedRegion.widthCells + " grid cells (" +
+    (plan.kind==="checkpoint"?"Radius: ":"Reach each side: ") +
+      plan.generatedRegion.widthCells + " grid cells (" +
       Math.round(plan.radius * 100) / 100 + " px). " +
       plan.shapes.length + " native shape(s).",
     regenerate
       ? "Regenerate only if its native geometry was not manually edited. Existing name, Levels, Behaviors, visibility and travel preset are preserved."
       : nativeOptIn
-        ? "Create one linked native Region WITH one native Modify Movement Cost Behavior, after this confirmation. No other Region is changed."
-        : "Create one linked native Region without native Behaviors. Its travel preset stays descriptive metadata until explicitly applied.",
-    ...(selectedPreset ? ["Travel preset: " + selectedPreset.name + " (" +
-      presetCostSummary(selectedPreset) + "). Native Region color: " + selectedPreset.color + "."] : []),
+        ? "Create ONE native Foundry Region with ONE Modify Movement Cost Behavior using the edited values below. Existing Regions are unchanged."
+        : "Create ONE native Foundry Region without a Modify Movement Cost Behavior because all actions are ×1.00. Existing Regions are unchanged.",
+    ...(selectedPreset ? ["Road type: " + selectedPreset.name + " (" +
+      presetCostSummary(selectedPreset) + ")."] : []),
     ...(nativeOptIn ? [perMode
-      ? "Native movement costs: " + presetCostSummary(selectedPreset) +
-        ". One Behavior will contain all explicitly selected actions."
+      ? "Native movement costs: " +
+        Object.entries(expectedCosts).map(([id,cost])=>id+" ×"+cost.toFixed(2)).join(", ") +
+        ". One Behavior will contain all shown supported actions."
       : "Native movement action: " +
         (game.i18n.localize(action.label) || action.label) + " (" + action.id + "). " +
         "Foundry validates the value for this system before saving."] : []),
-    "The tinted map overlay is a preview only. Region geometry will be saved only after confirmation."
+    "Overlapping native Terrain cost Behaviors combine according to the active system; Atlas routing priority does not override native behavior.",
+    "The tinted map overlay is a preview only. Terrain geometry will be saved only after confirmation."
   ]) {
     const paragraph = document.createElement("p");
     paragraph.textContent = message;
@@ -406,13 +520,13 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
   }
   roadCanvas.showRegionPreview(scene, plan);
   try {
-    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window: { title: regenerate ? "Regenerate native road Region" : "Create native road Region" },
+    const approved = await confirmAtlas({classes:["atlas-cartography"],
+      window: { title: regenerate ? "Regenerate Terrain" : "Create Terrain" },
       // Keep the authoritative transient Scene preview visible beside the review.
       position: { left: Math.max(24,(globalThis.window?.innerWidth??1200)-490),
         top:90,width:450 },
       content: summary,
-      yes: { label: regenerate ? "Regenerate Region" : "Create Region" },
+      yes: { label: regenerate ? "Regenerate Terrain" : "Create Terrain" },
       rejectClose: false, modal: false
     });
     if (!approved) return;
@@ -423,13 +537,13 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
       regenerate, presetId: regenerate ? null : (settings.presetId ?? null),
       applyNativeCost: nativeOptIn,
       movementAction: nativeOptIn && !perMode ? settings.movementAction : null,
-      expectedMultiplier: multiplier, expectedCosts,
+      expectedMultiplier: multiplier, expectedCosts, costSnapshot:customCosts,
       expectedColor: regenerate ? undefined : selectedPreset?.color
     });
     ui.notifications.info(result.created
       ? nativeOptIn
-        ? "Atlas created one native corridor Region with the selected movement-cost Behavior."
-        : "Atlas created one linked native Region without Behaviors; preset metadata was saved."
+        ? "Atlas created Terrain with the reviewed native movement-cost Behavior."
+        : "Atlas created Terrain without a cost Behavior (all costs ×1.00)."
       : "Atlas regenerated the Region geometry; native Behaviors were preserved.");
     return result;
   } finally {
@@ -439,22 +553,22 @@ async function previewAndSaveRegion(scene, settings, { regenerate = false } = {}
 
 
 /** Native DialogV2 picker shared by road defaults and generated Region overrides. */
-async function promptTravelPreset(title, currentId = null) {
+async function promptTravelPreset(title, currentId, save) {
   const chooser=createTravelPresetSelect({selectedId:currentId,includeCosts:true});
   const container = document.createElement("div");
   const hint = document.createElement("p");
   hint.textContent = "References a world Atlas preset. Native Behaviors are never changed by assignment; apply them separately.";
   container.append(hint, chooser);
-  const input = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window: { title }, content: container,
     ok: { label: "Save Travel Preset" }, rejectClose: false, modal: true
-  });
-  if (!input) return undefined;
-  const presetId = String(input.atlasTravelPresetId ?? "");
-  if (presetId && !readWorldTravelPresets().presets.some(p => p.id === presetId)) {
-    throw new Error("The selected travel preset was removed; reopen the picker.");
-  }
-  return presetId || null;
+  },async input=>{
+    const presetId = String(input.atlasTravelPresetId ?? "");
+    if (presetId && !readWorldTravelPresets().presets.some(p => p.id === presetId))
+      throw Error("The selected travel preset was removed; reopen the picker.");
+    await save(presetId||null);
+    return presetId||null;
+  },{cancelValue:undefined});
 }
 
 function actions() {
@@ -567,7 +681,7 @@ function actions() {
         ...(plan.convertedBackupAffected?["A previous polygon-conversion Restore may " +
           "be invalid after this transfer. Completed transfers have no one-click Undo."]:[])
       ]){const p=document.createElement("p");p.textContent=line;dialog.appendChild(p);}
-      const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Apply Hex/Grid Batch?"},
+      const accepted=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Apply Hex/Grid Batch?"},
         content:dialog,yes:{label:"Apply Native Batch Edits"},rejectClose:false,modal:true});
       if(!accepted)return false;
       const panel=document.createElement("section");
@@ -600,6 +714,29 @@ function actions() {
         roadCanvas.start(scene,onChange,null,onCreated));
     },
     draft: scene => roadCanvas.getDraft(scene),
+    stagedTerrainSaveBlock,
+    // Read-only geometry planner is shared with the explicit Save Terrain path.
+    planTerrain:(scene,settings)=>planSceneGeneratedRegion(scene,settings),
+    showTerrainPreview:(scene,plan,color,owner)=>
+      roadCanvas.showRegionPreview(scene,plan,{color,owner}),
+    clearTerrainPreview:owner=>roadCanvas.clearRegionPreview(owner),
+    isTerrainPreviewActive:(scene,plan)=>roadCanvas.isRegionPreviewActive(scene,plan),
+    async saveEditedTerrain(scene,regionId,settings,expected,refresh){
+      ensureIdle(scene);
+      const result=await saveEditedGeneratedTerrain(scene,regionId,settings,expected);
+      // The owning Terrain window releases only its own overlay on close.
+      // A stale save callback cannot clear a newer window's preview.
+      roadCanvas.refresh();
+      refresh?.();
+      ui.notifications.info("Terrain saved: "+result.name);
+       return result;
+    },
+    editGeneratedTerrain(scene,entry,refresh){
+      ensureIdle(scene);
+      const snapshot=captureGeneratedTerrainEdit(scene,entry.id);
+       return openAtlasRegionGenerator(scene,snapshot.metadata.roadId,
+        actions(),refresh,null,snapshot);
+    },
     async generateRegion(scene, settings, refresh) {
       const result=await previewAndSaveRegion(scene, settings);
       refresh();
@@ -611,16 +748,12 @@ function actions() {
       if (!atlas.roads?.some(r => r.id === road.id)) {
         throw new Error("This named road no longer exists.");
       }
-      const presetId = await promptTravelPreset("Default travel preset — " + road.name,
-        atlas.roads.find(r => r.id === road.id).travelPresetId ?? null);
-      if (presetId === undefined) return;
-      await saveRoadTravelPreset(scene, {
-        roadId: road.id, presetId, expectedRevision: atlas.revision
-      });
-      roadCanvas.refresh();
-      refresh();
-      ui.notifications.info("Atlas named-road default travel preset saved.");
-      return presetId;
+      return promptTravelPreset("Default travel preset — " + road.name,
+        atlas.roads.find(r => r.id === road.id).travelPresetId ?? null,async presetId=>{
+          await saveRoadTravelPreset(scene,{roadId:road.id,presetId,expectedRevision:atlas.revision});
+          roadCanvas.refresh();refresh();
+          ui.notifications.info("Atlas named-road default travel preset saved.");
+        });
     },
     async editJournal(scene,kind,id,refresh) {
       ensureIdle(scene);
@@ -643,28 +776,32 @@ function actions() {
       };
       document.addEventListener("dragover",onDrag,true);
       document.addEventListener("drop",onDrop,true);
-      let result;
       try {
-        result=await DialogV2.input({classes:["atlas-cartography"],
+        await guardedSettingsInput({classes:["atlas-cartography"],
           window:{title:"Link journal"},content,
           ok:{label:"Save link"},rejectClose:false,modal:false
+        },async result=>{
+          const uuid=journalUuidFromForm(result.atlasJournalUuid);
+          if(uuid&&!validJournalUuid(uuid))throw Error("Use a Journal or Page UUID.");
+          await saveAtlasJournalLink(scene,{kind,id,uuid:uuid||null,expected:links});
+          roadCanvas.refresh();
+          refresh();
         });
       } finally {
         document.removeEventListener("dragover",onDrag,true);
         document.removeEventListener("drop",onDrop,true);
       }
-      if(!result)return;
-      const uuid=journalUuidFromForm(result.atlasJournalUuid);
-      if(uuid&&!validJournalUuid(uuid))throw Error("Use a Journal or Page UUID.");
-      await saveAtlasJournalLink(scene,{kind,id,uuid:uuid||null,expected:links});
-      roadCanvas.refresh();
-      refresh();
     },
     async editRoadAppearance(scene, road, refresh, {creating=false}={}) {
       ensureIdle(scene);
       const atlas = readAtlas(scene);
       let actual = atlas.roads?.find(item => item.id === road.id);
       if (!actual) throw new Error("The named road no longer exists.");
+      if(!game.user?.isGM||!scene?.canUserModify?.(game.user,"update"))
+        throw Error("Only a GM with Scene update permission may edit Roads.");
+      const roadDialogToken=`${scene.id}-${actual.id}`;
+      const existing=focusOpenRoadSettingsWindow(roadDialogToken);
+      if(existing)return existing;
       const content = document.createElement("div");
       content.className="atlas-road-settings-content atlas-record-editor";
       // Keep Road Settings inside the native ApplicationV2 form.
@@ -682,16 +819,15 @@ function actions() {
       visibility.defaultChecked = visibility.checked;
       const visibilityRow=createSettingsFieldRow("Show to players",visibility);
       visibilityRow.firstElementChild.title="Only this road. Map Marker discovery is separate.";
-      const baseline = resolveRoadAppearance(actual, readWorldRoadAppearance(), mode);
+      const baseline = resolveRoadAppearance(actual, readWorldRoadAppearance(), mode,readWorldTravelPresets().presets);
       let journalLinks = readAtlasJournalLinks(scene);
       const journalControls = journalLinkFields(journalLinks,"road",road.id);
-      const roadDialogToken=foundry.utils.randomID();
       // Use the same roving-focus tab behavior as the World preset editors.
       // Panels remain mounted so tab navigation cannot discard Road drafts.
       const roadTabs=createSettingsCategoryTabs({
         id:"atlas-road-settings-"+roadDialogToken,
         modes:[["general","Details"],["style","Appearance"],
-          ["checkpoints","Map Markers"],["regions","Terrain Regions"]],
+          ["checkpoints","Map Markers"],["regions","Terrain"]],
         active:"general"
       });
       const tabs=roadTabs.nav;
@@ -706,12 +842,19 @@ function actions() {
         panels[key].dataset.atlasRoadPanel=key;
         roadTabs.addPanel(key,panels[key]);
       }
+      const initialTypeKnown=!actual.travelPresetId||
+        readWorldTravelPresets().presets.some(p=>p.id===actual.travelPresetId);
       const roadTypePicker=createRoadTypePicker(readWorldTravelPresets().presets,actual.travelPresetId);
       const presetSelect=roadTypePicker.select;
-      const movementCosts=createRoadMovementCosts();
+      const movementCosts=createRoadMovementCosts({
+        initialOverrides:actual.movementCostOverrides??{}
+      });
       let shownCosts;
       const terrainSwatch=document.createElement("span");terrainSwatch.className="atlas-road-type-swatch";
       terrainSwatch.setAttribute("aria-hidden","true");
+      const conditionSwatch=terrainSwatch.cloneNode(true);
+      roadTypePicker.tierRow.append(terrainSwatch);
+      roadTypePicker.conditionRow.append(conditionSwatch);
       const {output:distanceOutput,hint:distanceHint,refresh:refreshRoadDistance}=
         createRoadMeasuredDistanceRow({scene,roadId:road.id,
           atlasProvider:()=>readAtlas(scene)});
@@ -725,7 +868,9 @@ function actions() {
       visibleIcon.dataset.atlasRoadVisibility="";
       const headerIcons=createRecordHeaderIcons();
       const syncVisible=()=>{
-        headerIcons.setVisibility(visibility.checked,visibility.checked?"Road shown to players":"Road hidden from players");
+        headerIcons.setVisibility(visibility.checked,visibility.checked?
+          "Visible to players":"Hidden from players",
+          game.user?.isGM?()=>visibleIcon.click():null);
         const shown=visibility.checked;
         visibleIcon.title=(shown?"Hide ":"Show ")+actual.name+" from players";
         visibleIcon.setAttribute("aria-label",visibleIcon.title);
@@ -762,35 +907,38 @@ function actions() {
         btn.dataset.atlasRoadTool=kind;
         roadTools.appendChild(btn);
       }
+      const editRoadType=createRecordMenuItem({icon:"sliders",
+        label:"Edit Road type…",title:"Choose a Road type first",disabled:true});
+      editRoadType.hidden=!game.user?.isGM;
+      const resetLookMenu=createRecordMenuItem({icon:"rotate-left",
+        label:"Reset look to default",title:"This Road has no custom look",disabled:true});
+      resetLookMenu.hidden=!game.user?.isGM;
       const removeRoad=createRecordMenuItem({icon:"trash",label:"Delete Road…",danger:true});
       removeRoad.dataset.atlasRoadTool="delete";
       const {element:roadMenu,menu}=createSettingsRecordMenu("More Road actions");
+      if(game.user?.isGM)menu.append(editRoadType,resetLookMenu);
       menu.append(removeRoad);
       const identityCard=document.createElement("fieldset");identityCard.className="atlas-road-detail-card";
       const identityLegend=document.createElement("legend");identityLegend.textContent="Road identity";
-      const roadTypeRow=createSettingsFieldRow("Road type",presetSelect);
-      roadTypeRow.className+=" atlas-road-name-field";
-      const editTypes=document.createElement("button");editTypes.type="button";
-      editTypes.className="atlas-road-type-edit";
       const typeChoice=document.createElement("div");
-      typeChoice.className="atlas-road-type-selection";
-      typeChoice.append(terrainSwatch,roadTypeRow);
-      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,visibilityRow);
+      typeChoice.className="atlas-road-type-picker";
+      typeChoice.append(roadTypePicker.taxonomyRow);
+      const unknownTypeNotice=document.createElement("p");
+      unknownTypeNotice.className="atlas-road-unknown-type";
+      unknownTypeNotice.textContent="Unknown Road type — Choose a Road type before saving.";
+      unknownTypeNotice.hidden=initialTypeKnown;
+      identityCard.append(identityLegend,nameRow,roadTypePicker.categoryRow,
+        roadTypePicker.environmentRow,unknownTypeNotice,visibilityRow);
       journalControls.classList.add("atlas-road-detail-card");
       movementCosts.section.insertBefore(typeChoice,movementCosts.section.children[1]);
-      movementCosts.section.appendChild(editTypes);
       panels.general.append(identityCard,movementCosts.section,journalControls);
-      const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode);
+      const inherited=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),mode,readWorldTravelPresets().presets);
       let appearanceForm=roadAppearanceForm(baseline,{previewFirst:true,roadName:actual.name,inherited});
-      const lookSource=document.createElement("div");lookSource.className="atlas-road-look-source";
-      const lookLabel=document.createElement("small");
-      const resetLook=document.createElement("button");resetLook.type="button";resetLook.textContent="Reset to default look";
-      lookSource.append(lookLabel,resetLook);
-      panels.style.append(lookSource,appearanceForm);
-      const addCheckpoint=createSettingsIconButton({icon:"plus",label:"Add Map Marker"});
+      let appearanceEdited=false;
+      panels.style.append(appearanceForm);
+      const addCheckpoint=createSettingsAddButton("Add Map Marker");
       addCheckpoint.dataset.atlasRoadTool="newCheckpoint";
-      namedAction(addCheckpoint,"Add Map Marker");
-      const checkpointSection=document.createElement("fieldset");
+       const checkpointSection=document.createElement("fieldset");
       checkpointSection.className="atlas-road-linked-section";
       const checkpointLegend=document.createElement("legend");
       checkpointLegend.className="atlas-road-linked-heading";
@@ -801,12 +949,11 @@ function actions() {
       checkpointList.setAttribute("aria-live","polite");
       checkpointSection.append(checkpointLegend,checkpointList);
       panels.checkpoints.appendChild(checkpointSection);
-      const addRegion=createSettingsIconButton({icon:"plus",label:"Generate Region"});
+      const addRegion=createSettingsAddButton("Add terrain");
       addRegion.dataset.atlasRoadTool="generateRegion";
-      namedAction(addRegion,"Generate Region");
-      const priorityHelp=document.createElement("p");
-      priorityHelp.textContent="Drag or use the arrows to set relative Atlas routing priority (top wins on overlap). Native Region Behaviors are unchanged. Regenerate previews geometry and preserves Behaviors.";
-      priorityHelp.style.cssText="font-size:.82em;opacity:.75;line-height:1.4;margin:.5rem 0;";
+       const priorityHelp=document.createElement("p");
+      priorityHelp.textContent="Drag or use the arrows to set routing priority (top wins on overlap).";
+      priorityHelp.className="atlas-road-linked-hint";
       const regionSection=document.createElement("fieldset");
       regionSection.className="atlas-road-linked-section";
       const regionLegend=document.createElement("legend");
@@ -833,14 +980,14 @@ function actions() {
         checkpointTarget.replaceChildren();
         if(!checkpoints.length){
           const empty=document.createElement("p");
-          empty.textContent="No Map Markers connected to this Road.";
+          empty.textContent="No Map Markers yet. Use + to add one.";
           checkpointTarget.appendChild(empty);
         }
         for (const checkpoint of checkpoints) {
           const row=document.createElement("div");
           row.className="atlas-road-linked-row";
           const name=document.createElement("span");name.textContent=checkpoint.name;
-          name.style.cssText="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;";
+          name.className="atlas-road-linked-name";
           const controls=document.createElement("div");
           controls.className="atlas-road-linked-actions";
           const locate=createSettingsIconButton({icon:"location-dot",
@@ -868,12 +1015,11 @@ function actions() {
               entry.name?.startsWith?.(road.name+" —"))
             if (!regions.has(entry.id)) regions.set(entry.id,entry.name);
         }
-        regionTitle.textContent="Associated Regions ("+regions.size+")";
+        regionTitle.textContent="Terrain ("+regions.size+")";
         regionTarget.replaceChildren();
-        if(managedOrder.length){const managedHeading=document.createElement("h4");managedHeading.textContent="Generated Terrain Regions";regionTarget.appendChild(managedHeading);}
         if(!regions.size){
           const empty=document.createElement("p");
-          empty.textContent="No Regions associated with this Road.";
+          empty.textContent="No Terrain yet. Use + to add one.";
           regionTarget.appendChild(empty);
         }
         let otherHeadingAdded=false;
@@ -881,21 +1027,51 @@ function actions() {
           const row=document.createElement("div");
           row.className="atlas-road-linked-row";
           const label=document.createElement("span");label.textContent=regionName;
-          label.style.cssText="flex:1 1 0;min-width:0;overflow-wrap:anywhere;";
+          label.className="atlas-road-linked-name";
+          const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
+          const selectedType=managed?.presetId?
+            readWorldTravelPresets().presets.find(type=>type.id===managed.presetId):null;
+          const identity=document.createElement("div");identity.className="atlas-road-linked-identity";
+          const dotColor=nativeRegionColorHex(managed?.color)??selectedType?.color;
+          if(dotColor){
+            const dot=document.createElement("span");dot.className="atlas-road-terrain-dot";
+            dot.style.backgroundColor=dotColor;
+            dot.setAttribute("aria-hidden","true");identity.appendChild(dot);
+          }
+          const copy=document.createElement("span");copy.className="atlas-road-terrain-identity";
+          copy.appendChild(label);
+          const sub=document.createElement("small");
+          sub.textContent=selectedType?.name??(managed?"Road type unavailable":"Native Region");
+          copy.appendChild(sub);
+          if(managed?.metadata?.schemaVersion===2){
+            for(const line of terrainListSummary(managed.metadata,readAtlas(scene),
+              terrainSceneMeasurementGrid(scene),game.settings,game.system?.id)){
+              const detail=document.createElement("small");detail.textContent=line;copy.append(detail);
+            }
+            if(managed.outOfDate){
+              const status=document.createElement("small");status.textContent="Out of date";copy.append(status);
+            }
+          }
+          identity.appendChild(copy);
           const locate=createSettingsIconButton({icon:"location-dot",label:"Locate "+regionName});
           locate.dataset.atlasRegionLocate=id;
-          const btn=createSettingsIconButton({icon:"gear",label:"Region settings"});
+          const btn=createSettingsIconButton({icon:"gear",label:"Region settings (native Foundry)"});
           btn.dataset.atlasRegionEdit=id;
           locate.dataset.atlasRelatedFocus="region:"+id+":locate";btn.dataset.atlasRelatedFocus="region:"+id+":edit";
-          const managed=listGeneratedRegions(scene).find(entry=>entry.id===id);
           const buttons=document.createElement("div");
           buttons.className="atlas-road-linked-actions";
-          buttons.append(locate,btn);
+          buttons.append(locate);
           if(managed?.metadata?.roadId===road.id){
+            const edit=createSettingsIconButton({icon:"pencil",label:"Edit Terrain"});
+            edit.dataset.atlasRegionTerrainEdit=id;
+            edit.dataset.atlasRelatedFocus="region:"+id+":terrain-edit";
+            edit.title="Edit Terrain";
+            edit.disabled=!!managed.invalid;
+            buttons.append(edit,btn);
             const regenerate=createSettingsIconButton({icon:"rotate",label:"Regenerate Region"});
             regenerate.dataset.atlasRegionRegenerate=id;
             regenerate.dataset.atlasRelatedFocus="region:"+id+":regenerate";
-            regenerate.disabled=!!managed.modified;
+            regenerate.disabled=!!managed.modified||!!managed.invalid;
             regenerate.title=managed.modified?
               "Native Region geometry was edited; regeneration is blocked.":
               "Preview then confirm regeneration; preserves existing Region Behaviors and appearance.";
@@ -928,7 +1104,7 @@ function actions() {
               });
               buttons.insertBefore(move,locate);
             }
-            row.append(handle,label,buttons);
+            row.append(handle,identity,buttons);
           }else{
             if(!otherHeadingAdded){
               const other=document.createElement("h4");other.textContent="Other associated Regions";
@@ -937,7 +1113,8 @@ function actions() {
             const note=document.createElement("small");
             note.textContent="Native or legacy association — not managed for this Road";
             const details=document.createElement("div");details.className="atlas-road-linked-identity";
-            details.append(label,note);row.append(details,buttons);
+            details.append(identity,note);row.append(details,buttons);
+            buttons.appendChild(btn);
           }
           regionTarget.appendChild(row);
         }
@@ -958,7 +1135,7 @@ function actions() {
       const explanation=document.createElement("p");
 
       const roadType=()=>readWorldTravelPresets().presets.find(p=>p.id===stagedRoadPreset.value);
-      const defaultLook=()=>resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),roadType()?.mode??"land");
+      const defaultLook=()=>resolveRoadAppearance({...actual,appearance:null,travelPresetId:stagedRoadPreset.value},readWorldRoadAppearance(),roadType()?.mode??"land",readWorldTravelPresets().presets);
       const syncIdentity=()=>{
         headingTitle.textContent=name.value.trim()||"Unnamed Road";
         const selected=roadType();
@@ -966,26 +1143,29 @@ function actions() {
           shownCosts=selected?.id;movementCosts.section.dataset.initialized="";
           movementCosts.update(selected);
         }
-        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unavailable Road type":"Road"),refreshRoadDistance());
+        explanation.textContent=settingsRecordSubtitle(selected?.name??(stagedRoadPreset.value?"Unknown Road type":"Road"),refreshRoadDistance());
         const category=selected?.mode??"land";
         const categoryLabel=category[0].toUpperCase()+category.slice(1);
         const costs=selected?presetCostSummary(selected):"";
-        editTypes.hidden=!game.user?.isGM||!selected;
-        editTypes.textContent=selected?"Edit "+selected.name+" for all Roads…":"";
-        editTypes.title=selected?"Opens "+selected.name+
-          " in Road Types. Changes apply to every Road that uses it.":"";
-        terrainSwatch.hidden=!selected;
+        editRoadType.disabled=!game.user?.isGM||!selected;
+        editRoadType.title=selected?
+          "Opens "+selected.name+" in Road Types. Costs and terrain colour apply to every Road that uses it.":
+          "Choose a Road type first";
+        terrainSwatch.hidden=!selected||roadTypePicker.tierRow.hidden;
+        conditionSwatch.hidden=!selected||roadTypePicker.conditionRow.hidden;
         terrainSwatch.style.backgroundColor=selected?.color??"";
-        let custom=false;
-        try{const values=roadAppearanceFromForm(settingsFormValues(appearanceForm.querySelectorAll("[name]")));
-          const defaults=defaultLook();
-          custom=Object.keys(values).some(key=>values[key]!==defaults[key]);
-        }catch{custom=true;}
-        lookLabel.textContent=custom?"Look: customized for this Road":"Look: "+categoryLabel+" default";
-        resetLook.disabled=!custom;
+        conditionSwatch.style.backgroundColor=selected?.color??"";
+        resetLookMenu.disabled=!game.user?.isGM||!actual.appearance;
+        resetLookMenu.title=actual.appearance?
+          "Stage the World default look for this Road; Save Road to commit.":
+          "This Road has no custom look";
+        const typeIdentity=selected?(selected.group&&selected.variant?
+          (category==="land"?selected.group+" · "+selected.variant+" · Land":
+            selected.variant+" · "+categoryLabel):
+          selected.name+" · "+categoryLabel):
+          (stagedRoadPreset.value?"Unknown Road type":"No Road type assigned (uses Land)");
         headerIcons.setConnections([{icon:{land:"route",water:"water",air:"plane"}[category],
-          label:selected?"Road type: "+selected.name+" · "+categoryLabel+(costs?"\n"+costs:""):"No Road type assigned (uses Land)",
-          action:game.user?.isGM?()=>roadActions.openWorldPresetEditor("surfaces",category,selected?.id):null}]);
+          label:"Road type: "+typeIdentity+(costs?"\n"+costs:"")}]);
         const label=appearanceForm.querySelector("svg")?.children[2];
         if(label)label.textContent=headingTitle.textContent;
       };
@@ -994,35 +1174,27 @@ function actions() {
         appearanceForm.replaceWith(next);appearanceForm=next;
         next.dispatchEvent(new Event("change",{bubbles:true}));
       };
-      resetLook.addEventListener("click",setDefaultLook);
-      editTypes.addEventListener("click",()=>void roadActions.openWorldPresetEditor("surfaces",roadType()?.mode??"land",roadType()?.id));
-      let priorType=presetSelect.value,roadTypePending=false;
-      presetSelect.addEventListener("change",async()=>{
-        if(roadTypePending||priorType===presetSelect.value)return;
-        const candidate=presetSelect.value;
-        const hadCustom=!resetLook.disabled;
-        roadTypePending=true;
-        try{
-          const choice=hadCustom?await DialogV2.wait({classes:["atlas-cartography"],
-            window:{title:"Change Road type"},modal:true,rejectClose:false,
-            content:"<p>Choose how to handle this Road’s custom look.</p>",
-            buttons:[{action:"keep",label:"Keep my custom look"},
-              {action:"reset",label:"Reset to the new type’s look"},{action:"cancel",label:"Cancel",default:true}]}):"reset";
-          if(choice!=="keep"&&choice!=="reset"){
-            roadTypePicker.restore(priorType);
-            presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
-          }else{
-            priorType=candidate;
-            if(choice==="reset")setDefaultLook();
-          }
-          syncIdentity();
-        }catch(error){
-          roadTypePicker.restore(priorType);presetSelect.dispatchEvent(new Event("input",{bubbles:true}));
-          ui.notifications.error(error.message??String(error));
-        }finally{roadTypePending=false;}
+      resetLookMenu.addEventListener("click",()=>{
+        if(!game.user?.isGM||resetLookMenu.disabled)return;
+        if(menu.matches(":popover-open"))menu.hidePopover();
+        // Stage the same Road Appearance draft; only Save Road commits.
+        setDefaultLook();
       });
-      panels.style.addEventListener("input",syncIdentity);
-      panels.style.addEventListener("change",syncIdentity);
+      editRoadType.addEventListener("click",()=>{
+        if(!game.user?.isGM||editRoadType.disabled)return;
+        const type=roadType();
+        if(!type)return;
+        void this.openWorldPresetEditor("surfaces",type.mode,type.id)
+          .catch(error=>ui.notifications.error(error.message??String(error)));
+      });
+      // The selected ID alone stages travel/terrain. Never change the look draft.
+      presetSelect.addEventListener("change",()=>{
+        unknownTypeNotice.hidden=!stagedRoadPreset.value||
+          readWorldTravelPresets().presets.some(p=>p.id===stagedRoadPreset.value);
+        syncIdentity();
+      });
+      panels.style.addEventListener("input",()=>{appearanceEdited=true;syncIdentity();});
+      panels.style.addEventListener("change",()=>{appearanceEdited=true;syncIdentity();});
       distanceOutput.setAttribute("aria-label","Saved Road distance");
       distanceOutput.title=distanceHint.textContent;
       name.addEventListener("input",syncIdentity);
@@ -1075,7 +1247,7 @@ function actions() {
           roadClosePending=true;
           try{
             const approved=await approveSettingsClose({isDirty:roadDirty,title:"Road Settings",
-              save:()=>dialog.submitDraft({close:false})});
+              canSave: ()=>!roadSaveBlocked&&roadDirty(),save:()=>dialog.submitDraft({close:false})});
             if(!approved)return false;
             if(roadMayClose)return true;
             roadMayClose=true;
@@ -1087,7 +1259,7 @@ function actions() {
         interceptDialogHeaderClose(dialog,()=>!roadMayClose&&roadDirty());
       };
       const onTabClick = event => {
-        const action=event.target?.closest?.("[data-atlas-road-tool],[data-atlas-checkpoint-locate],[data-atlas-checkpoint-edit],[data-atlas-checkpoint-delete],[data-atlas-region-locate],[data-atlas-region-edit],[data-atlas-region-regenerate],[data-atlas-region-delete]");
+        const action=event.target?.closest?.("[data-atlas-road-tool],[data-atlas-checkpoint-locate],[data-atlas-checkpoint-edit],[data-atlas-checkpoint-delete],[data-atlas-region-locate],[data-atlas-region-edit],[data-atlas-region-terrain-edit],[data-atlas-region-regenerate],[data-atlas-region-delete]");
         if (action?.closest?.('form[data-atlas-road-form]')?.querySelector?.('[data-atlas-road-live="'+roadDialogToken+'"]')) {
           event.preventDefault();event.stopImmediatePropagation();
           const tool=action.dataset.atlasRoadTool;
@@ -1108,6 +1280,11 @@ function actions() {
               scene,action.dataset.atlasRegionDelete,refresh)
             :action.dataset.atlasCheckpointDelete ? ()=>api.deleteCheckpointWithDependents(
               scene,action.dataset.atlasCheckpointDelete,refresh)
+            :action.dataset.atlasRegionTerrainEdit ? ()=>{
+              const entry=listGeneratedRegions(scene).find(item=>item.id===action.dataset.atlasRegionTerrainEdit);
+              if(!entry)throw Error("This Terrain is no longer available.");
+              return api.editGeneratedTerrain(scene,entry,refresh);
+            }
             :action.dataset.atlasRegionRegenerate ? ()=>{
               const entry=listGeneratedRegions(scene).find(item=>item.id===action.dataset.atlasRegionRegenerate);
               if(!entry)throw Error("This Atlas Region is no longer available.");
@@ -1122,7 +1299,7 @@ function actions() {
             :()=>api.configureRegion(scene,action.dataset.atlasRegionEdit);
           void Promise.resolve().then(async()=>{
             if(["edit","connection","delete"].includes(tool)&&roadDirty()){
-              const choice=await confirmUnsavedSettings("Road Settings");
+              const choice=await confirmUnsavedSettings("Road Settings",{canSave:!roadSaveBlocked});
               if(choice==="continue")return;
               if(choice==="save"){
                 if(!roadDialog)return;
@@ -1226,9 +1403,10 @@ function actions() {
         throw Error("Choose an accessible Journal Entry or Journal Page before saving.");
       const nextName=String(result.atlasRoadName??"").trim();
       if(!nextName||nextName.length>120)throw Error("Enter a valid Road name (1–120 characters).");
+      const nextOverrides=movementCosts.readOverrides(result);
       const selected = roadAppearanceFromForm(result);
       const selectedMode=roadAppearanceMode({...actual,travelPresetId:selectedPresetId},readWorldTravelPresets().presets);
-      const selectedDefault=resolveRoadAppearance({...actual,appearance:null},readWorldRoadAppearance(),selectedMode);
+      const selectedDefault=resolveRoadAppearance({...actual,appearance:null,travelPresetId:selectedPresetId},readWorldRoadAppearance(),selectedMode,readWorldTravelPresets().presets);
       const inherits=Object.keys({...selectedDefault,...selected}).every(key=>selected[key]===selectedDefault[key]);
       const currentAtlas=readAtlas(scene);
       const currentRoad=currentAtlas.roads?.find(item=>item.id===road.id);
@@ -1238,24 +1416,48 @@ function actions() {
       if (currentRoad.name!==actual.name ||
           currentRoad.playerVisible!==actual.playerVisible ||
           (currentRoad.travelPresetId??null)!==(actual.travelPresetId??null) ||
-          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null))
+          JSON.stringify(currentRoad.appearance??null)!==JSON.stringify(actual.appearance??null)||
+          JSON.stringify(currentRoad.movementCostOverrides??{})!==
+            JSON.stringify(actual.movementCostOverrides??{}))
         throw Error("This road's settings changed elsewhere. Reopen the editor before saving.");
       const currentLinkBeforeWrite=journalUuidFor(readAtlasJournalLinks(scene),"road",road.id);
       if(nextJournal!==currentLinkBeforeWrite&&currentLinkBeforeWrite!==initialJournal)
         throw Error("This road's Journal link changed elsewhere. Reopen Road Settings.");
+      if(selectedPresetId!==(actual.travelPresetId??"")&&
+         (Object.keys(nextOverrides).length>0||
+          Object.keys(actual.movementCostOverrides??{}).length>0)){
+        const selectedType=readWorldTravelPresets().presets.find(p=>p.id===selectedPresetId);
+        const confirm=await confirmAtlas({classes:["atlas-cartography"],
+          window:{title:"Change Road type with custom costs?"},
+          content:createAtlasConfirmationContent({name:nextName,sections:[
+            {title:"Changes",items:["Use Road type: "+(selectedType?.name??"the selected Road type"),
+              "Other movement actions inherit the new type"]},
+            {title:"Not changed",items:["Custom movement costs on this Road",
+              "World Road types","Native Regions and their Behaviors",
+              "Journeys already committed"]}
+          ]}),
+          yes:{label:"Keep Custom Costs and Change Type",default:false},
+          no:{label:"Cancel",default:true},rejectClose:false,modal:true
+        });
+        if(!confirm)return false; // Keep draft open without any Scene writes.
+      }
       let saved;
       try{
         saved=await saveRoadSettings(scene, {
         roadId: road.id, name: nextName,
         playerVisible: result.atlasRoadVisible === true ||
           result.atlasRoadVisible === "true" || result.atlasRoadVisible === "on",
-        appearance: inherits ? null : selected, presetId:selectedPresetId,
+        appearance: appearanceEdited?(inherits?null:selected):(actual.appearance??null),
+        presetId:selectedPresetId,
+        movementCostOverrides:nextOverrides,
         expectedRevision: currentAtlas.revision
       });
       const persisted=readAtlas(scene).roads.find(item=>item.id===road.id);
       const committed=saved.roads.find(item=>item.id===road.id);
       if(!persisted||!committed||JSON.stringify(persisted)!==JSON.stringify(committed)||
-          persisted.travelPresetId!==selectedPresetId)
+          persisted.travelPresetId!==selectedPresetId||
+          JSON.stringify(persisted.movementCostOverrides??{})!==JSON.stringify(
+            committed.movementCostOverrides??{}))
         throw Error("Road settings could not be verified after the write.");
       if(actual.playerVisible!==true&&saved.roads.find(item=>item.id===road.id)?.playerVisible===true){
         // Only the persisted GM visibility reveal is a road discovery event.
@@ -1294,9 +1496,10 @@ function actions() {
           position:{left:24,width:Math.min(560,Math.max(360,window.innerWidth-60)),
             height:Math.min(740,Math.max(440,window.innerHeight-70))},
           content,onRender:renderRoadDialog,onSave:persistRoadSettings,
-          canSave:()=>roadDirty()&&!roadSaveBlocked&&!roadTypePending
+          canSave:()=>roadDirty()&&!roadSaveBlocked
         });
       } finally {
+        await closeActiveAtlasRegionGenerator(scene,road.id);
         regionLocator.clear();
         Hooks.off("updateScene",updateHook);
         Hooks.off("createRegion",createHook);
@@ -1319,9 +1522,13 @@ function actions() {
       if (!atlas.roads?.some(item => item.id === road.id && item.appearance)) {
         throw new Error("This road has no custom appearance to reset.");
       }
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
         window: { title: "Reset Road Appearance" },
-        content: "Use the current World appearance defaults for " + road.name + "?",
+        content:createAtlasConfirmationContent({name:road.name,sections:[
+          {title:"Changes",items:["Reset this Road's look to current World defaults"]},
+          {title:"Not changed",items:["Road type and movement costs",
+            "Native Regions and their Behaviors","Journeys already committed"]}
+        ]}),
         yes: { label: "Reset to Defaults" }, rejectClose: false, modal: true
       });
       if (!approved) return;
@@ -1334,12 +1541,13 @@ function actions() {
     },
     async assignGeneratedRegionTravelPreset(scene, entry, refresh) {
       ensureIdle(scene);
-      const presetId = await promptTravelPreset("Corridor travel preset — " + entry.name,
-        entry.presetId);
-      if (presetId === undefined) return;
-      await setGeneratedRegionTravelPreset(scene, entry.id, presetId);
-      refresh();
-      ui.notifications.info("Atlas generated Region travel preset saved. Native Behaviors were not changed.");
+      if(entry.metadata?.schemaVersion===2)return actions().editGeneratedTerrain(scene,entry,refresh);
+      await promptTravelPreset("Corridor travel preset — " + entry.name,
+        entry.presetId,async presetId=>{
+          await setGeneratedRegionTravelPreset(scene,entry.id,presetId);
+          refresh();
+          ui.notifications.info("Atlas generated Region travel preset saved. Native Behaviors were not changed.");
+        });
     },
     async applyGeneratedRegionColor(scene, entry, refresh) {
       ensureIdle(scene);
@@ -1349,11 +1557,10 @@ function actions() {
       const preset = readPreset(entry.presetId);
       const dialog = document.createElement("div");
       const warning = document.createElement("p");
-      warning.textContent = "Apply " + preset.name + "'s native Region color " +
-        preset.color + " to " + entry.name + "? This changes only this Region's color. " +
+      warning.textContent = "Apply the colour from “" + preset.name + "” to “" + entry.name + "”? " +
         "Any manual color will be replaced; native Behaviors, geometry and Levels remain unchanged.";
       dialog.appendChild(warning);
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
         window: { title: "Apply surface preset color" },
         content: dialog, yes: { label: "Apply Color" },
         rejectClose: false, modal: true
@@ -1368,8 +1575,8 @@ function actions() {
     },
     async applyGeneratedRegionCost(scene, entry, refresh) {
       ensureIdle(scene);
-      if (entry.metadata?.kind !== "corridor" || !entry.presetId) {
-        throw new Error("Choose an Atlas-generated corridor with a saved travel preset.");
+      if (!["corridor","checkpoint"].includes(entry.metadata?.kind) || !entry.presetId) {
+        throw new Error("Choose generated Terrain with a saved Road type.");
       }
       const preset = readPreset(entry.presetId);
       const perMode = preset.movementCosts !== null;
@@ -1397,7 +1604,7 @@ function actions() {
         ") as ONE native Modify Movement Cost Behavior on " + entry.name +
         "? No existing native Behavior will be changed.";
       confirm.appendChild(notice);
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
         window: { title: "Confirm native movement-cost Behavior" },
         content: confirm, yes: { label: "Apply Native Behavior" },
         rejectClose: false, modal: true
@@ -1408,13 +1615,13 @@ function actions() {
         expectedMultiplier: multiplier, expectedCosts
       });
       refresh();
-      ui.notifications.info("Native Modify Movement Cost Behavior added. Review it in Foundry's Region editor.");
+      ui.notifications.info("Native Terrain movement-cost Behavior added. Review it in Foundry's Region editor.");
     },
     async updateGeneratedRegionCost(scene, entry, refresh) {
       ensureIdle(scene);
-      if (entry.metadata?.kind !== "corridor" || !entry.presetId ||
+      if (!["corridor","checkpoint"].includes(entry.metadata?.kind) || !entry.presetId ||
           !entry.nativeCost?.managed || !entry.nativeCost.behaviorId) {
-        throw new Error("Choose a corridor with one Atlas-authored native cost Behavior.");
+        throw new Error("Choose Terrain with one Atlas-authored native cost Behavior.");
       }
       const preset = readPreset(entry.presetId);
       const perMode = preset.movementCosts !== null;
@@ -1437,16 +1644,19 @@ function actions() {
         : { ...authored.movementCosts };
       const expectedCosts = perMode ? { ...preset.movementCosts } : null;
       const expectedMultiplier = perMode ? null : preset.movementCostMultiplier;
+      const customPreviously=perMode&&!sameMovementCosts(oldCosts,preset.movementCosts);
       const content = document.createElement("div");
       const notice = document.createElement("p");
-      notice.textContent = "Refresh ONE existing Atlas-authored Modify Movement Cost Behavior in place on " +
+      notice.textContent = (customPreviously?
+        "WARNING: This Terrain has custom costs different from its Road type. Refresh replaces those custom values. ":"") +
+        "Refresh ONE existing Atlas-authored Modify Movement Cost Behavior in place on " +
         entry.name + " using " + preset.name + " (" + presetCostSummary(preset) + "). " +
         "Modes no longer selected by the preset become neutral ×1. " +
         "The Region, shapes, Levels, other Behaviors, color and travel preset assignment remain unchanged. " +
         "Atlas refuses manually edited, disabled, or duplicated native costs.";
       content.appendChild(notice);
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: "Refresh Atlas native corridor costs" },
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
+        window: { title: "Refresh Terrain cost from Road type" },
         content, yes: { label: "Refresh Native Costs" },
         rejectClose: false, modal: true
       });
@@ -1462,6 +1672,11 @@ function actions() {
       ui.notifications.info("Atlas refreshed the existing native cost Behavior in place. No Region was deleted or recreated.");
     },
     async regenerateRegion(scene, entry, refresh) {
+      if(entry.metadata?.schemaVersion===2){
+        const result=await previewAndRegenerateTerrainV2(scene,entry);
+        if(result){refresh?.();ui.notifications.info("Terrain regenerated: "+entry.name);}
+        return result;
+      }
       if (!entry.metadata || entry.modified) {
         throw new Error("Manual Region geometry must be preserved; regeneration is unavailable.");
       }
@@ -1476,6 +1691,7 @@ function actions() {
     },
     async editGeneratedRegionGeometry(scene, entry, refresh) {
       ensureIdle(scene);
+      if(entry.metadata?.schemaVersion===2)return actions().editGeneratedTerrain(scene,entry,refresh);
       if(!entry.metadata || entry.modified || entry.invalid)
         throw new Error("Manually modified or invalid native Region geometry is protected.");
       const meta=entry.metadata;
@@ -1488,9 +1704,8 @@ function actions() {
       input.type="number";input.name="regionWidthCells";input.min="0.25";input.max="3";input.step="0.25";
       input.defaultValue=String(meta.widthCells);
       label.appendChild(input);wrap.append(help,label);
-      const form=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Resize Terrain Region"},content:wrap,
-        ok:{label:"Preview New Geometry"},rejectClose:false,modal:true});
-      if(!form)return false;
+      return guardedSettingsInput({classes:["atlas-cartography"],window:{title:"Resize Terrain Region"},content:wrap,
+        ok:{label:"Preview New Geometry"},rejectClose:false,modal:true},async form=>{
       const widthCells=Number(form.regionWidthCells);
       if(!Number.isFinite(widthCells)||widthCells<.25||widthCells>3||
           Math.abs(widthCells*4-Math.round(widthCells*4))>1e-8)
@@ -1499,11 +1714,13 @@ function actions() {
       if(!fresh || fresh.modified || fresh.invalid ||
           JSON.stringify(fresh.metadata)!==JSON.stringify(meta))
         throw new Error("Region changed. Reopen its geometry settings.");
-      await previewAndSaveRegion(scene,{kind:meta.kind,roadId:meta.roadId,
+      const saved=await previewAndSaveRegion(scene,{kind:meta.kind,roadId:meta.roadId,
         checkpointId:meta.checkpointIds[0],
         endCheckpointId:meta.kind==="corridor"?meta.checkpointIds[1]:null,
         widthCells},{regenerate:true});
+      if(!saved)throw Error("Save was cancelled. Keep editing.");
       roadCanvas.refresh();refresh();return true;
+      },{cancelValue:false});
     },
     beginJunction(scene, refresh) {
       roadCanvas.startJunction(scene, () => {
@@ -1554,15 +1771,12 @@ function actions() {
     moveCheckpoint(scene,checkpointId,refresh){
       ensureIdle(scene);
       roadCanvas.startCheckpointRelocation(scene,checkpointId,{
-        confirm:async ({name,at,from})=>{
+        confirm:async ({name,at})=>{
           const atlas=readAtlas(scene);
           const candidate=atlas.segments.length?findRoadSnap(atlas,at):null;
           const content=document.createElement("div");
           const description=document.createElement("p");
-          description.textContent="Move "+name+" from ("+from.x.toFixed(1)+
-            ", "+from.y.toFixed(1)+") to ("+at.x.toFixed(1)+
-            ", "+at.y.toFixed(1)+")? The Map Marker ID, Journal, discovery, " +
-            "transportation and Territory associations remain unchanged.";
+          description.textContent="Move "+name+" to the selected position? Its Journal, discovery, transportation and Territory associations stay the same.";
           content.appendChild(description);
           if(candidate){
             let eligible=candidate.kind==="edge";
@@ -1596,8 +1810,7 @@ function actions() {
                     "will own the Map Marker's Road association. The graph " +
                     "Node is shared by all incident Roads; no Road is moved."
                   : "This saved Road Node is eligible for exact connection. " +
-                    "The Map Marker ID and existing junction Node ID stay; " +
-                    "its former isolated Node is retired."
+                    "The Map Marker connects at this junction without moving the Road."
                 : "Road junction connection is unsafe here: "+blockedReason+
                   ". Move Only retains an independent Map Marker.";
             content.appendChild(hint);
@@ -1609,15 +1822,15 @@ function actions() {
                     : "Connect to "+option.name
                 }))
               : [{action:"connect",label:"Move & Connect to Road"}];
-            const answer=await DialogV2.wait({classes:["atlas-cartography"],
+            const answer=await waitAtlasConfirmation({classes:["atlas-cartography"],
               window:{title:"Relocate "+name+" — Road Connection"},
               content,modal:true,rejectClose:false,
               buttons:[
                 ...choices,
                 {action:"move",label:"Move Only (Independent)"},
                 {action:"cancel",label:"Cancel",default:true}
-              ]
-            });
+               ]
+            },{primary:choices.length===1?choices[0].action:"move"});
             if(candidate.kind==="edge"&&answer==="connect"&&eligible)
               return {connection:{kind:"edge",segmentId:candidate.segmentId,
                 x:candidate.x,y:candidate.y}};
@@ -1632,7 +1845,7 @@ function actions() {
             if(answer==="move")return {connection:null};
             return null;
           }
-          const approved=await DialogV2.confirm({classes:["atlas-cartography"],
+          const approved=await confirmAtlas({classes:["atlas-cartography"],
             window:{title:"Relocate "+name+"?"},content,
             yes:{label:"Save New Position"},no:{label:"Cancel"},
             rejectClose:false,modal:false
@@ -1658,7 +1871,7 @@ function actions() {
         const content=document.createElement("p");
         content.textContent="Make this Map Marker independent of "+names.join(", ")+
           ". Its position and Journal stay the same. Road sections and junctions are preserved.";
-        const approved=await DialogV2.confirm({classes:["atlas-cartography"],
+        const approved=await confirmAtlas({classes:["atlas-cartography"],
           window:{title:`Detach ${checkpoint.name} from Roads?`},content:content.outerHTML,
           yes:{label:"Detach marker"},no:{label:"Cancel"}
         });
@@ -1721,6 +1934,16 @@ function actions() {
     },
     selectCheckpoint: async (scene, checkpointId) => {
       await centerAtlasOn(scene,null,checkpointId);
+    },
+    selectTerrainNode: async (scene,nodeId,pendingNodes=[]) => {
+      if(!game.user?.isGM)throw Error("Only a GM can Locate Terrain nodes.");
+      const view=globalThis.canvas;
+      if(!view?.ready||view.scene?.id!==scene.id)
+        throw Error("Open this Scene on the canvas to Locate the Road node.");
+      const point=terrainLocateNode(readAtlas(scene),nodeId,pendingNodes);
+      const origin=sceneImageOrigin(view);
+      await view.animatePan({x:point.x+origin.x,y:point.y+origin.y,
+        scale:Math.max(2.2,view.stage?.scale?.x??1),duration:450});
     },
     moveMapMarker(scene,checkpointId,refresh) {
       ensureIdle(scene);
@@ -1798,7 +2021,7 @@ function actions() {
       if (!atlas.checkpoints?.some(c => c.id === checkpoint.id)) {
         throw new Error("Map Marker no longer exists.");
       }
-      new AtlasCheckpointAppearanceEditor({
+      return openAtlasCheckpointAppearanceEditor({
         scene, checkpointId: checkpoint.id, expectedRevision: atlas.revision,
         onSaved: () => { roadCanvas.refresh(); atlasLayers.refresh(); refresh(); },
         onDelete:()=>actions().deleteCheckpointWithDependents(scene,checkpoint.id,refresh),
@@ -1830,7 +2053,7 @@ function actions() {
           if(action==="delete")return api.deleteGeneratedRegion(scene,regionId,
             ()=>{roadCanvas.refresh();refresh();});
         }
-      }).render(true);
+      });
     },
     async editCheckpoint(scene, checkpoint, refresh) {
       ensureIdle(scene);
@@ -1858,13 +2081,12 @@ function actions() {
         ? "" : String(current.elevationMeters);
       content.appendChild(elevationLabel);
       content.appendChild(elevation);
-      const result = await DialogV2.input({classes:["atlas-cartography"],
+      await guardedSettingsInput({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Edit") },
         content,
         ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },
         rejectClose: false
-      });
-      if (!result) return;
+      },async result=>{
       const raw = String(result.checkpointElevation ?? "").trim();
       const elevationMeters = raw === "" ? null : Number(raw);
       await saveEditedCheckpoint(scene, {
@@ -1874,9 +2096,13 @@ function actions() {
       roadCanvas.refresh();
       refresh();
       ui.notifications.info(game.i18n.localize("FVTTATLAS.Checkpoints.Updated"));
+      });
     },
     async removeCheckpoint(scene, checkpoint, refresh) {
       return this.deleteCheckpointWithDependents(scene,checkpoint.id,refresh);
+    },
+    async locateGeneratedRegion(scene,regionId){
+      return generatedRegionLocator.focus(scene,scene.regions?.get?.(regionId),{view:globalThis.canvas});
     },
     async deleteGeneratedRegion(scene, regionId, refresh) {
       ensureIdle(scene);
@@ -1890,9 +2116,9 @@ function actions() {
         throw new Error("No permission to delete this Region.");
       const content=document.createElement("div");
       content.textContent="Delete native Region “"+entry.name+"”? Its shapes and Behaviors will be deleted. Map Markers and Roads will remain.";
-      const approved=await DialogV2.confirm({classes:["atlas-cartography"],
+      const approved=await confirmAtlas({danger:true,classes:["atlas-cartography"],
         window:{title:"Delete Terrain Region?"},content,
-        yes:{label:"Delete Region",default:false},no:{label:"Cancel",default:true},rejectClose:false,modal:true
+        yes:{label:"Delete Terrain",default:false},no:{label:"Cancel",default:true},rejectClose:false,modal:true
       });
       if(!approved)return false;
       const fresh=listGeneratedRegions(scene).find(item=>item.id===regionId);
@@ -1920,7 +2146,7 @@ function actions() {
         .filter(Boolean);
       const content=document.createElement("div");
       const section=document.createElement("div");
-      section.style.cssText="display:grid;gap:.5rem;";
+      section.className="atlas-confirmation-content";
       const intro=document.createElement("p");
       intro.textContent="Delete Map Marker “"+checkpoint.name+"”? This does not remove its shared graph node or the road.";
       section.appendChild(intro);
@@ -1953,9 +2179,9 @@ function actions() {
         }
       }
       content.appendChild(section);
-      const result=await DialogV2.input({classes:["atlas-cartography"],
+      const result=await inputAtlasConfirmation({danger:true,classes:["atlas-cartography"],
         window:{title: "Delete Map Marker — "+checkpoint.name},
-        content,ok:{label:"Delete Confirmed Items",default:false},
+        content,ok:{label:"Delete Map Marker",default:false},
         buttons:[{action:"cancel",label:"Cancel",default:true,callback:()=>null}],
         rejectClose:false,modal:true
       });
@@ -2002,8 +2228,8 @@ function actions() {
         throw new Error("Open this Scene on the canvas before anchoring legacy roads.");
       }
       const origin = sceneImageOrigin(canvas);
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: game.i18n.localize("FVTTATLAS.Roads.Anchor") },
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
+        window: { title: game.i18n.localize("FVTTATLAS.Roads.Anchor") },yes:{label:"Anchor Roads"},
         content: game.i18n.localize("FVTTATLAS.Roads.AnchorWarning"),
         rejectClose: false, modal: true
       });
@@ -2017,8 +2243,8 @@ function actions() {
       ensureIdle(scene);
       const atlas = readAtlas(scene);
       if (atlas.schemaVersion !== 2) return;
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: game.i18n.localize("FVTTATLAS.Roads.Organize") },
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
+        window: { title: game.i18n.localize("FVTTATLAS.Roads.Organize") },yes:{label:"Organize Roads"},
         content: game.i18n.localize("FVTTATLAS.Roads.OrganizeWarning"),
         rejectClose: false, modal: true
       });
@@ -2053,8 +2279,8 @@ function actions() {
       }
       const other = options.find(candidate => candidate.id === otherId);
       if (!other) throw new Error("Choose a connected road to merge.");
-      const approved = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: "Merge roads?" },
+      const approved = await confirmAtlas({classes:["atlas-cartography"],
+        window: { title: "Merge roads?" },yes:{label:"Merge Roads"},
         content: "Merge “" + other.name + "” INTO “" + road.name +
           "”? The road “" + road.name + "” keeps its name. This cannot be undone.",
         rejectClose: false, modal: true
@@ -2098,8 +2324,8 @@ function actions() {
         name: region.name
       });
       content.appendChild(warning);
-      const confirmed = await DialogV2.confirm({classes:["atlas-cartography"],
-        window: { title: game.i18n.localize("FVTTATLAS.Regions.Unlink") },
+      const confirmed = await confirmAtlas({classes:["atlas-cartography"],
+        window: { title: game.i18n.localize("FVTTATLAS.Regions.Unlink") },yes:{label:"Unlink"},
         content,
         rejectClose: false,
         modal: true
@@ -2139,13 +2365,13 @@ function actions() {
             ["continent","area"].includes(e.geography?.kind));
           field("Parent Territory",createSettingsSelect([["","No parent"],...parents.map(e=>[e.id,e.name])],
             {name:"parent",ariaLabel:"Parent Territory"}));
-          const values=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Name and classify Territory"},content,
-            ok:{label:"Review cells"},rejectClose:false,modal:true});
-          if(!values)return null;
-          if(!Object.hasOwn(GEOGRAPHY_KINDS,values.kind)||values.kind==="continent"&&values.parent)
-            throw Error("Choose a valid Territory type and parent.");
-          return {...draft,name:values.name,geography:{schemaVersion:1,kind:values.kind,
-            parentRegionId:values.parent||null,roadOverrides:{}}};
+          return guardedSettingsInput({classes:["atlas-cartography"],window:{title:"Name and classify Territory"},content,
+            ok:{label:"Review cells"},rejectClose:false,modal:true},values=>{
+            if(!Object.hasOwn(GEOGRAPHY_KINDS,values.kind)||values.kind==="continent"&&values.parent)
+              throw Error("Choose a valid Territory type and parent.");
+            return {...draft,name:values.name,geography:{schemaVersion:1,kind:values.kind,
+              parentRegionId:values.parent||null,roadOverrides:{}}};
+          });
         }
       };
       const finished=await territoryCanvas.begin(scene,{kind:"grid",points:[],offsets:[]},
@@ -2207,7 +2433,7 @@ function actions() {
               "one-click Undo: reverse cells in a new reviewed transfer or use " +
               "an external World backup before restoring that polygon."]:[])
           ]){const p=document.createElement("p");p.textContent=line;dialog.appendChild(p);}
-          const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Transfer Native Territory Cells?"},
+          const accepted=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Transfer Native Territory Cells?"},
             content:dialog,yes:{label:multi?"Transfer Between Multiple Regions":
               "Transfer Between Two Regions"},
             rejectClose:false,modal:true});
@@ -2294,7 +2520,7 @@ function actions() {
         container.appendChild(blockers);
       }
       if(!choices.length){
-        await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Native Territory Recovery Blocked"},
+        await confirmAtlas({classes:["atlas-cartography"],window:{title:"Native Territory Recovery Blocked"},
           content:container,yes:{label:"Close"},rejectClose:false,modal:true});
         return;
       }
@@ -2305,7 +2531,7 @@ function actions() {
       if(!decision?.mode||!choices.some(([value])=>value===decision.mode))return;
       const confirm=createTerritoryRecoveryConfirmationContent(
         decision.mode,pending.records.length);
-      const accepted=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Territory Recovery"},
+      const accepted=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm Territory Recovery"},
         content:confirm,yes:{label:decision.mode==="resume"?
           "Resume Native Transfer":"Roll Back Native Transfer"},
         rejectClose:false,modal:true});
@@ -2347,7 +2573,7 @@ function actions() {
         ];
         for(const message of lines){const p=document.createElement("p");
           p.textContent=message;content.appendChild(p);}
-        const next=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Atlas · Native Grid Conversion Preview"},
+        const next=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Atlas · Native Grid Conversion Preview"},
           content,yes:{label:plan.peerCenterOverlaps.length?
             "Close Preview":"Review Conversion"},rejectClose:false,modal:true});
         if(!next||plan.peerCenterOverlaps.length)return;
@@ -2363,7 +2589,7 @@ function actions() {
           "All current parent and same-tier overlap checks must pass. " +
             "No neighboring Region is ever altered by this Save."
         ]){const p=document.createElement("p");p.textContent=message;confirm.appendChild(p);}
-        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Convert Native Region to Grid?"},
+        const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Convert Native Region to Grid?"},
           content:confirm,yes:{label:"Convert Selected Region"},rejectClose:false,modal:true});
         if(!approved)return;
         const result=await commitTerritoryGridConversion(scene,plan);
@@ -2384,7 +2610,7 @@ function actions() {
         "Restoration is refused if the grid, native Shape, or neighboring " +
           "territory geometry has changed incompatibly. No other Region is edited."
       ]){const p=document.createElement("p");p.textContent=message;content.appendChild(p);}
-      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Restore Native Region Polygon?"},
+      const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Restore Native Region Polygon?"},
         content,yes:{label:"Restore Backed-Up Polygon"},rejectClose:false,modal:true});
       if(!approved)return;
       await restoreTerritoryPolygonBackup(scene,regionId);
@@ -2406,7 +2632,7 @@ function actions() {
         "This does not move the Region back or correct a map offset. Review the " +
           "native boundary visually before confirming."
       ]){const p=document.createElement("p");p.textContent=message;content.appendChild(p);}
-      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Adopt Native Territory Boundary"},
+      const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Adopt Native Territory Boundary"},
         content,yes:{label:"Adopt Current Native Shape"},rejectClose:false,modal:true});
       if(!approved)return;
       await adoptNativeTerritoryBoundary(scene,plan);
@@ -2470,9 +2696,8 @@ function actions() {
         selectedId:existing?.checkpointId??selection.suggestedId??"",
         ariaLabel:"Atlas Map Marker for native Territory"});
       content.appendChild(picker);
-      const answer=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Link Territory to Map Marker"},
-        content,ok:{label:"Review Association"},rejectClose:false,modal:true});
-      if(!answer)return;
+      await guardedSettingsInput({classes:["atlas-cartography"],window:{title:"Link Territory to Map Marker"},
+        content,ok:{label:"Review Association"},rejectClose:false,modal:true},async answer=>{
       const targetId=String(answer.checkpointId??"")||null;
       if(targetId!==null&&!selection.candidates.some(candidate=>
           candidate.id===targetId&&!candidate.disabled))
@@ -2491,15 +2716,16 @@ function actions() {
         "Native Region geometry, Behaviors, Levels, visibility, Atlas Map Marker " +
         "location, linked Journals and player discovery stay unchanged.";
       confirmation.appendChild(note);
-      const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Territory Association"},
+      const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm Territory Association"},
         content:confirmation,yes:{label:chosen?"Link Map Marker":"Remove Association"},
         rejectClose:false,modal:true});
-      if(!approved)return;
+      if(!approved)throw Error("Save was cancelled. Keep editing.");
       await saveTerritoryCheckpointLink(scene,regionId,{checkpointId:targetId,
         expected:existing,expectedName:region.name,expectedAtlasRevision:atlas.revision});
       if(targetId)await closeCheckpointRegionGenerator(scene,targetId);
       refresh();ui.notifications.info(chosen?`Territory linked to ${chosen.name}.`:
         "Territory Map Marker association removed; native Region unchanged.");
+      });
     },
     async configureCheckpointTerritory(scene,checkpointId,refresh){
       ensureIdle(scene);
@@ -2529,9 +2755,8 @@ function actions() {
       content.appendChild(createSettingsGroupedSelect(choices,{name:"regionId",
         selectedId:current?.regionId??selection.suggestedId??"",
         ariaLabel:"Geographic Territory for Atlas Checkpoint"}));
-      const answer=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Link Map Marker to Territory"},
-        content,ok:{label:"Review Association"},rejectClose:false,modal:true});
-      if(!answer)return;
+      await guardedSettingsInput({classes:["atlas-cartography"],window:{title:"Link Map Marker to Territory"},
+        content,ok:{label:"Review Association"},rejectClose:false,modal:true},async answer=>{
       const regionId=String(answer.regionId??"")||null;
       if(regionId!==null&&!selection.candidates.some(candidate=>
           candidate.id===regionId&&!candidate.disabled))
@@ -2552,14 +2777,15 @@ function actions() {
         "Checkpoint and Region names, Journal links, player visibility, " +
         "native Shapes and Behaviors are preserved.";
       confirmation.appendChild(warning);
-      if(!await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Geographic Association"},
+      if(!await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm Geographic Association"},
         content:confirmation,yes:{label:regionId?"Link Territory":"Remove Association"},
-        rejectClose:false,modal:true}))return;
+        rejectClose:false,modal:true}))throw Error("Save was cancelled. Keep editing.");
       await saveTerritoryCheckpointLink(scene,region.id,{checkpointId:regionId?checkpointId:null,
         expected:prior,expectedName:region.name,expectedAtlasRevision:atlas.revision});
       if(regionId)await closeCheckpointRegionGenerator(scene,checkpointId);
       refresh();ui.notifications.info(regionId?`${checkpoint.name} linked to ${region.name}.`:
         `${checkpoint.name} Territory association removed.`);
+      });
     },
     async smoothNativeRegion(scene,regionId,refresh) {
       ensureIdle(scene);
@@ -2577,9 +2803,8 @@ function actions() {
       choice.appendChild(createSettingsSelect([["1","Gentle · one smoothing pass"],
         ["2","Moderate · two smoothing passes"]],
       {name:"passes",ariaLabel:"Boundary smoothing strength"}));
-      const input=await DialogV2.input({classes:["atlas-cartography"],window:{title:"Atlas · Smooth native Region"},
-        content:choice,ok:{label:"Preview Boundary"},rejectClose:false,modal:true});
-      if(!input)return;
+      await guardedSettingsInput({classes:["atlas-cartography"],window:{title:"Atlas · Smooth native Region"},
+        content:choice,ok:{label:"Preview Boundary"},rejectClose:false,modal:true},async input=>{
       const passes=Number(input.passes);
       const view=globalThis.canvas;
       if(!view?.ready||view.scene?.id!==scene.id)
@@ -2605,10 +2830,10 @@ function actions() {
       }
       roadCanvas.showTerritoryBoundaryPreview(scene,plan);
       try {
-        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm smoothed boundary"},
+        const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm smoothed boundary"},
           content:confirmation,yes:{label:"Save Smoothed Border"},
           rejectClose:false,modal:true});
-        if(!approved)return;
+        if(!approved)throw Error("Save was cancelled. Keep editing.");
         if(!roadCanvas.isRegionPreviewActive(scene,plan))
           throw Error("The canvas preview changed; reopen the boundary editor.");
         try {await saveNativeRegionSmoothing(scene,plan);}
@@ -2619,6 +2844,7 @@ function actions() {
         }
         refresh();ui.notifications.info("Native Region boundary smoothed; other Regions and Behaviors preserved.");
       }finally{roadCanvas.clearRegionPreview();}
+      });
     },
     async reconcileTerritoryBorders(scene,refresh){
       ensureIdle(scene);
@@ -2705,7 +2931,7 @@ function actions() {
       ]){const p=document.createElement("p");p.textContent=line;confirm.appendChild(p);}
       roadCanvas.showTerritoryTrimPreview(scene,plan);
       try{
-        const approved=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm one-sided Territory correction"},
+        const approved=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm one-sided Territory correction"},
           content:confirm,yes:{label:"Save Trimmed Native Border"},
           rejectClose:false,modal:true});
         if(!approved)return;
@@ -2749,10 +2975,9 @@ function actions() {
       const expectedName=region.name,expectedHidden=region.hidden===true;
       const form=createPublicTerritoryForm({nativeName:region.name,
         published:expected,hidden:expectedHidden});
-      const result=await DialogV2.input({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Public Territory",region.name)},
+      await guardedSettingsInput({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Public Territory",region.name)},
         content:form,ok:{label:"Save public territory setting"},
-        rejectClose:false,modal:true});
-      if(!result)return;
+        rejectClose:false,modal:true},async result=>{
       const enabled=result.publish===true||
         result.publish==="true"||result.publish==="on";
       await savePublicTerritory(scene,regionId,{enabled,
@@ -2764,6 +2989,7 @@ function actions() {
       refresh();
       ui.notifications.info(enabled?"Public territory label saved.":
         "Public territory label disabled.");
+      });
     },
     async configureTerritorySharing(scene,regionId,refresh){
       if(!game.user?.isGM||!scene.canUserModify?.(game.user,"update"))
@@ -2801,9 +3027,8 @@ function actions() {
       const expectedName=region.name,expectedHidden=region.hidden===true;
       const content=buildTerritoryGeographyForm({region,current:expected,
         territories:entries,roads:readAtlas(scene).roads??[]});
-      const result=await DialogV2.input({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Geographic Territory",region.name)},
-        content,ok:{label:"Review and Save Geography"},rejectClose:false,modal:true});
-      if (!result) return;
+      await guardedSettingsInput({classes:["atlas-cartography"],window:{title:atlasSettingsTitle("Geographic Territory",region.name)},
+        content,ok:{label:"Review and Save Geography"},rejectClose:false,modal:true},async result=>{
       const next=geographyFromForm(result,expected);
       const confirmation=document.createElement("div");
       const message=document.createElement("p");
@@ -2815,10 +3040,10 @@ function actions() {
         `Remove the Atlas geographic classification and Road corrections from ${region.name}? `+
           "The native Region and its public Journey name will be preserved.";
       confirmation.appendChild(message);
-      const confirmed=await DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Confirm Atlas geography"},
+      const confirmed=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Confirm Atlas geography"},yes:{label:"Save geography"},
         content:confirmation,
         rejectClose:false,modal:true});
-      if (!confirmed)return;
+      if (!confirmed)throw Error("Save was cancelled. Keep editing.");
       const changed=await saveRegionGeography(scene,regionId,{next,expected,
         expectedName,expectedHidden});
       atlasDebug("territory","Atlas geography classification reviewed",{
@@ -2828,9 +3053,10 @@ function actions() {
       },{level:"verbose"});
       if (changed) ui.notifications.info("Atlas geographic classification saved.");
       refresh();
+      });
     },
     finish: () => roadCanvas.finish(),
-    cancel: () => roadCanvas.cancel(),
+    cancel: () => roadCanvas.requestDraftClose(),
     select: async (scene, id) => {
       await centerAtlasOn(scene,id);
     },
@@ -2846,13 +3072,12 @@ function actions() {
       input.setAttribute("maxlength", "120");
       input.setAttribute("required", "");
       content.appendChild(input);
-      const data = await DialogV2.input({classes:["atlas-cartography"],
+      await guardedSettingsInput({classes:["atlas-cartography"],
         window: { title: game.i18n.localize("FVTTATLAS.Roads.Rename") },
         content,
         ok: { label: game.i18n.localize("FVTTATLAS.Roads.SaveName") },
         rejectClose: false
-      });
-      if (!data) return;
+      },async data=>{
       await saveRenamedRoad(scene, {
         roadId: road.id, segmentId: road.id,
         name: String(data.roadName ?? ""), expectedRevision: revision
@@ -2860,15 +3085,14 @@ function actions() {
       roadCanvas.refresh();
       refresh();
       ui.notifications.info(game.i18n.localize("FVTTATLAS.Roads.Renamed"));
+      });
     },
     async remove(scene, road, refresh) {
       ensureIdle(scene);
       const atlas=readAtlas(scene),revision=atlas.revision;
       const checkpoints=atlas.checkpoints?.filter(item=>item.roadId===road.id)??[];
-      const generated=listGeneratedRegions(scene).filter(item=>
-        item.metadata?.roadId===road.id);
-      const deletable=generated.filter(item=>!item.modified && !item.invalid);
-      const protectedRegions=generated.filter(item=>item.modified || item.invalid);
+      const terrainGroups=roadDeletionTerrainGroups(scene,atlas,road.id);
+      const {deletable,retained}=terrainGroups;
       // Show exactly what the GM is about to delete on the active map.
       await centerAtlasOn(scene,road.id);
       const shell=document.createElement("div");
@@ -2893,17 +3117,23 @@ function actions() {
         section.appendChild(label);shell.appendChild(section);
       };
       checkbox("deleteCheckpoints","Linked Map Markers",checkpoints.map(item=>item.name));
-      checkbox("deleteRegions","Unmodified Atlas-generated Regions",deletable.map(item=>item.name));
-      if(protectedRegions.length){
+      checkbox("deleteRegions","Unmodified generated Terrain owned by this Road (will be deleted)",deletable.map(item=>item.name));
+      if(retained.length){
         const note=document.createElement("p");
-        note.textContent="Protected Regions will be retained because their geometry was modified: "+
-          protectedRegions.map(item=>item.name).join(", ")+".";
+        note.textContent="Terrain covering this Road but owned elsewhere, hand-edited or unresolved (will stay; out of date):";
         shell.appendChild(note);
+        const list=document.createElement("ul");
+        for(const item of retained){
+          const li=document.createElement("li");
+          li.textContent=item.name+(item.modified?" (hand edited)":item.invalid?" (unresolved)":" (different Road owner)");
+          list.appendChild(li);
+        }
+        shell.appendChild(list);
       }
       const content=document.createElement("div");content.appendChild(shell);
-      const result=await DialogV2.input({classes:["atlas-cartography"],
+      const result=await inputAtlasConfirmation({danger:true,classes:["atlas-cartography"],
         window: { title: "Delete Road — "+road.name },
-        content,ok:{label:"Delete Road and Confirmed Items",default:false},
+        content,ok:{label:"Delete Road",default:false},
         buttons:[{action:"cancel",label:"Cancel",default:true,callback:()=>null}],
         rejectClose: false,modal: true
       });
@@ -2916,19 +3146,18 @@ function actions() {
         throw new Error("Check the generated Region confirmation to delete this road.");
       // Refuse stale decisions, even if another GM changed a Region while the
       // dialog was open. The Scene flag write itself is revision-checked.
-      const latest=listGeneratedRegions(scene).filter(item=>item.metadata?.roadId===road.id);
-      if(latest.length!==generated.length || latest.some(item=>
-        !generated.some(previous=>previous.id===item.id &&
-          previous.name===item.name && previous.modified===item.modified)))
+      const latest=roadDeletionTerrainGroups(scene,readAtlas(scene),road.id);
+      if(!sameRoadDeletionTerrainGroups(terrainGroups,latest))
         throw new Error("The road Regions changed while confirming. Reopen Delete Road.");
       await saveRemovedRoad(scene, { roadId: road.id, segmentId: road.id,
-        expectedRevision: revision,removeCheckpoints:checkpoints.length>0 });
+        expectedRevision: revision,removeCheckpoints:checkpoints.length>0,
+        deleteRegionIds:deletable.map(item=>item.id) });
       if(deletable.length) {
         try {
-          await scene.deleteEmbeddedDocuments("Region",deletable.map(item=>item.id));
+          await deleteConfirmedRoadTerrain(scene,road.id,deletable);
         } catch(error) {
           roadCanvas.refresh();refresh();
-          throw new Error("Road and Map Markers were deleted, but some generated Regions may remain. Review native Scene Regions. "+(error.message||String(error)));
+          throw new Error("Road deletion was saved, but some generated Regions may remain. Review native Scene Regions. "+(error.message||String(error)));
         }
       }
       roadCanvas.refresh();
@@ -2964,7 +3193,7 @@ function atlasGridChangeNotice(scene, change, options) {
       "There is no automatic hex/square conversion in this version. " +
       "Cancel to preserve the current visible exploration; proceed only after making a backup.";
     content.appendChild(warning);
-    const approved = await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const approved = await confirmAtlas({classes:["atlas-cartography"],
       window:{title:"Atlas exploration — grid change warning"},
       content, yes:{label:"Change Grid Anyway"}, rejectClose:false, modal:true
     });
@@ -2978,7 +3207,66 @@ function atlasGridChangeNotice(scene, change, options) {
   return false;
 }
 
+/** Road writer invokes these dialogs at Save, never while dragging. */
+async function reviewRoadTerrainChange(context){
+ const confirm=async(phase,changes)=>{
+   const deletingRoad=changes.some(item=>item.kind==="delete-road");
+   const content=document.createElement("div");
+   const note=document.createElement("p");
+   note.textContent=phase==="after"?"Update the attached Terrain too?":
+     deletingRoad?
+       context.deleteRegionIds?.length?
+         "Only the explicitly confirmed unmodified generated Terrain owned by this Road will be deleted. Other affected Terrain stays and is marked out of date.":
+         "Affected native Terrain Regions will stay and be marked out of date.":
+       "Changing these Terrain anchors may stop the attached Terrain from following its saved anchor or Road. Native Regions stay unchanged; Terrain that no longer matches is marked out of date.";
+   content.appendChild(note);
+   const list=document.createElement("ul");
+   for(const item of changes){
+     const li=document.createElement("li");li.textContent=item.name+(context.deleteRegionIds?.includes(item.regionId)?" (delete)":deletingRoad?" (retain)":"");
+     list.appendChild(li);
+   }
+   content.appendChild(list);
+   return await confirmAtlas({danger:deletingRoad&&phase!=="after",classes:["atlas-cartography"],
+     window:{title:phase==="after"?"Review attached Terrain":
+       deletingRoad?"Delete Road with Terrain?":"Review Terrain anchors?"},
+     content,
+     yes:{label:phase==="after"?"Update Terrain":
+       deletingRoad?"Delete Road":"Confirm"},
+     no:{label:phase==="after"?"Leave Terrain":"Cancel"},
+     rejectClose:false,modal:true});
+ };
+ const regenerate=async(scene,impact)=>{
+   const entry=listGeneratedRegions(scene).find(item=>item.id===impact.regionId);
+   if(!entry||entry.invalid||!entry.metadata)
+     throw Error("unresolved generated Terrain metadata");
+   if(entry.modified)throw Error("native Terrain shapes were hand edited");
+   const meta=entry.metadata;
+   if(meta.schemaVersion===2){
+     const result=await previewAndRegenerateTerrainV2(scene,entry,{committedRoadRevision:context.next.revision});
+     if(!result)throw Error("Regeneration cancelled; Terrain left unchanged");
+     return;
+   }
+   const plan=planSceneGeneratedRegion(scene,{
+     kind:meta.kind,roadId:meta.roadId,
+     checkpointId:meta.checkpointIds[0],
+     endCheckpointId:meta.kind==="corridor"?meta.checkpointIds[1]:null,
+     widthCells:meta.widthCells
+   });
+   await saveGeneratedNativeRegion(scene,plan,{regenerate:true});
+ };
+ return runTerrainRoadReview(context,{confirm,regenerate,
+   readRevision:scene=>readAtlas(scene).revision,
+   notify:({updated,skipped,left})=>{
+     if(left.length)ui.notifications.info("Road saved. Terrain left out of date: "+
+       left.join(", "));
+     else ui.notifications.info("Terrain review — Updated: "+
+       (updated.join(", ")||"none")+"; Skipped: "+
+       (skipped.join(", ")||"none"));
+   }});
+}
+
 Hooks.once("init", () => {
+  setTerrainRoadReviewHandler(reviewRoadTerrainChange);
   registerAtlasDebugSettings();
   atlasLayers.register();
   registerNavigationWorldSettings({onPlaybackChange:()=>{
@@ -3033,7 +3321,7 @@ Hooks.once("init", () => {
     const paragraph=document.createElement("p");
     paragraph.textContent="Replace the World "+kind+" Territory appearance preset with the saved Appearance of "+region.name+"? Existing Territories remain unchanged.";
     content.appendChild(paragraph);
-    const confirm=await foundry.applications.api.DialogV2.confirm({
+    const confirm=await confirmAtlas({
       classes:["atlas-cartography"],window:{title:"Save Territory as preset"},
       content,yes:{label:"Save World preset"},rejectClose:false,modal:true
     });
@@ -3072,7 +3360,7 @@ Hooks.once("init", () => {
     // concurrent color, flag, Behavior or elevation edits must not be deleted
     // under an earlier confirmation.
     const documentSnapshot=JSON.stringify(region.toObject?.()??{
-      name:region.name,hidden:region.hidden,color:region.color,
+      name:region.name,hidden:region.hidden,color:nativeRegionColorHex(region.color),
       shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
       flags:region.flags,behaviors:region.behaviors
     });
@@ -3082,7 +3370,7 @@ Hooks.once("init", () => {
       "This removes its native Region Shapes, Behaviors and Atlas Region flags.",
       "Roads and Map Markers remain separate and will not be deleted."
     ]){const paragraph=document.createElement("p");paragraph.textContent=line;content.appendChild(paragraph);}
-    const confirmed=await foundry.applications.api.DialogV2.confirm({
+    const confirmed=await confirmAtlas({danger:true,
       classes:["atlas-cartography"],window:{title:"Delete Territory"},
       content,yes:{label:"Delete Territory"},rejectClose:false,modal:true
     });
@@ -3092,7 +3380,7 @@ Hooks.once("init", () => {
        scene.regions?.get?.(regionId)!==region||region.name!==originalName||
        JSON.stringify(Array.from(region.shapes??[],shape=>shape.toObject?.()??shape))!==originalShapes||
        JSON.stringify(region.toObject?.()??{
-         name:region.name,hidden:region.hidden,color:region.color,
+         name:region.name,hidden:region.hidden,color:nativeRegionColorHex(region.color),
          shapes:Array.from(region.shapes??[],shape=>shape.toObject?.()??shape),
          flags:region.flags,behaviors:region.behaviors
        })!==documentSnapshot||
@@ -3134,29 +3422,20 @@ Hooks.once("init", () => {
   // editors registered under module settings; no Scene flags or duplicate stores.
   const presetEditors={markers:AtlasCheckpointPresetSettings,territories:AtlasTerritoryPresetSettings,
     transport:AtlasTransportationSettings,surfaces:AtlasTravelPresetSettings};
-  const openedPresets=new Map();
   roadActions.openWorldPresetEditor=async (kind,category,presetId)=>{
     if(!game.user?.isGM)throw Error("Only a GM may open World preset editors.");
     const Editor=presetEditors[kind];
     if(!Editor)throw Error("Unknown World preset editor.");
-    let app=openedPresets.get(kind);
-    if(app?.rendered){
-      if(category){app.activeCategory=category;app.focusPresetId=presetId;await app.render(true);}
-      if(app.minimized)await app.maximize();
-      app.bringToFront?.();
-      return app;
+    const existing=Editor.focusOpen();
+    if(existing)return existing;
+    const app=new Editor();
+    if(category){
+      app.activeCategory=category;app.focusPresetId=presetId;
+      if(kind==="surfaces"&&presetId)app.activeView="terrain";
     }
-    app=new Editor();
-    if(category){app.activeCategory=category;app.focusPresetId=presetId;}
-    openedPresets.set(kind,app);
-    try{
-      await app.render(true);
-      app.bringToFront?.();
-      return app;
-    }catch(error){
-      if(openedPresets.get(kind)===app)openedPresets.delete(kind);
-      throw error;
-    }
+    const opened=await app.render(true);
+    opened.bringToFront?.();
+    return opened;
   };
   roadActions.openWorldTravelSettings=()=>
     roadActions.openWorldPresetEditor("transport");
@@ -3170,7 +3449,7 @@ Hooks.once("init", () => {
     const refresh = () => refreshAtlasWorkspaceFromAuthoring(scene);
     if (target.kind === "checkpoint") {
       const checkpoint = atlas.checkpoints?.find(c => c.id === target.id);
-      if (checkpoint) roadActions.editCheckpointAppearance(scene, checkpoint, refresh);
+      if (checkpoint) return roadActions.editCheckpointAppearance(scene, checkpoint, refresh);
     } else if (target.kind === "road") {
       const road = atlas.roads?.find(r => r.id === target.id);
       if (road) return roadActions.editRoadAppearance(scene, road, refresh);

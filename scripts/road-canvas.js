@@ -1,7 +1,12 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
+import {guardedSettingsInput} from "./settings-close-guard.js";
+import {terrainPreviewPaint,terrainPreviewLineWidths} from "./terrain-preview-style.js";
 import { readAtlas } from "./atlas-storage.js";
 import {checkpointBannerLines,formatCheckpointBannerElevation} from "./checkpoint-banner.js";
 import {checkpointSelectedTerritoryName} from "./checkpoint-banner-territory.js";
 import {checkpointCategory,CHECKPOINT_TYPES} from "./checkpoint-types.js";
+import {terrainV2PreviewOutlines} from "./terrain-v2-preview-geometry.js";
+import {terrainNodePaint} from "./terrain-node-overlay.js";
 import {resolveCheckpointElevationUnits} from "./navigation-measure-units.js";
 import { readAtlasJournalLinks, journalUuidFor, canOpenAtlasJournal, openAtlasJournal } from "./atlas-journal-links.js";
 import { createRoadFromDraft, createCheckpointFromDraft } from "./road-authoring-foundry.js";
@@ -291,7 +296,7 @@ async function confirmRoadAttachment({ kind, sourceNames, targetNames }) {
     paragraph.appendChild(document.createTextNode(names.join(", ")));
     content.appendChild(paragraph);
   }
-  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+  return confirmAtlas({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.ConnectPromptTitle") },
     content, yes: { label: game.i18n.localize("FVTTATLAS.Roads.ConnectConfirm") },
     rejectClose: false, modal: true
@@ -310,7 +315,7 @@ async function confirmRoadDetachment({ roadName, otherNames }) {
     road: roadName, others: otherNames.join(", ")
   });
   content.appendChild(details);
-  return foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+  return confirmAtlas({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Roads.DetachTitle") },
     content,
     yes: { label: game.i18n.localize("FVTTATLAS.Roads.DetachConfirm") },
@@ -368,7 +373,7 @@ async function chooseRoadBranch({ roadName, junction, sections }) {
 }
 
 /** Checkpoint metadata is GM-only; native Regions and Journals are unaffected. */
-async function promptRoadCheckpoint({ roads, defaultName }) {
+async function promptRoadCheckpoint({ roads, defaultName, onSave }) {
   const content = document.createElement("div");
   const nameLabel = document.createElement("label");
   nameLabel.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.Name");
@@ -399,13 +404,12 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   hint.className = "hint";
   hint.textContent = game.i18n.localize("FVTTATLAS.Checkpoints.ElevationHint");
   content.appendChild(hint);
-  const response = await foundry.applications.api.DialogV2.input({classes:["atlas-cartography"],
+  return guardedSettingsInput({classes:["atlas-cartography"],
     window: { title: game.i18n.localize("FVTTATLAS.Checkpoints.Add") },
     content,
     ok: { label: game.i18n.localize("FVTTATLAS.Checkpoints.Save") },
     rejectClose: false
-  });
-  if (!response) return null;
+  },async response=>{
   const roadId = String(response.checkpointRoadId ?? "");
   if (!roads.some(item => item.id === roadId)) {
     throw new Error("Select a road that owns the checkpoint position.");
@@ -415,7 +419,10 @@ async function promptRoadCheckpoint({ roads, defaultName }) {
   if (raw !== "" && (!Number.isFinite(elevationMeters) || Math.abs(elevationMeters) > 10000000)) {
     throw new Error("Elevation must be a finite number of meters.");
   }
-  return { roadId, name: String(response.checkpointName ?? ""), elevationMeters };
+  const config={roadId,name:String(response.checkpointName??""),elevationMeters};
+  await onSave?.(config);
+  return config;
+  });
 }
 
 /** GM-only disposable Scene overlay; does not intercept ordinary player play. */
@@ -495,6 +502,8 @@ export class RoadCanvasController {
     this.territoryLabelCheckpointIds=new Set();
     this.pointEditor = new RoadPointEditor({ canvasProvider, doc, notify,
       confirmAttach, confirmDetach, chooseBranch, idFactory, refresh: () => this.refresh() });
+    this.pointEditor.requestClose=()=>this.requestDraftClose();
+    this.pointEditor.isClosePending=()=>this.isDraftClosePending?.()===true;
     this.pointEditor.reviewIndependentCheckpointConnections = options => {
       if(typeof this.reviewIndependentCheckpointConnections!=="function")
         throw Error("Checkpoint connection review is unavailable.");
@@ -508,6 +517,8 @@ export class RoadCanvasController {
     if (!scene || this.draft?.sceneId !== scene.id) return null;
     return {
       points: this.draft.points?.length ?? 0,
+      dirty:this.draft.mode==="new"&&(this.draft.points.length>0||JSON.stringify(this.draft.options)!==this.draft.initialOptions),
+      canSave:this.draft.mode==="new"&&this.draft.points.length>=2&&!!this.draft.options.name.trim()&&!this.saving&&!this.draft.confirming,
       canUndo:this.draft.mode==="new"&&this.draft.points.length>0,
       canRedo:this.draft.mode==="new"&&this.draft.redoPoints.length>0,
       checkpointId:this.draft.mode==="checkpoint-relocate"?
@@ -597,7 +608,12 @@ export class RoadCanvasController {
     const draft = this.draft;
     if (!draft) return;
     draft.element.removeEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.removeEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.removeEventListener?.("keydown", draft.onKeydown, true);
+  }
+
+  requestDraftClose(){
+    if(this.onDraftClose)return this.onDraftClose();
+    return this.cancel();
   }
 
   cancel() {
@@ -630,13 +646,22 @@ export class RoadCanvasController {
   }
 
   /** Preview is disposable GM-only canvas graphics, never a native Region. */
-  showRegionPreview(scene, plan) {
+  showRegionPreview(scene, plan, {color=null,owner=null,committedRoadRevision=null}={}) {
     const view = this.canvasProvider();
     if (!globalThis.game?.user?.isGM || !view?.ready || view.scene?.id !== scene.id) {
       throw new Error("View this Scene as GM to preview generated Regions.");
     }
-    if (this.getDraft(scene)) throw new Error("Finish or cancel road editing first.");
-    this.regionPreview = { sceneId: scene.id, plan, points: plan.points, radius: plan.radius };
+    const draft=this.getDraft(scene);
+    // The Road writer already committed before its attached-Terrain review.
+    // Only that in-flight save may show a read-only preview alongside its dock.
+    if(draft&&!(["points","checkpoint-relocate"].includes(draft.mode)&&draft.saving&&
+       committedRoadRevision===plan.expectedRevision&&
+       readAtlas(scene).revision===committedRoadRevision))
+      throw new Error("Finish or cancel road editing first.");
+    const tint=/^#[0-9a-f]{6}$/i.test(color??"")
+      ?Number.parseInt(color.slice(1),16):0x7bdb9c;
+    this.regionPreview = { sceneId: scene.id, plan, points: plan.points,
+      radius: plan.radius, tint,owner,terrainV2:!!plan.terrainV2 };
     this.refresh();
   }
 
@@ -668,7 +693,9 @@ export class RoadCanvasController {
       this.regionPreview.plan === plan && this.canvasProvider()?.scene?.id === scene.id;
   }
 
-  clearRegionPreview() {
+  clearRegionPreview(owner=null) {
+    if(owner!==null && this.regionPreview?.owner!==owner)return;
+    if(!this.regionPreview)return;
     this.regionPreview = null;
     this.refresh();
   }
@@ -787,7 +814,7 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape") {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         this.cancel();
       }
     };
@@ -797,7 +824,7 @@ export class RoadCanvasController {
     this.selectedJunctionId = null;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
@@ -892,17 +919,24 @@ export class RoadCanvasController {
           callback?.();
           return;
         }
+        let committed=null;
+        const persist=async config=>{
+          if(this.draft!==draft)throw Error("The Map Marker placement ended. Reopen it.");
+          this.saving=true;
+          try{
+            committed=await createCheckpointFromDraft(scene,{config,candidate,expectedRevision:draft.expectedRevision,
+              idFactory:this.idFactory});
+          }finally{this.saving=false;}
+        };
         const config = await this.promptCheckpoint({
           roads,
-          defaultName: "Checkpoint " + ((current.checkpoints?.length ?? 0) + 1)
+          defaultName: "Checkpoint " + ((current.checkpoints?.length ?? 0) + 1),
+          onSave:persist
         });
         if(this.draft!==draft)return;
         if(!config){this.cancel();return;}
-        this.saving = true;
-        const { checkpointId: newId, metadataError } = await createCheckpointFromDraft(scene, {
-          config, candidate, expectedRevision: draft.expectedRevision,
-          idFactory: this.idFactory
-        });
+        if(!committed)await persist(config);
+        const {checkpointId:newId,metadataError}=committed;
         if (metadataError) {
           this.notify()?.warn?.("Checkpoint created, but some discovery or Journal settings could not be saved: " +
             (metadataError.message ?? String(metadataError)));
@@ -940,14 +974,14 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape" && !draft.confirming) {
-        event.preventDefault?.();
+        event.preventDefault?.();event.stopImmediatePropagation?.();
         this.cancel();
       }
     };
     this.draft = draft;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
@@ -1020,13 +1054,13 @@ export class RoadCanvasController {
     };
     draft.onKeydown = event => {
       if (event.key === "Escape" && !draft.confirming) {
-        event.preventDefault?.(); this.cancel();
+        event.preventDefault?.();event.stopImmediatePropagation?.(); this.cancel();
       }
     };
     this.draft = draft;
     this.selectedCheckpointId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh(); this.#changed();
   }
 
@@ -1107,7 +1141,7 @@ export class RoadCanvasController {
     };
     draft.onKeydown=event=>{
       if(event.key==="Escape"&&!draft.confirming){
-        event.preventDefault?.();this.cancel();
+        event.preventDefault?.();event.stopImmediatePropagation?.();this.cancel();
       }
     };
     this.draft=draft;this.selectedCheckpointId=checkpointId;
@@ -1152,13 +1186,23 @@ export class RoadCanvasController {
         "Organize existing roads before drawing. See the Atlas tab.");
     }
 
+    // Only choose the v4 default when a registered World catalogue exists.
+    // Missing settings in legacy/offline environments preserve the old null
+    // value and never cause a write merely by starting a preview.
+    const rawCatalog=globalThis.game?.settings?.get?.(
+      "fvtt-atlas-navigation",TRAVEL_PRESET_SETTING);
+    const available=rawCatalog==null?[]:validateTravelPresets(rawCatalog).presets;
+    const starterId=available.some(type=>type.id==="land-plains-open-terrain"&&
+      type.group==="Plains"&&type.variant==="Open terrain")
+      ?"land-plains-open-terrain":null;
     const draft = {
       scene, sceneId: scene.id, expectedRevision: atlas.revision,
       mode: "new", confirming: false,
       points: [], snap: [], redoPoints: [], element, onChange, onCreated,
-      options: { name: suggestRoadName(atlas), presetId: null, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
+      options: { name: suggestRoadName(atlas), presetId: starterId, appearance: null, playerVisible: false, journalUuid: null, ...initialOptions },
       onPointer: null, onKeydown: null
     };
+    draft.initialOptions=JSON.stringify(draft.options);
     draft.onPointer = event => {
       if (event.button !== 0 || this.saving || draft.confirming) return;
       if (this.canvasProvider()?.scene?.id !== draft.sceneId) {
@@ -1198,10 +1242,11 @@ export class RoadCanvasController {
       this.#changed();
     };
     draft.onKeydown = event => {
+      if(this.isDraftClosePending?.())return;
       if (event.key === "Escape") {
         event.preventDefault?.();
         event.stopImmediatePropagation?.();
-        this.cancel();
+        void this.requestDraftClose();
       } else if (event.key === "Enter" && !event.target?.isContentEditable &&
           !event.target?.closest?.("form, [role=dialog]") &&
           !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(event.target?.tagName)) {
@@ -1221,7 +1266,7 @@ export class RoadCanvasController {
     this.draft = draft;
     this.selectedRoadId = null;
     element.addEventListener("pointerdown", draft.onPointer, true);
-    this.doc()?.addEventListener?.("keydown", draft.onKeydown, true);
+    (this.doc()?.defaultView??this.doc())?.addEventListener?.("keydown", draft.onKeydown, true);
     this.refresh();
     this.#changed();
   }
@@ -1808,7 +1853,7 @@ export class RoadCanvasController {
       const road = roads.get(segment.roadId);
       if (!road) continue;
       const style = resolveRoadAppearance(road, worldDefaults,
-        roadAppearanceMode(road, presets));
+        roadAppearanceMode(road, presets),presets);
       const neighbors = adjacent.get(segment.id);
       const path = smoothRoadPath([from, ...segment.via, to]
         .map(point => toCanvasPoint(canvas, atlas, point)), curvature, {
@@ -2117,13 +2162,59 @@ export class RoadCanvasController {
         polygon(preview.source,0xffa35e,.9);
         polygon(preview.result,0x7bdb9c,1);
         if(preview.kind==="territory-trim")polygon(preview.protected,0x75bfff,.95);
-      } else if (preview.points.length > 1) {
-        drawLine(g, preview.points, 0x7bdb9c, preview.radius * 2, 0.38);
-      }
-      if(!["territory","territory-trim"].includes(preview.kind)&&
-          typeof g.circle === "function" && typeof g.fill === "function") {
-        for (const point of preview.points) g.circle(point.x, point.y, preview.radius)
-          .fill({ color: 0x7bdb9c, alpha: 0.22 });
+      } else if(preview.terrainV2){
+        const paint=terrainPreviewPaint(preview.tint);
+        const outlines=terrainV2PreviewOutlines(preview.plan,canvas.grid);
+        for(const vertices of outlines){
+          if(vertices.length<3)continue;
+          if(typeof g.moveTo==="function"&&typeof g.lineTo==="function"&&
+             typeof g.fill==="function"){
+            g.moveTo(vertices[0].x,vertices[0].y);
+            for(const p of vertices.slice(1))g.lineTo(p.x,p.y);
+            g.closePath?.();
+            g.fill({color:paint.tint,alpha:paint.fillAlpha});
+          }
+          drawLine(g,[...vertices,vertices[0]],
+            paint.darkOutlineColor,3/zoom,1);
+          drawLine(g,[...vertices,vertices[0]],paint.borderColor,1.5/zoom,1);
+        }
+        const pin=preview.plan.highlightPoint;
+        if(pin&&typeof g.circle==="function"&&typeof g.fill==="function")
+          g.circle(pin.x,pin.y,5/zoom).fill({color:0xf0bf6c,alpha:1});
+      } else {
+        const paint=terrainPreviewPaint(preview.tint);
+        const radius=preview.radius;
+        if(Number.isFinite(radius)&&radius>0){
+          const widths=terrainPreviewLineWidths(radius,zoom);
+          if(preview.points.length>1){
+            drawLine(g,preview.points,paint.darkOutlineColor,widths.dark,1);
+            drawLine(g,preview.points,paint.borderColor,widths.border,1);
+            drawLine(g,preview.points,paint.tint,widths.fill,paint.fillAlpha);
+          }
+          for(const point of preview.points){
+            // A one-point Around Map Marker plan has no line segment.
+            // Always draw its visible rings using the shared stroke path;
+            // fill availability must not gate its outline.
+            const circle=(r)=>Array.from({length:49},(_,i)=>{
+              const angle=i*Math.PI/24;
+              return {x:point.x+Math.cos(angle)*r,
+                y:point.y+Math.sin(angle)*r};
+            });
+            drawLine(g,circle(radius+3.5/zoom),
+              paint.darkOutlineColor,widths.circleOutline,1);
+            drawLine(g,circle(radius+1.5/zoom),
+              paint.borderColor,widths.circleBorder,1);
+            if(typeof g.circle==="function"&&typeof g.fill==="function")
+              g.circle(point.x,point.y,radius).fill({
+                color:paint.tint,alpha:paint.fillAlpha
+              });
+            else if(typeof g.drawCircle==="function"&&typeof g.beginFill==="function"){
+              g.beginFill(paint.tint,paint.fillAlpha);
+              g.drawCircle(point.x,point.y,radius);
+              g.endFill?.();
+            }
+          }
+        }
       }
     }
     const nodes = new Map(atlas.nodes.map(n => [n.id, n]));
@@ -2155,7 +2246,7 @@ export class RoadCanvasController {
       const highlighted = this.selectedRoadId === (atlas.schemaVersion >= 3 ? segment.roadId : segment.id);
       const road = roads.get(segment.roadId) ?? segment;
       const style = resolveRoadAppearance(road, worldDefaults,
-        roadAppearanceMode(road, travelPresets));
+        roadAppearanceMode(road, travelPresets),travelPresets);
       const color = highlighted ? 0xffd166 : Number.parseInt(style.color.slice(1), 16);
       if (style.borderEnabled) drawLine(g, path,
         Number.parseInt(style.borderColor.slice(1),16),
@@ -2355,8 +2446,9 @@ export class RoadCanvasController {
       const previewMode = travelPresets.find(preset =>
         preset.id === draft.options?.presetId)?.mode ?? "land";
       const previewStyle = draft.mode === "new"
-        ? resolveRoadAppearance({ appearance: draft.options.appearance },
-            worldDefaults, previewMode)
+        ? resolveRoadAppearance({ appearance: draft.options.appearance,
+              travelPresetId:draft.options?.presetId },
+            worldDefaults, previewMode,travelPresets)
         : null;
       drawLine(g, smoothRoadPath(canvasPoints, curvature),
         previewStyle ? Number.parseInt(previewStyle.color.slice(1), 16) : 0xffd166,
@@ -2377,6 +2469,34 @@ export class RoadCanvasController {
       for (const handle of roadHandles(atlas, editing.roadId)) {
         drawDot(g, toCanvasPoint(canvas, atlas, handle), handle.kind === "node" ? 0xf4b65a : 0xffffff);
       }
+    }
+    // GM-only, window-owned Terrain nodes render last so Road strokes cannot
+    // cover them. PIXI hit testing stays off: the window owns pointer events.
+    const overlay=this.regionPreview?.sceneId===canvas.scene.id&&
+      this.regionPreview?.terrainV2?this.regionPreview.plan?.nodeOverlay:null;
+    if(Array.isArray(overlay)){
+      const labelAllMarkers=this.regionPreview?.plan?.markerPickActive===true;
+      for(const item of overlay){
+        const paint=terrainNodePaint(item,zoom);
+        if(typeof g.circle==="function"&&typeof g.fill==="function"){
+          g.circle(item.x,item.y,paint.radius)
+            .fill({color:paint.color,alpha:paint.alpha});
+        }else drawDot(g,item,paint.color,paint.radius);
+        if(labelAllMarkers&&item.markerNames?.length)
+          this.#addQuickInfo(g,item.markerNames.join(", "),item,zoom,
+            {xOffset:14,yOffset:-18});
+      }
+      const hovered=overlay.find(n=>n.hovered);
+      if(hovered&&!labelAllMarkers)this.#addQuickInfo(g,
+        hovered.label+(hovered.markerNames.length?
+          "\nMap Marker: "+hovered.markerNames.join(", "):""),
+        hovered,zoom,{xOffset:14,yOffset:-18});
+    }
+    const ghost=this.regionPreview?.sceneId===canvas.scene.id&&
+      this.regionPreview?.terrainV2?this.regionPreview.plan?.ghostPoint:null;
+    if(ghost&&Number.isFinite(ghost.x)&&Number.isFinite(ghost.y)){
+      drawDot(g,ghost,0xffd166,9/zoom);
+      drawDot(g,ghost,0x23324b,3/zoom);
     }
   }
 

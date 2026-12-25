@@ -80,7 +80,7 @@ function setup() {
     confirmAttach: async details => { prompts.push(details); return approve; },
     confirmDetach: async details => { detachPrompts.push(details); return detachApproved; }
   });
-  return { controller, scene, canvas, listeners, docListeners, notifications, Graphics,
+  return { controller, scene, canvas, doc, listeners, docListeners, notifications, Graphics,
     prompts, approve: value => { approve = value; },
     detachPrompts, approveDetach: value => { detachApproved = value; } };
 }
@@ -140,6 +140,44 @@ test("v0.2.22 idle GM Shift-click opens a road without requiring label visibilit
     m.controller.tearDown();
     assert.equal(m.listeners.has("pointerdown"), false);
   } finally { Object.assign(globalThis, previous); }
+});
+
+test("idle Shift-click on a Road and Map Marker reuses minimized record instances",async()=>{
+  const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+  const m=setup();
+  try{
+    globalThis.game={user:{isGM:true}};
+    globalThis.PIXI={Graphics:m.Graphics};
+    m.canvas.stage={scale:{x:1}};
+    let id=0;const idFactory=()=>"reopen"+ ++id;
+    let atlas=addRoad(createEmptyAtlas(),{name:"Road",points:[{x:0,y:0},{x:200,y:0}],idFactory});
+    atlas=addRoadCheckpoint(atlas,{roadId:atlas.roads[0].id,
+      candidate:{kind:"node",nodeId:atlas.segments[0].from},name:"Marker",idFactory});
+    await m.scene.setFlag("fvtt-atlas-navigation","atlas",atlas);
+    const {createAtlasRecordWindows}=await import("../scripts/atlas-record-window.js");
+    const registry=createAtlasRecordWindows(),calls=[];
+    for(const [kind,record] of [["road",atlas.roads[0]],["checkpoint",atlas.checkpoints[0]]]){
+      const app={minimized:true,draft:{name:record.name+" edited"},activePage:"Appearance",
+        async maximize(){this.minimized=false;calls.push(kind+":maximize");},
+        bringToFront(){calls.push(kind+":raise");},
+        element:{focus(){calls.push(kind+":focus");}}};
+      await registry.track(record.id,app,()=>{calls.push(kind+":render");});
+    }
+    m.controller.setShortcutHandler((_scene,target)=>registry.focus(target.id));
+    for(const [x,y] of [[80,15],[5,15]]){
+      m.listeners.get("pointerdown")({...pointEvent(x,y),shiftKey:true});
+      await new Promise(resolve=>setImmediate(resolve));
+    }
+    assert.deepEqual(calls,["road:render","checkpoint:render","road:maximize","road:raise","road:focus",
+      "checkpoint:maximize","checkpoint:raise","checkpoint:focus"]);
+    for(const record of [atlas.roads[0],atlas.checkpoints[0]]){
+      const app=registry.get(record.id);
+      assert.equal(app.minimized,false);
+      assert.equal(app.draft.name,record.name+" edited");
+      assert.equal(app.activePage,"Appearance");
+    }
+    assert.equal(m.scene.getFlag("fvtt-atlas-navigation","atlas"),atlas);
+  }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
 });
 
 test("Navigation and Paint Territory reserve road/checkpoint Shift-click without consuming the pointer", async () => {
@@ -999,7 +1037,7 @@ test("click-to-draw uses canvas coordinates and saves with visible feedback", as
     m.listeners.get("pointerdown")(first);
     assert.equal(first.prevented, true);
     m.listeners.get("pointerdown")(pointEvent(30, 40));
-    assert.deepEqual(m.controller.getDraft(m.scene), { points: 2, canUndo:true, canRedo:false, checkpointId:null, saving: false, mode: "new" });
+    assert.deepEqual(m.controller.getDraft(m.scene), { points: 2, dirty:true, canSave:true, canUndo:true, canRedo:false, checkpointId:null, saving: false, mode: "new" });
     assert.equal(await m.controller.finish(), true);
     assert.equal(m.controller.getDraft(m.scene), null);
     assert.ok(!m.listeners.has("pointerdown"), "pointer capture removed after finish");
@@ -1254,6 +1292,28 @@ test("Escape cancels a draft with no Scene flag mutation", () => {
     m.controller.tearDown();
     Object.assign(globalThis, prev);
   }
+});
+
+test("H30 Road canvas Escape is captured on window before close-windows keybinding",()=>{
+ const old={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();m.doc.defaultView=new EventTarget();
+ let nativeCloseCalled=false;
+ try{
+   globalThis.game={user:{isGM:true}};
+   globalThis.PIXI={Graphics:m.Graphics};
+   m.controller.start(m.scene,()=>{});
+   assert.equal(m.docListeners.has("keydown"),false,
+     "canvas keyboard mode must use the window when a native defaultView exists");
+   m.doc.defaultView.addEventListener("keydown",()=>{nativeCloseCalled=true;});
+   const escape=new Event("keydown",{cancelable:true,bubbles:true});
+   Object.defineProperty(escape,"key",{value:"Escape"});
+   m.doc.defaultView.dispatchEvent(escape);
+   assert.equal(escape.defaultPrevented,true);
+   assert.equal(nativeCloseCalled,false,
+     "window capture must prevent Foundry's later close-all-windows handler");
+   assert.equal(m.controller.getDraft(m.scene),null);
+   assert.equal(readAtlas(m.scene).revision,0);
+ }finally{m.controller.tearDown();Object.assign(globalThis,old);}
 });
 
 test("non-GM cannot create roads or see overlays", () => {
@@ -2211,4 +2271,99 @@ test("declining either linked or standalone Map Marker form exits placement and 
     assert.equal(writes,0);
     assert.deepEqual(readAtlas(m.scene),atlas);
   }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
+});
+
+test("H25 Around Map Marker emits a 3px ring even with only one planned point",async()=>{
+ const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();
+ const draws=[];
+ const stroke=m.Graphics.prototype.stroke;
+ try{
+  globalThis.game={user:{isGM:true}};
+  globalThis.PIXI={Graphics:m.Graphics};
+  m.canvas.stage={scale:{x:2}};
+  await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+  m.Graphics.prototype.stroke=function(options){
+   draws.push({options,points:this.drawn.slice()});
+   return stroke.call(this,options);
+  };
+  const owner=Symbol("Terrain window");
+  const plan={kind:"checkpoint",points:[{x:80,y:90}],radius:25,shapes:[]};
+  m.controller.showRegionPreview(m.scene,plan,{color:"#44DD99",owner});
+  assert.equal(m.controller.regionPreview.owner,owner);
+  assert.ok(draws.some(draw=>draw.options?.color===0x10151c&&
+    draw.points.length>=40),"the dark single-point ring must be stroked");
+  assert.ok(draws.some(draw=>draw.options?.width===1.5&&draw.points.length>=40),
+    "the 3 screen pixel border is zoom-scaled to 1.5 canvas units");
+  m.controller.clearRegionPreview(Symbol("stale window"));
+  assert.ok(m.controller.regionPreview,"stale owner must not clear successor");
+  m.controller.clearRegionPreview(owner);
+  assert.equal(m.controller.regionPreview,null);
+ }finally{
+  m.Graphics.prototype.stroke=stroke;
+  m.controller.tearDown();
+  globalThis.game=previous.game;globalThis.PIXI=previous.PIXI;
+ }
+});
+
+test("H28 GM Terrain node overlay uses dim/full PIXI paints and owner cleanup",async()=>{
+ const old={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup(),fills=[],circles=[];
+ const priorCircle=m.Graphics.prototype.circle,priorFill=m.Graphics.prototype.fill;
+ try{
+   globalThis.game={user:{isGM:true}};
+   globalThis.PIXI={Graphics:m.Graphics};
+   m.canvas.stage={scale:{x:2}};
+   await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+   m.Graphics.prototype.circle=function(x,y,r){
+     circles.push({x,y,r});return priorCircle.call(this,x,y,r);
+   };
+   m.Graphics.prototype.fill=function(options){
+     fills.push(options);return priorFill.call(this,options);
+   };
+   const owner=Symbol("H28 Terrain preview");
+   m.controller.showRegionPreview(m.scene,{
+     terrainV2:true,points:[],shapes:[],radius:0,nodeOverlay:[
+       {id:"full",x:90,y:40,primary:true,chosen:false,hovered:false,
+         label:"Point 1",markerNames:[]},
+       {id:"other",x:100,y:70,primary:false,chosen:false,hovered:false,
+         label:"Other Road · Point 2",markerNames:[]}]
+   },{color:"#44DD99",owner});
+   assert.ok(fills.some(v=>v?.color===0xf0bf6c&&v.alpha===.96));
+   assert.ok(fills.some(v=>v?.color===0x87a1bb&&v.alpha===.35));
+   assert.ok(circles.some(v=>v.r===3),"6px full node at 2× zoom");
+   assert.ok(circles.some(v=>v.r===2),"4px dim node at 2× zoom");
+   m.controller.clearRegionPreview(Symbol("not owner"));
+   assert.equal(m.controller.regionPreview.owner,owner);
+   m.controller.clearRegionPreview(owner);
+   assert.equal(m.controller.regionPreview,null);
+ }finally{
+   m.Graphics.prototype.circle=priorCircle;
+   m.Graphics.prototype.fill=priorFill;
+   m.controller.tearDown();
+   Object.assign(globalThis,old);
+ }
+});
+
+test("B4b Road review preview is permitted only for an already committed saving point editor",async()=>{
+ const previous={game:globalThis.game,PIXI:globalThis.PIXI};
+ const m=setup();
+ try{
+  globalThis.game={user:{isGM:true}};
+  globalThis.PIXI={Graphics:m.Graphics};
+  await m.scene.setFlag("fvtt-atlas-navigation","atlas",createEmptyAtlas());
+  const revision=readAtlas(m.scene).revision;
+  const plan={terrainV2:true,points:[],shapes:[],radius:0,expectedRevision:revision};
+  let state={mode:"points",saving:false};
+  m.controller.getDraft=()=>state;
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan,{committedRoadRevision:revision}),/Finish or cancel/);
+  state={mode:"points",saving:true};
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan),/Finish or cancel/);
+  assert.throws(()=>m.controller.showRegionPreview(m.scene,plan,{committedRoadRevision:revision+1}),/Finish or cancel/);
+  const owner=Symbol("committed review");
+  m.controller.showRegionPreview(m.scene,plan,{owner,committedRoadRevision:revision});
+  assert.equal(m.controller.isRegionPreviewActive(m.scene,plan),true);
+  m.controller.clearRegionPreview(owner);
+  assert.equal(m.controller.regionPreview,null);
+ }finally{m.controller.tearDown();Object.assign(globalThis,previous);}
 });

@@ -1,5 +1,12 @@
 import { validateAtlas } from "./atlas-model.js";
 
+/** The Road editor and Terrain picker share bend identity and positions.
+ * Accept only segment records; the owning caller validates its full graph. */
+export function roadBendHandles(segments) {
+  return segments.flatMap(s => (s.via??[]).map((point,viaIndex) =>
+    ({kind:"bend",segmentId:s.id,viaIndex,x:point.x,y:point.y})));
+}
+
 export function roadHandles(atlas, roadId) {
   const data = validateAtlas(atlas);
   if (data.schemaVersion < 3) return [];
@@ -7,9 +14,7 @@ export function roadHandles(atlas, roadId) {
   const nodeIds = new Set(segments.flatMap(s => [s.from, s.to]));
   const handles = data.nodes.filter(n => nodeIds.has(n.id)).map(n =>
     ({ kind: "node", nodeId: n.id, x: n.x, y: n.y }));
-  for (const s of segments) for (const [viaIndex, point] of s.via.entries()) {
-    handles.push({ kind: "bend", segmentId: s.id, viaIndex, x: point.x, y: point.y });
-  }
+  handles.push(...roadBendHandles(segments));
   return handles;
 }
 

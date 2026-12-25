@@ -2,17 +2,22 @@
  * Stateless layout primitives for Atlas settings editors.
  * Callers own data, permission checks, persistence, and dialog lifecycle.
  */
-export function createSettingsFieldRow(title,control,{variant="native"}={}){
+export function createSettingsFieldRow(title,control,{variant="native",readOnly=false}={}){
   if(typeof title!=="string"||!title.trim()||typeof control?.appendChild!=="function")
     throw new Error("Atlas settings fields require a label and DOM control.");
-  const row=document.createElement(variant==="native-div"?"div":"label");
+  const row=document.createElement((variant==="native-div"||variant==="atlas-grid")?"div":"label");
   if(variant==="native"||variant==="native-div")row.className="form-group";
+  else if(variant==="atlas-grid")row.className="atlas-settings-field-grid";
   else if(variant==="split"){
     row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:1rem;";
     control.style.maxWidth="16rem";
   }else if(variant==="grid"){
     row.style.cssText="display:grid;grid-template-columns:minmax(130px,1fr) minmax(160px,1.4fr);gap:.6rem;align-items:center;";
   }else throw new Error("Unknown Atlas settings row layout.");
+  if(readOnly){
+    markSettingsReadOnlyValue(control);
+    row.className+=" atlas-settings-readonly-row";
+  }
   const caption=createSettingsCaption(title);
   row.append(caption,control);
   return row;
@@ -20,6 +25,12 @@ export function createSettingsFieldRow(title,control,{variant="native"}={}){
 
 export function appendSettingsField(parent,title,control,options){
   parent.appendChild(createSettingsFieldRow(title,control,options));
+  return control;
+}
+
+/** A display value, optionally containing a Locate button. Caption stays outside. */
+export function markSettingsReadOnlyValue(control){
+  control.className=(control.className?control.className+" ":"")+"atlas-settings-readonly-value";
   return control;
 }
 

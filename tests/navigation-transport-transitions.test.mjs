@@ -100,11 +100,13 @@ test("port arrival, hired passage, embarkation and disembarkation are named",()=
     /Hired Caravan.*to continue travel/);
 });
 
-test("unknown authored travel surface fails closed without inferring land",()=>{
+test("unknown authored preset is a Land surface without writing to Roads",()=>{
   const broken=atlas();
   broken.roads[1].travelPresetId="missing";
-  assert.throws(()=>projectTransportationRouteLegs(route(),broken,presets),
-    /unknown travel surface preset/);
+  const before=structuredClone(broken);
+  const projected=projectTransportationRouteLegs(route(),broken,presets);
+  assert.equal(projected.legs.some(leg=>leg.surface==="land"),true);
+  assert.deepEqual(broken,before);
 });
 
 test("water-to-unclassified final approach never inherits an ocean vessel",()=>{

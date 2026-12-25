@@ -3,10 +3,17 @@ import { addRoadCheckpoint, addIndependentCheckpoint, connectIndependentCheckpoi
   editCheckpointAppearance } from "./checkpoint-model.js";
 import { addRoad, removeRoad, renameRoad, reshapeRoad, mergeRoadGroups, applyRoadGeometryEdit } from "./road-model.js";
 import { anchorLegacyAtlas, upgradeAtlasRoadGroups, upgradeAtlasTravelPresets,
-  upgradeAtlasRoadTextAppearance, validateAtlas } from "./atlas-model.js";
+  upgradeAtlasRoadTextAppearance,upgradeAtlasRoadCostOverrides,
+  validateRoadMovementCostOverrides,ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION,
+  validateAtlas } from "./atlas-model.js";
 import { validateRoadAppearance } from "./road-appearance.js";
 import { TRAVEL_PRESET_SETTING, validateTravelPresets, validateTravelPresetId } from "./travel-preset-model.js";
 import { ATLAS_FLAG, MODULE_ID, readAtlas } from "./atlas-storage.js";
+import {losslessTerrainRoadSplit} from "./terrain-lossless-split.js";
+import {readGeneratedTerrainEvidence} from "./generated-region-v2-model.js";
+import {GENERATED_REGION_FLAG} from "./generated-region-model.js";
+import {eligibleJourneyRecord,JOURNEY_JOURNAL_FLAG} from "./navigation-journey-journal.js";
+import {terrainGraphReview} from "./terrain-graph-dependencies.js";
 import { setRoadPlayerVisibility, setCheckpointPlayerVisibility }
   from "./player-visibility.js";
 import {assertNoDeletedTerritoryCheckpoints} from "./territory-checkpoint-link.js";
@@ -18,7 +25,14 @@ import { attachIndependentCheckpointToRoadEndpoint,
  * Scene flag writes are revision-checked, but not atomic compare-and-swap.
  * Only one GM editing a given Scene at a time is supported at this stage.
  */
-async function saveChange(scene, expectedRevision, update) {
+let terrainReviewHandler=null;
+/** GM UI supplies native dialogs and an explicit v1 regenerate workflow. */
+export function setTerrainRoadReviewHandler(handler){
+ if(handler!==null&&typeof handler!=="function")
+   throw Error("Terrain Road review handler must be a function.");
+ terrainReviewHandler=handler;
+}
+async function saveChange(scene, expectedRevision, update,{reviewTerrain=false,deleteRegionIds=null}={}) {
   if (!globalThis.game?.user?.isGM || !scene?.canUserModify?.(game.user, "update")) {
     throw new Error("Only a GM with Scene update permission may edit roads.");
   }
@@ -32,7 +46,27 @@ async function saveChange(scene, expectedRevision, update) {
   const updated = update(previous);
   const next = validateAtlas({ ...updated, revision: previous.revision + 1 });
   assertNoDeletedTerritoryCheckpoints(scene,previous,next);
+  const changes=reviewTerrain?terrainGraphReview(scene,previous,next):[];
+  const dangerous=changes.filter(item=>item.kind!=="update");
+  if(dangerous.length){
+    if(!terrainReviewHandler)
+      throw Error("Terrain review is unavailable; Road was not changed.");
+    const confirmed=await terrainReviewHandler({phase:"before",scene,changes:dangerous,
+      previous,next,deleteRegionIds});
+    if(confirmed!==true)throw Error("Road edit cancelled; nothing was changed.");
+    if(readAtlas(scene).revision!==expectedRevision)
+      throw Error("The atlas changed during Terrain review. Reopen the Road editor.");
+  }
   await scene.setFlag(MODULE_ID, ATLAS_FLAG, next);
+  const updates=changes.filter(item=>item.kind==="update");
+  if(updates.length&&terrainReviewHandler){
+    try{await terrainReviewHandler({phase:"after",scene,changes:updates,
+      previous,next});}
+    catch(error){
+      globalThis.ui?.notifications?.warn?.(
+        "Road saved, but the Terrain review failed: "+(error.message??String(error)));
+    }
+  }
   return next;
 }
 
@@ -72,7 +106,7 @@ export function saveNewRoad(scene, { points, name, expectedRevision, idFactory, 
 
 export function saveReshapedRoad(scene, { segmentId, via, expectedRevision }) {
   return saveChange(scene, expectedRevision, previous =>
-    reshapeRoad(previous, { segmentId, via }));
+    reshapeRoad(previous, { segmentId, via }),{reviewTerrain:true});
 }
 
 export function saveRenamedRoad(scene, { roadId, segmentId, name, expectedRevision }) {
@@ -81,9 +115,9 @@ export function saveRenamedRoad(scene, { roadId, segmentId, name, expectedRevisi
 }
 
 export function saveRemovedRoad(scene, { roadId, segmentId, expectedRevision,
-  removeCheckpoints = false }) {
+  removeCheckpoints = false, deleteRegionIds = null }) {
   return saveChange(scene, expectedRevision, previous =>
-    removeRoad(previous, { roadId, segmentId, removeCheckpoints }));
+    removeRoad(previous, { roadId, segmentId, removeCheckpoints }),{reviewTerrain:true,deleteRegionIds});
 }
 
 /**
@@ -102,13 +136,57 @@ export function saveOrganizedRoads(scene, { expectedRevision }) {
 
 export function saveMergedRoads(scene, { keepRoadId, mergeRoadId, expectedRevision }) {
   return saveChange(scene, expectedRevision, previous =>
-    mergeRoadGroups(previous, { keepRoadId, mergeRoadId }));
+    mergeRoadGroups(previous, { keepRoadId, mergeRoadId }),{reviewTerrain:true});
+}
+
+/** Read-only : exact Scene/revision Journey recovery would be invalidated by
+ * any new Atlas revision, even a geometrically lossless junction. */
+export function stagedJunctionJourneyBlocked(scene,revision=readAtlas(scene).revision){
+  for(const journal of globalThis.game?.journal?.values?.()??globalThis.game?.journal?.contents??[]){
+    const record=journal.getFlag?.(MODULE_ID,JOURNEY_JOURNAL_FLAG);
+    if(record&&eligibleJourneyRecord(record,{
+      sceneId:scene.id,tokenId:record.tokenId,atlasRevision:revision}))return true;
+  }
+  return false;
 }
 
 /** Apply only a reviewed sequence of geometry operations to one road. */
 export function savePointEdits(scene, {
-  roadId, operations, checkpointIds = [], idFactory, expectedRevision
+  roadId, operations, checkpointIds = [], idFactory, expectedRevision, stagedJunctions
 }) {
+  if(stagedJunctions!==undefined){
+    if(roadId!==undefined||operations!==undefined||checkpointIds.length||
+       !Array.isArray(stagedJunctions)||!stagedJunctions.length||stagedJunctions.length>20)
+      throw Error("Choose only valid staged Road junctions.");
+    return saveChange(scene,expectedRevision,previous=>{
+      // A new Scene revision can invalidate approved Journey recovery even
+      // when the Road's geometry is lossless. Preserve that authority; do not
+      // rewrite any Journal or recalculate its approved path.
+      if(stagedJunctionJourneyBlocked(scene,previous.revision))
+        throw Error("Finish or explicitly end the recoverable Journey on this Scene before adding Road nodes.");
+      const edited=stagedJunctions.reduce((atlas,{roadId,operation})=>{
+        if(operation?.kind!=="create-junction")throw Error("Staged Terrain may only add a Road junction.");
+        const next=applyRoadGeometryEdit(atlas,{roadId,operation});
+        if(!losslessTerrainRoadSplit(atlas,next))
+          throw Error("Staged Terrain junction would change the Road's path or length.");
+        return next;
+      },previous);
+      // Existing valid Terrain evidence must still resolve after all splits.
+      // Pure pass-through edits need no second Terrain-review dialog, but
+      // ambiguity or a geometry-edge limit is not permission to corrupt it.
+      for(const region of scene.regions?.values?.()??[]){
+        const raw=region.getFlag?.(MODULE_ID,GENERATED_REGION_FLAG);
+        if(raw?.schemaVersion!==2)continue;
+        const before=readGeneratedTerrainEvidence(raw,previous);
+        if(before&&!before.invalid&&!before.stale){
+          const after=readGeneratedTerrainEvidence(raw,edited);
+          if(!after||after.invalid||after.stale)
+            throw Error("This junction would invalidate existing Terrain "+region.name+". "+(after?.reason??""));
+        }
+      }
+      return edited;
+    });
+  }
   if (!Array.isArray(operations) || !operations.length || operations.length > 5000) {
     throw new Error("No valid point edits to save.");
   }
@@ -118,7 +196,7 @@ export function savePointEdits(scene, {
     return checkpointIds.length
       ? attachIndependentCheckpointsToRoad(edited,{roadId,checkpointIds,idFactory})
       : edited;
-  });
+  },{reviewTerrain:true});
 }
 
 /** One atomic versioned Scene flag write can add a checkpoint AND split an edge. */
@@ -157,19 +235,19 @@ export function saveConnectedIndependentCheckpoint(scene, {
   checkpointId, roadId, roadNodeId, expectedRevision, idFactory
 }) {
   return saveChange(scene, expectedRevision, previous =>
-    connectIndependentCheckpoint(previous, { checkpointId, roadId, roadNodeId, idFactory }));
+    connectIndependentCheckpoint(previous, { checkpointId, roadId, roadNodeId, idFactory }),{reviewTerrain:true});
 }
 
 export function saveDetachedCheckpoint(scene,{checkpointId,expectedRevision,idFactory}){
   return saveChange(scene,expectedRevision,previous=>
-    detachCheckpointFromRoads(previous,{checkpointId,idFactory}));
+    detachCheckpointFromRoads(previous,{checkpointId,idFactory}),{reviewTerrain:true});
 }
 
 export function saveDisconnectedIndependentCheckpoint(scene, {
   checkpointId, segmentId, expectedRevision
 }) {
   return saveChange(scene, expectedRevision, previous =>
-    disconnectIndependentCheckpoint(previous, { checkpointId, segmentId }));
+    disconnectIndependentCheckpoint(previous, { checkpointId, segmentId }),{reviewTerrain:true});
 }
 
 export function saveRelocatedIndependentCheckpoint(scene,{
@@ -215,7 +293,7 @@ export function saveRelocatedIndependentCheckpoint(scene,{
     return attachIndependentCheckpointsToRoad(moved,{
       roadId:segment.roadId,checkpointIds:[checkpointId],idFactory
     });
-  });
+  },{reviewTerrain:true});
 }
 
 export function saveEditedCheckpoint(scene, { checkpointId, name, elevationMeters, expectedRevision }) {
@@ -312,15 +390,22 @@ export function saveRoadPresentation(scene, {
  * intermediate Scene update overwriting or obscuring a staged selection.
  */
 export function saveRoadSettings(scene, {
-  roadId, name, appearance, playerVisible, presetId = null, expectedRevision
+  roadId, name, appearance, playerVisible, presetId = null,
+  movementCostOverrides=undefined,expectedRevision
 }) {
   const style=appearance===null?null:validateRoadAppearance(appearance);
+  const presets=validateTravelPresets(game.settings.get(MODULE_ID,TRAVEL_PRESET_SETTING));
+  const type=presetId===null?null:presets.presets.find(preset=>preset.id===presetId);
   if(presetId!==null){
     validateTravelPresetId(presetId);
-    const presets=validateTravelPresets(game.settings.get(MODULE_ID,TRAVEL_PRESET_SETTING));
-    if(!presets.presets.some(preset=>preset.id===presetId))
-      throw Error("Choose an existing World travel preset.");
+    if(!type)throw Error("Choose an existing World travel preset.");
   }
+  const supplied=movementCostOverrides===undefined?undefined:
+    validateRoadMovementCostOverrides(movementCostOverrides);
+  const normalized=supplied===undefined?undefined:
+    validateRoadMovementCostOverrides(Object.fromEntries(
+      Object.entries(supplied).filter(([id,cost])=>
+        cost!==(type?.movementCosts?.[id]??type?.movementCostMultiplier??1))));
   return saveChange(scene,expectedRevision,previous=>{
     if(!previous.roads?.some(road=>road.id===roadId))
       throw Error("This road no longer exists.");
@@ -330,8 +415,15 @@ export function saveRoadSettings(scene, {
       road.id===roadId?{...road,appearance:style}:road) },
       {roadId,visible:playerVisible});
     const current=upgradeAtlasTravelPresets(visible);
-    return { ...current,roads:current.roads.map(road=>road.id===roadId
-      ? {...road,travelPresetId:presetId}:road) };
+    // Only a deliberate Road override Save may upgrade a legacy Scene.
+    // A plain Road Save does not add v11 fields to earlier schemas.
+    const persistOverrides=normalized!==undefined&&(
+      current.schemaVersion===ROAD_COST_OVERRIDE_ATLAS_SCHEMA_VERSION||
+      Object.keys(normalized).length>0);
+    const writable=persistOverrides?upgradeAtlasRoadCostOverrides(current):current;
+    return { ...writable,roads:writable.roads.map(road=>road.id===roadId
+      ? {...road,travelPresetId:presetId,
+        ...(persistOverrides?{movementCostOverrides:normalized}:{})}:road) };
   });
 }
 

@@ -1,3 +1,4 @@
+import {nativeDialogInput} from "./helpers/native-dialog-input.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addAtlasGroupTransportationControl,openAtlasGroupTransportation,
@@ -407,7 +408,7 @@ test("Party transportation child editor stages existing Group data without writi
     const edit=elements.find(e=>e.attributes.get("aria-label")==="Edit Camel transportation");
     assert.ok(edit?.events.click?.length);
     globalThis.foundry={applications:{api:{DialogV2:{
-      input:async options=>{
+      input:nativeDialogInput(async options=>{
         assert.match(options.ok.label,/Apply to Party draft/);
         return {
         groupProfileId:"camel",groupQuantity:"4",capacity:"",
@@ -415,7 +416,7 @@ test("Party transportation child editor stages existing Group data without writi
         groupCostCustom:"on",cost_pp:"0",cost_gp:"0",cost_ep:"0",cost_sp:"0",
         cost_cp:"0",groupBasisCustom:"on",costBasis:"none",costApplies:"unit",
         purchaseEnabled:false,note:""
-      };}
+      };})
     }}}};
     await edit.events.click[0]();
     assert.equal(ctx.changes.length,0,"child edit does not save World/Group");
@@ -482,10 +483,10 @@ test("unique mount Assigned To uses current native Group IDs and stages until Gr
     assert.ok(rider.children.slice(1).every(e=>!e.textContent.includes(e.value)),
       "raw Actor IDs are not displayed as rider labels");
     const edit=elements.find(e=>e.attributes.get("aria-label")==="Edit Camel transportation");
-    globalThis.foundry={applications:{api:{DialogV2:{input:async()=>({
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async()=>({
       groupProfileId:"camel",groupQuantity:"1","mount-rider-pc2":true,
       capacity:"",purchaseEnabled:false
-    })}}}};
+    }))}}}};
     await edit.events.click[0]();
     assert.equal(rider.value,"pc2");
     assert.equal(ctx.changes.length,0,"child Apply is a draft only");
@@ -597,9 +598,10 @@ test("Cancel Party transportation preserves the draft when declined and never pe
   try{
     const app=new AtlasGroupTransportationSettings(ctx.group.id);
     let closed=0,allow=false;
-    app.close=async()=>{closed++;};
+    const base=Object.getPrototypeOf(AtlasGroupTransportationSettings.prototype);
+    const oldClose=base.close;base.close=async()=>{closed++;};
     globalThis.foundry={applications:{api:{DialogV2:{
-      confirm:async()=>allow
+      wait:async()=>allow?"discard":"continue"
     }}}};
     const nodes=flatten(await app._renderHTML());
     const role=nodes.find(e=>e.name==="role-camel1");
@@ -615,6 +617,7 @@ test("Cancel Party transportation preserves the draft when declined and never pe
     assert.equal(closed,1);
     assert.equal(ctx.changes.length,0);
     assert.equal(ctx.saved.groups.group1.members.camel1.role,"mount");
+    if(oldClose)base.close=oldClose;else delete base.close;
   }finally{globalThis.foundry=oldFoundry;ctx.restore();}
 });
 
@@ -660,14 +663,14 @@ test("Party vehicle crew editor applies unit drafts without saving, then persist
     assert.ok(unit&&edit,"owned vehicle has a unit roster editor");
     assert.deepEqual(unit.children.map(o=>o.value),["1","2"]);
     let response=null;
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content,ok})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content,ok})=>{
       assert.equal(ok.label,"Apply to Party draft");
       const nodes=flatten(content);
       assert.ok(nodes.find(n=>n.name==="crew-pc1"));
       assert.ok(nodes.find(n=>n.name==="crew-npc2"));
       assert.equal(nodes.some(n=>n.name==="crew-camel1"),false,"mounts are not eligible named crew");
       return response;
-    }}}}};
+    })}}}};
     await edit.events.click[0]();
     assert.deepEqual(ctx.changes,[],"Cancel performs no write");
     response={hiredCrew:"30","crew-pc1":true,"duty-pc1":"Navigator","crew-npc2":true};
@@ -703,10 +706,10 @@ test("Party Save blocks stale crew assignments and invalid unit edits",async()=>
     const save=elements.find(e=>e.attributes.get("aria-label")==="Save Party Transportation Assignments");
     await save.events.click[0]();
     assert.deepEqual(ctx.changes,[],"stale assignment cannot be saved silently");
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content})=>{
       assert.ok(flatten(content).some(e=>e.name==="crew-missing"),"stale member is visible for correction");
       return {hiredCrew:"0"};
-    }}}}};
+    })}}}};
     await edit.events.click[0]();
     await save.events.click[0]();
     assert.deepEqual(ctx.saved.groups.group1.members.ship1.crewRoster,[]);
@@ -727,7 +730,7 @@ test("Party crew policy editor previews inherited values, applies overrides and 
     const save=elements.find(e=>e.attributes.get("aria-label")==="Save Party Transportation Assignments");
     assert.ok(edit);
     let response=null,expectedFull="60";
-    globalThis.foundry={applications:{api:{DialogV2:{input:async({content,ok,render})=>{
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async({content,ok,render})=>{
       // DialogV2 serializes markup: fresh nodes retain attributes and values
       // but not listeners. Exercise the rendered form, not the source tree.
       const clone=original=>{
@@ -764,7 +767,7 @@ test("Party crew policy editor previews inherited values, applies overrides and 
       }
       return Object.fromEntries(nodes.filter(n=>n.name&&!n.disabled).map(n=>
         [n.name,n.type==="checkbox"?n.checked:n.value]));
-    }}}}};
+    })}}}};
     await edit.events.click[0]();
     assert.deepEqual(ctx.changes,[]);
     response={policyMode:"custom",policyFull:"40",policyMinimum:"10",policyOptimal:"20",policyExcellent:"30",
@@ -812,7 +815,7 @@ test("removed vehicle crew can be cleared explicitly in the Party draft and reas
     await clear.events.click[0]();
     const edit=elements.find(e=>e.attributes.get("aria-label")==="Edit crew for Warship");
     const save=elements.find(e=>e.attributes.get("aria-label")==="Save Party Transportation Assignments");
-    globalThis.foundry={applications:{api:{DialogV2:{input:async()=>({hiredCrew:"0","crew-pc1":true})}}}};
+    globalThis.foundry={applications:{api:{DialogV2:{input:nativeDialogInput(async()=>({hiredCrew:"0","crew-pc1":true}))}}}};
     await edit.events.click[0]();
     assert.deepEqual(ctx.changes,[]);
     await save.events.click[0]();

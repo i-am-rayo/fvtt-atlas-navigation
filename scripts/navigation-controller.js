@@ -1,3 +1,5 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
+import {stepBasePlusExtras} from "./navigation-cost-breakdown.js";
 import {checkpointDestinationControl} from "./navigation-checkpoint-destination.js";
 import {createNavigationMapPickPrompt} from "./navigation-map-pick-prompt.js";
 import { MODULE_ID,readAtlas } from "./atlas-storage.js";
@@ -146,10 +148,10 @@ const el = (tag, content) => {
 /** GM-only navigation. Travel uses an explicit, native v14 TokenDocument.move action. */
 export class AtlasNavigationController extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    classes:["atlas-cartography"],
+    classes:["atlas-cartography","atlas-content-sized"],
     id: "fvtt-atlas-navigation-panel",
     window: { title: "Atlas — Navigation", resizable: true },
-    position: { width: 900, height: 480, left: 70, top: 50 }
+    position: { width: 900, height: "auto", left: 70, top: 50 }
   };
 
   constructor({ canvasProvider = () => globalThis.canvas,
@@ -352,16 +354,6 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     void prompt?.close?.();
     if(this.active)void this.maximize().catch(error=>
       atlasWarn("navigation","Could not restore Navigation from map selection",error));
-  }
-
-  expandDestinationWindow(){
-    if(this.result?.status!=="ok"||!this.end||this.travelSession)return;
-    const viewport=globalThis.window;
-    const maxHeight=Math.max(1,(viewport?.innerHeight??900)-90);
-    const desired=Math.min(900,maxHeight);
-    const current=Number(this.position?.height);
-    if(!Number.isFinite(current)||current<desired)
-      this.setPosition?.({height:desired});
   }
 
   completeMapDestinationPick(){
@@ -931,7 +923,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     content.append(el("p","The Group explorer represents only selected travelers; "+
       "native Group membership remains unchanged. Transportation costs are estimates; "+
       "no booking, boarding, payment or Actor changes occur automatically."));
-    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const confirmed=await confirmAtlas({classes:["atlas-cartography"],
       window:{title:"Confirm mixed-party transportation"},
         position:navigationApprovalPosition(),
       content,rejectClose:false,modal:true,
@@ -2071,7 +2063,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     this.calculateRoute(view,atlas);
     this.draw();
     this.completeMapDestinationPick();
-    void Promise.resolve(this.render(true)).then(()=>this.expandDestinationWindow()).catch(error=>
+    void Promise.resolve(this.render(true)).catch(error=>
       atlasWarn("navigation","Could not refresh destination preview",error));
   }
 
@@ -2630,7 +2622,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         " · Estimated moving time "+formatNavigationDuration(navigationHours(
           route.terrainAware?route.cost:route.distance,leg.speedPerHour),24)),
       el("p",this.roadNaming(this.atlasProvider(scene),route).roadNames?.join(" → ")||"Review the route preview before resuming."));
-    const accepted=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+    const accepted=await confirmAtlas({classes:["atlas-cartography"],
       window:{title:"Approve replanned Journey?"},content:summary,rejectClose:false,modal:true,
       yes:{label:"Approve remaining route"},no:{label:"Back"}});
     if(!accepted){
@@ -2681,8 +2673,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         !["moving","paused","interrupted"].includes(saved.status))
       throw Error("This saved Journey no longer belongs to the assigned party token.");
     const snapshot=JSON.stringify(saved);
-    const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Forget saved Atlas Journey?"},
+    const confirmed=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Forget saved Atlas Journey?"},yes:{label:"End Journey"},
       content:el("div","End this saved Journey and start a new route from the " +
         "party token's current location? Its confirmed travel and unfinished " +
         "native checkpoint remain in the Journey Journal for GM review. " +
@@ -3438,7 +3430,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     if(!valid())throw Error("A GM must review a valid route on the active Scene before unpausing.");
     this.pauseReviewPending=true;
     try{
-      const accepted=await foundry.applications.api.DialogV2.confirm({
+      const accepted=await confirmAtlas({
         classes:["atlas-cartography"],window:{title:"Foundry is paused"},
         content:"<p>Unpause the World for all connected players and continue to journey review?</p><p>Normal travel approval and recovery safeguards still apply.</p>",
         rejectClose:false,modal:true,
@@ -3742,7 +3734,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         });
       }
       const approval=continuingAfterRedraw&&resumingApprovedLand?true:
-        await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+        await confirmAtlas({classes:["atlas-cartography"],
         window:{title:resumingApprovedLand?"Resume approved land travel":"Confirm land travel"},
         position:navigationApprovalPosition(),
         content:ownedSummary,rejectClose:false,modal:true,
@@ -3842,7 +3834,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           "exhaustion are not changed automatically.":"";
       const fare=walkingCargoFareBreakdown(proposed.hires,globalThis.CONFIG?.DND5E?.currencies);
       const names=new Map((partyAtStart?.members??[]).map(p=>[p.id,p.name]));
-      const approval=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+      const approval=await confirmAtlas({classes:["atlas-cartography"],
         window:{title:"Confirm mixed walking and cargo travel"},
         position:navigationApprovalPosition(),
         content:renderNavigationTransportApproval({
@@ -4008,7 +4000,7 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
         ]
       });
       const approval=continuingAfterRedraw&&continuing&&reviewedCheckpointLeg?.recovered?true:
-        await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+        await confirmAtlas({classes:["atlas-cartography"],
         window:{title:"Confirm travel to "+guidedLeg.checkpoint.name},
         position:navigationApprovalPosition(),
         content:approvedSummary,rejectClose:false,modal:true,
@@ -4711,8 +4703,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       if(this.active)void this.render(true);
       return true;
     }
-    const approved=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-      window:{title:"Skip visual Journey playback"},
+    const approved=await confirmAtlas({classes:["atlas-cartography"],
+      window:{title:"Skip visual Journey playback"},yes:{label:"Skip playback"},
       content:"Skip future token animations and confirmed visual rest waits? "+
         "Foundry will still validate native movement, save the Journey, "+
         "advance World time only for confirmed actions, and require the GM "+
@@ -4727,8 +4719,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
     // number or duration of approved gameplay rests.
     if(expectedAdditionalTravelBreaks(session)>=2){
       session.consolidatePlayerRestPrompts=Boolean(
-        await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-          window:{title:"Consolidate player rest notices?"},
+        await confirmAtlas({classes:["atlas-cartography"],
+          window:{title:"Consolidate player rest notices?"},yes:{label:"Consolidate notices"},
           content:"Several GM rest decisions may still be required. "+
             "Would you prefer one player-facing chat prompt at the end "+
             "of this leg instead of one prompt after each confirmed rest? "+
@@ -4764,8 +4756,8 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
       action==="overnight"?"Overnight Camp":"Short Rest";
     let approved=false;
     try{
-      approved=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-        window:{title:"Notify players: rest complete?"},
+      approved=await confirmAtlas({classes:["atlas-cartography"],
+        window:{title:"Notify players: rest complete?"},yes:{label:"Send notice"},
         content:"The "+label+" is already recorded in the Journey. "+
           "Send players a public chat notice to review their character sheets? "+
           "Atlas will not automatically invoke any Actor rest action.",
@@ -5544,7 +5536,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           leg?.terrainAware?step.cost:step.distance,speed)*3600)),
       surface:[step.terrain==="Unspecified terrain"?null:step.terrain,
         step.regionName&&step.regionName!==step.terrain?step.regionName:null]
-        .filter(Boolean).join(" · ")});
+        .filter(Boolean).join(" · "),
+      ...(()=>{const impact=stepBasePlusExtras(step,speed,
+        {terrainAware:Boolean(leg?.terrainAware)});
+        return {costDeltaMinutes:impact?.deltaMinutes??0,
+          costBaseMinutes:impact?.baseMinutes??null,
+          costParts:impact?.parts??[]};
+      })()
+    });
     const destinationLabel=naming.preferRoadName?
       naming.directionRoadName(routeLegs.find(l=>l.kind==="road")?.roadId):null;
     directionsTab.append(...renderNavigationDirections({
@@ -6620,12 +6619,13 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
           "Travel time is an estimate and never changes native Token movement.":
           "No compatible terrain cost was available, so travel time uses physical distance."));
       const naming=this.roadNaming(this.atlasProvider(this.scene),this.result);
+      // Preview-only projection keeps provenance from the current route;
+      // immutable itinerary snapshots deliberately omit GM-private sources.
       const baseSteps=transferPlan?.hasTransitions?
         buildNavigationSteps(this.result.legs.slice(0,
           (transferPlan.legs[0]?.lastRouteLeg??0)+1),
           naming.directionRoadName,naming):
-        this.itinerary?.directions??buildNavigationSteps(this.result.legs,
-          naming.directionRoadName,naming);
+        buildNavigationSteps(this.result.legs,naming.directionRoadName,naming);
       const guidedTimeline=this.travelSession?.transportLeg;
       const journeyHours=blockedEstimate?null:guidedTimeline?
         this.travelSession.schedule.travelHours:
@@ -6662,7 +6662,14 @@ export class AtlasNavigationController extends foundry.applications.api.Applicat
                 this.result.terrainAware?step.cost:step.distance,speed)*3600))),
           surface:[step.terrain==="Unspecified terrain"?null:step.terrain,
             step.regionName&&step.regionName!==step.terrain?step.regionName:null]
-            .filter(Boolean).join(" · ")};
+            .filter(Boolean).join(" · "),
+          ...(()=>{const impact=blockedEstimate?null:
+            stepBasePlusExtras(step,speed,
+              {terrainAware:Boolean(this.result.terrainAware)});
+            return {costDeltaMinutes:impact?.deltaMinutes??0,
+              costBaseMinutes:impact?.baseMinutes??null,
+              costParts:impact?.parts??[]};
+          })()};
       });
       const routeLegs=this.result.legs;
       const destinationLabel=naming.preferRoadName?

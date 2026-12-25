@@ -1,5 +1,8 @@
+import {createAtlasRecordWindows} from "./atlas-record-window.js";
 import {createRecordSaveStatus,createSettingsSaveButton} from "./settings-layout.js";
 import {validateSettingsFields} from "./settings-input.js";
+const roadWindows=createAtlasRecordWindows();
+export const focusOpenRoadSettingsWindow=id=>roadWindows.focus(id);
 /**
  * Modeless Road Settings form, using Atlas's ApplicationV2 window convention.
  * This owns presentation and form collection only; the existing Road workflow
@@ -7,6 +10,8 @@ import {validateSettingsFields} from "./settings-input.js";
  */
 export function openRoadSettingsWindow({id,title,position,content,onRender,onSave,onSubmitted,canSave,creating=false}){
   if(typeof id!=="string"||!id)throw Error("Road Settings requires an editor identity.");
+  const existing=focusOpenRoadSettingsWindow(id);
+  if(existing)return existing.then(()=>null);
   const Base=foundry.applications.api.ApplicationV2;
   class RoadSettingsWindow extends Base {
     static DEFAULT_OPTIONS={
@@ -101,6 +106,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
     }
 
     _onClose(...args){
+      roadWindows.forget(id,this);
       this.resolveResult?.(this.submittedResult??null);
       this.resolveResult=null;
       return super._onClose?.(...args);
@@ -109,7 +115,7 @@ export function openRoadSettingsWindow({id,title,position,content,onRender,onSav
 
   return new Promise((resolve,reject)=>{
     const app=new RoadSettingsWindow(resolve);
-    Promise.resolve(app.render(true)).catch(error=>{
+    roadWindows.track(id,app,()=>app.render(true)).catch(error=>{
       console.error("[fvtt-atlas-navigation] Road Settings render failed",error);
       reject(error);
     });

@@ -1,3 +1,5 @@
+import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
+import {createAtlasRecordWindows,renderAtlasRecordWindow} from "./atlas-record-window.js";
 import {compareAtlasLabels} from "./settings-select.js";
 import {settingsLabel,areaUnitLabel} from "./settings-labels.js";
 import {createSettingsInput} from "./settings-input.js";
@@ -18,9 +20,24 @@ export function registerTerritoryPresetMenu(){
   icon:"fa-solid fa-map",type:AtlasTerritoryPresetSettings,restricted:true
  });
 }
+const territoryPresetCatalogs=createAtlasRecordWindows();
 export class AtlasTerritoryPresetSettings extends foundry.applications.api.ApplicationV2{
+  render(...args){
+    return renderAtlasRecordWindow(territoryPresetCatalogs,"world",this,()=>super.render(...args));
+  }
+  _onClose(...args){
+    territoryPresetCatalogs.forget("world",this);
+    return super._onClose?.(...args);
+  }
+  static focusOpen(){return territoryPresetCatalogs.focus("world");}
+
  static DEFAULT_OPTIONS={classes:["atlas-cartography"],id:"fvtt-atlas-territory-presets",
   window:{title:"Atlas — Territory Presets",resizable:true},position:{width:600,height:680}};
+ async close(options){
+  if(this.busy)return this;
+  return closeSettingsDraft(this,{title:"Territory Presets",isDirty:()=>!!this.draft&&
+   JSON.stringify(this.draft)!==JSON.stringify(this.baseline),save:this._saveDraft,canSave:()=>this._canSave?.()===true},()=>super.close(options));
+ }
  async _renderHTML(){
   if(!game.user?.isGM)throw Error("GM permission required.");
   this.baseline??=readTerritoryPresets();
@@ -97,17 +114,22 @@ export class AtlasTerritoryPresetSettings extends foundry.applications.api.Appli
   const reset=el("button","Restore default draft"),cancel=el("button","Cancel"),save=el("button","Save Presets");
   for(const button of [reset,cancel,save])button.type="button";
   reset.addEventListener("click",async()=>{if(this.busy)return;this.draft=defaultTerritoryPresets();await this.render(true);});
-  cancel.addEventListener("click",async()=>{if(this.busy)return;this.draft=null;this.baseline=null;await this.close();});
-  save.addEventListener("click",async()=>{
-   if(this.busy)return;
-   for(const inputs of Object.values(fields))for(const input of Object.values(inputs))if(!input.reportValidity())return;
+  cancel.addEventListener("click",()=>this.close());
+  const saveDraft=async()=>{
+   if(this.busy)return false;
+   for(const inputs of Object.values(fields))for(const input of Object.values(inputs))if(!input.reportValidity())return false;
    this.busy=true;
    const controls=Array.from(root.querySelectorAll("button,input"));controls.forEach(control=>control.disabled=true);
-   try{await saveTerritoryPresets(this.baseline,this.draft);this.baseline=null;this.draft=null;await this.close();}
-   catch(error){ui.notifications.error(error.message??String(error));}
+   try{await saveTerritoryPresets(this.baseline,this.draft);this.baseline=null;this.draft=null;return true;}
+   catch(error){ui.notifications.error(error.message??String(error));return false;}
    finally{this.busy=false;controls.forEach(control=>control.disabled=false);}
-  });
+  };
+  this._saveDraft=saveDraft;
+  this._canSave=()=>!this.busy&&!save.disabled&&game.user?.isGM===true&&
+   Object.values(fields).every(inputs=>Object.values(inputs).every(input=>input.validity?.valid!==false));
+  save.addEventListener("click",async()=>{if(await saveDraft())await this.close();});
   footer.append(reset,cancel,save);root.appendChild(footer);return root;
  }
- _replaceHTML(result,content){content.replaceChildren(result);}
+ _replaceHTML(result,content){content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>!!this.draft&&JSON.stringify(this.draft)!==JSON.stringify(this.baseline));}
 }

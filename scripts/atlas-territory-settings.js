@@ -1,3 +1,6 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
+import {closeSettingsDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
+import {focusAtlasRecordWindow} from "./atlas-record-window.js";
 import {sortAtlasByLabel} from "./settings-select.js";
 import {createRecordHeaderIcons} from "./record-header-icons.js";
 import {createLinkedJournalField} from "./atlas-journal-fields.js";
@@ -272,10 +275,10 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
       this.identityDraft=JSON.stringify(next)===JSON.stringify(this.identityBaseline)?null:next;
       heading.textContent=name||"Unnamed Territory";syncDraft();
     };
-    cancel.addEventListener("click",async()=>{if(this.busy)return;this.identityDraft=null;this.journalDraft=undefined;this._saveError="";await this.render(true);});
-    save.addEventListener("click",async()=>{
-      if(!validateSettingsFields(root))return;
-      if(this.busy||!isDirty())return;
+    cancel.addEventListener("click",()=>this.close());
+    const saveDraft=async()=>{
+      if(!validateSettingsFields(root))return false;
+      if(this.busy||!isDirty()||!editable)return false;
       this.busy=true;root.inert=true;syncDraft();
       try{
         const current=this.scene.regions?.get?.(this.regionId);
@@ -383,9 +386,12 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
             source:this.journalDraft,expected:prior.journalLinks});
         }
         this.identityDraft=null;this.journalDraft=undefined;this._saveError="";this._savedUntil=Date.now()+3000;this.externalRefresh?.();
-      }catch(error){this._saveError=error.message??String(error);}
+        return true;
+      }catch(error){this._saveError=error.message??String(error);return false;}
       finally{this.busy=false;root.inert=false;await this.render(true);}
-    });
+    };
+    this._saveDraft=saveDraft;this._canSave=()=>!save.disabled;
+    save.addEventListener("click",saveDraft);
     // Footer actions are assembled below; Paint must precede status and Save.
     const stageGeography=next=>{
       if(this.busy||!editable)return;
@@ -784,8 +790,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     if(summary?.linked)action(overflow,"Remove Atlas link…",
       "Keeps the native Region and its Shapes. Existing Map Marker associations are protected.",
       async()=>{
-        const confirmed=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-          window:{title:"Remove Atlas link?"},rejectClose:false,defaultYes:false,
+        const confirmed=await confirmAtlas({classes:["atlas-cartography"],
+          window:{title:"Remove Atlas link?"},yes:{label:"Remove link"},rejectClose:false,defaultYes:false,
           content:"<p>Keeps the native Region and its Shapes. Existing Map Marker associations are protected.</p>"});
         if(confirmed)await this.actions.setNativeRegionLink(this.scene,this.regionId,false,this.externalRefresh);
       },
@@ -798,7 +804,8 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     const updateSharingAction=()=>{
       const value=this.identityDraft??baseline;
       const shown=value.playerShared;
-      headerIcons.setVisibility(shown,shown?"Territory boundary shared with players":"Territory boundary hidden from players");
+      headerIcons.setVisibility(shown,shown?"Visible to players":"Hidden from players",
+        game.user?.isGM&&editable?()=>sharingAction.click():null);
       sharingAction.title=shown?"Hide Territory boundary from players":"Share explored Territory boundary with players";
       sharingAction.setAttribute("aria-label",sharingAction.title);
       sharingAction.setAttribute("aria-pressed",String(shown));
@@ -821,8 +828,22 @@ export class AtlasTerritorySettings extends foundry.applications.api.Application
     return root;
   }
 
+  async close(options){
+    if(this.busy)return this;
+    return closeSettingsDraft(this,{title:"Territory Settings",isDirty:this._isDirty,
+      save:this._saveDraft,canSave:()=>this._canSave?.()===true},async()=>{
+      this.identityDraft=null;this.journalDraft=undefined;
+      this._unwatchMembership();
+      const result=await super.close(options);
+      const key=`${this.scene.id}:${this.regionId}`;
+      if(windows.get(key)===this)windows.delete(key);
+      return result;
+    });
+  }
+
   _replaceHTML(result,content){
     content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._isDirty?.());
     const body=content.querySelector?.("[data-atlas-territory-settings-body]");
     if(body)body.scrollTop=this._scrollY;
   }
@@ -834,22 +855,17 @@ export function openAtlasTerritorySettings(scene,regionId,actions,refresh,onLoca
   if(!game.user?.isGM||!scene?.canUserModify?.(game.user,"update"))
     throw Error("Only a Scene-authorized GM can edit Territory settings.");
   const key=`${scene.id}:${regionId}`;
-  let app=windows.get(key);
-  if(!app){
-    app=new AtlasTerritorySettings({scene,regionId,actions,refresh,onLocate});
-    windows.set(key,app);
-    const originalClose=app.close.bind(app);
-    app.close=async options=>{
-      if(app.busy){ui.notifications.error("Finish the current Territory operation before closing.");return app;}
-      if(app._isDirty?.()){ui.notifications.error("Save or cancel your Territory changes before closing.");return app;}
-      app._unwatchMembership();
-      const result=await originalClose(options);
-      if(windows.get(key)===app)windows.delete(key);
-      return result;
-    };
-  }else{
-    app.actions=actions;app.externalRefresh=refresh;app.onLocate=onLocate;
+  const existing=windows.get(key);
+  if(existing){
+    void Promise.resolve(existing._initialRecordRender).then(()=>focusAtlasRecordWindow(existing))
+      .catch(error=>ui.notifications.error(error.message??String(error)));
+    return existing;
   }
-  if(!app.busy)void app.render(true);
+  const app=new AtlasTerritorySettings({scene,regionId,actions,refresh,onLocate});
+  windows.set(key,app);
+  app._initialRecordRender=Promise.resolve(app.render(true)).catch(error=>{
+    if(windows.get(key)===app)windows.delete(key);
+    ui.notifications.error(error.message??String(error));
+  });
   return app;
 }

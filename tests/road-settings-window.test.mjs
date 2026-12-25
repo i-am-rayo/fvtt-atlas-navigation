@@ -197,3 +197,43 @@ test("Road window remains open on failed persistence and prevents duplicate subm
     assert.equal(attempts,2);
   }finally{Object.assign(globalThis,old);}
 });
+
+test("H33 Road Settings same record restores and focuses without rebuilding the draft",async()=>{
+  const old={foundry:globalThis.foundry,document:globalThis.document};
+  let first,other,reopened,renders=0;
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    globalThis.foundry={applications:{api:{ApplicationV2:class extends MockApplicationV2{
+      async maximize(){await Promise.resolve();this.minimized=false;this.events.push("maximize");}
+      bringToFront(){this.fronts=(this.fronts??0)+1;(this.events??=[]).push("raise");}
+    }}}};
+    const options={id:"scene-road",title:"Road",content:new Element("div"),
+      onRender:(_,app)=>{first=app;renders++;}};
+    const result=openRoadSettingsWindow(options);
+    await openRoadSettingsWindow(options);
+    assert.equal(renders,1);
+    const form=first.form;
+    first.minimized=true;
+    first.events=[];
+    first.element.focus=options=>{
+      assert.equal(first.minimized,false);
+      assert.deepEqual(options,{preventScroll:true});
+      first.events.push("focus");
+    };
+    await openRoadSettingsWindow(options);
+    assert.deepEqual(first.events,["maximize","raise","focus"]);
+    assert.equal(first.minimized,false);
+    await openRoadSettingsWindow(options);
+    assert.equal(first.fronts,3);
+    assert.equal(first.form,form);
+    assert.equal(renders,1);
+    const different=openRoadSettingsWindow({...options,id:"scene-other",onRender:(_,app)=>other=app});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.notEqual(first,other);
+    await first.close();await result;
+    const next=openRoadSettingsWindow({...options,onRender:(_,app)=>reopened=app});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.notEqual(reopened,first);
+    await reopened.close();await next;await other.close();await different;
+  }finally{Object.assign(globalThis,old);}
+});

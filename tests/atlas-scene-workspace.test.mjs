@@ -94,8 +94,10 @@ test("GM-only standalone workspace reuses territory actions without writing on r
       ["Browse map","Plan a route","Add Territory","Add Road","Add Map Marker"]);
     assert.ok(buttons(first.result).find(item=>item.textContent==="Plan a route").disabled);
     assert.deepEqual(ctx.calls,[]);
+    const originalBody=first.result;
     const again = await openAtlasSceneWorkspace(ctx.scene, ctx.actions);
     assert.equal(first, again, "per-Scene instance must be reused");
+    assert.equal(again.result,originalBody,"reopen does not replace the existing body");
     await enter(first,"Map directory");
     await first._showSection("territories");
     assert.match(text(first.result), /Millstone/);
@@ -163,8 +165,8 @@ test("Workspace Surfaces exposes existing native generator without creating Regi
     const panel=walk(ws.result,item=>
       item.attributes?.has("data-atlas-surfaces-panel"))[0];
     assert.ok(panel,"Surfaces reuses legacy generator and Region-cost control family");
-    assert.match(text(panel),/Create a native Region/);
-    assert.match(text(panel),/Generated Regions/);
+    assert.match(text(panel),/Create Terrain/);
+    assert.match(text(panel),/Generated Terrain/);
     assert.match(text(panel),/FVTTATLAS.Generated.NoCheckpoints/);
     assert.deepEqual(ctx.calls,[],"displaying Surfaces does not authorize native Region writes");
     const link=buttons(panel).find(item=>item.title==="FVTTATLAS.Regions.Link");

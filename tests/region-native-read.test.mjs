@@ -1,3 +1,4 @@
+import {buildGeneratedRegionPlan} from "../scripts/generated-region-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { projectRoadSurfaceRegions } from "../scripts/region-surface-model.js";
@@ -121,4 +122,45 @@ test("generated Region reader reports native Behavior state without rewriting it
   assert.deepEqual(readout.nativeCost.actualCosts, {walk: 3});
   assert.deepEqual(native.writes, []);
   assert.equal(native.behaviors[0], nativeBehavior);
+});
+
+test("H31 out-of-date Region is detected on read without native or Scene writes",()=>{
+ const original=globalThis.canvas;
+ let atlas={schemaVersion:4,coordinateSpace:"image",revision:4,enabled:true,
+  calibration:null,roads:[{id:"road",name:"Coast Road"}],
+  nodes:[{id:"a",x:0,y:0},{id:"b",x:100,y:0}],
+  segments:[{id:"ab",roadId:"road",from:"a",to:"b",via:[],bidirectional:true}],
+  checkpoints:[{id:"gate",roadId:"road",nodeId:"a",name:"Gate",elevationMeters:0}]};
+ const plan=buildGeneratedRegionPlan(atlas,{
+  kind:"checkpoint",roadId:"road",checkpointId:"gate",widthCells:.5,
+  gridSize:100,origin:{x:0,y:0}});
+ let sceneWrites=0;
+ const native=region("coast",{generatedRegion:plan.generatedRegion},plan.shapes);
+ const active={id:"live",grid:{size:100},regions:new Map([[native.id,native]]),
+  getFlag:(_scope,key)=>key==="atlas"?atlas:null,
+  setFlag:()=>{sceneWrites++;throw Error("Read cannot write Scene");}};
+ try{
+  globalThis.canvas={ready:true,scene:active,dimensions:{sceneX:0,sceneY:0}};
+  assert.equal(listGeneratedRegions(active)[0].outOfDate,false);
+  atlas={...atlas,revision:5,nodes:[{...atlas.nodes[0],x:25},atlas.nodes[1]]};
+  assert.equal(listGeneratedRegions(active)[0].outOfDate,true);
+  assert.equal(sceneWrites,0);
+  assert.deepEqual(native.writes,[]);
+ }finally{globalThis.canvas=original;}
+});
+test("H31 unresolved v2 metadata is visible as out of date without enabling Save",()=>{
+ const shape={schemaVersion:2,kind:"checkpoint",roadId:"r",checkpointIds:["marker"],
+  nodeIds:["missing"],pathSegmentIds:[],widthCells:null,gridSize:100,
+  shapeSignature:"0123abcd",areaShape:"grid",rotationDeg:0,gridRings:1,
+  lengthEachWayCells:null};
+ const native=region("future",{generatedRegion:shape});
+ const active={regions:new Map([[native.id,native]]),
+  getFlag:(_scope,key)=>key==="atlas"?{
+   schemaVersion:4,coordinateSpace:"image",revision:1,enabled:true,calibration:null,
+   roads:[],segments:[],nodes:[],checkpoints:[]}:null};
+ const result=listGeneratedRegions(active)[0];
+ assert.equal(result.invalid,false);
+ assert.equal(result.outOfDate,true);
+ assert.equal(result.metadata.schemaVersion,2);
+ assert.deepEqual(native.writes,[]);
 });

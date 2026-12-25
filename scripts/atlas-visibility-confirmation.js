@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 /** GM-only manual reveal/hide confirmation. This presentation helper never saves. */
 const messages={
   road:{
@@ -36,7 +37,7 @@ export async function confirmAtlasVisibilityChange({kind,name,show,staged=false}
     paragraph.textContent=line;
     content.appendChild(paragraph);
   }
-  return await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
+  return await confirmAtlas({classes:["atlas-cartography"],
     window:{title:verb+" "+title},content,
     yes:{label:verb+" "+title},no:{label:"Cancel"},rejectClose:false,modal:true
   })===true;

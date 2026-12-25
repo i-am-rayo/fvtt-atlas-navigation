@@ -7,8 +7,8 @@ test("Atlas map destruction dialogs default to Cancel rather than Delete",()=>{
   const source=read("scripts/main.js");
   const marker=source.slice(source.indexOf("async deleteCheckpointWithDependents("));
   const road=source.slice(source.indexOf("async remove(scene, road, refresh)"));
-  for(const [section,label] of [[marker,"Delete Confirmed Items"],[road,"Delete Road and Confirmed Items"]]){
-    const start=section.indexOf("const result=await DialogV2.input");
+  for(const [section,label] of [[marker,"Delete Map Marker"],[road,"Delete Road"]]){
+    const start=section.indexOf("const result=await inputAtlasConfirmation");
     assert.ok(start>=0);
     const block=section.slice(start,section.indexOf("if(!result)",start));
     assert.ok(block.includes(label));
@@ -16,7 +16,7 @@ test("Atlas map destruction dialogs default to Cancel rather than Delete",()=>{
     assert.match(block,/action:"cancel",label:"Cancel",default:true,callback:\(\)=>null/);
   }
   const region=source.slice(source.indexOf('window:{title:"Delete Terrain Region?'),source.indexOf("if(!approved)return false;",source.indexOf('window:{title:"Delete Terrain Region?')));
-  assert.match(region,/yes:\{label:"Delete Region",default:false\}/);
+  assert.match(region,/yes:\{label:"Delete Terrain",default:false\}/);
   assert.match(region,/no:\{label:"Cancel",default:true\}/);
 });
 

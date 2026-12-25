@@ -41,7 +41,7 @@ class LegacyGraphics{
 }
 
 test("Territory canvas authoring is staged, undoable and fully cleaned on Cancel",async()=>{
-  const saved={game:globalThis.game,canvas:globalThis.canvas,document:globalThis.document,
+  const saved={foundry:globalThis.foundry,game:globalThis.game,canvas:globalThis.canvas,document:globalThis.document,
     PIXI:globalThis.PIXI,requestAnimationFrame:globalThis.requestAnimationFrame};
   const surface=new Element("canvas"),body=new Element("body"),doc=new Element("document");
   doc.createElement=tag=>new Element(tag);doc.body=body;
@@ -52,6 +52,10 @@ test("Territory canvas authoring is staged, undoable and fully cleaned on Cancel
     primary:{addChild(){throw Error("Territory nodes must never render beneath fog");}},
     stage:{scale:{x:1}},dimensions:{sceneX:0,sceneY:0,sceneWidth:500,sceneHeight:500},
     canvasCoordinatesFromClient:point=>point};
+  let prompts=0;
+  globalThis.foundry={applications:{api:{DialogV2:{wait:async options=>{
+    prompts++;assert.deepEqual(options.buttons.map(b=>b.label),["Discard","Keep editing","Save"]);return "continue";
+  }}}}};
   globalThis.game={user:{isGM:true}};
   globalThis.canvas=view;globalThis.document=doc;globalThis.PIXI={Graphics};
   globalThis.requestAnimationFrame=undefined;
@@ -83,14 +87,21 @@ test("Territory canvas authoring is staged, undoable and fully cleaned on Cancel
       preventDefault(){},stopImmediatePropagation(){}});
     assert.equal(editor.session.draft.points.length,4);
     doc.listeners.get("pointerup")();
+    doc.listeners.get("keydown")({key:"Escape",preventDefault(){},stopImmediatePropagation(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(prompts,1);
+    assert.equal(editor.session.draft.points.length,4,"Keep editing preserves the boundary draft");
+    assert.equal(writes,0);
     assert.ok(!editor.session.panel.children.find(child=>child.tagName==="div")
       .children.some(child=>child.textContent==="Undo"),
     "keyboard shortcut replaces the visible Undo button");
     doc.listeners.get("keydown")({key:"z",metaKey:true,preventDefault(){},
       stopImmediatePropagation(){}});
     assert.equal(editor.session.draft.points.length,3);
-    editor.cancel();
+    const cancel=descendants(editor.session.panel).find(node=>node.tagName==="button"&&node.textContent==="Cancel");
+    await cancel.listeners.get("click")();
     assert.equal(await pending,false);
+    assert.equal(prompts,1,"Undo to the starting boundary closes cleanly");
     assert.equal(view.visibility.visible,true,"Cancel restores native fog without writes");
     assert.deepEqual(fogChanges,[true,false],"Cancel restores Atlas manual fog");
     assert.equal(writes,0);

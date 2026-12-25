@@ -38,13 +38,22 @@ export function buildNavigationSteps(legs, roadName = id => id, options = {}) {
       const terrain=slice.terrain;
       const prev=steps.at(-1);
       const cost=slice.distance*slice.multiplier;
+      const component=slice.multiplier!==1?{
+        distance:slice.distance,multiplier:slice.multiplier,
+        costSource:slice.costSource??(slice.regionId?"terrain":"road-type"),
+        costLabel:slice.costLabel??(slice.regionId?
+          slice.regionName??slice.terrain??"terrain":"road conditions"),
+        movementAction:slice.movementAction??""
+      }:null;
       if(prev && prev.kind===kind && prev.roadId===roadId && prev.terrain===terrain &&
           prev.direction===direction &&
           (prev.regionId??null)===(slice.regionId??null)){
         prev.distance+=slice.distance;prev.cost+=cost;
+        if(component)(prev.costComponents??=[]).push(component);
       }else{
         steps.push({kind,roadId,terrain,regionId:slice.regionId??null,
           regionName:slice.regionName??null,direction,distance:slice.distance,cost,
+          ...(component?{costComponents:[component]}:{}),
           instruction:navigationInstruction({kind,roadId,regionName:slice.regionName,
             direction,first:steps.length===0,
             nextRoadId:legs.slice(legIndex+1).find(next=>next.kind==="road")?.roadId},roadName,options)});

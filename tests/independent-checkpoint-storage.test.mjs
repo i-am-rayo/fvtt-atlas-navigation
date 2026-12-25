@@ -416,3 +416,77 @@ test("GM-approved exact merge to a saved multi-Road junction selects the Road wi
     assert.equal(scene.writes,4);
   }finally{globalThis.game=prev;}
 });
+
+test("direct Marker Terrain review: independent relocation after save, connect and detach before save",async()=>{
+  const {saveDetachedCheckpoint,setTerrainRoadReviewHandler}=await import("../scripts/road-storage.js");
+  const previous=globalThis.game;globalThis.game={user:{isGM:true}};
+  const scene=sceneFixture();let i=0;const idFactory=()=>`marker${++i}`;
+  try{
+    const created=await saveNewIndependentCheckpoint(scene,{at:{x:40,y:40},
+      name:"Hamlet",expectedRevision:5,idFactory});
+    const {id:checkpointId,nodeId}=created.checkpoints[0];
+    const grid={schemaVersion:2,kind:"checkpoint",roadId:null,checkpointIds:[checkpointId],
+      nodeIds:[nodeId],pathSegmentIds:[],widthCells:null,gridSize:100,
+      shapeSignature:"0123abcd",areaShape:"grid",rotationDeg:0,gridRings:1,lengthEachWayCells:null};
+    const region={id:"grid",name:"Hamlet Grid",getFlag:()=>grid};
+    scene.regions=new Map([[region.id,region]]);
+    const events=[];let confirm=false;
+    setTerrainRoadReviewHandler(async({phase,changes})=>{
+      events.push([phase,changes.map(({name,kind})=>[name,kind]),scene.current.revision]);
+      return confirm;
+    });
+    await saveRelocatedIndependentCheckpoint(scene,{checkpointId,at:{x:50,y:60},expectedRevision:6});
+    assert.deepEqual(events,[["after",[["Hamlet Grid","update"]],7]]);
+    const road=await saveNewRoad(scene,{points:[{x:0,y:0},{x:20,y:0}],
+      name:"Road",expectedRevision:7,idFactory});
+    const args={checkpointId,roadId:road.roads[0].id,roadNodeId:road.segments[0].to,
+      expectedRevision:8,idFactory};
+    await assert.rejects(saveConnectedIndependentCheckpoint(scene,args),/cancelled/);
+    assert.equal(scene.current.revision,8);
+    assert.deepEqual(events.at(-1),["before",[["Hamlet Grid","delete-anchor"]],8]);
+    confirm=true;
+    await saveConnectedIndependentCheckpoint(scene,args);
+    const v1={schemaVersion:1,kind:"checkpoint",roadId:args.roadId,checkpointIds:[checkpointId],
+      widthCells:.5,gridSize:100,shapeSignature:"0123abcd"};
+    const legacy={id:"legacy",name:"Legacy Circle",getFlag:()=>v1};
+    scene.regions.set(legacy.id,legacy);
+    confirm=false;
+    const detach={checkpointId,expectedRevision:9,idFactory};
+    await assert.rejects(saveDetachedCheckpoint(scene,detach),/cancelled/);
+    assert.equal(scene.current.revision,9);
+    assert.deepEqual(events.at(-1),["before",[["Hamlet Grid","delete-anchor"],["Legacy Circle","delete-anchor"]],9]);
+    confirm=true;
+    await saveDetachedCheckpoint(scene,detach);
+    assert.equal(scene.current.revision,10);
+    assert.equal(scene.current.checkpoints[0].roadId,null);
+    assert.equal(scene.regions.size,2);
+  }finally{setTerrainRoadReviewHandler(null);globalThis.game=previous;}
+});
+
+test("relocation snapping an anchored Marker to an existing Road interior confirms before graph write",async()=>{
+  const {setTerrainRoadReviewHandler}=await import("../scripts/road-storage.js");
+  const previous=globalThis.game;globalThis.game={user:{isGM:true}};
+  const scene=sceneFixture();let i=0;const idFactory=()=>`snap${++i}`;
+  try{
+    const marker=await saveNewIndependentCheckpoint(scene,{at:{x:50,y:0},
+      name:"Gate",expectedRevision:5,idFactory});
+    const {id:checkpointId,nodeId}=marker.checkpoints[0];
+    const road=await saveNewRoad(scene,{points:[{x:0,y:0},{x:100,y:0}],
+      name:"Road",expectedRevision:6,idFactory});
+    const flag={schemaVersion:2,kind:"checkpoint",roadId:null,checkpointIds:[checkpointId],
+      nodeIds:[nodeId],pathSegmentIds:[],widthCells:null,gridSize:100,
+      shapeSignature:"0123abcd",areaShape:"grid",rotationDeg:0,gridRings:1,lengthEachWayCells:null};
+    scene.regions=new Map([["grid",{id:"grid",name:"Gate Grid",getFlag:()=>flag}]]);
+    const before=structuredClone(scene.current);let reviewed;
+    setTerrainRoadReviewHandler(async context=>{
+      reviewed=context;return false;
+    });
+    await assert.rejects(saveRelocatedIndependentCheckpoint(scene,{checkpointId,at:{x:50,y:0},
+      connection:{kind:"edge",segmentId:road.segments[0].id,x:50,y:0},
+      expectedRevision:7,idFactory}),/cancelled/);
+    assert.equal(reviewed.phase,"before");
+    assert.deepEqual(reviewed.changes.map(({name,kind})=>[name,kind]),[["Gate Grid","delete-anchor"]]);
+    assert.deepEqual(scene.current,before);
+    assert.equal(scene.writes,2);
+  }finally{setTerrainRoadReviewHandler(null);globalThis.game=previous;}
+});

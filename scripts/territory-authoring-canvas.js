@@ -1,3 +1,5 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
+import {closeSettingsDraft} from "./settings-close-guard.js";
 /** Modeless GM canvas authoring surface. Only Save commits a RegionDocument;
  * pointer input, keyboard Undo, brush strokes and previews are transient. */
 import {compareAtlasLabels} from "./settings-select.js";
@@ -488,10 +490,20 @@ export class TerritoryAuthoringCanvas{
         });
       }
     }
-    addButton("Cancel",()=>{if(!session.saving)session.close(false);});
+    const snapshot=state=>JSON.stringify({...state,
+      ...(Array.isArray(state.offsets)?{offsets:[...state.offsets].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}:{})});
+    const baseline=snapshot(session.draft);
+    let saveBoundary=null;
+    const requestClose=()=>session.saving?false:closeSettingsDraft(session,{
+      title:"Territory boundary",isDirty:()=>snapshot(session.draft)!==baseline,
+      canSave:()=>!session.saving&&typeof saveBoundary==="function"&&
+        (session.draft.kind==="grid"?session.draft.offsets.length>0:session.draft.points.length>=3),
+      save:()=>saveBoundary()
+    },()=>session.close(false));
+    addButton("Cancel",requestClose);
     if(!batchContext){
-      const save=addButton("Preview & Save",async()=>{
-      if(save.disabled)return;save.disabled=true;
+      saveBoundary=async()=>{
+      if(save.disabled)return false;save.disabled=true;
       // Freeze the transient paint draft while its nonmodal map-side review is open.
       session.saving=true;
       try{
@@ -513,7 +525,7 @@ export class TerritoryAuthoringCanvas{
             const paragraph=el("p",line);content.appendChild(paragraph);
           }
         }
-        const accepted=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],window:{title:"Save Territory boundary"},
+        const accepted=await confirmAtlas({classes:["atlas-cartography"],window:{title:"Save Territory boundary"},
           position:{left:Math.max(24,(globalThis.window?.innerWidth??1200)-490),
             top:90,width:450},
           content:content??`<p>${text}</p><p>Atlas will verify parent containment, peer overlaps, `+
@@ -532,7 +544,8 @@ export class TerritoryAuthoringCanvas{
             throw Error("Native Territory ownership changed during review. Preview again; no changes saved.");
         }
         const saved=await onSave(copy(candidate),reportProgress);
-        if(saved!==false)session.close(true);
+        if(saved!==false){session.close(true);return true;}
+        return false;
       }catch(error){globalThis.ui?.notifications?.error?.(error.message??String(error));}
       finally{
           const hadOutline=Boolean(session.outlinePreview);
@@ -540,7 +553,8 @@ export class TerritoryAuthoringCanvas{
           session.saving=false;save.disabled=false;restoreProgress();
           if(hadOutline&&this.#live(session))this.#scheduleDraw(session);
         }
-      });
+      };
+      const save=addButton("Preview & Save",saveBoundary);
       if(outlineToGrid)save.style.marginInlineStart="auto";
     }
     progress.style.display="none";
@@ -706,7 +720,7 @@ export class TerritoryAuthoringCanvas{
       session.setRadius(session.radius+(delta<0?1:-1));
     };
     const key=event=>{
-      if(!this.#live(session)||session.saving)return;
+      if(!this.#live(session)||session.saving||session._settingsClosePending)return;
       if(event.target===head&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]
           .includes(event.key)){
         const step=event.shiftKey?20:10;
@@ -732,7 +746,7 @@ export class TerritoryAuthoringCanvas{
         // Foundry also listens for Escape to close ApplicationV2 windows.
         // Consume it so the minimized Atlas Workspace can be maximized.
         event.preventDefault();event.stopImmediatePropagation();
-        session.close(false);return;
+        void requestClose();return;
       }
       if(event.key==="Shift"&&session.draft.kind==="grid"&&
           !session.painting&&session.hoverAnchor){

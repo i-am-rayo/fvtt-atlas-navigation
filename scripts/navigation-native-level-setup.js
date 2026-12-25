@@ -1,3 +1,4 @@
+import {confirmAtlas} from "./settings-confirmation-content.js";
 import {ATLAS_LEVEL_USE_CASES,ATLAS_SCENE_LEVELS_FLAG,
   defaultNativeLevelRanges,planAtlasNativeLevels}
   from "./navigation-native-level-model.js";
@@ -153,8 +154,8 @@ export function atlasNativeLevelSetup(scene,{onSceneToggle=()=>{}}={}){
         "Any changed name, native elevation range and Atlas environment label will be saved. "+
         "Existing Level IDs, other flags and Regions are preserved. "+
         (selected.warnings.length?"Overlaps: "+selected.warnings.join(" "):""));
-      const approval=await foundry.applications.api.DialogV2.confirm({classes:["atlas-cartography"],
-        window:{title:"Confirm native Foundry Level changes"},
+      const approval=await confirmAtlas({classes:["atlas-cartography"],
+        window:{title:"Confirm native Foundry Level changes"},yes:{label:"Update Levels"},
         content:review,rejectClose:false,modal:true
       });
       if(!approval)return;

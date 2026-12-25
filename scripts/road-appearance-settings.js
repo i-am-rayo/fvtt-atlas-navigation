@@ -1,3 +1,4 @@
+import {closeSettingsDraft,createSettingsFormDraft,interceptDialogHeaderClose} from "./settings-close-guard.js";
 import {settingsLabel} from "./settings-labels.js";
 import {createSettingsCaption,createSettingsControlPair,createSettingsRows,setAppearanceSectionSummary} from "./settings-layout.js";
 import { MODULE_ID } from "./atlas-storage.js";
@@ -224,7 +225,7 @@ export class AtlasRoadAppearanceSettings extends foundry.applications.api.Applic
       "share category defaults across Scenes. A named road takes the category of its assigned " +
       "travel surface preset (or Land when unassigned). These visuals do not alter native " +
       "Region colors, geometry or movement costs."));
-    const catalog = readWorldRoadAppearance();
+    let catalog = readWorldRoadAppearance();
     const forms = new Map();
     const categoryTabs=createSettingsCategoryTabs({
       id:"atlas-road-appearance",modes:[["land","Land"],["water","Water"],["air","Air"]],
@@ -250,39 +251,41 @@ export class AtlasRoadAppearanceSettings extends foundry.applications.api.Applic
     }
     const save = element("button", "Save Appearance Defaults");
     save.type = "button";
-    save.addEventListener("click", async () => {
-      save.disabled = true;
-      try {
-        if (!game.user?.isGM) throw new Error("Only a GM may edit road appearance defaults.");
-        const profiles={};
-        for(const [mode,form] of forms){
-          try{
-            const values=settingsFormValues(form.querySelectorAll("[name]"));
-            profiles[mode]=roadAppearanceFromForm(values);
-          }catch(error){
-            categoryTabs.activate(mode);
-            form.querySelector?.(":invalid")?.focus?.();
-            throw error;
-          }
-        }
-        await saveWorldRoadAppearanceProfiles(catalog,profiles);
-        ui.notifications.info("Atlas world road appearance defaults saved.");
-        this.close();
-      } catch (error) {
-        save.disabled = false;
-        ui.notifications.error(error.message);
+    const draft=createSettingsFormDraft(root,async()=>{
+      if (!game.user?.isGM) throw Error("Only a GM may edit road appearance defaults.");
+      const profiles={};
+      for(const [mode,form] of forms){
+        try{profiles[mode]=roadAppearanceFromForm(settingsFormValues(form.querySelectorAll("[name]")));}
+        catch(error){categoryTabs.activate(mode);form.querySelector?.(":invalid")?.focus?.();throw error;}
       }
+      await saveWorldRoadAppearanceProfiles(catalog,profiles);
+      catalog={...catalog,profiles};
+      ui.notifications.info("Atlas world road appearance defaults saved.");
+    },{canSave:()=>game.user?.isGM===true});
+    this._draft=draft;
+    save.addEventListener("click",async()=>{
+      save.disabled=true;
+      try{if(await draft.save())await this.close();}
+      catch(error){ui.notifications.error(error.message);}
+      finally{save.disabled=false;}
     });
+    const cancel=element("button","Cancel");cancel.type="button";
+    cancel.addEventListener("click",()=>this.close());
     const footer=element("div");
     footer.className="atlas-world-category-footer";
     footer.style.cssText="flex:0 0 auto;display:flex;justify-content:flex-end;"+
       "padding:.5rem 0;border-top:1px solid var(--color-border-light-tertiary,#666);";
-    footer.appendChild(save);
+    footer.append(cancel,save);
     root.appendChild(footer);
     return root;
   }
 
-  _replaceHTML(result, content) { content.replaceChildren(result); }
+  async close(options){
+    return closeSettingsDraft(this,{title:"Road appearance",...this._draft},()=>super.close(options));
+  }
+
+  _replaceHTML(result, content) { content.replaceChildren(result);
+    interceptDialogHeaderClose(this,()=>this._draft?.isDirty()); }
 }
 
 export async function saveWorldRoadAppearanceProfiles(baseline,profiles){

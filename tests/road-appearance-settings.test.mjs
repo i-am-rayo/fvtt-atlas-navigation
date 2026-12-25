@@ -26,10 +26,10 @@ class Element {
     return search(this);
   }
   querySelectorAll(selector) {
-    if (selector !== "[name]") return [];
+    if (selector !== "[name]" && selector !== "input, select, textarea") return [];
     const found = [];
     const visit = entry => {
-      if (entry.name) found.push(entry);
+      if (selector==="[name]"?entry.name:["input","select","textarea"].includes(entry.tag)) found.push(entry);
       for (const child of entry.children) visit(child);
     };
     visit(this);
@@ -79,7 +79,7 @@ test("World Road Appearance settings show Land/Air/Water separately and only sav
     assert.ok(fields.some(field => field.name === "atlasRoadTextColor"));
     fields.find(field => field.name === "atlasRoadColor").value = "#f0a041";
     fields.find(field => field.name === "atlasRoadTextColor").value = "#121212";
-    const button = root.children.at(-1).children[0];
+    const button = root.children.at(-1).children.find(button=>button.textContent==="Save Appearance Defaults");
     const width=fields.find(field => field.name === "atlasRoadWidth");
     width.value="-1"; // Air is hidden: Save must validate it anyway.
     await assert.rejects(()=>button.listeners.get("click")(),/between|range|number|valid/i);
@@ -118,7 +118,7 @@ test("two World Road Appearance windows merge independent modes and reject same-
         .children[index].children[1].querySelectorAll("[name]")
         .find(item=>item.name==="atlasRoadColor");
     };
-    const save=async root=>root.children.at(-1).children[0].listeners.get("click")();
+    const save=async root=>root.children.at(-1).children.find(button=>button.textContent==="Save Appearance Defaults").listeners.get("click")();
     const {settingsFormValues}=await import("../scripts/settings-input.js");
     const form=(root,mode)=>root.children.find(item=>item.className==="atlas-world-category-scroll")
       .children[{land:0,water:1,air:2}[mode]].children[1];
@@ -177,7 +177,7 @@ test("World Road Appearance saves the actual border checkbox and reflected selec
     border.checked=false;
     const labels=fields.find(field=>field.name==="atlasRoadLabels");
     assert.equal(labels.children.filter(option=>option.defaultSelected).length,1);
-    await root.children.at(-1).children[0].listeners.get("click")();
+    await root.children.at(-1).children.find(button=>button.textContent==="Save Appearance Defaults").listeners.get("click")();
     assert.equal(stored.profiles.land.borderEnabled,false,
       "unchecked HTML checkbox must not keep its fixed value attribute");
   }finally{Object.assign(globalThis,previous);}

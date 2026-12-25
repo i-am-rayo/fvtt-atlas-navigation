@@ -67,7 +67,12 @@ export function createRecordHeaderIcons({linked=false}={}){
       label,tone:readers.length?"readable":"private",action:()=>openAtlasJournal(uuid)})]);
   };
   return {element,setJournal,
-    setVisibility:(shown,label)=>update("visibility",[recordHeaderIcon({icon:shown?"eye":"eye-slash",label})]),
+    setVisibility:(shown,label,action=null)=>update("visibility",[
+      recordHeaderIcon({icon:shown?"eye":"eye-slash",label,action})
+    ].map(node=>{
+      if(action)node.setAttribute("aria-pressed",String(shown));
+      return node;
+    })),
     setConnections:items=>update("connections",items.map(recordHeaderIcon)),
     setTransport:items=>update("transport",items.map(recordHeaderIcon))};
 }

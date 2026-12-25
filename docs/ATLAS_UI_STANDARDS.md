@@ -294,3 +294,46 @@ The root [AGENTS.md](../AGENTS.md#atlas-cartography--permanent-module-wide-ui-st
 Named lists and selects use `sortAtlasByLabel`, `compareAtlasLabels`, or `alphabetizeSettingsOptions` from `scripts/settings-select.js`. The shared collator reads the current Foundry language, ignores case/accents and orders numbers naturally (Road 2 before Road 10). Sort visible names only; leave stored IDs, arrays and serialized values untouched. Neutral options such as None, Unclassified and Automatic / none remain first. Group headings and entries sort separately.
 
 Preserve **meaningful order** for category and state toggles, tabs, Walk/Fly/Swim/Burrow, Journey legs, approved travel/route path sequence, ranked Regions, drag-reordered maps, and any GM-requested Z–A directory order. The icon picker's curated original quick picks retain their original order, while the searchable catalog is A–Z. Legacy water Road Types remain grouped by water body until the separately gated Stage 2 migration.
+
+## Handoff 32 — Terrain field presentation (PO 2026-12-21)
+
+Terrain **create and edit** use the shared native `createSettingsFieldRow`
+form-group treatment, with **caption above the full-width control**, matching
+Road Settings. This supersedes the Handoff 29 caption-left Terrain exception.
+Name, coverage, Road type, Map Marker, Start/End node, shape, rings, Length
+and read-only edit rows all follow the same stacked form. The paired
+slider/number/unit/cell equivalence stays on one control line; invalid field
+messages remain below their own input, not in the footer. All other record
+editor layouts are unchanged.
+
+### Record window identity (handoffs 33–34)
+
+All Atlas modeless record entry points must reuse their existing Scene/record or World record instance, including pending first renders. Restore a minimized window and raise it without repainting its draft or switching its tab. Use the owning record opener; the native taskbar uses the same open application. A genuinely closed record can open fresh. Terrain retains one active preview owner.
+
+### Handoff 34 entry-point audit
+
+Canvas Shift-right-click delegates to the Road/Map Marker shared actions (including promise/error propagation); Road directory, Map Marker directory, linked Territory/Marker settings, Road-linked Terrain Add/Edit, Workspace and World preset menus delegate to the same owning entry points. H33 registry tests cover same/different records, opening/minimized instances and close/reopen; H34 checks both canvas routes and the shared list/menu routes. Native taskbar interaction and focus are PO live checks.
+
+### Unsaved-close policy (handoff 34)
+
+Use `settings-close-guard.js` for the shared Save, Discard, Keep editing confirmation. Capture an effective field/draft snapshot after defaults are filled; selecting a tab, previewing or reverting a value is not an edit. A clean close does not prompt. A disabled Save is not offered; failed saves keep the editor open. Native record close, Cancel and modal dismissal route through the same guard. Explicit native gameplay/geometry confirmations are not unsaved-draft prompts.
+
+### Read-only values (handoff 34)
+Use the shared `readOnly: true` field option or `markSettingsReadOnlyValue` for
+a display-only value, including a selected node. Caption remains outside the box.
+32px height and 5px radius use the existing control tokens. The quieter
+`--atlas-marker-panel` fill contrasts with window and editable field fills;
+normal text uses `--atlas-marker-text`. Locate remains a 32px action inside
+the right edge. Display values are not focus targets.
+
+### Confirmation primary variants (review 36)
+
+Use the shared Atlas confirmation content and native dialog adapter in
+`settings-confirmation-content.js`. Preserve native callbacks, default safety
+action and modal lifecycle. The secondary/cancel controls precede the primary
+in DOM and visual order. The shared `atlas-editor-primary` uses gold for
+create, update, connect, detach, regenerate and save; add
+`atlas-editor-primary-danger` only for explicit deletion. Its shared background and
+ink tokens match the gold HSL saturation/lightness and provide at least the
+gold text contrast. Both variants share dimensions, shape, hover, focus and
+disabled behavior. Keep technical storage identifiers out of user-facing copy.

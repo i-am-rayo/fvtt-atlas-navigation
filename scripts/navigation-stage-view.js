@@ -19,9 +19,8 @@ export function renderNavigationIdentity({title,subtitle}){
 
 export function createNavigationStageShell(){
   const root=el("section");root.className="atlas-navigation-shell";
-  root.style.cssText="display:flex;flex-direction:column;height:100%;max-height:100%;min-height:0;overflow:hidden;";
   const body=el("div");
-  body.style.cssText="display:flex;flex-direction:column;gap:.85rem;padding:1rem;flex:1;min-height:0;overflow-y:auto;";
+  body.className="atlas-navigation-body";
   return {root,body};
 }
 

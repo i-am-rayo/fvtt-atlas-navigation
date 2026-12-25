@@ -177,7 +177,7 @@
 /* Related checkbox + color fields share a row, never a four-column squeeze.
  * Icon size uses the separate two-column rule above. */
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) {
+  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row,.atlas-terrain-pick-split,.atlas-terrain-anchor-control,.atlas-terrain-node-actions) {
   display:grid;
   grid-template-columns:96px minmax(0,1fr);
   gap:var(--atlas-gap-page);
@@ -185,7 +185,7 @@
   min-width:0;
 }
 :is(.application.atlas-cartography,.application.atlas-map-marker-editor)
-  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row) > :is(label,div) {
+  .window-content .atlas-settings-control-pair:not(.atlas-settings-icon-size-row,.atlas-terrain-pick-split,.atlas-terrain-anchor-control,.atlas-terrain-node-actions) > :is(label,div) {
   min-width:0;
   max-width:100%;
 }

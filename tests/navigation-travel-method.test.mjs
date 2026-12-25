@@ -55,7 +55,9 @@ test("surface checks fail closed on cross-category and dangling-preset routes",(
   assert.match(assessNavigationMethodRoute("sailing",route("land"),atlas,presets).reason,/water/);
   assert.equal(assessNavigationMethodRoute("mounted",route("land","water"),atlas,presets).compatible,false);
   assert.equal(assessNavigationMethodRoute("sailing",route("water","air"),atlas,presets).compatible,false);
-  assert.match(assessNavigationMethodRoute("mounted",route("missing"),atlas,presets).reason,/unknown/);
+  assert.equal(assessNavigationMethodRoute("mounted",route("missing"),atlas,presets).compatible,true,
+    "unknown historical IDs use Land for method validation");
+  assert.equal(assessNavigationMethodRoute("sailing",route("missing"),atlas,presets).compatible,false);
   assert.equal(assessNavigationMethodRoute("walking",route("land","water"),atlas,presets).guided,true,
     "legacy walking routes stay navigable");
   assert.equal(assessNavigationMethodRoute("sailing",null,atlas,presets).compatible,false);
